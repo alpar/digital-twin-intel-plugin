@@ -273,6 +273,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
       background: var(--dti-card); transition: border-color .15s, background .15s; }
     .dti-task-main { cursor: pointer; }
+    /* Hover the clickable title and lift the whole row, matching the report
+       cards' .dti-card-click:hover affordance. */
+    .dti-task-row:has(.dti-task-main:hover) { background: var(--dti-hover); }
     /* The row is a four-column grid, so the wrapper dissolves and its children
        land in columns two and three; the action group takes column four. */
     .dti-task-cols { display: contents; }
