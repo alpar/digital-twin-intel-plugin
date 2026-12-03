@@ -34,7 +34,9 @@ export const LIMIT_DEFAULTS = {
   maxToolCalls: 1200,
 }
 
-export const NOTIFICATION_DEFAULTS = { inApp: true, onFailure: true, onSuccess: false }
+// `feishu` is a switch, not a target: the webhook comes from plugin config so a
+// task record never holds the credential.
+export const NOTIFICATION_DEFAULTS = { inApp: true, onFailure: true, onSuccess: false, feishu: false }
 
 export const TITLE_MAX = 120
 export const DESCRIPTION_MAX = 500

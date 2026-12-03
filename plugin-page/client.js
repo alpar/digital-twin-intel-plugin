@@ -86,6 +86,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       origin: '来源', originBuiltin: '内置模板', originCustom: '我的任务',
       advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
       maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
+      notifySection: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
+      notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
+      notifyFeishuHint: '飞书 webhook 在插件设置里配置；未配置时此处开关不生效。',
       autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存',
       autosaveInvalid: '填写完整后自动保存', invalidLimitRange: '请输入有效范围',
       categories: { daily: '日报', market: '行情', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
@@ -157,6 +160,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       origin: 'Origin', originBuiltin: 'Built-in', originCustom: 'My task',
       advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
       maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
+      notifySection: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
+      notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
+      notifyFeishuHint: 'The Feishu webhook is set in the plugin settings; this switch does nothing until it is.',
       autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved',
       autosaveInvalid: 'Complete the fields to save', invalidLimitRange: 'Enter a valid range',
       categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
@@ -514,6 +520,20 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       color: var(--dti-text-dim); background: var(--dti-surface);
       border: 0.5px solid var(--dti-border); }
     .dti-day-on { color: var(--dti-brand); border-color: var(--dti-brand); }
+    /* A switch reads as state at a glance; a checkbox next to a label does not. */
+    .dti-notify { display: flex; flex-direction: column; gap: 6px; }
+    .dti-switch { display: flex; align-items: center; gap: 10px; padding: 0; border: 0;
+      background: transparent; font: inherit; cursor: pointer; text-align: left; }
+    .dti-switch-track { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
+      background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px var(--dti-border);
+      transition: background .15s; }
+    .dti-switch-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--dti-card); box-shadow: 0 1px 2px rgba(0,0,0,.2);
+      transition: transform .15s; }
+    .dti-switch-on .dti-switch-track { background: var(--dti-business); box-shadow: none; }
+    .dti-switch-on .dti-switch-knob { transform: translateX(14px); }
+    .dti-switch-label { font-size: 12.5px; color: var(--dti-text); }
+    .dti-switch:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
     .dti-form-foot { display: flex; align-items: center; gap: 12px; }
     .dti-form-ok { font-size: 11.5px; color: var(--dti-ok); }
     .dti-advanced { border: 0.5px solid var(--dti-border); border-radius: 8px; padding: 8px 12px; }
@@ -1249,6 +1269,28 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
     const [limitsOpen, setLimitsOpen] = React.useState(false);
+    // Push switches live on the task; the webhook itself is plugin config, so
+    // this block never asks for a URL.
+    const [notify, setNotify] = React.useState(() => ({
+      inApp: task.notifications?.inApp !== false,
+      onFailure: task.notifications?.onFailure !== false,
+      onSuccess: task.notifications?.onSuccess === true,
+      feishu: task.notifications?.feishu === true,
+    }));
+    const [notifyError, setNotifyError] = React.useState('');
+    const toggleNotify = async (key) => {
+      const next = { ...notify, [key]: !notify[key] };
+      setNotify(next);
+      setNotifyError('');
+      try {
+        await postJson('/task/notifications', { id: task.id, notifications: next });
+      } catch (error) {
+        // Put the switch back: a UI that shows "on" while the server said no is
+        // worse than an error message.
+        setNotify(notify);
+        setNotifyError(error?.message || String(error));
+      }
+    };
     const [runTimeout, setRunTimeout] = React.useState(limits.runTimeoutMinutes ?? 60);
     const [idleTimeout, setIdleTimeout] = React.useState(limits.idleTimeoutMinutes ?? 5);
     const [maxSteps, setMaxSteps] = React.useState(limits.maxSteps ?? 300);
@@ -1380,6 +1422,19 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             }, day.label))))
         : null,
       renderLimits(),
+      h('div', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('notifySection')),
+        h('div', { className: 'dti-notify' },
+          [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
+           ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
+            h('button', {
+              key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
+              className: 'dti-switch' + (notify[key] ? ' dti-switch-on' : ''),
+              onClick: () => toggleNotify(key),
+            }, h('span', { className: 'dti-switch-track' }, h('span', { className: 'dti-switch-knob' })),
+               h('span', { className: 'dti-switch-label' }, label)))),
+        notify.feishu ? h('span', { className: 'dti-card-meta' }, t('notifyFeishuHint')) : null,
+        notifyError ? h('span', { className: 'dti-action-error' }, notifyError) : null),
       h('div', { className: 'dti-form-foot' },
         h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
         saveState === 'pending' ? h('span', { className: 'dti-card-meta' }, t('autosavePending')) : null,

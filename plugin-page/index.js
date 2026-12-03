@@ -13,6 +13,8 @@
 import z from '@deepseek-ai/schemastery'
 import { buildRunPrompt, extractInstruction } from './prompt.js'
 import { checkDailyReport } from '../automation/lib/report-gate.js'
+import { stats as dedupStats } from '../automation/lib/dedup.js'
+import { buildCard, send as sendFeishu } from '../automation/lib/feishu.js'
 import { createTaskStore } from '../automation/lib/task-store.js'
 import { createTaskService } from '../automation/lib/task-service.js'
 import { homedir } from 'node:os'
@@ -61,6 +63,14 @@ export const Config = z.object({
   scheduleFilter: z.string().default('[DTI] ').volatile(),
   maxReports: z.number().min(5).max(200).default(60).volatile(),
   maxRuns: z.number().min(5).max(500).default(40).volatile(),
+  // One workspace has one bot, so the credential lives here and a task carries
+  // only a boolean. `volatile` here is schemastery's stable-reference mode, not
+  // a secrecy flag: the value is stored like any other field, so treat the
+  // plugin config as secret-bearing.
+  feishuWebhook: z.string().default('').volatile()
+    .description('飞书机器人 webhook。留空则任务里的飞书开关无效。'),
+  feishuTitlePrefix: z.string().default('数字孪生情报').volatile()
+    .description('推送卡片标题前缀。'),
 })
 
 /** Read and parse a JSON body. Refuses oversized payloads before buffering them. */
@@ -402,6 +412,54 @@ export function createPageHandler(options) {
           return
         }
         sendJson(res, 200, { date, ...checkDailyReport(markdown) })
+        return
+      }
+      if (sub === '/task/notifications' && isWrite) {
+        // The task detail page owns only these switches; the webhook itself stays
+        // in plugin config, so this endpoint never accepts a URL.
+        const svc = await getTaskService()
+        if (svc === undefined) { sendJson(res, 503, { error: 'schedule_unavailable' }); return }
+        const body = await readJsonBody(req)
+        const id = String(body.id ?? '')
+        if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
+        const incoming = body.notifications
+        if (incoming === null || typeof incoming !== 'object') {
+          sendJson(res, 400, { error: 'invalid_request', reason: 'notifications must be an object' })
+          return
+        }
+        // Only the four known switches, and only booleans: anything else would
+        // let the page smuggle a delivery target into the task record.
+        const allowed = ['inApp', 'onFailure', 'onSuccess', 'feishu']
+        const next = {}
+        for (const key of allowed) {
+          if (typeof incoming[key] === 'boolean') next[key] = incoming[key]
+        }
+        if (Object.keys(next).length === 0) {
+          sendJson(res, 400, { error: 'invalid_request', reason: 'no known switch supplied' })
+          return
+        }
+        try {
+          const resolved = await svc.patch(id, { notifications: next })
+          sendJson(res, 200, { id, notifications: resolved.notifications })
+        } catch (error) {
+          sendJson(res, 400, { error: 'patch_failed', reason: error instanceof Error ? error.message : String(error) })
+        }
+        return
+      }
+      if (sub === '/dedup/stats' || sub === '/dedup/stats/') {
+        // The store is the record; the page only reports its size so the user can
+        // see cross-run dedup is actually accumulating.
+        sendJson(res, 200, dedupStats(pipelineRoot))
+        return
+      }
+      if (sub === '/feishu/test' && isWrite) {
+        // A configured webhook must be provable before a task relies on it.
+        const payload = buildCard({
+          title: String(options.feishuTitlePrefix || '数字孪生情报') + ' · 连通性测试',
+          body: '这是一条来自插件配置页的测试消息。收到即表示 webhook 可用。',
+        })
+        const verdict = await sendFeishu(options.feishuWebhook, payload)
+        sendJson(res, verdict.ok ? 200 : 502, verdict)
         return
       }
       if (sub === '/templates' || sub === '/templates/') {
