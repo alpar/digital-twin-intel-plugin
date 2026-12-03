@@ -232,6 +232,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       --dti-muted: var(--dsw-alias-label-tertiary);
       --dti-success: var(--dsw-alias-state-success-primary);
       --dti-error: var(--dsw-alias-state-error-primary, var(--dsw-alias-state-danger-primary));
+      /* Heatmap ramp: five fixed steps derived from --dti-ok on the surface
+         base, plus an independent failure colour so a failed day never shares a
+         hue with low activity. Keeping the mix here lets the dark override
+         re-point one surface token instead of every ramp step. */
+      --dti-heat-0: var(--dti-surface-alt);
+      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 22%, var(--dti-surface-alt));
+      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 45%, var(--dti-surface-alt));
+      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 70%, var(--dti-surface-alt));
+      --dti-heat-4: var(--dti-ok);
+      --dti-heat-fail: color-mix(in srgb, var(--dti-err) 55%, var(--dti-surface-alt));
       --dti-radius-card: 16px;
       --dti-radius-panel: 12px;
       --dti-radius-pill: 999px;
@@ -260,12 +270,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
     .dti-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
-      background: var(--dti-card); transition: border-color .15s, background .15s; }
+      background: var(--dti-card); transition: border-color .15s, background .15s, transform .15s; }
     .dti-stat-btn { padding: 0; text-align: left; font: inherit; cursor: pointer; }
-    .dti-stat-btn:hover .dti-stat { border-color: var(--dti-line); background: var(--dti-hover); }
+    .dti-stat-btn:hover .dti-stat { border-color: var(--dti-line); background: var(--dti-hover); transform: translateY(-1px); }
     .dti-stat-link .dti-stat-label::after { content: ' ↗'; color: var(--dti-text-mute); }
     .dti-stat-label { font-size: 12px; color: var(--dti-text-mute); }
-    .dti-stat-value { font-size: 20px; font-weight: 600; color: var(--dti-text); }
+    .dti-stat-value { font-size: 22px; font-weight: 600; color: var(--dti-text); }
     .dti-stat-err { color: var(--dti-err); }
     .dti-stat-hint { font-size: 11px; color: var(--dti-text-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-task-row { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
@@ -427,24 +437,35 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-grid { display: grid; grid-template-columns: repeat(28, 1fr); gap: 3px; }
     .dti-heat-cell { aspect-ratio: 1 / 1; border-radius: 3px;
       background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px var(--dti-border); }
-    .dti-heat-l1 { background: color-mix(in srgb, var(--dti-ok) 22%, var(--dti-surface-alt)); }
-    .dti-heat-l2 { background: color-mix(in srgb, var(--dti-ok) 45%, var(--dti-surface-alt)); }
-    .dti-heat-l3 { background: color-mix(in srgb, var(--dti-ok) 70%, var(--dti-surface-alt)); }
-    .dti-heat-l4 { background: var(--dti-ok); }
+    .dti-heat-l0 { background: var(--dti-heat-0); }
+    .dti-heat-l1 { background: var(--dti-heat-1); }
+    .dti-heat-l2 { background: var(--dti-heat-2); }
+    .dti-heat-l3 { background: var(--dti-heat-3); }
+    .dti-heat-l4 { background: var(--dti-heat-4); }
+    .dti-heat-fail { background: var(--dti-heat-fail); }
     .dti-heat-cell[role="button"] { cursor: pointer; }
     .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dti-text); }
     .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-notice-list { display: flex; flex-direction: column; gap: 6px; }
-    .dti-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    /* Severity ladder on the notice row: a neutral bar for info, then warn/err
+       recolour the bar and tint the row. info stays neutral (not ok-green)
+       because paused / never-run are not a success signal. */
+    .dti-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0;
+      padding: 6px 10px 6px 12px; border-left: 2px solid var(--dti-border); border-radius: 6px; }
+    .dti-notice-row:has(.dti-pill-warn) { border-left-color: var(--dti-warn);
+      background: color-mix(in srgb, var(--dti-warn) 14%, transparent); }
+    .dti-notice-row:has(.dti-pill-err) { border-left-color: var(--dti-err);
+      background: color-mix(in srgb, var(--dti-err) 14%, transparent); }
     .dti-notice-title { font-size: 13px; color: var(--dti-text); white-space: nowrap;
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
     .dti-notice-row .dti-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
     .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
-    .dti-heat-legend { display: flex; align-items: center; gap: 3px; }
-    .dti-heat-legend .dti-heat-cell { width: 10px; height: 10px; aspect-ratio: auto; }
+    .dti-heat-legend { display: flex; align-items: center; gap: 4px; }
+    .dti-heat-legend .dti-heat-cell { width: 10px; aspect-ratio: 1 / 1; }
+    .dti-heat-legend .dti-card-meta { font-size: 11px; color: var(--dti-caption); }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
     .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); transition: border-color .15s, background .15s; }
@@ -500,7 +521,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-md-link:hover { text-decoration: underline; }
     .dti-pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.65; margin: 0;
       font-family: inherit; color: var(--dti-text); }
-    .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dti-text-mute); margin-top: 26px; }
+    .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dti-text-mute); margin-top: 26px;
+      padding-bottom: 6px; border-bottom: 0.5px solid var(--dti-line-soft); }
     .dti-spinner { font-size: 13px; color: var(--dti-text-mute); padding: 32px 0; text-align: center; }
   `;
 
@@ -863,11 +885,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     if (cells.length === 0) return null;
     const peak = cells.reduce((max, cell) => Math.max(max, cell.total), 0);
     const level = total => (total === 0 ? 0 : peak <= 1 ? 1 : Math.min(4, Math.ceil((total / peak) * 4)));
+    // A day with any failed run reads as a failure first, so it can never be
+    // mistaken for a quiet-but-healthy day. The intensity ramp only applies to
+    // days without a failed run.
+    const cellClass = cell => (cell.failed > 0 ? 'dti-heat-fail' : 'dti-heat-l' + level(cell.total));
     return h('div', { className: 'dti-heat' },
       h('div', { className: 'dti-section-label' }, t('heatmap')),
       h('div', { className: 'dti-heat-grid' }, cells.map(cell => h('div', {
         key: cell.date,
-        className: 'dti-heat-cell dti-heat-l' + level(cell.total) + (selected === cell.date ? ' dti-heat-sel' : ''),
+        className: 'dti-heat-cell ' + cellClass(cell) + (selected === cell.date ? ' dti-heat-sel' : ''),
         role: onPick ? 'button' : undefined,
         tabIndex: onPick ? 0 : undefined,
         onClick: onPick ? () => onPick(cell.date) : undefined,
@@ -878,7 +904,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('span', { className: 'dti-card-meta' }, t('heatmapHint')),
         h('span', { className: 'dti-heat-legend' },
           h('span', { className: 'dti-card-meta' }, t('legend')),
-          [0, 1, 2, 3, 4].map(l => h('span', { key: l, className: 'dti-heat-cell dti-heat-l' + l })))));
+          [0, 1, 2, 3, 4].map(l => h('span', { key: l, className: 'dti-heat-cell dti-heat-l' + l })),
+          h('span', { className: 'dti-heat-cell dti-heat-fail' }),
+          h('span', { className: 'dti-card-meta' }, t('failed')))));
   }
 
   /** Runs for one picked day; the list is a filter over real records, not a new query. */
