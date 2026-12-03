@@ -87,3 +87,22 @@ dsh plugin --profile dti remove @dti/digital-twin-intel
 推送通道配置规格见 docs/plugin-detail-page-config-spec.md。
 机器可读 schema 见 config/plugin-config.schema.json。
 当前仅支持飞书通道；钉钉、企业微信、Slack、自定义 webhook、邮件未接入。
+
+## 质量检查
+
+~~~bash
+npm test           # 55 项测试
+npm run check:compat   # 8 项宿主契约断言
+npm run check:pack     # 发布包完整性
+~~~
+
+`check:compat` 覆盖配置 `.volatile()` 标记、卡片槽位名、包名对齐、密钥不回显等宿主契约。
+`check:pack` 断言发布包含 10 项必需文件、0 项违禁内容。
+
+## 版本
+
+当前 v0.3.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+
+## 仓库
+
+https://github.com/alpar/digital-twin-intel-plugin
