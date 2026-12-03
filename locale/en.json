@@ -19,7 +19,13 @@
     "saveFailedRetry": "The save did not go through; please try again.",
     "saveShort": "Save",
     "savingShort": "Saving…",
-    "heading": "Digital Twin Push Settings"
+    "heading": "Digital Twin Push Settings",
+    "headingHint": "Four sections: push, Feishu, report, quiet hours. The secret is written to DSH credentials and never shown.",
+    "tabsLabel": "Settings sections",
+    "tabPush": "Push",
+    "tabFeishu": "Feishu",
+    "tabReport": "Report",
+    "tabQuiet": "Quiet hours"
   },
   "fields": {
     "pushEnabled": {

@@ -2,6 +2,27 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.4.0] - 2026-12-03
+
+侧栏页面与配置分页。
+
+### 新增
+
+- 侧栏入口「数字孪生日报」与对应主面板，含列表 / 任务 / 日志三个标签。
+- `plugin-page/` 嵌套包：host 半边 `index.js` 与浏览器半边 `client.js` 分离，`dsh.client` 声明 `platform: 'web'`。
+- 配置页改为 `SegmentedControl` 四个分区：推送、飞书、报告、安静时段。
+- `test/plugin-page.test.mjs`：6 项测试，覆盖侧栏注册、图标契约、三标签、行名规则、字段分组、保存报错。
+
+### 修复
+
+- 保存失败时的 `+ + error.message` 多余运算符会让 catch 块自身抛错，改为正常拼接。
+- 客户端 bundle 在 Node 端 import 时因顶层 `window` 引用导致整行激活失败，拆分为 host / browser 两半。
+
+### 说明
+
+- 侧栏图标必须是行的直接子元素，包一层 div 会把图标顶到标签上方。
+- 行名必须是路径形式字面量；子路径 specifier 会被静默丢弃，profile 能起但 UI 不出现。
+
 ## [0.3.0] - 2026-12-03
 
 i18n 与运行日志。功能行为不变。

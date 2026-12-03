@@ -13,3 +13,21 @@
         feishuAppSecretRef: 'FEISHU_APP_SECRET'
         feishuHomeChatId: ''
         feishuDomain: 'feishu'
+
+# ── Daily-report page (host plane) ────────────────────────────────────────────
+# Adds the "数字孪生日报" sidebar row plus its main panel.
+#
+# Host plane, not a preset row: client bundles are injected at index.html render
+# time, so a bundle mounted on a preset row never reaches an already-open page.
+#
+# Three rules for the row name, each verified against the host loader:
+#  1. it must be a literal — only `config` is interpolated, so a `!!js` name
+#     reaches the ESM import verbatim and the whole profile fails to boot.
+#  2. it must be path-like or an exact package name. A subpath specifier is
+#     silently classified as "not a client bundle": the profile boots, the UI
+#     never appears, and nothing is logged.
+#  3. a relative path resolves against THIS file's directory, not the profile
+#     root — so './plugin-page/index.js' works under any node_modules layout.
+- insert:
+    - id: dti-daily-page
+      name: './plugin-page/index.js'
