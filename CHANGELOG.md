@@ -2,6 +2,24 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.7.3] - 2026-12-03
+
+### 说明
+
+调查「子角色能否不出现在预设列表」并给出定论：宿主层不支持。
+
+三条硬证据：
+
+1. 预设注册的 `Config` 只有 `id` / `name` / `description` / `order` / `plugins` 五个字段，没有 `hidden`。
+2. 注册表 `list()` 全量返回（注释原文 "Every current declaration, including activation failures"），只按 order 排序，不做可见性过滤。
+3. `dsh-tool-subagent` 明确拒绝内联角色：`persona is no longer supported; configure persona and tool plugins in an Agent Preset and select it with agentPreset (spawn only)`。
+
+因此子角色必须注册为预设，负 order 只能让它排在主预设之后。CapGen 的五个子角色同样注册（order -2/-1/5/6/7），并非隐藏。
+
+### 测试
+
+- 新增 1 项：断言六个内部角色的 description 都写明由自动模式委派，作为「用户不应手选」的唯一提示。
+
 ## [0.7.2] - 2026-12-03
 
 ### 修复

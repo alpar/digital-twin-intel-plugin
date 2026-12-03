@@ -80,3 +80,16 @@ test('the sidebar entry is named 数字孪生情报', async () => {
   assert.ok(page.includes("title: '数字孪生情报'"), 'page title not renamed')
   assert.equal(page.includes("'数字孪生日报'"), false, 'old sidebar label still present')
 })
+
+test('every internal role documents that it is delegated, not hand-picked', async () => {
+  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  // The host has no hidden flag and refuses an inline persona
+  // ("tool-subagent: persona is no longer supported"), so a role must stay a
+  // registered preset. The description is the only place left to tell the user
+  // they should not open it by hand.
+  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
+    const block = new RegExp('id: ' + id + '\\n\\s+name: [^\\n]+\\n\\s+description: ([^\\n]+)').exec(patch)
+    assert.ok(block, 'role description missing: ' + id)
+    assert.ok(/委派|由.*调用|内部/.test(block[1]), id + ' description must say it is delegated: ' + block[1])
+  }
+})
