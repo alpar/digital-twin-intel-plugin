@@ -1,0 +1,162 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, writeFile, readFile, mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+async function fixture() {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-tools-'))
+  const run = join(dir, '2026-12-03-0800')
+  await mkdir(run, { recursive: true })
+  await writeFile(join(run, 'candidates_cn.json'), JSON.stringify({
+    run_id: '2026-12-03-0800', collector: 'cn',
+    items: [
+      { candidate_id: 'cn-0001', title: '新事件测试标题', url: 'https://example.com/new', source: '官方博客', published_at: '2026-12-02', lang: 'zh', snippet: '摘要' },
+      { candidate_id: 'cn-0002', title: '重复标题测试', url: 'https://example.com/dup', source: '某媒体', published_at: '2026-12-02', lang: 'zh', snippet: '摘要' },
+      { candidate_id: 'cn-0003', title: '旧闻测试标题', url: 'https://example.com/old', source: '某媒体', published_at: '2026-01-01', lang: 'zh', snippet: '摘要' },
+    ],
+  }))
+  await writeFile(join(run, 'candidates_en.json'), JSON.stringify({ run_id: '2026-12-03-0800', collector: 'en', items: [] }))
+  const dedup = join(dir, 'dedup.json')
+  await writeFile(dedup, JSON.stringify({ items: ['重复标题测试'], urls: [], entities: [], dates: {} }))
+  const analysis = join(dir, 'analysis.json')
+  await writeFile(analysis, JSON.stringify({
+    date: '2026-12-03', source_stats: '测试源',
+    clusters: [{ cluster_id: 'cl-01', title: '新事件测试标题', emoji: '🏗️', item_ids: ['cn-0001'], summary: '测试摘要，包含具体事实。' }],
+    themes: [{ title: '测试主题', emoji: '🔗', event_chain: '事件链', evidence: '证据', impact: '影响', counterpoints: '反例', watch_next: '观察' }],
+  }))
+  return { dir, run, dedup, analysis }
+}
+
+test('verify_candidates closes stats and filters duplicate/old items', async () => {
+  const f = await fixture()
+  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  const data = JSON.parse(await readFile(join(f.run, 'verified_items.json'), 'utf8'))
+  assert.equal(data.stats.raw, 3)
+  assert.equal(data.stats.dup, 1)
+  assert.equal(data.stats.out_of_window, 1)
+  assert.equal(data.stats.eligible, 1)
+  assert.equal(data.stats.selected, 1)
+  const report = await readFile(join(f.run, 'verification_report.md'), 'utf8')
+  assert.ok(report.includes('统计闭合: 是'))
+})
+
+test('lint accepts a valid daily report', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-lint-'))
+  const report = join(dir, 'good.md')
+  await writeFile(report, [
+    '## 数字孪生·物理AI·世界模型 行业情报 2026-12-03 📰',
+    '',
+    '> 2026-12-03 | 共 1 条 | 数据源：测试',
+    '',
+    '### 1. 测试标题 🏗️',
+    '- **来源：** 测试媒体 · 2026-12-02',
+    '- **链接：** [阅读原文](https://example.com)',
+    '',
+    '一段包含具体事实的摘要。',
+  ].join('\n'))
+  const out = execFileSync('python3', [join(ROOT, 'tools/lint_report.py'), '--report', report], { cwd: ROOT }).toString()
+  assert.ok(out.includes('LINT_OK'))
+})
+
+test('lint rejects tables and horizontal rules', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-lint-bad-'))
+  const report = join(dir, 'bad.md')
+  await writeFile(report, [
+    '## 数字孪生·物理AI·世界模型 行业情报 2026-12-03 📰',
+    '',
+    '> 2026-12-03 | 共 1 条 | 数据源：测试',
+    '',
+    '| 表格 | 不允许 |',
+    '|---|---|',
+    '',
+    '---',
+    '',
+    '### 1. 测试标题 🏗️',
+    '- **来源：** 测试媒体 · 2026-12-02',
+    '- **链接：** [阅读原文](https://example.com)',
+    '',
+    '摘要。',
+  ].join('\n'))
+  let status = 0
+  try {
+    execFileSync('python3', [join(ROOT, 'tools/lint_report.py'), '--report', report], { cwd: ROOT, stdio: 'pipe' })
+  } catch (error) {
+    status = error.status
+  }
+  assert.equal(status, 1)
+})
+
+test('render_report builds a daily report from analysis and verified items', async () => {
+  const f = await fixture()
+  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  const out = join(f.dir, 'daily.md')
+  execFileSync('python3', [join(ROOT, 'tools/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'daily', '--date', '2026-12-03', '--out', out], { cwd: ROOT })
+  const text = await readFile(out, 'utf8')
+  assert.ok(text.includes('## 数字孪生·物理AI·世界模型 行业情报 2026-12-03'))
+  assert.ok(text.includes('### 1. 新事件测试标题 🏗️'))
+  assert.ok(text.includes('https://example.com/new'))
+})
+
+test('lint accepts a valid research report', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-lint-research-'))
+  const report = join(dir, 'research.md')
+  await writeFile(report, [
+    '## 数字孪生·物理AI·世界模型 研究报告 2026-12-03 📰',
+    '',
+    '> 2026-12-03 | 共 1 个主题 | 数据源：测试',
+    '',
+    '### 1. 测试主题 🔗',
+    '',
+    '#### 事件链',
+    '事件链内容。',
+    '',
+    '#### 证据',
+    '证据内容。',
+    '',
+    '#### 影响判断',
+    '影响内容。',
+    '',
+    '#### 反例与不确定性',
+    '反例内容。',
+    '',
+    '#### 下周观察指标',
+    '观察内容。',
+  ].join('\n'))
+  const out = execFileSync('python3', [join(ROOT, 'tools/lint_report.py'), '--report', report, '--kind', 'research'], { cwd: ROOT }).toString()
+  assert.ok(out.includes('LINT_OK kind=research'))
+})
+
+test('render_report builds a research report from themes', async () => {
+  const f = await fixture()
+  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  const out = join(f.dir, 'research.md')
+  execFileSync('python3', [join(ROOT, 'tools/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'research', '--period', '2026-12-03', '--out', out], { cwd: ROOT })
+  const text = await readFile(out, 'utf8')
+  assert.ok(text.includes('## 数字孪生·物理AI·世界模型 研究报告 2026-12-03'))
+  assert.ok(text.includes('### 1. 测试主题 🔗'))
+  assert.ok(text.includes('#### 事件链'))
+})
+
+test('build_analysis produces themes from verified items', async () => {
+  const f = await fixture()
+  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  const analysis = join(f.dir, 'built-analysis.json')
+  execFileSync('python3', [join(ROOT, 'tools/build_analysis.py'), '--verified', join(f.run, 'verified_items.json'), '--out', analysis], { cwd: ROOT })
+  const data = JSON.parse(await readFile(analysis, 'utf8'))
+  assert.equal(data.clusters.length, 1)
+  assert.ok(data.research_themes.length >= 3)
+})
+
+test('run_pipeline completes verify-analyze-render-lint', async () => {
+  const f = await fixture()
+  execFileSync('python3', [join(ROOT, 'tools/run_pipeline.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  const manifest = JSON.parse(await readFile(join(f.run, 'run_manifest.json'), 'utf8'))
+  assert.equal(manifest.status, 'passed')
+  assert.ok(await readFile(join(f.run, 'daily.md'), 'utf8'))
+  assert.ok(await readFile(join(f.run, 'research.md'), 'utf8'))
+})

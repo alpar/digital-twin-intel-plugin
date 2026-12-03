@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dti.local/analysis.schema.json",
+  "title": "Analysis Packet",
+  "type": "object",
+  "required": [
+    "run_id",
+    "clusters",
+    "selected_order",
+    "research_themes"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "source_stats": {
+      "type": "string"
+    },
+    "clusters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "cluster_id",
+          "title",
+          "item_ids",
+          "why_it_matters",
+          "evidence_level"
+        ],
+        "properties": {
+          "cluster_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "why_it_matters": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "evidence_level": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "reported"
+            ]
+          },
+          "risk": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "selected_order": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "research_themes": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "theme",
+          "item_ids",
+          "thesis",
+          "counterpoints",
+          "watch_next"
+        ],
+        "properties": {
+          "theme": {
+            "type": "string"
+          },
+          "item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thesis": {
+            "type": "string"
+          },
+          "counterpoints": {
+            "type": "string"
+          },
+          "watch_next": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

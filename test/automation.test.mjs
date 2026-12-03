@@ -1,0 +1,126 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { apply } from '../automation/index.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+function fakeCtx() {
+  const registered = []
+  const calls = { create: [], list: 0 }
+  const secrets = new Map()
+  return {
+    credentials: {
+      set: async (ref, value) => { secrets.set(ref, value) },
+      unset: async ref => { secrets.delete(ref) },
+      describe: async ref => ({ configured: secrets.has(ref), writable: true, masked: secrets.has(ref) ? '••••••••' : undefined }),
+    },
+    tools: { register: tool => registered.push(tool) },
+    schedule: {
+      create: async (request, actor) => {
+        calls.create.push({ request, actor })
+        return { id: 'schedule-test', title: request.title, status: 'active', scheduledAt: '2026-12-04T00:00:00.000Z' }
+      },
+      list: async () => {
+        calls.list++
+        return { items: [{ title: '[DTI] 数字孪生情报日报' }, { title: 'other task' }], total: 2, shown: 2, limit: 100, offset: 0 }
+      },
+    },
+    calls,
+    registered,
+  }
+}
+
+const config = {
+  templateDir: join(ROOT, 'automation/templates'),
+  pipelineRoot: '/tmp/pipeline',
+  defaultCwd: '/tmp/work',
+  defaultPreset: 'digital-twin-intel',
+  timezone: 'Asia/Shanghai',
+}
+
+test('registers seven automation tools', async () => {
+  const ctx = fakeCtx()
+  apply(ctx, config)
+  const names = ctx.registered.map(t => t.name).sort()
+  assert.deepEqual(names, ['dti_secret_clear','dti_secret_set','dti_secret_status','dti_task_create','dti_task_list','dti_template_list','dti_template_preview'])
+})
+
+test('lists and previews templates', async () => {
+  const ctx = fakeCtx()
+  apply(ctx, config)
+  const listTool = ctx.registered.find(t => t.name === 'dti_template_list')
+  const listed = await listTool.execute({}, {})
+  assert.equal(listed.total, 3)
+  const previewTool = ctx.registered.find(t => t.name === 'dti_template_preview')
+  const preview = await previewTool.execute({ id: 'daily-news', date: '2026-12-04' }, {})
+  assert.equal(preview.unresolved.length, 0)
+  assert.ok(preview.prompt.includes('2026-12-04'))
+})
+
+test('creates a schedule task bound to the plugin preset', async () => {
+  const ctx = fakeCtx()
+  apply(ctx, config)
+  const createTool = ctx.registered.find(t => t.name === 'dti_task_create')
+  const result = await createTool.execute({ id: 'daily-news', date: '2026-12-04' }, {})
+  assert.equal(result.agentPreset, 'digital-twin-intel')
+  assert.equal(ctx.calls.create.length, 1)
+  const req = ctx.calls.create[0].request
+  assert.ok(req.title.startsWith('[DTI] '))
+  assert.equal(req.target.kind, 'new')
+  assert.equal(req.target.create.agentPreset, 'digital-twin-intel')
+  assert.equal(req.target.create.cwd, '/tmp/work')
+  assert.ok(req.timing.rrule.includes('RRULE:FREQ=DAILY'))
+})
+
+test('secret is write-only and masked', async () => {
+  const file = join(tmpdir(), 'dti-secret-test-' + process.pid + '.json')
+  process.env.DTI_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
+  process.env.DTI_SECRET_FILE = file
+  const ctx = fakeCtx()
+  apply(ctx, config)
+  const statusTool = ctx.registered.find(t => t.name === 'dti_secret_status')
+  const before = await statusTool.execute({}, {})
+  assert.equal(before.configured, false)
+  assert.equal(before.mask, '••••••••')
+
+  const setTool = ctx.registered.find(t => t.name === 'dti_secret_set')
+  const setResult = await setTool.execute({ value: 'test-secret-123' }, {})
+  assert.equal(setResult.configured, true)
+  assert.equal(setResult.mask, '••••••••')
+  assert.equal(JSON.stringify(setResult).includes('test-secret-123'), false)
+
+  const after = await statusTool.execute({}, {})
+  assert.equal(after.configured, true)
+
+  const clearTool = ctx.registered.find(t => t.name === 'dti_secret_clear')
+  await clearTool.execute({}, {})
+  const cleared = await statusTool.execute({}, {})
+  assert.equal(cleared.configured, false)
+  delete process.env.DTI_MASTER_KEY
+  delete process.env.DTI_SECRET_FILE
+  await rm(file, { force: true })
+})
+
+test('lists only [DTI] tasks', async () => {
+  const ctx = fakeCtx()
+  apply(ctx, config)
+  const listTool = ctx.registered.find(t => t.name === 'dti_task_list')
+  const result = await listTool.execute({}, {})
+  assert.equal(result.total, 1)
+  assert.ok(result.tasks[0].title.startsWith('[DTI] '))
+})
+
+test('every automation tool has a render function', () => {
+  const ctx = fakeCtx()
+  apply(ctx, config)
+  for (const tool of ctx.registered) {
+    assert.equal(typeof tool.output.render, 'function', tool.name)
+    const content = tool.output.render({}, { ok: true })
+    assert.equal(content[0].type, 'text')
+    assert.ok(content[0].text.includes('ok'))
+  }
+})

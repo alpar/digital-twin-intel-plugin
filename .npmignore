@@ -1,0 +1,8 @@
+# Keep build/runtime junk out of the published tarball.
+**/__pycache__
+**/*.pyc
+shadow/
+.tmp/
+node_modules/
+*.tgz
+.DS_Store

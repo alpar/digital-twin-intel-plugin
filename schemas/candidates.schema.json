@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dti.local/candidates.schema.json",
+  "title": "Candidates Packet",
+  "type": "object",
+  "required": [
+    "run_id",
+    "collector",
+    "items"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "collector": {
+      "type": "string",
+      "enum": [
+        "cn",
+        "en"
+      ]
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "source_health": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "status"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "fail",
+              "skip"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "title",
+          "url",
+          "source",
+          "published_at",
+          "lang"
+        ],
+        "properties": {
+          "candidate_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

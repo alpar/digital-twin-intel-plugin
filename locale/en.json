@@ -1,0 +1,140 @@
+{
+  "meta": {
+    "locale": "en",
+    "name": "English"
+  },
+  "card": {
+    "title": "Digital Twin Push Settings",
+    "unavailable": "dti-config namespace is unavailable",
+    "save": "Save settings and secret",
+    "saving": "Saving…",
+    "saved": "Settings saved",
+    "saveFailed": "Save failed: {message}",
+    "secretSet": "Secret written to DSH credentials",
+    "secretFailed": "Secret write failed: {message}",
+    "readOnly": "Read-only mode; settings cannot be changed",
+    "discard": "Discard changes",
+    "pluginUnavailable": "This plugin is not loaded, so it cannot be configured yet.",
+    "readOnlyNote": "Settings are read-only in this deployment.",
+    "saveFailedRetry": "The save did not go through; please try again.",
+    "saveShort": "Save",
+    "savingShort": "Saving…",
+    "heading": "Digital Twin Push Settings"
+  },
+  "fields": {
+    "pushEnabled": {
+      "label": "Enable push",
+      "hint": "When off, no reports are sent"
+    },
+    "pushChannels": {
+      "label": "Push channels",
+      "hint": "Only feishu is supported; comma separated"
+    },
+    "pushTimeoutMs": {
+      "label": "Push timeout (ms)",
+      "hint": "1000–30000"
+    },
+    "pushRetryCount": {
+      "label": "Retry count",
+      "hint": "0–3"
+    },
+    "quietHoursStart": {
+      "label": "Quiet hours start",
+      "hint": "HH:mm; no push during this window"
+    },
+    "quietHoursEnd": {
+      "label": "Quiet hours end",
+      "hint": "HH:mm"
+    },
+    "feishuAppId": {
+      "label": "Feishu App ID",
+      "hint": "App ID from the open platform"
+    },
+    "feishuAppSecretRef": {
+      "label": "Secret reference",
+      "hint": "Reference name in DSH credentials"
+    },
+    "feishuHomeChatId": {
+      "label": "Feishu chat ID",
+      "hint": "chat_id starting with oc_"
+    },
+    "feishuDomain": {
+      "label": "Feishu domain",
+      "hint": "feishu or lark"
+    },
+    "feishuAtAll": {
+      "label": "Mention everyone",
+      "hint": "Enable only for important alerts"
+    },
+    "reportLimit": {
+      "label": "Daily item limit",
+      "hint": "15–25"
+    },
+    "dedupWindowDays": {
+      "label": "Dedup window (days)",
+      "hint": "1–7 days"
+    },
+    "autoPublish": {
+      "label": "Auto publish",
+      "hint": "Deliver automatically after generation"
+    },
+    "notifyOnFailure": {
+      "label": "Failure notification",
+      "hint": "Send an alert when a run fails"
+    },
+    "dailySchedule": {
+      "label": "Daily report time",
+      "hint": "HH:mm"
+    },
+    "weeklySchedule": {
+      "label": "Weekly report time",
+      "hint": "WEEKDAY HH:mm"
+    }
+  },
+  "secret": {
+    "label": "Feishu App Secret",
+    "hint": "Written to DSH credentials; the page only shows configured or not, never plaintext.",
+    "configured": "Configured",
+    "notConfigured": "Not configured"
+  },
+  "tools": {
+    "templateList": "List the digital-twin automation templates bundled with this plugin.",
+    "templatePreview": "Render one bundled automation template with variables and return the exact task prompt.",
+    "taskCreate": "Create a scheduled automation task from a bundled template. Uses the host schedule service.",
+    "taskList": "List scheduled tasks created from this plugin (titles prefixed [DTI]).",
+    "secretStatus": "Report whether the Feishu app secret is configured; returns only configured, writable and a mask.",
+    "secretSet": "Write-only setter for the Feishu app secret. Never returns the plaintext; only a fixed mask.",
+    "secretClear": "Remove the stored Feishu app secret. Returns only configured=false."
+  },
+  "errors": {
+    "unknownTemplate": "unknown template: {id}",
+    "unresolvedVars": "unresolved template variables: {vars}",
+    "invalidSecret": "invalid secret: length must be 8-256 and contain no whitespace",
+    "emptyRef": "credential reference name is empty",
+    "missingTemplateMeta": "template {file} is missing id/title/cadence/agentPreset",
+    "unsupportedCadence": "unsupported cadence: {cadence}",
+    "upstreamFailed": "{label} failed: {message}"
+  },
+  "params": {
+    "templateId": "Template id from dti_template_list.",
+    "date": "Run date YYYY-MM-DD.",
+    "runId": "Run id.",
+    "week": "ISO week label.",
+    "month": "Month label YYYY-MM.",
+    "pipelineRoot": "Pipeline root override.",
+    "firstDate": "First run date YYYY-MM-DD.",
+    "firstRunId": "Run id for the first occurrence.",
+    "cwd": "Workspace directory for created sessions.",
+    "active": "Only active tasks when true; only inactive when false.",
+    "ref": "Credential reference name; defaults to FEISHU_APP_SECRET.",
+    "secretValue": "Plaintext secret; written once and never returned."
+  },
+  "logs": {
+    "taskCreated": "scheduled task created",
+    "taskListed": "scheduled tasks listed",
+    "templateRendered": "template rendered",
+    "secretWritten": "secret written",
+    "secretCleared": "secret cleared",
+    "toolFailed": "tool failed"
+  }
+}

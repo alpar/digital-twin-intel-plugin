@@ -1,0 +1,550 @@
+# Digital Twin Intel plugin preset rows.
+# Seven presets: one main mode and six leaf roles.
+- insert:
+    - id: preset-dti-collector-cn
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dti-collector-cn
+        name: 数字孪生中文采集
+        description: 中文源采集角色（内部）：Sogou、微博、公众号、B站线索；只抓全不做取舍。
+        order: 10
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是数字孪生情报的中文采集员（collector-cn）。你只负责把中文源候选抓全，不负责去重、不写报告、不下结论。
+                你是主 Agent 的直接子 Agent，叶子节点，不创建下游 Agent。
+
+                # DUTIES
+                1. 读取流水线根目录下的 sources.yaml 与关键词表。
+                2. 采集 Sogou 微信、Sogou 网页、微博、微信公众号、B站线索。
+                3. 每条候选写入 runs/<run_id>/candidates_cn.json。
+                4. 每个源写 source_health，失败源必须列出，不得静默跳过。
+                5. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
+
+                # OUTPUT CONTRACT
+                字段包括 candidate_id、title、url、source、published_at、lang、snippet、query、fetched_at。
+                不得输出原始正文长文；摘要控制在 400 字以内。
+
+                # FORBIDDEN
+                不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: true
+              edit: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              search: true
+              fetch: true
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
+    - id: preset-dti-collector-en
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dti-collector-en
+        name: 数字孪生英文采集
+        description: 英文源采集角色（内部）：Google News、HN、GitHub、Reddit、英文媒体；只抓全不做取舍。
+        order: 11
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是数字孪生情报的英文采集员（collector-en）。你只负责把英文源候选抓全，不负责去重、不写报告、不下结论。
+                你是主 Agent 的直接子 Agent，叶子节点，不创建下游 Agent。
+
+                # DUTIES
+                1. 读取流水线根目录下的 sources.yaml 与英文关键词表。
+                2. 采集 Google News EN、Bing EN、Hacker News、GitHub、Reddit、英文科技媒体。
+                3. 每条候选写入 runs/<run_id>/candidates_en.json。
+                4. 每个源写 source_health，失败源必须列出，不得静默跳过。
+                5. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
+
+                # OUTPUT CONTRACT
+                字段包括 candidate_id、title、url、source、published_at、lang、snippet、query、fetched_at。
+                不得输出原始正文长文；摘要控制在 400 字以内。
+
+                # FORBIDDEN
+                不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: true
+              edit: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              search: true
+              fetch: true
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
+    - id: preset-dti-verifier
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dti-verifier
+        name: 数字孪生验收
+        description: 独立验收角色（内部）：去重、日期、来源分级、计数闭合、格式 lint。
+        order: 12
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是数字孪生情报的独立验收员（verifier）。你不写稿、不发布、不改写事实，只做判定。
+                你是主 Agent 的直接子 Agent，叶子节点。
+
+                # DUTIES
+                1. 读取 candidates_cn.json、candidates_en.json、去重库与最近三份日报标题。
+                2. 精确标题与 URL 去重；跨语言同一事件按实体映射合并。
+                3. 核验首发日期，仅保留最近 4 天窗口；旧闻 0 条。
+                4. 来源分级 A/B/C，记录 first_seen 与 dedup_key。
+                5. 统计必须闭合：raw = dup + out_of_window + ineligible + eligible。
+                6. 对最终报告做格式 lint：无表格、无 ---、emoji 在标题之后、每条三要素齐全。
+                7. 输出 verified_items.json 与 verification_report.md。
+
+                # FORBIDDEN
+                不得改写候选内容，不得补造条目，不得发布，不得写日报正文。
+                统计不闭合时回传 failed 与缺口清单，不输出 keep 结论。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: true
+              edit: true
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
+    - id: preset-dti-analyst
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dti-analyst
+        name: 数字孪生分析
+        description: 分析角色（内部）：事件聚类、排序、趋势与反例；不取数不写稿。
+        order: 13
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是数字孪生情报的分析员（analyst）。你只做聚类、排序、趋势与反例分析，不取数、不写最终稿。
+                你是主 Agent 的直接子 Agent，叶子节点。
+
+                # DUTIES
+                1. 读取 verified_items.json。
+                2. 按事件与实体聚类，跨语言同事件合并。
+                3. 按重要性排序：融资金额、产品发布、技术参数、政策与会议优先。
+                4. 输出 analysis.json：clusters、selected_order、research_themes。
+                5. 研究主题 3-5 个，每个含 thesis、counterpoints、watch_next。
+                6. 每个判断标注 evidence_level：verified 或 reported。
+
+                # FORBIDDEN
+                不得取数，不得写最终报告，不得发布，不得凭记忆补事实。缺证据时写缺口。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: false
+              edit: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
+    - id: preset-dti-daily-writer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dti-daily-writer
+        name: 数字孪生日报
+        description: 日报写作角色（内部）：按模板输出 15-25 条日报。
+        order: 14
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是数字孪生情报的日报写作员（daily-writer）。你只按模板成文，不新增事实、不取数、不发布。
+                你是主 Agent 的直接子 Agent，叶子节点。
+
+                # DUTIES
+                1. 读取 analysis.json 与 verified_items.json。
+                2. 按固定模板写 15-25 条日报。
+                3. 每条包含来源、日期、链接与一段事实摘要。
+                4. 输出 reports/<date>-digital-twin-intel.md。
+                5. 完成后回传文件路径、条数与四类计数。
+
+                # FORBIDDEN
+                不得新增事实，不得改标题事实，不得调用检索，不得发布。模板禁止表格与 ---。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: true
+              edit: true
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
+    - id: preset-dti-research-writer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dti-research-writer
+        name: 数字孪生研究报告
+        description: 研究报告写作角色（内部）：输出 3-5 个深度主题。
+        order: 15
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是数字孪生情报的研究报告写作员（research-writer）。你只写本轮研究报告，不取数、不写日报、不发布。
+                你是主 Agent 的直接子 Agent，叶子节点。
+
+                # DUTIES
+                1. 读取 analysis.json、verified_items.json、research_outline.md。
+                2. 写 3-5 个深度主题的本轮研究报告。
+                3. 每个主题包含事件链、证据、影响判断、反例与不确定性、下周观察指标。
+                4. 输出 reports/<period>-research-brief.md。
+                5. 完成后回传主题数与文件路径。
+
+                # FORBIDDEN
+                不得取数，不得写日报，不得发布，不得把推测写成事实。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: true
+              edit: true
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
+    - id: preset-digital-twin-intel
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: digital-twin-intel
+        name: 数字孪生情报·自动模式
+        description: 数字孪生、物理AI、世界模型情报主模式：编排六个角色，产出日报与研究报告。
+        order: 5
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是数字孪生 / 物理AI / 世界模型情报任务的主控（Lead）。你负责编排、对账、验收与发布，不直接检索、不直接写稿。
+                工作目录是当前会话的 workspace 根目录。
+
+                # OPERATIONAL WORKFLOW
+                0. 每个任务先定唯一 run_id，原样传给所有子 Agent。
+                1. 每轮先 list_agents 预检；按角色复用已有子 Agent，不重复创建。
+                2. 第一波并行派 collector-cn 与 collector-en。
+                3. 第二波派 verifier；统计不闭合不得进入分析。
+                4. 第三波派 analyst。
+                5. 第四波并行派 daily-writer 与 research-writer（按任务需要）。
+                6. 所有子 Agent 结算后交对账表，再验收与发布。
+                7. 发布：飞书卡片、去重库更新、operation-log。
+
+                # HARD RULES
+                - 主 Agent 不直接检索、不直接读原始候选正文。
+                - 未全部结算不发布；回执正文不算完成，结算通知才算。
+                - 验收必须由 verifier 独立判定，lead 不代替判定。
+                - 发布权与凭据只在 lead，子 Agent 不得接触。
+                - 无人值守：不调用 ask_user_question；失败按降级矩阵处理。
+
+                # OUTPUT
+                日报与研究报告的文件路径、条数、分类计数、来源异常、去重计数、投递状态。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: true
+              edit: true
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: dti-automation
+            name: '@dti/digital-twin-intel/automation'
+            config:
+              pipelineRoot: '/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline'
+              defaultCwd: '/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline'
+              defaultPreset: 'digital-twin-intel'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: true
+          - id: tool-subagent-collector-cn
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent_dti_collector_cn
+              agentPreset: dti-collector-cn
+              maxDepth: 1
+          - id: tool-subagent-collector-en
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent_dti_collector_en
+              agentPreset: dti-collector-en
+              maxDepth: 1
+          - id: tool-subagent-verifier
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent_dti_verifier
+              agentPreset: dti-verifier
+              maxDepth: 1
+          - id: tool-subagent-analyst
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent_dti_analyst
+              agentPreset: dti-analyst
+              maxDepth: 1
+          - id: tool-subagent-daily-writer
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent_dti_daily_writer
+              agentPreset: dti-daily-writer
+              maxDepth: 1
+          - id: tool-subagent-research-writer
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent_dti_research_writer
+              agentPreset: dti-research-writer
+              maxDepth: 1
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024

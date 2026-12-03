@@ -1,0 +1,15 @@
+# Host-plane configuration row for the Digital Twin Intel plugin.
+# Only non-secret push settings live here; the app secret lives in the credential provider.
+- insert:
+    - id: dti-config-ui
+      name: '@dti/digital-twin-intel'
+    - id: dti-config
+      name: '@dti/digital-twin-intel/config'
+      config:
+        pushEnabled: true
+        pushChannels:
+          - feishu
+        feishuAppId: ''
+        feishuAppSecretRef: 'FEISHU_APP_SECRET'
+        feishuHomeChatId: ''
+        feishuDomain: 'feishu'

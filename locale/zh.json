@@ -1,0 +1,140 @@
+{
+  "meta": {
+    "locale": "zh",
+    "name": "简体中文"
+  },
+  "card": {
+    "title": "数字孪生推送配置",
+    "unavailable": "dti-config 配置命名空间不可用",
+    "save": "保存配置与密钥",
+    "saving": "保存中…",
+    "saved": "配置已保存",
+    "saveFailed": "保存失败：{message}",
+    "secretSet": "密钥已写入 DSH credentials",
+    "secretFailed": "密钥写入失败：{message}",
+    "readOnly": "当前为只读模式，无法修改配置",
+    "discard": "放弃修改",
+    "pluginUnavailable": "该插件当前未加载，暂时无法配置。",
+    "readOnlyNote": "本部署的设置为只读。",
+    "saveFailedRetry": "没有保存成功，请再试一次。",
+    "saveShort": "保存",
+    "savingShort": "保存中…",
+    "heading": "数字孪生推送配置"
+  },
+  "fields": {
+    "pushEnabled": {
+      "label": "启用推送",
+      "hint": "关闭后不发送任何报告"
+    },
+    "pushChannels": {
+      "label": "推送通道",
+      "hint": "当前仅支持 feishu，逗号分隔"
+    },
+    "pushTimeoutMs": {
+      "label": "推送超时（毫秒）",
+      "hint": "1000–30000"
+    },
+    "pushRetryCount": {
+      "label": "重试次数",
+      "hint": "0–3"
+    },
+    "quietHoursStart": {
+      "label": "安静时段开始",
+      "hint": "HH:mm，该时段内不推送"
+    },
+    "quietHoursEnd": {
+      "label": "安静时段结束",
+      "hint": "HH:mm"
+    },
+    "feishuAppId": {
+      "label": "飞书 App ID",
+      "hint": "开放平台应用的 App ID"
+    },
+    "feishuAppSecretRef": {
+      "label": "密钥引用名",
+      "hint": "DSH credentials 中的引用名"
+    },
+    "feishuHomeChatId": {
+      "label": "飞书群 ID",
+      "hint": "oc_ 开头的 chat_id"
+    },
+    "feishuDomain": {
+      "label": "飞书域名",
+      "hint": "feishu 或 lark"
+    },
+    "feishuAtAll": {
+      "label": "推送时 @所有人",
+      "hint": "仅在重要告警时建议开启"
+    },
+    "reportLimit": {
+      "label": "日报条数上限",
+      "hint": "15–25"
+    },
+    "dedupWindowDays": {
+      "label": "去重窗口天数",
+      "hint": "1–7 天"
+    },
+    "autoPublish": {
+      "label": "自动发布",
+      "hint": "生成后自动投递"
+    },
+    "notifyOnFailure": {
+      "label": "失败通知",
+      "hint": "任务失败时发送提醒"
+    },
+    "dailySchedule": {
+      "label": "日报时间",
+      "hint": "HH:mm"
+    },
+    "weeklySchedule": {
+      "label": "周报时间",
+      "hint": "WEEKDAY HH:mm"
+    }
+  },
+  "secret": {
+    "label": "飞书 App Secret",
+    "hint": "写入 DSH credentials；页面只显示已配置/未配置，不显示明文。",
+    "configured": "已配置",
+    "notConfigured": "未配置"
+  },
+  "tools": {
+    "templateList": "列出插件内置的数字孪生自动化模板。",
+    "templatePreview": "用给定变量渲染一个模板，返回最终任务提示词。",
+    "taskCreate": "基于模板创建定时任务，使用宿主 schedule 服务。",
+    "taskList": "列出本插件创建的定时任务（标题以 [DTI] 开头）。",
+    "secretStatus": "查询飞书 App Secret 是否已配置，只返回配置状态、可写性和掩码。",
+    "secretSet": "只写方式写入飞书 App Secret，绝不返回明文。",
+    "secretClear": "删除已存储的飞书 App Secret。"
+  },
+  "errors": {
+    "unknownTemplate": "未知模板：{id}",
+    "unresolvedVars": "模板变量未解析：{vars}",
+    "invalidSecret": "密钥格式非法：长度需 8–256 且不含空白字符",
+    "emptyRef": "凭据引用名为空",
+    "missingTemplateMeta": "模板 {file} 缺少 id/title/cadence/agentPreset",
+    "unsupportedCadence": "不支持的调度周期：{cadence}",
+    "upstreamFailed": "{label} 调用失败：{message}"
+  },
+  "params": {
+    "templateId": "模板 id，取自 dti_template_list。",
+    "date": "运行日期 YYYY-MM-DD。",
+    "runId": "运行 id。",
+    "week": "ISO 周标签。",
+    "month": "月份 YYYY-MM。",
+    "pipelineRoot": "流水线根目录覆盖值。",
+    "firstDate": "首次运行日期 YYYY-MM-DD。",
+    "firstRunId": "首次运行的运行 id。",
+    "cwd": "创建会话使用的工作目录。",
+    "active": "true 只看启用任务；false 只看停用任务。",
+    "ref": "凭据引用名，默认 FEISHU_APP_SECRET。",
+    "secretValue": "明文密钥，写入一次且永不回显。"
+  },
+  "logs": {
+    "taskCreated": "已创建定时任务",
+    "taskListed": "已列出定时任务",
+    "templateRendered": "已渲染模板",
+    "secretWritten": "密钥已写入",
+    "secretCleared": "密钥已清除",
+    "toolFailed": "工具执行失败"
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dti.local/verified.schema.json",
+  "title": "Verified Items Packet",
+  "type": "object",
+  "required": [
+    "run_id",
+    "window",
+    "stats",
+    "items"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "stats": {
+      "type": "object",
+      "required": [
+        "raw",
+        "dup",
+        "out_of_window",
+        "ineligible",
+        "eligible",
+        "selected"
+      ],
+      "properties": {
+        "raw": {
+          "type": "number"
+        },
+        "dup": {
+          "type": "number"
+        },
+        "out_of_window": {
+          "type": "number"
+        },
+        "ineligible": {
+          "type": "number"
+        },
+        "eligible": {
+          "type": "number"
+        },
+        "selected": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "verdict",
+          "reason",
+          "source_grade",
+          "first_seen",
+          "dedup_key"
+        ],
+        "properties": {
+          "candidate_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "drop"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source_grade": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ]
+          },
+          "first_seen": {
+            "type": "string"
+          },
+          "dedup_key": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

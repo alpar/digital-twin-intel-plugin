@@ -1,0 +1,89 @@
+# Digital Twin Intel Plugin
+
+数字孪生 / 物理AI / 世界模型情报插件：主会话编排六个子智能体，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
+
+## 架构
+
+- 主 preset：digital-twin-intel（自动模式）
+- 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
+- 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
+- 角色为叶子节点，maxDepth 1，不允许再创建子代理
+- 自动任务模板：automation/templates/daily-news.md、weekly-research.md、monthly-deepdive.md
+- 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
+
+## 安装
+
+~~~bash
+dsh plugin --profile dti add /absolute/path/to/digital-twin-intel-plugin
+~~~
+
+安装目标必须是含 dsh-web-app / agentPresets 服务的 profile（如 web、desktop）。只有 dsh-base 的空 profile 会让七颗 preset 停在 pending。
+
+重启 DSH 后，在预设选择器中选择「数字孪生情报·自动模式」。
+
+## 使用
+
+列出模板：
+
+~~~text
+dti_template_list
+~~~
+
+预览日报模板：
+
+~~~text
+dti_template_preview({ id: "daily-news", date: "2026-12-04" })
+~~~
+
+创建每天 08:00 的日报任务：
+
+~~~text
+dti_task_create({ id: "daily-news", date: "2026-12-04" })
+~~~
+
+创建每周一 09:00 的研究任务：
+
+~~~text
+dti_task_create({ id: "weekly-research" })
+~~~
+
+## 目录
+
+~~~text
+digital-twin-intel-plugin/
+  package.json
+  lib/index.js
+  preset/digital-twin-intel/agent.patch.yml
+  preset/digital-twin-intel/skills/
+  automation/index.js
+  automation/lib/template-engine.js
+  automation/templates/
+  config/default.json
+  test/
+~~~
+
+## 测试
+
+~~~bash
+npm test
+~~~
+
+## 回滚
+
+~~~bash
+dsh plugin --profile dti remove @dti/digital-twin-intel
+~~~
+
+## 故障排查
+
+- 模板预览出现 {{...}}：模板变量未声明或未传值。
+- dti_task_create 失败：检查 schedule 服务是否可用、agentPreset 是否已注册。
+- 角色找不到：检查 preset 是否被 DSH 版本兼容加载，跑 npm test 的 presets 测试。
+- 采集脚本路径错误：修改 config/default.json 的 pipelineRoot。
+
+
+## 插件详情页配置
+
+推送通道配置规格见 docs/plugin-detail-page-config-spec.md。
+机器可读 schema 见 config/plugin-config.schema.json。
+当前仅支持飞书通道；钉钉、企业微信、Slack、自定义 webhook、邮件未接入。

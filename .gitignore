@@ -1,0 +1,19 @@
+# Runtime artifacts and local scratch space
+shadow/
+.tmp/
+node_modules/
+__pycache__/
+*.pyc
+*.tgz
+.DS_Store
+
+# Local-only credentials or state
+.env
+.env.*
+!.env.example
+
+# Editor
+.vscode/
+.idea/
+*.bak*
+*.bak-*

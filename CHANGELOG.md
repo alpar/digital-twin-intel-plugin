@@ -1,0 +1,87 @@
+# Changelog
+
+本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
+
+## [0.3.0] - 2026-12-03
+
+i18n 与运行日志。功能行为不变。
+
+### 新增
+
+- `locale/zh.json` 与 `locale/en.json`：7 个分区、80+ 条文案，中英 key 集合完全一致。
+- `automation/lib/i18n.js`：`translate` / `translator` / `resolveLocale`，缺失 key 回退到 key 本身而非抛错。
+- 配置项 `locale`：默认 `zh`，可切 `en`。
+- `test/i18n.test.mjs`：8 项测试，覆盖 key 对齐、占位符一致、回退语义、客户端与工具层同步。
+- 关键路径日志：模板渲染、任务创建、任务列举、密钥写入、密钥清除。
+
+### 变更
+
+- 工具描述与错误消息全部改走 `t()`，字面量清零。
+- 客户端卡片文案改走内嵌 locale 表，中文字面量清零。
+
+### 说明
+
+- 客户端 bundle 无法 import `automation/lib/i18n.js`（固定 factory），因此内嵌同一套查表逻辑。测试断言两边表结构一致，防止漂移。
+- 日志走 `ctx.logger` 且全程可选链包裹：宿主机没有 logger 时不影响工具执行。
+
+## [0.2.1] - 2026-12-03
+
+发布与可移植性修复。功能行为不变。
+
+### 修复
+
+- `package.json` 的 `files` 漏了 `scripts/` 与 `CHANGELOG.md`，发布包里跑不了自己的兼容检查。
+- `tools/__pycache__/*.pyc` 被打进发布包（35 个文件里混入 6 个字节码）。
+- `automation/index.js` 的 `pipelineRoot` 硬编码开发者家目录，换机器即失效，改为 `join(homedir(), ...)`。
+- 删除死配置 `config/default.json`：无任何代码引用，只残留 5 条绝对路径。
+- `template-engine.js` 3 处裸 `throw new Error` 改为 `invalidInput`，错误码覆盖补全。
+
+### 新增
+
+- `scripts/check-pack.mjs`：断言发布包含 10 项必需文件、0 项违禁内容。
+- `test/packaging.test.mjs`：5 项审计测试，覆盖发布清单、打包内容、家目录硬编码、错误码覆盖、死配置清除。
+- `npm run check:pack` 脚本。
+
+## [0.2.0] - 2026-12-03
+
+工程质量重构。功能行为不变，补齐防御性细节。
+
+### 新增
+
+- `scripts/check-dsh-compat.mjs`：8 项宿主契约断言，覆盖配置 volatile 标记、槽位名、包名对齐、错误码与密钥不回显。
+- `automation/lib/errors.js`：`INVALID_INPUT` / `NOT_CONFIGURED` / `UPSTREAM` 三类错误码，附 `guardUpstream` 包装器。
+- `test/config-fields.test.mjs`：8 个字段级测试，覆盖默认值、数值边界、时间格式、周报格式、schema 与运行时一致性。
+
+### 变更
+
+- 17 个配置字段补齐范围约束：`pushTimeoutMs` 1000–30000、`pushRetryCount` 0–3、`reportLimit` 15–25、`dedupWindowDays` 1–7。
+- 时间字段校验 `HH:mm`，周报字段校验 `WEEKDAY HH:mm`。
+- `automation/index.js` 全部 `throw new Error` 改为分级错误码（裸 throw 归零）。
+- `config/plugin-config.schema.json` 补齐 17 个字段的 `x-storage` 与数值约束，此前只有 2 个字段有标注。
+
+### 修复
+
+- 手改 profile 文件可写入非法配置值，schema 层此前无 min/max。
+- 调用方只能靠字符串匹配判断失败原因，现可按 `code` 分支。
+
+### 说明
+
+- `.volatile()` 字段解析为带 `get()` 的包装对象，直接读拿到的是包装而非值。已加测试锁住这个契约。
+
+## [0.1.0] - 2026-12-02
+
+首个可用版本。
+
+### 新增
+
+- 插件骨架：`@dti/digital-twin-intel`，含 7 个 Agent 预设与角色树。
+- 自动任务：3 个模板（日报、周报、月度深挖），`dti_task_create` 绑定 `agentPreset`。
+- 详情页配置：`SettingsForm` + `SettingsSecretField`，密钥落 DSH credentials。
+- 数据契约：候选、校验、分析、报告四段流水线，含 schema。
+- 影子运行与切换演练脚本。
+
+### 验收
+
+- 全量测试 34/34 通过。
+- P4 影子运行 5/5 成功，质量门 100%，token 0.055x。
+- P5 飞书回执取得，生产任务 active，回滚 0.13 秒。
