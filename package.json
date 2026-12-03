@@ -1,6 +1,6 @@
 {
   "name": "@dti/digital-twin-intel",
-  "version": "0.14.0",
+  "version": "0.21.0",
   "description": "数字孪生情报（DTI）：数字孪生 / 物理AI / 世界模型情报插件，多角色编排、日报与周期性研究模板",
   "type": "module",
   "main": "./lib/index.js",
@@ -38,6 +38,7 @@
         "@deepseek-ai/dsh-client-ui-primitives",
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-api-remotes"
       ],
       "platform": "web"
@@ -47,7 +48,9 @@
     "test": "node --test test/*.test.mjs",
     "check": "node --check automation/index.js && node --check lib/index.js",
     "check:compat": "node scripts/check-dsh-compat.mjs",
-    "check:pack": "node scripts/check-pack.mjs"
+    "check:pack": "node scripts/check-pack.mjs",
+    "rubric": "node scripts/score-rubric.mjs",
+    "check:rubric": "node scripts/score-rubric.mjs --check"
   },
   "license": "MIT",
   "peerDependencies": {

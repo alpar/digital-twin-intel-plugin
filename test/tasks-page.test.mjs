@@ -183,10 +183,12 @@ test('the task list supports multi-select with a bulk bar', async () => {
 
 test('the bulk bar only renders when something is selected', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  // The first hit is the CSS rule; the rendered bar is the one in JSX, and its
-  // guard sits just above it.
-  const idx = page.indexOf("className: 'dti-bulk-bar'")
-  assert.ok(idx > 0, 'the bulk bar must be rendered')
-  const guard = page.slice(Math.max(0, idx - 400), idx)
-  assert.ok(guard.includes('picked.size > 0'), 'the bulk bar must be gated on a non-empty selection')
+  const barIdx = page.indexOf("className: 'dti-bulk-bar'")
+  assert.ok(barIdx > 0, 'the bulk bar must be rendered')
+  const guardIdx = page.lastIndexOf('if (picked.size > 0) {', barIdx)
+  assert.ok(guardIdx > 0, 'the bulk bar must be gated on a non-empty selection')
+  // The action and the bar both sit inside that guarded block.
+  const block = page.slice(guardIdx, barIdx)
+  assert.ok(block.includes('const bulk = async'), 'the bulk action must live inside the guard')
 })
+

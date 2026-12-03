@@ -2,6 +2,51 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.21.0] - 2026-12-03
+
+### 三页视觉与功能全面对齐 CapGen 2.35.0（rubric 73/73）
+
+评分扩到五个维度：三个页面表 + 视觉规格 + 功能能力，全部由 `scripts/score-rubric.mjs` 计算。
+
+### 视觉
+
+- 统计卡固定 5 列并加 1080/720px 断点，`min-height: 62px`，边框用强分割线
+- 空态加虚线框与 46×46 圆角图标
+- rail 宽度 `minmax(280px, 320px)`，gap 20px
+- 任务行改为表格行：单条上边框、`min-height: 57px`、表头邻接选择器去首行线
+- 运行行改为连续列表（`border-bottom`），元信息 11px caption
+- 分段控件经 `dti-segmented` 结构选择器对齐胶囊规格
+- 热力图色阶 token 化并接上失败色：`failed > 0` 优先于强度色
+- 补 760px 窄屏断点：任务行去时间/状态列，键值行堆叠
+
+### 功能
+
+- 复制任务：逐字复制 carrier prompt 与 cadence，标题加「副本」后缀
+- 三档排序：最近运行 / 名称 / 状态，作用于过滤后的列表
+- 批量选择：勾选框 + 批量暂停/恢复栏
+- 页面级提示条 `PageBanners`：warn/err 两档，带重试
+
+### 修掉的缺陷
+
+- `--dti-err` 指向 `state-danger-primary`、`--dti-warn` 指向 `state-warning-primary`，两个 alias 在宿主 palette 中都不存在（实测 0 命中），红/黄状态色一直解析为空
+- 暗色轨道只重定义 `--dti-line-soft` 未重定义 `--dti-line`，暗色下表格与卡片分隔线消失
+- 主按钮只有描边无填充，与普通按钮无法区分
+- `.dti-pill-err` 与 `.dti-error` 背景与文字用同一 token，红底红字
+- `PageBanners` 曾只挂载未定义，源码测试全绿但运行时崩溃
+- 纯图标按钮缺可访问名；三处 `role=button` 只认 Enter 不认空格
+
+### 新增契约测试
+
+- 两轨暗色 token 集合必须一致
+- 挂载的组件必须有定义或来自宿主 require
+- 图标按钮必须有 aria-label/title
+- 键盘必须同时支持 Enter 与 Space
+- 窄屏必须有实际布局规则
+
+### 验证
+
+237/237 测试、73/73 rubric、8/8 兼容、51 文件 0 违禁。
+
 ## [0.20.0] - 2026-12-03
 
 ### 三页完成度 100%（rubric 脚本化计分，38/38）
