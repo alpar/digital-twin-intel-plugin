@@ -127,6 +127,13 @@ export function buildRunPrompt(input) {
   lines.push('- 等待子 Agent 用 wait_for_agents；不要用 bash sleep 代替等待，它会阻塞回传处理，也不会让子 Agent 更快收敛。')
   lines.push('- 最终答复必须自足：结论、证据与来源、局限与风险；不要写「见上」「已完成」。')
   lines.push('- 缺少关键输入时，采用最保守的可核查口径继续，并在开头写明「需要用户确认」及具体缺口。')
+  // The boundary between what the plugin checks and what the prompt merely asks
+  // for. Stating it here keeps the model from re-litigating rules the gate owns.
+  lines.push('')
+  lines.push('验收分工（后端强制的部分不要自行放行）:')
+  lines.push('- 插件在发布前用 report-gate 校验产出：条数区间、分类覆盖、每条来源链接、禁用表格与分隔线。任一项不通过即退回重写，不接受「已经检查过」。')
+  lines.push('- 需要你判断的只有内容质量：选题是否为本轮新增、聚类是否合理、取舍是否诚实。这些没有机械判据。')
+  lines.push('- 产出文件路径必须落在 runs/<run_id>/ 与 reports/ 下；写别处视为未产出。')
   return lines.join('\n')
 }
 

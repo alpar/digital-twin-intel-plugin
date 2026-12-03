@@ -12,6 +12,7 @@
  */
 import z from '@deepseek-ai/schemastery'
 import { buildRunPrompt, extractInstruction } from './prompt.js'
+import { checkDailyReport } from '../automation/lib/report-gate.js'
 import { createTaskStore } from '../automation/lib/task-store.js'
 import { createTaskService } from '../automation/lib/task-service.js'
 import { homedir } from 'node:os'
@@ -384,6 +385,23 @@ export function createPageHandler(options) {
           }
         }
         sendJson(res, 200, { notices: buildNotices(runs, tasks) })
+        return
+      }
+      if (sub === '/report/verify' || sub === '/report/verify/') {
+        // Observable checks live here, not in the prompt: a report that fails
+        // these is not accepted, whatever the run claimed.
+        const date = url.searchParams.get('date') || ''
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          sendJson(res, 400, { error: 'invalid_request', reason: 'date must be YYYY-MM-DD' })
+          return
+        }
+        // readReport already owns the path rule and the missing-file case.
+        const markdown = readReport(reportRoot, date)
+        if (markdown === undefined) {
+          sendJson(res, 404, { error: 'report_not_found', date })
+          return
+        }
+        sendJson(res, 200, { date, ...checkDailyReport(markdown) })
         return
       }
       if (sub === '/templates' || sub === '/templates/') {
