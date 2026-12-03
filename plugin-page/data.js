@@ -137,3 +137,154 @@ export function filterDtiTasks(items) {
     .filter(item => String(item?.title ?? '').startsWith(TASK_PREFIX))
     .map(toTaskRow)
 }
+
+/**
+ * Full row for the task list: the host entry carries far more than the five
+ * fields the first version rendered, and the detail page needs the rest.
+ */
+export function toTaskRowDetailed(entry) {
+  const base = toTaskRow(entry)
+  const kind = String(entry?.kind ?? '')
+  return {
+    ...base,
+    enabled: base.status === 'active',
+    kind,
+    // The trigger is only meaningful once its own fields are surfaced.
+    trigger: describeTrigger(entry),
+    timeZone: String(entry?.timeZone ?? ''),
+    lastDelivery: entry?.lastDelivery && typeof entry.lastDelivery === 'object'
+      ? {
+          scheduledAt: String(entry.lastDelivery.scheduledAt ?? ''),
+          deliveredAt: String(entry.lastDelivery.deliveredAt ?? ''),
+          targetSessionId: String(entry.lastDelivery.targetSessionId ?? ''),
+        }
+      : null,
+    createdAt: String(entry?.createdAt ?? ''),
+    updatedAt: String(entry?.updatedAt ?? ''),
+    prompt: String(entry?.prompt ?? ''),
+  }
+}
+
+const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+/** One human line for the trigger, so the list can show "每周二 07:00" not a raw rule. */
+export function describeTrigger(entry) {
+  const kind = String(entry?.kind ?? '')
+  const time = String(entry?.time ?? entry?.timeOfDay ?? '')
+  const zone = String(entry?.timeZone ?? '')
+  const suffix = zone ? ' · ' + zone : ''
+  if (kind === 'daily') return '每天 ' + (time || '—') + suffix
+  if (kind === 'weekly') {
+    const days = Array.isArray(entry?.weekdays) ? entry.weekdays : []
+    const labels = days.map(day => WEEKDAY_LABELS[Number(day) % 7] || String(day)).join('、')
+    return '每' + (labels || '周') + ' ' + (time || '—') + suffix
+  }
+  if (kind === 'every') return '每 ' + String(entry?.everySeconds ?? 0) + ' 秒' + suffix
+  if (kind === 'after') return String(entry?.afterSeconds ?? 0) + ' 秒后' + suffix
+  if (kind === 'at') return '单次 ' + String(entry?.scheduledAtLocal ?? entry?.scheduledAt ?? '—')
+  if (kind === 'cron') return String(entry?.expression ?? 'cron') + suffix
+  if (kind === 'rrule') return '按规则重复' + suffix
+  return kind || '—'
+}
+
+/** Same filter, richer rows. */
+export function filterDtiTasksDetailed(items) {
+  return (Array.isArray(items) ? items : [])
+    .filter(item => String(item?.title ?? '').startsWith(TASK_PREFIX))
+    .map(toTaskRowDetailed)
+}
+
+/**
+ * Run history is append-only JSONL under the pipeline root: one line per
+ * finished run. Malformed lines are skipped rather than failing the page.
+ */
+export function readRunHistory(runRoot, limit = 40) {
+  const full = join(runRoot, 'runs.jsonl')
+  if (!existsSync(full)) return []
+  let text = ''
+  try {
+    text = readFileSync(full, 'utf8')
+  } catch {
+    return []
+  }
+  const rows = []
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (parsed && typeof parsed === 'object') rows.push(normalizeRun(parsed))
+    } catch {
+      continue
+    }
+  }
+  // Sort on the timestamp, not on file order: the writer is append-only today,
+  // but a backfill or a manual edit would silently invert the list.
+  rows.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0))
+  return rows.slice(0, Math.max(1, Number(limit) || 40))
+}
+
+function normalizeRun(row) {
+  return {
+    taskId: String(row.taskId ?? ''),
+    title: String(row.title ?? ''),
+    status: String(row.status ?? 'unknown'),
+    startedAt: String(row.startedAt ?? ''),
+    finishedAt: String(row.finishedAt ?? ''),
+    durationMs: Number(row.durationMs ?? 0),
+    steps: Number(row.steps ?? 0),
+    toolCalls: Number(row.toolCalls ?? 0),
+    errorCount: Number(row.errorCount ?? 0),
+    trigger: String(row.trigger ?? ''),
+    sessionId: String(row.sessionId ?? ''),
+    message: String(row.message ?? ''),
+  }
+}
+
+/**
+ * Templates are plain JSON files under <root>/templates. A template is only
+ * offered when it parses and declares a title and a prompt.
+ */
+export function listTemplates(templateRoot) {
+  if (!existsSync(templateRoot)) return []
+  const rows = []
+  for (const name of readdirSync(templateRoot)) {
+    if (!name.endsWith('.json')) continue
+    try {
+      const parsed = JSON.parse(readFileSync(join(templateRoot, name), 'utf8'))
+      if (!parsed || typeof parsed !== 'object') continue
+      if (!parsed.title || !parsed.prompt) continue
+      rows.push({
+        id: name.replace(/\.json$/, ''),
+        title: String(parsed.title),
+        summary: String(parsed.summary ?? ''),
+        category: String(parsed.category ?? ''),
+        trigger: String(parsed.trigger ?? ''),
+        timeZone: String(parsed.timeZone ?? 'Asia/Shanghai'),
+        builtin: parsed.builtin === true,
+      })
+    } catch {
+      continue
+    }
+  }
+  return rows.sort((a, b) => (a.builtin === b.builtin ? a.title.localeCompare(b.title) : a.builtin ? -1 : 1))
+}
+
+/** Dashboard counters for the overview tab; every number is derived, never guessed. */
+export function summarize(reports, runs, tasks) {
+  const today = new Date().toISOString().slice(0, 10)
+  const todayRuns = runs.filter(run => run.startedAt.slice(0, 10) === today)
+  const ok = runs.filter(run => run.status === 'success').length
+  return {
+    reportCount: reports.length,
+    latestReport: reports[0]?.date ?? '',
+    latestReportItems: reports[0]?.items ?? 0,
+    taskCount: tasks.length,
+    enabledTasks: tasks.filter(task => task.enabled).length,
+    runCount: runs.length,
+    todayRuns: todayRuns.length,
+    successCount: ok,
+    failureCount: runs.filter(run => run.status === 'failed').length,
+    totalErrors: runs.reduce((sum, run) => sum + run.errorCount, 0),
+  }
+}

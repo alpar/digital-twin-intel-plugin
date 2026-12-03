@@ -13,7 +13,17 @@
 import z from '@deepseek-ai/schemastery'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { listReports, readReport, readOperationLog, listLogFiles, filterDtiTasks } from './data.js'
+import {
+  listReports,
+  readReport,
+  readOperationLog,
+  listLogFiles,
+  filterDtiTasks,
+  filterDtiTasksDetailed,
+  readRunHistory,
+  listTemplates,
+  summarize,
+} from './data.js'
 
 export const name = 'dti-daily-page'
 
@@ -30,6 +40,7 @@ export const Config = z.object({
   pipelineRoot: z.string().default(DEFAULT_PIPELINE_ROOT).volatile(),
   scheduleFilter: z.string().default('[DTI] ').volatile(),
   maxReports: z.number().min(5).max(200).default(60).volatile(),
+  maxRuns: z.number().min(5).max(500).default(40).volatile(),
 })
 
 function sendJson(res, status, body) {
@@ -61,10 +72,16 @@ function makeAuthorize(ctx) {
 export function createPageHandler(options) {
   const pipelineRoot = String(options.pipelineRoot || '')
   const maxReports = Number(options.maxReports) || 60
-  const schedule = options.schedule
+  const scheduleSource = options.schedule
+  // Resolve per request: the schedule service mounts after this plugin, so a
+  // value captured at apply() time is permanently undefined.
+  const resolveSchedule = () => (typeof scheduleSource === 'function' ? scheduleSource() : scheduleSource)
   const authorize = options.authorize
   const reportRoot = join(pipelineRoot, 'reports')
   const logRoot = join(pipelineRoot, 'logs')
+  const runRoot = join(pipelineRoot, 'runs')
+  const templateRoot = join(pipelineRoot, 'templates')
+  const maxRuns = Number(options.maxRuns) || 40
 
   return async function handler(req, res) {
     if (typeof authorize === 'function') {
@@ -109,12 +126,40 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/tasks' || sub === '/tasks/') {
+        const schedule = resolveSchedule()
         if (!schedule || typeof schedule.list !== 'function') {
           sendJson(res, 200, { tasks: [], unavailable: 'schedule service not mounted' })
           return
         }
         const page = await schedule.list({})
-        sendJson(res, 200, { tasks: filterDtiTasks(page?.items), total: page?.total ?? 0 })
+        sendJson(res, 200, { tasks: filterDtiTasksDetailed(page?.items), total: page?.total ?? 0 })
+        return
+      }
+      if (sub === '/runs' || sub === '/runs/') {
+        const runs = readRunHistory(runRoot, maxRuns)
+        const taskId = url.searchParams.get('taskId') || ''
+        const filtered = taskId ? runs.filter(run => run.taskId === taskId) : runs
+        sendJson(res, 200, { runs: filtered, total: filtered.length })
+        return
+      }
+      if (sub === '/templates' || sub === '/templates/') {
+        sendJson(res, 200, { templates: listTemplates(templateRoot) })
+        return
+      }
+      if (sub === '/summary' || sub === '/summary/') {
+        const reports = listReports(reportRoot).slice(0, maxReports)
+        const runs = readRunHistory(runRoot, maxRuns)
+        let tasks = []
+        const schedule = resolveSchedule()
+        if (schedule && typeof schedule.list === 'function') {
+          try {
+            const page = await schedule.list({})
+            tasks = filterDtiTasksDetailed(page?.items)
+          } catch {
+            tasks = []
+          }
+        }
+        sendJson(res, 200, summarize(reports, runs, tasks))
         return
       }
       if (sub === '/logs' || sub === '/logs/') {
@@ -152,7 +197,7 @@ export function apply(ctx, config) {
           pipelineRoot: readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT),
           maxReports: readSetting(settings, 'maxReports', 60),
           authorize,
-          schedule: (() => { try { return ctx.get('schedule') } catch { return undefined } })(),
+          schedule: () => { try { return ctx.get('schedule') } catch { return undefined } },
         }),
       }),
       'dti-daily-page: report data route',
