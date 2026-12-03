@@ -637,3 +637,15 @@ test('the heatmap grid stays tappable inside the narrow rail', async () => {
   assert.ok(min, 'the grid needs a minimum cell width')
   assert.ok(Number(min[1]) >= 10, 'cells below 10px are not tappable, got ' + min[1] + 'px')
 })
+
+test('the heatmap lives in the right rail, not the reading column', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // The board hands its heatmap node up to the page, which places it in the rail.
+  assert.ok(page.includes('onHeatmap'), 'the board must expose its heatmap node')
+  assert.ok(page.includes('dti-split-rail'), 'the rail needs its own column wrapper')
+  const railIdx = page.indexOf("className: 'dti-split-rail'")
+  const railBlock = page.slice(railIdx, page.indexOf('})', railIdx))
+  assert.ok(railBlock.includes('railExtra'), 'the rail must host the heatmap node')
+  // The anchor the stat cards jump to has to survive the move.
+  assert.ok(page.includes("id: 'dti-anchor-heatmap'"), 'the heatmap anchor must be kept')
+})

@@ -402,6 +402,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-card-today { border-color: var(--dti-brand); }
     .dti-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
     .dti-split-main { min-width: 0; }
+    /* The rail stacks panels; the heatmap and the health block sit side by side
+       in one column, so the rail needs its own vertical rhythm. */
+    .dti-split-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0;
+      position: sticky; top: 12px; }
     .dti-rail { display: flex; flex-direction: column; gap: 10px; padding: 12px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); position: sticky; top: 12px; }
@@ -1077,7 +1081,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** Board: today's counters plus the newest reports and runs. */
-  function BoardView({ version, onOpenReport, onOpenTask, onGotoTasks }) {
+  function BoardView({ version, onOpenReport, onOpenTask, onGotoTasks, onHeatmap }) {
     const state = useEndpoint('/summary', version);
     const [pickedDay, setPickedDay] = React.useState('');
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
@@ -1088,6 +1092,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount, jump: 'heatmap' },
         { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
       ];
+      // The heatmap is handed to the page's right rail rather than stacked in
+      // the reading column: both answer "how did the recent days go" at a
+      // glance, and the rail already has the split layout.
       return h('div', { className: 'dti-page-body' },
         h('div', { className: 'dti-stats' }, cards.map(card => h(Stat, {
           key: card.label, label: card.label, value: card.value, hint: card.hint,
@@ -1098,10 +1105,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         }))),
         h(RunHealthPanel, { health: data.health }),
         h('div', { id: 'dti-anchor-notices' }, h(NoticesSection, { version })),
-        h('div', { id: 'dti-anchor-heatmap' },
-          h(HeatmapSection, { version, selected: pickedDay, onPick: day => setPickedDay(current => (current === day ? '' : day)) })),
         pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
-        h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
+        h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })),
+        // Rendered into the page's right rail; see DtiDailyPage.
+        onHeatmap ? onHeatmap(h('div', { id: 'dti-anchor-heatmap' },
+          h(HeatmapSection, { version, selected: pickedDay, onPick: day => setPickedDay(current => (current === day ? '' : day)) }))) : null);
     });
   }
 
@@ -1966,11 +1974,17 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
     const [railCollapsed, setRailCollapsed] = usePersistedFlag('dti.rail.collapsed', false);
 
+    // The board builds its heatmap node and hands it up so the rail can host it
+    // above the run-health block.
+    let railExtra = null;
     let body;
     if (tab === 'board') {
       body = openDate
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
-        : h(BoardView, { version, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks') });
+        : h(BoardView, {
+            version, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
+            onHeatmap: node => { railExtra = node },
+          });
     } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
     else body = h(RunsView, { version });
 
@@ -1979,12 +1993,14 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const mainRow = showRail
       ? h('div', { className: 'dti-split' },
           h('div', { className: 'dti-split-main' }, body),
-          h(BoardRail, {
-            version, collapsed: railCollapsed,
-            onToggle: () => setRailCollapsed(!railCollapsed),
-            onGotoTasks: () => setTab('tasks'),
-            onGotoRuns: () => setTab('runs'),
-          }))
+          h('div', { className: 'dti-split-rail' },
+            railExtra,
+            h(BoardRail, {
+              version, collapsed: railCollapsed,
+              onToggle: () => setRailCollapsed(!railCollapsed),
+              onGotoTasks: () => setTab('tasks'),
+              onGotoRuns: () => setTab('runs'),
+            })))
       : body;
 
     return h('div', { className: 'dti-page dti-root' },
