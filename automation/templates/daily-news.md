@@ -10,6 +10,7 @@ timezone: Asia/Shanghai
 weekdays: []
 agentPreset: digital-twin-intel
 output: reports/{{date}}-digital-twin-intel.md
+instruction: 只做当日情报日报：覆盖隔夜外盘、政策监管、自选股与产业链，产出 15-25 条带来源链接的中文条目，按重要性排序。
 variables: [date, runId, pipelineRoot]
 ---
 

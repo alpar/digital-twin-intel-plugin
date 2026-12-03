@@ -678,6 +678,10 @@ export function listMarkdownTemplates(dir) {
       agentPreset: String(meta.agentPreset || ''),
       output: String(meta.output || ''),
       variables: Array.isArray(meta.variables) ? meta.variables.map(String) : [],
+      // The user-facing order: a short description of what the task does. The
+      // body below stays plugin-owned execution logic and is not shown as an
+      // editable instruction.
+      instruction: String(meta.instruction || '').trim(),
       body: parsed.body,
       source: 'markdown',
       // The add button is disabled without a usable timing, so the row has to

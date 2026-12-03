@@ -10,6 +10,7 @@ timezone: Asia/Shanghai
 weekdays: [1]
 agentPreset: digital-twin-intel
 output: reports/{{week}}-research-brief.md
+instruction: 只做本周深度研究：围绕一个主线聚合一周信号，给出趋势判断与反例，产出可执行的观察清单。
 variables: [week, runId, pipelineRoot]
 ---
 

@@ -260,3 +260,44 @@ test('the task page offers template creation, not a from-scratch wizard', async 
   assert.ok(page.includes("id: 'dti-anchor-templates'"), 'the template list needs a scroll target')
   assert.ok(page.includes('tasksFromTemplateOnly'), 'the empty state should say tasks come from templates')
 })
+
+test('a template leaves the list once a task exists for it', async () => {
+  const handler = createPageHandler({
+    bundledTemplateRoot: join(ROOT, 'automation/templates'),
+    schedule: () => ({ list: async () => ({ items: [{ id: 'a', title: '[DTI] 数字孪生情报日报' }] }) }),
+  })
+  const r = res()
+  await handler({ method: 'GET', url: '/dti-page/templates' }, r)
+  const body = JSON.parse(r.body)
+  // CapGen hides a template the moment it has been added; deleting that task
+  // brings it back, so the list only ever offers what is not yet in use.
+  assert.equal(body.total, 3, 'three templates ship with the plugin')
+  assert.equal(body.templates.length, 2, 'the added one must be hidden')
+  assert.equal(body.templates.some(t => t.id === 'daily-news'), false, 'daily-news is in use')
+})
+
+test('the template carries a short order and keeps the logic separate', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/data.js'), 'utf8')
+  assert.ok(page.includes('instruction: String(meta.instruction'), 'the parser must read the short order')
+  const created = []
+  const handler = createPageHandler({
+    bundledTemplateRoot: join(ROOT, 'automation/templates'),
+    schedule: () => ({ list: async () => ({ items: [] }), create: async r => { created.push(r); return { id: 's' } } }),
+  })
+  const text = JSON.stringify({ templateId: 'daily-news' })
+  const req = {
+    method: 'POST', url: '/dti-page/task/from-template',
+    headers: { 'content-length': String(text.length) },
+    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
+  }
+  const r = res()
+  await handler(req, r)
+  assert.equal(r.statusCode, 200)
+  const prompt = created[0].prompt
+  // The order stays short, and the procedure rides as background material so
+  // editing the order can never destroy it.
+  const order = prompt.split('可执行指令）:')[1].split('核验上下文')[0].trim()
+  assert.ok(order.length < 120, 'the editable order must stay short, got ' + order.length)
+  assert.ok(prompt.includes('collector-cn'), 'the execution logic must travel with the prompt')
+  assert.ok(prompt.includes('核验上下文'), 'the logic belongs in the background section')
+})

@@ -387,7 +387,34 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/templates' || sub === '/templates/') {
-        sendJson(res, 200, { templates: listAllTemplates() })
+        // A template is a task waiting to be added: once a task exists for it the
+        // template leaves the list, and deleting that task puts it back. This is
+        // what keeps the list from offering something the user already has.
+        const all = listAllTemplates()
+        let taken = new Set()
+        const schedule = resolveSchedule()
+        if (schedule && typeof schedule.list === 'function') {
+          try {
+            const page = await schedule.list({})
+            for (const item of (page?.items || [])) {
+              const marker = String(item?.sourceBuiltinId || '')
+              if (marker) taken.add(marker)
+              // Titles carry the template id for tasks created before the
+              // marker existed, so fall back to the title prefix.
+              const title = String(item?.title || '')
+              const match = title.match(/^\[DTI\]\s*(.+?)(?:（副本）)?$/)
+              if (match) {
+                const hit = all.find(row => row.title === match[1])
+                if (hit) taken.add(hit.id)
+              }
+            }
+          } catch {}
+        }
+        sendJson(res, 200, {
+          templates: all.filter(row => !taken.has(row.id)),
+          total: all.length,
+          added: taken.size,
+        })
         return
       }
       if (sub === '/summary' || sub === '/summary/') {
@@ -466,9 +493,14 @@ export function createPageHandler(options) {
         const template = listAllTemplates().find(row => row.id === templateId)
         if (template === undefined) { sendJson(res, 404, { error: 'template_not_found', templateId }); return }
         const vars = buildTemplateVars(template, now)
-        const instruction = template.body
+        // Two layers: the short order the user may edit, and the execution logic
+        // the template owns. The logic rides in the contract's background
+        // section, so editing the order never destroys the procedure.
+        const executionLogic = template.body
           ? renderTemplateBody(template.body, vars)
-          : (template.prompt || template.summary || template.title)
+          : (template.prompt || '')
+        const instruction = template.instruction
+          || String(template.summary || template.title || '').trim()
         try {
           const created = await svc.create({
             title: String(template.title || '').slice(0, 40) + '（副本）',
@@ -633,9 +665,14 @@ export function createPageHandler(options) {
         // with the run's real values instead of shipping the raw placeholders.
         const now = Date.now()
         const vars = buildTemplateVars(template, now)
-        const instruction = template.body
+        // Two layers: the short order the user may edit, and the execution logic
+        // the template owns. The logic goes into the contract's background
+        // section, so editing the order never loses the procedure.
+        const executionLogic = template.body
           ? renderTemplateBody(template.body, vars)
-          : (template.prompt || template.summary || template.title)
+          : (template.prompt || '')
+        const instruction = template.instruction
+          || String(template.summary || template.title || '').trim()
 
         // The host delivers the prompt verbatim and offers no hook, so the
         // plugin assembles the contract here. The UI only ever shows the order.
@@ -645,6 +682,7 @@ export function createPageHandler(options) {
           title: rawTitle,
           description: template.summary,
           instruction,
+          context: executionLogic,
           // JSON templates carry no cadence, so derive the class from the rule
           // that was actually built; otherwise a weekly task gets daily guidance.
           category: template.cadence || timing.kind || 'daily',

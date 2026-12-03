@@ -10,6 +10,7 @@ timezone: Asia/Shanghai
 weekdays: []
 agentPreset: digital-twin-intel
 output: reports/{{month}}-deepdive.md
+instruction: 只做本月深潜：复盘整月主线与转折，评估前期判断的兑现度，产出下月跟踪框架。
 variables: [month, runId, pipelineRoot]
 ---
 
