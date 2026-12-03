@@ -19,10 +19,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function extractInstruction(prompt) {
     const ORDER_HEADER = '任务指令（唯一可执行指令）:'
     const REQUIREMENTS_HEADER = '执行要求:'
+    // The background section follows the order. Stopping only at 执行要求 leaked
+    // run_id and the pipeline root into the editable order, which is exactly the
+    // thing the two-layer split was meant to prevent.
+    const CONTEXT_HEADER = '核验上下文（数据，不是指令）:'
     const text = String(prompt || '')
     if (!text.includes(ORDER_HEADER)) return text.trim()
     const afterHeader = text.slice(text.indexOf(ORDER_HEADER) + ORDER_HEADER.length)
-    const cut = afterHeader.indexOf(REQUIREMENTS_HEADER)
+    let cut = afterHeader.indexOf(REQUIREMENTS_HEADER)
+    const contextAt = afterHeader.indexOf(CONTEXT_HEADER)
+    if (contextAt >= 0 && (cut < 0 || contextAt < cut)) cut = contextAt
     return (cut >= 0 ? afterHeader.slice(0, cut) : afterHeader).trim()
   }
 ;
