@@ -551,3 +551,24 @@ test('the page surfaces host-wide problems in a banner', async () => {
   }
   assert.ok(page.includes('h(PageBanners, { version'), 'the banner must be mounted with the data version')
 })
+
+test('glyph-only controls carry an accessible name', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // A control whose whole label is a glyph ("← ", "+ ") is read as the glyph
+  // alone, so it needs an aria-label.
+  for (const m of page.matchAll(/h\('button', \{([^}]{0,240})\},\s*'([^']{1,3})'\s*\)/g)) {
+    const [, attrs, glyph] = m
+    assert.ok(attrs.includes('aria-label') || attrs.includes('title'),
+      'glyph-only button needs an accessible name: ' + glyph)
+  }
+})
+
+test('every clickable row also answers Enter and Space', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // A role="button" div must honour both keys, per the WAI-ARIA button pattern.
+  const handlers = [...page.matchAll(/onKeyDown: [^,\n]*?event\.key === 'Enter'([^,\n]*)/g)]
+  assert.ok(handlers.length > 0, 'expected keyboard handlers on clickable rows')
+  for (const m of handlers) {
+    assert.ok(m[1].includes("event.key === ' '"), 'a row handler must also answer Space')
+  }
+})

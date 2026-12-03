@@ -817,7 +817,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         className: 'dti-card dti-card-click' + (report.date === today ? ' dti-card-today' : ''),
         role: 'button', tabIndex: 0,
         onClick: () => onOpen(report.date),
-        onKeyDown: event => { if (event.key === 'Enter') onOpen(report.date); },
+        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(report.date); } },
       },
         h('div', { className: 'dti-card-main' },
           h('div', { className: 'dti-card-title' }, report.title || report.date),
@@ -967,7 +967,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         role: onPick ? 'button' : undefined,
         tabIndex: onPick ? 0 : undefined,
         onClick: onPick ? () => onPick(cell.date) : undefined,
-        onKeyDown: onPick ? event => { if (event.key === 'Enter') onPick(cell.date); } : undefined,
+        onKeyDown: onPick ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPick(cell.date); } } : undefined,
         title: cell.date + ' · ' + cell.total + ' / ' + t('success') + ' ' + cell.success + ' · ' + t('failed') + ' ' + cell.failed,
       }))),
       h('div', { className: 'dti-heat-foot' },
@@ -1131,7 +1131,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       }),
       h('div', { className: 'dti-card-main dti-task-main', role: 'button', tabIndex: 0,
         onClick: () => onOpen(task),
-        onKeyDown: event => { if (event.key === 'Enter') onOpen(task); } },
+        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(task); } } },
         h('div', { className: 'dti-card-title' }, task.title || task.id),
         h('div', { className: 'dti-card-meta' }, task.trigger || '—')),
       h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
@@ -1517,7 +1517,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const pageParts = [
       h('div', { className: 'dti-page-head' },
         h('div', null),
-        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => setShowNew(true) }, '+ ' + t('newTask'))),
+        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => setShowNew(true), 'aria-label': t('newTask') }, '+ ' + t('newTask'))),
       h(StateBlock, { state, onRetry: () => location.reload() }, data => {
         if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
         const all = Array.isArray(data.tasks) ? data.tasks : [];
