@@ -2,6 +2,17 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.7.1] - 2026-12-03
+
+### 变更
+
+- `locale/zh.json` 与 `locale/en.json` 补齐 `meta` 块（title / description / detail），与 CapGen 的结构一致。
+
+### 说明
+
+- 实测结论：宿主当前版本只读取 `locale` 的 `meta.detail`（长描述文档路径），不读 `meta.title` 与 `meta.description`。插件列表卡片与详情页标题仍回退到包名，因为 `pkg.meta` 仅由官方 catalog 填充，本地安装的 bundle 拿不到。
+- 因此插件列表的中文别名目前由 `package.json` 的 `description` 承担（详情页副标题与列表描述行会显示）。`meta.title` 先按标准结构放好，等宿主支持后自动生效。
+
 ## [0.7.0] - 2026-12-03
 
 命名与角色定位调整。
