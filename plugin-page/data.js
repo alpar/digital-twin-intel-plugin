@@ -4,7 +4,7 @@
  * Pure functions over the file system and the schedule service, so the page's
  * data contract can be tested without a running host.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2})-.*\.md$/
@@ -151,6 +151,8 @@ export function toTaskRowDetailed(entry) {
     kind,
     // The trigger is only meaningful once its own fields are surfaced.
     trigger: describeTrigger(entry),
+    time: shortTime(entry?.time ?? ''),
+    weekdays: Array.isArray(entry?.weekdays) ? entry.weekdays : [],
     timeZone: String(entry?.timeZone ?? ''),
     lastDelivery: entry?.lastDelivery && typeof entry.lastDelivery === 'object'
       ? {
@@ -168,9 +170,16 @@ export function toTaskRowDetailed(entry) {
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 /** One human line for the trigger, so the list can show "每周二 07:00" not a raw rule. */
+/** Host times arrive as HH:mm:ss.SSS; the UI only ever needs HH:mm. */
+export function shortTime(value) {
+  const text = String(value ?? '')
+  const match = /^(\d{1,2}):(\d{2})/.exec(text)
+  return match ? match[1].padStart(2, '0') + ':' + match[2] : text
+}
+
 export function describeTrigger(entry) {
   const kind = String(entry?.kind ?? '')
-  const time = String(entry?.time ?? entry?.timeOfDay ?? '')
+  const time = shortTime(entry?.time ?? entry?.timeOfDay ?? '')
   const zone = String(entry?.timeZone ?? '')
   const suffix = zone ? ' · ' + zone : ''
   if (kind === 'daily') return '每天 ' + (time || '—') + suffix
@@ -287,4 +296,16 @@ export function summarize(reports, runs, tasks) {
     failureCount: runs.filter(run => run.status === 'failed').length,
     totalErrors: runs.reduce((sum, run) => sum + run.errorCount, 0),
   }
+}
+
+/**
+ * Append one run record. The store is JSONL so a crash mid-write loses at most
+ * the last line, and a reader that hits a partial line skips it.
+ */
+export function appendRun(runRoot, row) {
+  const payload = normalizeRun(row && typeof row === 'object' ? row : {})
+  const target = join(runRoot, 'runs.jsonl')
+  mkdirSync(runRoot, { recursive: true })
+  appendFileSync(target, JSON.stringify(payload) + '\n', 'utf8')
+  return payload
 }

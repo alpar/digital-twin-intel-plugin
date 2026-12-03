@@ -10,6 +10,7 @@ import {
   readRunHistory,
   listTemplates,
   summarize,
+  shortTime,
 } from '../plugin-page/data.js'
 
 function workspace() {
@@ -136,4 +137,29 @@ test('readRunHistory sorts on the timestamp, not on file order', () => {
     const dates = readRunHistory(runs, 10).map(r => r.startedAt)
     assert.deepEqual(dates, ['2026-12-05T00:00:00Z', '2026-12-02T00:00:00Z', '2026-12-01T00:00:00Z'])
   } finally { done() }
+})
+
+test('shortTime drops the fractional seconds the host stores', () => {
+  assert.equal(shortTime('09:30:00.000'), '09:30')
+  assert.equal(shortTime('08:00:00'), '08:00')
+  assert.equal(shortTime('7:05'), '07:05')
+  assert.equal(shortTime(''), '')
+  assert.equal(shortTime(undefined), '')
+})
+
+test('describeTrigger never leaks milliseconds into the UI', () => {
+  assert.equal(
+    describeTrigger({ kind: 'weekly', time: '09:30:00.000', weekdays: [1, 3, 5], timeZone: 'Asia/Shanghai' }),
+    '每周一、周三、周五 09:30 · Asia/Shanghai',
+  )
+})
+
+test('a task row never repeats the time zone', () => {
+  const row = toTaskRowDetailed({
+    id: 'x', title: '[DTI] t', status: 'active', kind: 'daily',
+    time: '08:00:00.000', timeZone: 'Asia/Shanghai',
+  })
+  // describeTrigger already carries the zone; the row must expose it once.
+  const occurrences = row.trigger.split('Asia/Shanghai').length - 1
+  assert.equal(occurrences, 1)
 })

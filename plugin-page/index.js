@@ -23,6 +23,7 @@ import {
   readRunHistory,
   listTemplates,
   summarize,
+  appendRun as appendRunRecord,
 } from './data.js'
 
 export const name = 'dti-daily-page'
@@ -42,6 +43,35 @@ export const Config = z.object({
   maxReports: z.number().min(5).max(200).default(60).volatile(),
   maxRuns: z.number().min(5).max(500).default(40).volatile(),
 })
+
+/** Read and parse a JSON body. Refuses oversized payloads before buffering them. */
+const MAX_BODY_BYTES = 64 * 1024
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const declared = Number(req.headers?.['content-length'] ?? 0)
+    if (declared > MAX_BODY_BYTES) {
+      reject(Object.assign(new Error('body_too_large'), { status: 413 }))
+      return
+    }
+    const chunks = []
+    let size = 0
+    req.on('data', chunk => {
+      size += chunk.length
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('body_too_large'), { status: 413 }))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      if (chunks.length === 0) { resolve({}); return }
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) }
+      catch { reject(Object.assign(new Error('invalid_json'), { status: 400 })) }
+    })
+    req.on('error', error => reject(error))
+  })
+}
 
 function sendJson(res, status, body) {
   res.statusCode = status
@@ -76,6 +106,8 @@ export function createPageHandler(options) {
   // Resolve per request: the schedule service mounts after this plugin, so a
   // value captured at apply() time is permanently undefined.
   const resolveSchedule = () => (typeof scheduleSource === 'function' ? scheduleSource() : scheduleSource)
+  const actorSessionId = options.actorSessionId
+  const appendRun = options.appendRun || (() => {})
   const authorize = options.authorize
   const reportRoot = join(pipelineRoot, 'reports')
   const logRoot = join(pipelineRoot, 'logs')
@@ -96,10 +128,12 @@ export function createPageHandler(options) {
         return
       }
     }
-    if (req?.method !== 'GET') {
+    // Reads are GET; every write is POST so a stale link cannot mutate state.
+    if (req?.method !== 'GET' && req?.method !== 'POST') {
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
+    const isWrite = req.method === 'POST'
 
     let url
     try {
@@ -167,13 +201,93 @@ export function createPageHandler(options) {
         sendJson(res, 200, { entries: log.entries, files: listLogFiles(logRoot), bytes: log.bytes })
         return
       }
+      // ── writes ──────────────────────────────────────────────────────────────
+      // Every write re-resolves the schedule service: it mounts after this plugin.
+      if (sub === '/task/save' && isWrite) {
+        const schedule = resolveSchedule()
+        if (!schedule || typeof schedule.edit !== 'function') {
+          sendJson(res, 503, { error: 'schedule_unavailable' })
+          return
+        }
+        const body = await readJsonBody(req)
+        const id = String(body.id ?? '')
+        if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
+        const patch = {}
+        if (typeof body.title === 'string') patch.title = body.title
+        if (typeof body.prompt === 'string') patch.prompt = body.prompt
+        if (body.timing && typeof body.timing === 'object') patch.timing = body.timing
+        const result = await schedule.edit({
+          id,
+          action: 'update',
+          patch,
+          ...(body.expectedUpdatedAt ? { expectedUpdatedAt: body.expectedUpdatedAt } : {}),
+        }, actorSessionId)
+        sendJson(res, 200, { result })
+        return
+      }
+      if (sub === '/task/action' && isWrite) {
+        const schedule = resolveSchedule()
+        if (!schedule || typeof schedule.edit !== 'function') {
+          sendJson(res, 503, { error: 'schedule_unavailable' })
+          return
+        }
+        const body = await readJsonBody(req)
+        const id = String(body.id ?? '')
+        const action = String(body.action ?? '')
+        if (!id || !action) { sendJson(res, 400, { error: 'invalid_request', reason: 'id and action are required' }); return }
+        if (action === 'run') {
+          if (typeof schedule.run !== 'function') { sendJson(res, 503, { error: 'run_unavailable' }); return }
+          const result = await schedule.run({ id }, actorSessionId)
+          sendJson(res, 200, { result })
+          return
+        }
+        if (action === 'pause' || action === 'resume' || action === 'delete') {
+          const edit = action === 'delete'
+            ? { id, action: 'delete' }
+            : { id, action: 'update', patch: { active: action === 'resume' } }
+          const result = await schedule.edit(edit, actorSessionId)
+          sendJson(res, 200, { result })
+          return
+        }
+        sendJson(res, 400, { error: 'unknown_action', action })
+        return
+      }
+      if (sub === '/task/create' && isWrite) {
+        const schedule = resolveSchedule()
+        if (!schedule || typeof schedule.create !== 'function') {
+          sendJson(res, 503, { error: 'schedule_unavailable' })
+          return
+        }
+        const body = await readJsonBody(req)
+        const title = String(body.title ?? '').trim()
+        const prompt = String(body.prompt ?? '').trim()
+        const timing = body.timing
+        if (!title || !prompt || !timing) {
+          sendJson(res, 400, { error: 'invalid_request', reason: 'title, prompt and timing are required' })
+          return
+        }
+        const result = await schedule.create({ title, prompt, timing, target: { kind: 'new_once' } }, actorSessionId)
+        sendJson(res, 200, { result })
+        return
+      }
+      if (sub === '/runs/append' && isWrite) {
+        const body = await readJsonBody(req)
+        appendRun(runRoot, body)
+        sendJson(res, 200, { ok: true })
+        return
+      }
+
       if (sub === '/health' || sub === '/') {
         sendJson(res, 200, { ok: true, pipelineRoot, reportCount: listReports(reportRoot).length })
         return
       }
       sendJson(res, 404, { error: 'not_found', path: url.pathname })
     } catch (error) {
-      sendJson(res, 500, { error: 'read_failed', reason: error && error.message ? error.message : String(error) })
+      // Body errors carry their own status (400 invalid_json, 413 too large);
+      // anything else is an unexpected failure and stays a 500.
+      const status = Number(error?.status) || 500
+      const code = status === 500 ? 'read_failed' : (error?.message || 'bad_request')
+      sendJson(res, status, { error: code, reason: error && error.message ? error.message : String(error) })
     }
   }
 }
@@ -198,6 +312,8 @@ export function apply(ctx, config) {
           maxReports: readSetting(settings, 'maxReports', 60),
           authorize,
           schedule: () => { try { return ctx.get('schedule') } catch { return undefined } },
+          appendRun: row => appendRunRecord(join(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), 'runs'), row),
+          actorSessionId: readSetting(settings, 'actorSessionId', undefined),
         }),
       }),
       'dti-daily-page: report data route',

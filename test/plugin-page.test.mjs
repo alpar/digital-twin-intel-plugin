@@ -98,17 +98,53 @@ test('the route serves reports, a single report and logs', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the route rejects non-GET and unknown paths', async () => {
+test('the route accepts GET and POST, and rejects everything else', async () => {
   const dir = fixture()
   try {
     const handler = host.createPageHandler({ pipelineRoot: dir })
-    const post = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    // A read endpoint still answers a GET.
+    const get = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'GET', url: '/dti-page/reports' }, get)
+    assert.equal(get.statusCode, 200)
+
+    // POST is admitted by the method gate; a read-only path has no POST branch,
+    // so it falls through to 404 rather than 405. What matters is that the gate
+    // no longer refuses POST outright.
+    const post = { statusCode: 0, body: null, headers: {}, on() {}, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     await handler({ method: 'POST', url: '/dti-page/reports' }, post)
-    assert.equal(post.statusCode, 405)
+    assert.notEqual(post.statusCode, 405)
+
+    // A method the route never serves is still refused.
+    const put = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'PUT', url: '/dti-page/reports' }, put)
+    assert.equal(put.statusCode, 405)
 
     const unknown = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     await handler({ method: 'GET', url: '/dti-page/nope' }, unknown)
     assert.equal(unknown.statusCode, 404)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a write endpoint reports 503 when the schedule service is absent', async () => {
+  const dir = fixture()
+  try {
+    const handler = host.createPageHandler({ pipelineRoot: dir, schedule: () => undefined })
+    const res = { statusCode: 0, body: null, headers: {}, on() {}, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'POST', url: '/dti-page/task/action' }, res)
+    assert.equal(res.statusCode, 503)
+    assert.equal(res.body.error, 'schedule_unavailable')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a write endpoint refuses an oversized body before buffering it', async () => {
+  const dir = fixture()
+  try {
+    const handler = host.createPageHandler({ pipelineRoot: dir, schedule: () => ({ edit: async () => ({}) }) })
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    // The declared length lives on the request; that is what the guard reads.
+    const req = { method: 'POST', url: '/dti-page/task/save', headers: { 'content-length': String(200 * 1024) }, on() {} }
+    await handler(req, res)
+    assert.equal(res.statusCode, 413)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -225,4 +261,21 @@ test('locale files are exported so the host can read the display name', async ()
   // English is the file the host reads first; without it the whole lookup is skipped.
   const en = JSON.parse(await readFile(join(ROOT, 'locale/en.json'), 'utf8'))
   assert.ok(en.meta.title.includes('Digital Twin'), 'en title must be present')
+})
+
+test('every t() key used in the client exists in both locales', async () => {
+  const source = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  // Keys the client asks for, e.g. t('taskTitle') or t('items', { count }).
+  const used = new Set([...source.matchAll(/\bt\('([A-Za-z][A-Za-z0-9]*)'/g)].map(m => m[1]))
+  const zhBlock = source.slice(source.indexOf('zh: {'), source.indexOf('en: {'))
+  const enBlock = source.slice(source.indexOf('en: {'), source.indexOf('};', source.indexOf('en: {')))
+  // Several keys share one line (tabList / tabTasks / tabLogs), so match every
+  // "name:" pair rather than only the first on each line.
+  const declared = block => new Set([...block.matchAll(/([A-Za-z][A-Za-z0-9]*):\s*'/g)].map(m => m[1]))
+  const zh = declared(zhBlock)
+  const en = declared(enBlock)
+  const missingZh = [...used].filter(k => !zh.has(k))
+  const missingEn = [...used].filter(k => !en.has(k))
+  assert.deepEqual(missingZh, [], 'missing zh keys: ' + missingZh.join(', '))
+  assert.deepEqual(missingEn, [], 'missing en keys: ' + missingEn.join(', '))
 })

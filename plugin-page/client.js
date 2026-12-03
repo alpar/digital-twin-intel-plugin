@@ -55,6 +55,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       builtin: '内置模板', manual: '手动',
       noTemplates: '还没有模板', noTemplatesHint: '把常用指令存成模板后会出现在这里。',
       sectionTemplates: '模板',
+      runNow: '立即运行', running: '运行中…', pause: '暂停', resume: '启用',
+      trigger: '触发器', freqDaily: '每天', freqWeekly: '每周', weekdays: '星期',
+      save: '保存', saving: '保存中…', saved: '已保存',
+      taskTitle: '任务标题', taskPrompt: '任务指令',
     },
     en: {
       panel: 'Digital Twin Daily',
@@ -97,6 +101,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       builtin: 'Built-in', manual: 'Manual',
       noTemplates: 'No template yet', noTemplatesHint: 'Saved prompts show up here.',
       sectionTemplates: 'Templates',
+      runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
+      trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', weekdays: 'Weekdays',
+      save: 'Save', saving: 'Saving…', saved: 'Saved',
+      taskTitle: 'Task title', taskPrompt: 'Task prompt',
     },
   };
 
@@ -151,6 +159,26 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-k { font-size: 12px; color: var(--dsw-alias-label-tertiary); width: 96px; flex: none; }
     .dti-v { font-size: 13px; color: var(--dsw-alias-label-primary); word-break: break-word; }
     .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
+    .dti-detail-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .dti-action { display: inline-flex; align-items: center; gap: 8px; }
+    .dti-action-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
+    .dti-form { display: flex; flex-direction: column; gap: 14px; }
+    .dti-field { display: flex; flex-direction: column; gap: 6px; }
+    .dti-field-label { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+    .dti-input, .dti-select, .dti-textarea { font-size: 13px; color: var(--dsw-alias-label-primary);
+      background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2);
+      border-radius: 8px; padding: 7px 10px; font-family: inherit; box-sizing: border-box; }
+    .dti-input:focus, .dti-select:focus, .dti-textarea:focus { outline: none; border-color: var(--dsw-alias-brand-primary); }
+    .dti-input-time { width: 120px; }
+    .dti-select { width: 120px; }
+    .dti-textarea { resize: vertical; line-height: 19px; }
+    .dti-days { display: flex; gap: 6px; }
+    .dti-day { width: 30px; height: 30px; font-size: 12px; border-radius: 8px; cursor: pointer;
+      color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-base);
+      border: 0.5px solid var(--dsw-alias-border-l2); }
+    .dti-day-on { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+    .dti-form-foot { display: flex; align-items: center; gap: 12px; }
+    .dti-form-ok { font-size: 11.5px; color: var(--dsw-alias-state-success-primary); }
     .dti-tpl-section { display: flex; flex-direction: column; gap: 8px; }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
     .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
@@ -344,6 +372,38 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return state;
   }
 
+  /** Write helper: one POST, JSON in, JSON out, errors surfaced verbatim. */
+  function postJson(path, body) {
+    return fetch(PAGE_ROUTE + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(body || {}),
+    }).then(async response => {
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.reason || payload.error || ('HTTP ' + response.status));
+      return payload;
+    });
+  }
+
+  /** A task action button that reports its own progress and failure. */
+  function ActionButton({ label, onClick, primary, busyLabel }) {
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    return h('span', { className: 'dti-action' },
+      h('button', {
+        className: 'dti-btn' + (primary ? ' dti-btn-primary' : '') + ' dti-btn-sm',
+        type: 'button',
+        disabled: busy,
+        onClick: async () => {
+          setBusy(true); setError('');
+          try { await onClick(); }
+          catch (e) { setError(e.message || String(e)); }
+          finally { setBusy(false); }
+        },
+      }, busy ? (busyLabel || '…') : label),
+      error ? h('span', { className: 'dti-action-error' }, error) : null);
+  }
+
   function StateBlock({ state, onRetry, children }) {
     if (state.status === 'loading') return h('div', { className: 'dti-spinner' }, t('loading'));
     if (state.status === 'error') {
@@ -473,7 +533,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         onClick: () => onOpen(task),
         onKeyDown: event => { if (event.key === 'Enter') onOpen(task); } },
         h('div', { className: 'dti-card-title' }, task.title || task.id),
-        h('div', { className: 'dti-card-meta' }, [task.trigger, task.timeZone].filter(Boolean).join(' · '))),
+        h('div', { className: 'dti-card-meta' }, task.trigger || '—')),
       h('div', { className: 'dti-task-cols' },
         h('span', { className: 'dti-pill' + pillClass }, statusLabel),
         h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
@@ -481,7 +541,94 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           task.status === 'active' ? t('paused') : t('enabled'))) );
   }
 
-  function TaskDetail({ task, onBack, version }) {
+
+  const WEEKDAYS = [
+    { value: 1, label: '一' }, { value: 2, label: '二' }, { value: 3, label: '三' },
+    { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
+    { value: 7, label: '日' },
+  ];
+
+  /**
+   * Editable task configuration. The timing editor only builds the shapes the
+   * host accepts (daily / weekly), so the payload never carries a rule the
+   * service would reject.
+   */
+  function TaskConfigForm({ task, onSaved }) {
+    const [title, setTitle] = React.useState(task.title || '');
+    const [prompt, setPrompt] = React.useState(task.prompt || '');
+    const [freq, setFreq] = React.useState(task.kind === 'weekly' ? 'weekly' : 'daily');
+    const [time, setTime] = React.useState(task.time || '08:00');
+    const [weekdays, setWeekdays] = React.useState(
+      Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
+    const [saving, setSaving] = React.useState(false);
+    const [message, setMessage] = React.useState('');
+    const [error, setError] = React.useState('');
+
+    const toggleDay = day => {
+      setWeekdays(current => current.includes(day)
+        ? (current.length === 1 ? current : current.filter(d => d !== day))
+        : [...current, day].sort((a, b) => a - b));
+    };
+
+    const buildTiming = () => {
+      const clock = time.length === 5 ? time + ':00' : time;
+      const zone = task.timeZone || 'Asia/Shanghai';
+      if (freq === 'weekly') return { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } };
+      return { kind: 'daily', daily: { time: clock, time_zone: zone } };
+    };
+
+    const save = async () => {
+      setSaving(true); setError(''); setMessage('');
+      try {
+        await postJson('/task/save', {
+          id: task.id,
+          title: title.trim(),
+          prompt: prompt.trim(),
+          timing: buildTiming(),
+          ...(task.updatedAt ? { expectedUpdatedAt: task.updatedAt } : {}),
+        });
+        setMessage(t('saved'));
+        onSaved && onSaved();
+      } catch (e) {
+        setError(e.message || String(e));
+      } finally { setSaving(false); }
+    };
+
+    return h('div', { className: 'dti-form' },
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('taskTitle')),
+        h('input', { className: 'dti-input', value: title, maxLength: 120,
+          onChange: event => setTitle(event.target.value) })),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('taskPrompt')),
+        h('textarea', { className: 'dti-textarea', rows: 6, value: prompt,
+          onChange: event => setPrompt(event.target.value) })),
+      h('div', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('trigger')),
+        h('div', { className: 'dti-row-gap' },
+          h('select', { className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value) },
+            h('option', { value: 'daily' }, t('freqDaily')),
+            h('option', { value: 'weekly' }, t('freqWeekly'))),
+          h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
+            onChange: event => setTime(event.target.value) }))),
+      freq === 'weekly'
+        ? h('div', { className: 'dti-field' },
+            h('span', { className: 'dti-field-label' }, t('weekdays')),
+            h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
+              key: day.value,
+              type: 'button',
+              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
+              onClick: () => toggleDay(day.value),
+            }, day.label))))
+        : null,
+      h('div', { className: 'dti-form-foot' },
+        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: saving, onClick: save },
+          saving ? t('saving') : t('save')),
+        message ? h('span', { className: 'dti-form-ok' }, message) : null,
+        error ? h('span', { className: 'dti-action-error' }, error) : null));
+  }
+
+  function TaskDetail({ task, onBack, version, onChanged }) {
     const [pane, setPane] = React.useState('overview');
     const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
     const panes = [
@@ -491,11 +638,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     ];
     let body;
     if (pane === 'config') {
-      body = h('div', { className: 'dti-detail-pane' },
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('taskTitle')), h('span', { className: 'dti-v' }, task.title || '—')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('taskPrompt')), h('pre', { className: 'dti-pre' }, task.prompt || '—')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('schedule')), h('span', { className: 'dti-v' }, task.trigger || '—')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('techInfo')), h('span', { className: 'dti-v' }, task.id)));
+      body = h(TaskConfigForm, { task, onSaved: onChanged });
     } else if (pane === 'runs') {
       body = h(StateBlock, { state: runsState, onRetry: () => location.reload() }, data => {
         const runs = Array.isArray(data.runs) ? data.runs : [];
@@ -521,16 +664,22 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-detail' },
       h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
       h('div', { className: 'dti-detail-head' },
-        h('h2', { className: 'dti-detail-title' }, task.title || task.id),
+        h('div', { className: 'dti-detail-titlerow' },
+          h('h2', { className: 'dti-detail-title' }, task.title || task.id),
+          h('div', { className: 'dti-row-gap' },
+            h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
+              onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
+            h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
+              onClick: async () => { await postJson('/task/action', { id: task.id, action: task.status === 'active' ? 'pause' : 'resume' }); onChanged && onChanged(); } }))),
         h('div', { className: 'dti-card-meta' }, task.trigger || '')),
       h(SegmentedControl, { id: 'dti-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, onChange: setPane }),
       body);
   }
 
-  function TasksView({ version }) {
+  function TasksView({ version, onRefresh }) {
     const state = useEndpoint('/tasks', version);
     const [open, setOpen] = React.useState(null);
-    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null) });
+    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
     return h('div', { className: 'dti-tasks-page' },
       h(StateBlock, { state, onRetry: () => location.reload() }, data => {
         if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
@@ -597,7 +746,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       body = openDate
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
         : h(BoardView, { version, onOpenReport: setOpenDate });
-    } else if (tab === 'tasks') body = h(TasksView, { version });
+    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
     else body = h(RunsView, { version });
 
     return h('div', { className: 'dti-page' },
