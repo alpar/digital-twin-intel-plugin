@@ -33,6 +33,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       noPreview: '这份日报读不到正文。',
       logFiles: '日志文件',
       scheduleUnavailable: '任务服务未挂载，暂时读不到定时任务。',
+      hostNotReady: '页面宿主端还没有加载新版本的路由。重启 DSH 后即可读取数据。',
     },
     en: {
       panel: 'Digital Twin Daily',
@@ -54,6 +55,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       noPreview: 'This report has no readable body.',
       logFiles: 'Log files',
       scheduleUnavailable: 'The schedule service is not mounted, so tasks are unavailable.',
+      hostNotReady: 'The page host has not loaded the new route yet. Restart DSH to read data.',
     },
   };
 
@@ -112,11 +114,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       fetch(PAGE_ROUTE + path, { headers: { accept: 'application/json' } })
         .then(async response => {
           const body = await response.json().catch(() => ({}));
+          // A 404 here means the host half that owns this route was not loaded,
+          // not that the data is missing. Say so instead of showing a bare status.
+          if (response.status === 404) {
+            const error = new Error('host_not_ready');
+            error.code = 'host_not_ready';
+            throw error;
+          }
           if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
           return body;
         })
         .then(body => { if (alive) setState({ status: 'ready', data: body, error: '' }); })
-        .catch(error => { if (alive) setState({ status: 'error', data: null, error: error.message || String(error) }); });
+        .catch(error => { if (alive) setState({ status: 'error', data: null, error: error.message || String(error), code: error.code || '' }); });
       return () => { alive = false; };
     }, [path, version]);
     return state;
@@ -125,8 +134,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function StateBlock({ state, onRetry, children }) {
     if (state.status === 'loading') return h('div', { style: s.empty }, t('loading'));
     if (state.status === 'error') {
+      const message = state.code === 'host_not_ready'
+        ? t('hostNotReady')
+        : t('loadFailed', { message: state.error });
       return h('div', { style: s.err },
-        h('div', null, t('loadFailed', { message: state.error })),
+        h('div', null, message),
         h('button', { type: 'button', onClick: onRetry, style: { marginTop: '8px' } }, t('retry')));
     }
     return children(state.data);
