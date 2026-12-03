@@ -94,3 +94,39 @@ test('every internal role documents that it is delegated, not hand-picked', asyn
     assert.ok(/委派|由.*调用|内部/.test(block[1]), id + ' description must say it is delegated: ' + block[1])
   }
 })
+
+test('roster filter hides exactly the six delegated roles', async () => {
+  const { filterPresetRoster, INTERNAL_ROLE_PRESET_IDS } = await import('../lib/index.js')
+  const roster = {
+    presets: [
+      { id: 'digital-twin-intel' },
+      { id: 'standard' },
+      ...INTERNAL_ROLE_PRESET_IDS.map(id => ({ id })),
+      { id: 'ptc' },
+    ],
+  }
+  const out = filterPresetRoster(roster)
+  const ids = out.presets.map(r => r.id)
+  assert.deepEqual(ids, ['digital-twin-intel', 'standard', 'ptc'])
+  // The caller's array must not be mutated: the registry still owns it.
+  assert.equal(roster.presets.length, 9)
+})
+
+test('roster filter passes unknown shapes through untouched', async () => {
+  const { filterPresetRoster } = await import('../lib/index.js')
+  // A future host may change the roster contract; degrade to "roles visible"
+  // rather than throwing inside the registry.
+  assert.deepEqual(filterPresetRoster([{ id: 'dti-verifier' }]), [])
+  assert.equal(filterPresetRoster(null), null)
+  assert.deepEqual(filterPresetRoster({ other: 1 }), { other: 1 })
+  assert.deepEqual(filterPresetRoster('nope'), 'nope')
+})
+
+test('every internal id in the filter is a declared preset', async () => {
+  const { INTERNAL_ROLE_PRESET_IDS } = await import('../lib/index.js')
+  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  for (const id of INTERNAL_ROLE_PRESET_IDS) {
+    assert.ok(patch.includes('id: ' + id + '\n'), id + ' must stay declared so spawn resolves it')
+  }
+  assert.equal(INTERNAL_ROLE_PRESET_IDS.length, 6)
+})
