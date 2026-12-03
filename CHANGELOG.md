@@ -2,6 +2,21 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.22.0] - 2026-12-03
+
+### 主页重新排版：热力图入右栏、统计卡并入面板家族
+
+- 热力图从主栏纵向堆叠改为由右栏承载：BoardView 通过 `onHeatmap` 把节点上交，`DtiDailyPage` 放进 `dti-split-rail`，位于运行健康块之上
+- `dti-anchor-heatmap` 锚点随节点迁移，统计卡跳转仍有效
+- 右栏加 `dti-split-rail` 列样式（纵向间距 + sticky）
+- 热力图网格由固定 28 列改为 `repeat(auto-fill, minmax(11px, 1fr))`：原 28 列在 280–320px 右栏下每格仅约 6.8px，不可读也不可点
+- 统计卡并入面板家族：`border: 0.5px solid var(--dti-line-soft)`、`border-radius: var(--dti-radius-panel)`、`padding: 12px 14px`，与 health/detail/form 等面板一致（原用更强的 `--dti-line` 与更大的 `--dti-radius-card`，所以看起来像另一个组件）
+- 统计卡数值 23px/600 + `tabular-nums`，标签 11.5px caption 色，补 `focus-visible` 焦点环
+
+### 验证
+
+240/240 测试、79/79 rubric、8/8 兼容、51 文件 0 违禁。
+
 ## [0.21.0] - 2026-12-03
 
 ### 三页视觉与功能全面对齐 CapGen 2.35.0（rubric 73/73）
