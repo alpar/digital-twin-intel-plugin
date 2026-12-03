@@ -2205,6 +2205,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   exports.apply = apply;
   exports.inject = ['slots', 'locale'];
   exports.DtiDailyPage = DtiDailyPage;
+  // Exported for the render harness: the detail view is a pure function of a
+  // task, so it can be rendered without driving the list's state.
+  exports.TaskDetail = TaskDetail;
+  exports.TasksView = TasksView;
+  exports.TaskConfigForm = TaskConfigForm;
   exports.DtiPanelIcon = DtiPanelIcon;
   exports.PANEL_ID = PANEL_ID;
   exports.PAGE_ROUTE = PAGE_ROUTE;
