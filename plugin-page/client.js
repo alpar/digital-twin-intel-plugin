@@ -284,7 +284,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-detail { display: flex; flex-direction: column; gap: 14px; }
     .dti-detail-head { display: flex; flex-direction: column; gap: 4px; }
     .dti-detail-title { font-size: 16px; font-weight: 600; color: var(--dti-text); margin: 0; }
-    .dti-detail-pane { display: flex; flex-direction: column; gap: 8px; }
+    .dti-detail-pane { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); }
     .dti-kv { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0;
       border-bottom: 0.5px solid var(--dti-border); }
     .dti-k { font-size: 12px; color: var(--dti-text-mute); width: 96px; flex: none; }
@@ -300,7 +302,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-empty-hint { font-size: 12.5px; color: var(--dti-text-mute); display: flex;
       align-items: center; gap: 12px; padding: 12px 0; }
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
-    .dti-run-detail { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 14px; }
+    .dti-run-detail { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); }
     .dti-run-message { font-size: 12px; color: var(--dti-text-dim); padding: 8px 0; white-space: pre-wrap; }
     .dti-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
       border: 0.5px solid var(--dti-warn); border-radius: 8px;
@@ -324,7 +328,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-skeleton-lg { width: 42%; }
     .dti-skeleton-sm { width: 68%; height: 8px; }
     @keyframes dti-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
-    .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+    .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); }
     .dti-health-chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .dti-health-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px;
       border: 0.5px solid var(--dti-border); border-radius: 999px; font-size: 12px; }
@@ -364,8 +370,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-menu-item:hover { background: var(--dti-surface-alt); }
     .dti-delivery-block { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
     .dti-deliveries { display: flex; flex-direction: column; gap: 6px; }
-    .dti-delivery { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px;
-      border: 0.5px solid var(--dti-border); border-radius: 8px; }
+    .dti-delivery { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); }
     .dti-delivery-prompt { margin: 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap;
       max-height: 160px; overflow: auto; color: var(--dti-text-dim); }
     .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
@@ -379,13 +386,19 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-detail-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .dti-action { display: inline-flex; align-items: center; gap: 8px; }
     .dti-action-error { font-size: 11.5px; color: var(--dti-err); }
-    .dti-form { display: flex; flex-direction: column; gap: 14px; }
+    .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); }
     .dti-field { display: flex; flex-direction: column; gap: 6px; }
     .dti-field-label { font-size: 12px; color: var(--dti-text-mute); }
     .dti-input, .dti-select, .dti-textarea { font-size: 13px; color: var(--dti-text);
       background: var(--dti-surface); border: 0.5px solid var(--dti-border);
-      border-radius: 8px; padding: 7px 10px; font-family: inherit; box-sizing: border-box; }
+      border-radius: 6px; font-family: inherit; box-sizing: border-box;
+      transition: border-color .15s; }
+    .dti-input, .dti-select { height: 30px; padding: 0 10px; }
+    .dti-textarea { padding: 7px 10px; }
     .dti-input:focus, .dti-select:focus, .dti-textarea:focus { outline: none; border-color: var(--dti-brand); }
+    .dti-input:focus-visible, .dti-select:focus-visible, .dti-textarea:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
     /* Keyboard focus was invisible on the card and button surfaces. */
     .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
     .dti-btn:focus-visible, .dti-filter:focus-visible, .dti-day:focus-visible,
@@ -441,11 +454,14 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-pre { font-size: 12px; line-height: 18px; white-space: pre-wrap; margin: 0;
       color: var(--dti-text); font-family: inherit; }
     .dti-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       color: var(--dti-text); background: var(--dti-surface);
-      border: 0.5px solid var(--dti-border); white-space: nowrap; }
+      border: 0.5px solid var(--dti-border); white-space: nowrap;
+      transition: background .15s, border-color .15s, color .15s; }
     .dti-btn:hover:not(:disabled) { background: var(--dti-hover); }
     .dti-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .dti-btn-primary { color: var(--dti-brand); border-color: var(--dti-brand); }
+    .dti-btn-primary { background: var(--dti-business); color: var(--dti-surface); border-color: transparent; }
+    .dti-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--dti-business) 88%, var(--dti-text)); }
     .dti-card { display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card);
