@@ -11,7 +11,21 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   const PANEL_ID = 'dti-daily';
   /** Must match PAGE_ROUTE in plugin-page/index.js; drift = the page never loads. */
   const PAGE_ROUTE = '/dti-page';
-  const STYLE_ID = 'dti-page-style';
+  const STYLE_ID = 'dti-page-style'
+  /**
+   * The stored prompt carries the runtime contract; the form must show only the
+   * order. Kept in step with extractInstruction in plugin-page/prompt.js.
+   */
+  function extractInstruction(prompt) {
+    const ORDER_HEADER = '任务指令（唯一可执行指令）:'
+    const REQUIREMENTS_HEADER = '执行要求:'
+    const text = String(prompt || '')
+    if (!text.includes(ORDER_HEADER)) return text.trim()
+    const afterHeader = text.slice(text.indexOf(ORDER_HEADER) + ORDER_HEADER.length)
+    const cut = afterHeader.indexOf(REQUIREMENTS_HEADER)
+    return (cut >= 0 ? afterHeader.slice(0, cut) : afterHeader).trim()
+  }
+;
 
   const COPY = {
     zh: {
@@ -61,10 +75,29 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       noTemplates: '还没有模板', noTemplatesHint: '把常用指令存成模板后会出现在这里。',
       sectionTemplates: '模板',
       runNow: '立即运行', running: '运行中…', pause: '暂停', resume: '启用',
-      trigger: '触发器', freqDaily: '每天', freqWeekly: '每周', weekdays: '星期',
+      trigger: '触发器', freqDaily: '每天', freqWeekly: '每周', freqMonthly: '每月', weekdays: '星期',
       delete: '删除', deleting: '删除中…', deleteConfirm: '删除任务「{title}」？此操作不可恢复。',
       save: '保存', saving: '保存中…', saved: '已保存',
       taskTitle: '任务标题', taskPrompt: '任务指令',
+      taskDescription: '任务说明', descriptionPlaceholder: '一句话说明任务目标（可选）',
+      categoryField: '任务分类', categoryFixed: '内置模板的分类固定，复制为我的任务后可调整。',
+      copyMine: '复制为我的任务', copyFailed: '复制失败', copied: '已复制为我的任务',
+      hibernate: '恢复默认', hibernated: '已恢复默认', hibernateFailed: '恢复失败',
+      origin: '来源', originBuiltin: '内置模板', originCustom: '我的任务',
+      advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
+      maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
+      autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存',
+      autosaveInvalid: '填写完整后自动保存', invalidLimitRange: '请输入有效范围',
+      categories: { daily: '日报', market: '行情', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
+      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选',
+      runDetail: '详情', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败',
+      stateAll: '全部状态', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间', taskFilter: '按任务筛选',
+      state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
+      newTask: '新建任务', newTaskHint: '从零创建一个定时任务', create: '创建', createFailed: '创建失败',
+      instructionField: '任务指令', descriptionField: '任务说明',
+      runningNow: '运行中', cancel: '取消', reset: '重置',
+      runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
+      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt',
     },
     en: {
       panel: 'Digital Twin Daily',
@@ -113,15 +146,38 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       dayRuns: 'Runs on {date}', dayEmpty: 'No runs that day',
       legend: 'Less → More', added: 'Added', addFailed: 'Add failed', toggleFailed: 'Action failed',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
-      trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', weekdays: 'Weekdays',
+      trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', freqMonthly: 'Monthly', weekdays: 'Weekdays',
       delete: 'Delete', deleting: 'Deleting…', deleteConfirm: 'Delete task "{title}"? This cannot be undone.',
       save: 'Save', saving: 'Saving…', saved: 'Saved',
       taskTitle: 'Task title', taskPrompt: 'Task prompt',
+      taskDescription: 'Description', descriptionPlaceholder: 'One line describing the goal (optional)',
+      categoryField: 'Category', categoryFixed: 'Built-in category is fixed; copy it to edit.',
+      copyMine: 'Copy as my task', copyFailed: 'Copy failed', copied: 'Copied as my task',
+      hibernate: 'Restore default', hibernated: 'Restored', hibernateFailed: 'Restore failed',
+      origin: 'Origin', originBuiltin: 'Built-in', originCustom: 'My task',
+      advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
+      maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
+      autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved',
+      autosaveInvalid: 'Complete the fields to save', invalidLimitRange: 'Enter a valid range',
+      categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
+      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter',
+      runDetail: 'Details', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed',
+      stateAll: 'All states', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', taskFilter: 'Filter by task',
+      state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
+      newTask: 'New task', newTaskHint: 'Create a scheduled task from scratch', create: 'Create', createFailed: 'Create failed',
+      instructionField: 'Task instruction', descriptionField: 'Description',
+      runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
+      runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
+      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt',
     },
   };
 
+  // Follows the host locale channel when present (see apply), falling back to
+  // the browser language for standalone renders. Every t() below reads this.
+  let pageLocale = null;
   function locale() {
     try {
+      if (pageLocale === 'zh' || pageLocale === 'en') return pageLocale;
       const lang = typeof navigator !== 'undefined' ? navigator.language : 'zh';
       return String(lang).toLowerCase().startsWith('en') ? 'en' : 'zh';
     } catch { return 'zh'; }
@@ -140,128 +196,293 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   const CSS = `
     /* Width and rhythm copied from CapGen's automation container so the two
        pages read as one product: 1080px cap, centred, fluid gutters. */
+    /* Semantic token layer: components reference --dti-*, never a raw host alias,
+       so one override block can retheme the page without touching each rule. */
+    .dti-root {
+      /* Base surfaces and text. Every rule below reads --dti-*, never a raw
+         host alias, so one override block rethemes the whole page. */
+      --dti-surface: var(--dsw-alias-bg-base);
+      --dti-surface-alt: var(--dsw-alias-bg-l2);
+      --dti-border: var(--dsw-alias-border-l2);
+      --dti-text: var(--dsw-alias-label-primary);
+      --dti-text-dim: var(--dsw-alias-label-secondary);
+      --dti-text-mute: var(--dsw-alias-label-tertiary);
+      --dti-brand: var(--dsw-alias-brand-primary);
+      --dti-ok: var(--dsw-alias-state-success-primary);
+      /* CapGen names the warn token after the label alias, not a -primary one.
+         state-warning-primary does not exist in the host palette. */
+      --dti-warn: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warning-primary));
+      /* CapGen names the error token state-error-primary. state-danger-primary
+         does not exist in the host palette, so the old name resolved to nothing. */
+      --dti-err: var(--dsw-alias-state-error-primary, var(--dsw-alias-state-danger-primary));
+      --dti-ok-soft: var(--dsw-alias-state-success-tertiary);
+      --dti-surface-sunken: var(--dsw-alias-bg-module-platform);
+      --dti-hover: var(--dsw-alias-interactive-bg-hover);
+      /* CapGen semantic roles that DTI was missing. Each keeps a fallback so an
+         older host palette still resolves to a sane layer. */
+      --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+      --dti-line: var(--dsw-alias-border-l3, var(--dsw-alias-border-l1));
+      --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+      --dti-caption: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary));
+      --dti-field: var(--dsw-alias-bg-module-platform);
+      --dti-business: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
+      --dti-focus: var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+      /* CapGen role aliases kept alongside the DTI-native names, so the eleven
+         semantic roles read the same as the CapGen token table. */
+      --dti-muted: var(--dsw-alias-label-tertiary);
+      --dti-success: var(--dsw-alias-state-success-primary);
+      --dti-error: var(--dsw-alias-state-error-primary, var(--dsw-alias-state-danger-primary));
+      --dti-radius-card: 16px;
+      --dti-radius-panel: 12px;
+      --dti-radius-pill: 999px;
+    }
+    /* CapGen keys dark mode on a body attribute, DTI on the media query. Support
+       both, because the host may set the attribute without the media query
+       following. This block sits inside the token layer so it may name host
+       aliases directly; every rule below still reads --dti-*. */
+    body[data-ds-dark-theme] .dti-root {
+      --dti-surface-alt: var(--dsw-alias-bg-l1);
+      --dti-border: var(--dsw-alias-border-l1);
+      --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+      --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+    }
+    @media (prefers-color-scheme: dark) {
+      .dti-root { --dti-surface-alt: var(--dsw-alias-bg-l1); --dti-border: var(--dsw-alias-border-l1); --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1)); --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); }
+    }
     .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; overflow: auto;
       width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 72px; }
     .dti-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
     .dti-page-titles { max-width: 760px; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dsw-alias-label-primary); margin: 0; }
-    .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dsw-alias-label-secondary); max-width: 760px; }
+    .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
+    .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
     .dti-page-body { display: flex; flex-direction: column; gap: 8px; }
     .dti-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
     .dti-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px;
-      border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); }
-    .dti-stat-label { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
-    .dti-stat-value { font-size: 20px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-    .dti-stat-err { color: var(--dsw-alias-state-error-primary); }
-    .dti-stat-hint { font-size: 11px; color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-task-row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 12px 14px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); }
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
+      background: var(--dti-card); transition: border-color .15s, background .15s; }
+    .dti-stat-btn { padding: 0; text-align: left; font: inherit; cursor: pointer; }
+    .dti-stat-btn:hover .dti-stat { border-color: var(--dti-line); background: var(--dti-hover); }
+    .dti-stat-link .dti-stat-label::after { content: ' ↗'; color: var(--dti-text-mute); }
+    .dti-stat-label { font-size: 12px; color: var(--dti-text-mute); }
+    .dti-stat-value { font-size: 20px; font-weight: 600; color: var(--dti-text); }
+    .dti-stat-err { color: var(--dti-err); }
+    .dti-stat-hint { font-size: 11px; color: var(--dti-text-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dti-task-row { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
+      align-items: center; gap: 14px; padding: 11px 0 11px 16px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
+      background: var(--dti-card); transition: border-color .15s, background .15s; }
     .dti-task-main { cursor: pointer; }
-    .dti-task-cols { display: flex; align-items: center; gap: 10px; flex: none; }
-    .dti-task-time { font-size: 12px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; }
+    /* The row is a four-column grid, so the wrapper dissolves and its children
+       land in columns two and three; the action group takes column four. */
+    .dti-task-cols { display: contents; }
+    .dti-task-actions { display: flex; align-items: center; justify-content: flex-end;
+      gap: 8px; min-width: 0; }
+    .dti-task-time { font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
     .dti-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
     .dti-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
     .dti-detail { display: flex; flex-direction: column; gap: 14px; }
     .dti-detail-head { display: flex; flex-direction: column; gap: 4px; }
-    .dti-detail-title { font-size: 16px; font-weight: 600; color: var(--dsw-alias-label-primary); margin: 0; }
+    .dti-detail-title { font-size: 16px; font-weight: 600; color: var(--dti-text); margin: 0; }
     .dti-detail-pane { display: flex; flex-direction: column; gap: 8px; }
     .dti-kv { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0;
-      border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
-    .dti-k { font-size: 12px; color: var(--dsw-alias-label-tertiary); width: 96px; flex: none; }
-    .dti-v { font-size: 13px; color: var(--dsw-alias-label-primary); word-break: break-word; }
+      border-bottom: 0.5px solid var(--dti-border); }
+    .dti-k { font-size: 12px; color: var(--dti-text-mute); width: 96px; flex: none; }
+    .dti-v { font-size: 13px; color: var(--dti-text); word-break: break-word; }
     .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
+    .dti-task-toolbar { display: flex; }
+    .dti-task-toolbar .dti-input { flex: 1; }
+    .dti-filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dti-filter { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 999px; cursor: pointer;
+      color: var(--dti-text-dim); background: var(--dti-surface);
+      border: 0.5px solid var(--dti-border); }
+    .dti-filter-on { color: var(--dti-brand); border-color: var(--dti-brand); }
+    .dti-empty-hint { font-size: 12.5px; color: var(--dti-text-mute); display: flex;
+      align-items: center; gap: 12px; padding: 12px 0; }
+    .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
+    .dti-run-detail { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 14px; }
+    .dti-run-message { font-size: 12px; color: var(--dti-text-dim); padding: 8px 0; white-space: pre-wrap; }
+    .dti-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      border: 0.5px solid var(--dti-warn); border-radius: 8px;
+      font-size: 12.5px; color: var(--dti-text); }
+    .dti-live-dot { width: 8px; height: 8px; border-radius: 50%; flex: none;
+      background: var(--dti-warn); animation: dti-pulse 1.4s ease-in-out infinite; }
+    @keyframes dti-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
+    .dti-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+      display: flex; align-items: center; justify-content: center; z-index: 60; padding: 24px; }
+    .dti-modal { background: var(--dti-card); border-radius: var(--dti-radius-panel); padding: 20px;
+      width: min(560px, 100%); max-height: 86vh; overflow: auto;
+      display: flex; flex-direction: column; gap: 12px;
+      border: 0.5px solid var(--dti-border); }
+    .dti-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .dti-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
+    .dti-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
+      background: var(--dti-card); }
+    .dti-skeleton-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
+      animation: dti-shimmer 1.5s ease-in-out infinite; }
+    .dti-skeleton-lg { width: 42%; }
+    .dti-skeleton-sm { width: 68%; height: 8px; }
+    @keyframes dti-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
+    .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+    .dti-health-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dti-health-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px;
+      border: 0.5px solid var(--dti-border); border-radius: 999px; font-size: 12px; }
+    .dti-health-num { font-weight: 600; color: var(--dti-text); }
+    .dti-health-label { color: var(--dti-text-mute); }
+    .dti-health-block { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+    .dti-health-title { font-size: 12px; color: var(--dti-text-mute); }
+    .dti-health-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 3px 0; }
+    .dti-health-name { color: var(--dti-text); }
+    .dti-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+    .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
+    .dti-card-today { border-color: var(--dti-brand); }
+    .dti-split { display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: 18px; align-items: start; }
+    .dti-split-main { min-width: 0; }
+    .dti-rail { display: flex; flex-direction: column; gap: 10px; padding: 12px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); position: sticky; top: 12px; }
+    .dti-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dti-rail-toggle { border: 0; background: transparent; cursor: pointer; font-size: 15px;
+      color: var(--dti-text-mute); padding: 2px 6px; }
+    .dti-rail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dti-rail-block { display: flex; flex-direction: column; gap: 4px; padding-top: 8px;
+      border-top: 0.5px solid var(--dti-border); }
+    .dti-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .dti-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
+      font-size: 12.5px; color: var(--dti-brand); padding: 3px 0; }
+    @media (max-width: 900px) { .dti-split { grid-template-columns: minmax(0,1fr); } }
+    .dti-menu-wrap { position: relative; }
+    .dti-menu-btn { border: 0; background: transparent; cursor: pointer; font-size: 15px;
+      color: var(--dti-text-mute); padding: 2px 6px; }
+    .dti-menu { position: absolute; right: 0; top: 22px; z-index: 30; min-width: 132px;
+      display: flex; flex-direction: column; padding: 4px;
+      background: var(--dti-surface); border: 0.5px solid var(--dti-border);
+      border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.12); }
+    .dti-menu-item { border: 0; background: transparent; cursor: pointer; text-align: left;
+      font-size: 12.5px; color: var(--dti-text); padding: 6px 8px; border-radius: 6px; }
+    .dti-menu-item:hover { background: var(--dti-surface-alt); }
+    .dti-delivery-block { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+    .dti-deliveries { display: flex; flex-direction: column; gap: 6px; }
+    .dti-delivery { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px;
+      border: 0.5px solid var(--dti-border); border-radius: 8px; }
+    .dti-delivery-prompt { margin: 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap;
+      max-height: 160px; overflow: auto; color: var(--dti-text-dim); }
+    .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
+    /* Table container mirrors CapGen's .capital-automation-table: one card with
+       a single outer border, the header ruled by the soft line. */
+    .dti-table { overflow: hidden; border: 0.5px solid var(--dti-line-soft);
+      border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-table-head { display: grid; grid-template-columns: minmax(0,2.4fr) minmax(0,1.4fr) minmax(0,1fr) 90px;
+      gap: 10px; padding: 6px 14px; font-size: 11.5px; color: var(--dti-caption);
+      border-bottom: 0.5px solid var(--dti-line-soft); }
     .dti-detail-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .dti-action { display: inline-flex; align-items: center; gap: 8px; }
-    .dti-action-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
+    .dti-action-error { font-size: 11.5px; color: var(--dti-err); }
     .dti-form { display: flex; flex-direction: column; gap: 14px; }
     .dti-field { display: flex; flex-direction: column; gap: 6px; }
-    .dti-field-label { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
-    .dti-input, .dti-select, .dti-textarea { font-size: 13px; color: var(--dsw-alias-label-primary);
-      background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2);
+    .dti-field-label { font-size: 12px; color: var(--dti-text-mute); }
+    .dti-input, .dti-select, .dti-textarea { font-size: 13px; color: var(--dti-text);
+      background: var(--dti-surface); border: 0.5px solid var(--dti-border);
       border-radius: 8px; padding: 7px 10px; font-family: inherit; box-sizing: border-box; }
-    .dti-input:focus, .dti-select:focus, .dti-textarea:focus { outline: none; border-color: var(--dsw-alias-brand-primary); }
+    .dti-input:focus, .dti-select:focus, .dti-textarea:focus { outline: none; border-color: var(--dti-brand); }
+    /* Keyboard focus was invisible on the card and button surfaces. */
+    .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
+    .dti-btn:focus-visible, .dti-filter:focus-visible, .dti-day:focus-visible,
+    .dti-rail-link:focus-visible, .dti-rail-toggle:focus-visible, .dti-menu-btn:focus-visible,
+    .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
+      outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
     .dti-select { width: 120px; }
     .dti-textarea { resize: vertical; line-height: 19px; }
     .dti-days { display: flex; gap: 6px; }
     .dti-day { width: 30px; height: 30px; font-size: 12px; border-radius: 8px; cursor: pointer;
-      color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-base);
-      border: 0.5px solid var(--dsw-alias-border-l2); }
-    .dti-day-on { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+      color: var(--dti-text-dim); background: var(--dti-surface);
+      border: 0.5px solid var(--dti-border); }
+    .dti-day-on { color: var(--dti-brand); border-color: var(--dti-brand); }
     .dti-form-foot { display: flex; align-items: center; gap: 12px; }
-    .dti-form-ok { font-size: 11.5px; color: var(--dsw-alias-state-success-primary); }
+    .dti-form-ok { font-size: 11.5px; color: var(--dti-ok); }
+    .dti-advanced { border: 0.5px solid var(--dti-border); border-radius: 8px; padding: 8px 12px; }
+    .dti-advanced summary { cursor: pointer; }
+    .dti-limit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 10px; }
     .dti-tpl-section { display: flex; flex-direction: column; gap: 8px; }
     .dti-heat { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-      border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); }
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-heat-grid { display: grid; grid-template-columns: repeat(28, 1fr); gap: 3px; }
     .dti-heat-cell { aspect-ratio: 1 / 1; border-radius: 3px;
-      background: var(--dsw-alias-bg-l2); box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l2); }
-    .dti-heat-l1 { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 22%, var(--dsw-alias-bg-l2)); }
-    .dti-heat-l2 { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-bg-l2)); }
-    .dti-heat-l3 { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 70%, var(--dsw-alias-bg-l2)); }
-    .dti-heat-l4 { background: var(--dsw-alias-state-success-primary); }
+      background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px var(--dti-border); }
+    .dti-heat-l1 { background: color-mix(in srgb, var(--dti-ok) 22%, var(--dti-surface-alt)); }
+    .dti-heat-l2 { background: color-mix(in srgb, var(--dti-ok) 45%, var(--dti-surface-alt)); }
+    .dti-heat-l3 { background: color-mix(in srgb, var(--dti-ok) 70%, var(--dti-surface-alt)); }
+    .dti-heat-l4 { background: var(--dti-ok); }
     .dti-heat-cell[role="button"] { cursor: pointer; }
-    .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dsw-alias-label-primary); }
+    .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dti-text); }
     .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-      border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); }
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-notice-list { display: flex; flex-direction: column; gap: 6px; }
     .dti-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .dti-notice-title { font-size: 13px; color: var(--dsw-alias-label-primary); white-space: nowrap;
+    .dti-notice-title { font-size: 13px; color: var(--dti-text); white-space: nowrap;
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
     .dti-notice-row .dti-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-pill-warn { color: var(--dsw-alias-state-warning-primary); border-color: var(--dsw-alias-state-warning-primary); }
+    .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
     .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
     .dti-heat-legend { display: flex; align-items: center; gap: 3px; }
     .dti-heat-legend .dti-heat-cell { width: 10px; height: 10px; aspect-ratio: auto; }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
     .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
-      border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); }
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); transition: border-color .15s, background .15s; }
+    .dti-tpl-card:hover { border-color: var(--dti-line); }
     .dti-tpl-head { display: flex; align-items: center; gap: 8px; }
-    .dti-tpl-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-    .dti-tpl-summary { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary);
+    .dti-tpl-title { font-size: 13px; font-weight: 600; color: var(--dti-text); }
+    .dti-tpl-summary { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .dti-tpl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
     .dti-pre { font-size: 12px; line-height: 18px; white-space: pre-wrap; margin: 0;
-      color: var(--dsw-alias-label-primary); font-family: inherit; }
+      color: var(--dti-text); font-family: inherit; }
     .dti-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
-      color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
-      border: 0.5px solid var(--dsw-alias-border-l2); white-space: nowrap; }
-    .dti-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+      color: var(--dti-text); background: var(--dti-surface);
+      border: 0.5px solid var(--dti-border); white-space: nowrap; }
+    .dti-btn:hover:not(:disabled) { background: var(--dti-hover); }
     .dti-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .dti-btn-primary { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+    .dti-btn-primary { color: var(--dti-brand); border-color: var(--dti-brand); }
     .dti-card { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 12px 14px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px;
-      background: var(--dsw-alias-bg-base); }
+      padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
+      border-radius: var(--dti-radius-card); background: var(--dti-card);
+      transition: border-color .15s, background .15s; }
     .dti-card-click { cursor: pointer; }
-    .dti-card-click:hover { background: var(--dsw-alias-interactive-bg-hover); }
+    .dti-card-click:hover { background: var(--dti-hover); }
     .dti-card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-    .dti-card-title { font-size: 13px; font-weight: 500; color: var(--dsw-alias-label-primary);
+    .dti-card-title { font-size: 13px; font-weight: 500; color: var(--dti-text);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-card-meta { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
-    .dti-pill { font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: 999px; white-space: nowrap;
-      color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-module-platform); }
-    .dti-pill-ok { color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); }
-    .dti-pill-err { color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }
+    .dti-card-meta { font-size: 12px; line-height: 18px; color: var(--dti-text-mute); }
+    .dti-pill { display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 500; line-height: 17px; padding: 1px 6px;
+      border-radius: var(--dti-radius-pill); white-space: nowrap;
+      color: var(--dti-text-dim); background: var(--dti-surface-sunken); }
+    .dti-pill-ok { color: var(--dti-ok); background: var(--dti-ok-soft); }
+    /* Text and fill used the same token, so the label vanished. Tint the fill
+       from the error colour instead. */
+    .dti-pill-err { color: var(--dti-err); background: color-mix(in srgb, var(--dti-err) 14%, transparent); }
     .dti-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 48px 16px; text-align: center; }
-    .dti-empty-title { font-size: 13px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
-    .dti-empty-hint { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); max-width: 420px; }
+    .dti-empty-title { font-size: 13px; font-weight: 500; color: var(--dti-text-dim); }
+    .dti-empty-hint { font-size: 12px; line-height: 18px; color: var(--dti-text-mute); max-width: 420px; }
     .dti-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 14px;
-      border: 0.5px solid var(--dsw-alias-state-error-tertiary); border-radius: 10px;
-      background: var(--dsw-alias-state-error-tertiary); }
-    .dti-error-text { font-size: 13px; line-height: 20px; color: var(--dsw-alias-state-error-primary); }
+      border: 0.5px solid var(--dti-err); border-radius: var(--dti-radius-card);
+      /* Fill and text were the same token, so the message was invisible. */
+      background: color-mix(in srgb, var(--dti-err) 12%, var(--dti-card)); }
+    .dti-error-text { font-size: 13px; line-height: 20px; color: var(--dti-err); }
     .dti-detail { display: flex; flex-direction: column; gap: 12px; }
-    .dti-detail-body { padding: 16px 18px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px;
-      background: var(--dsw-alias-bg-base); }
-    .dti-md { font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-primary); }
-    .dti-md-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--dsw-alias-bg-module-platform); }
-    .dti-md-link { color: var(--dsw-alias-brand-primary); text-decoration: none; }
+    .dti-detail-body { padding: 16px 18px; border: 0.5px solid var(--dti-line-soft);
+      border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-md { font-size: 13px; line-height: 1.7; color: var(--dti-text); }
+    .dti-md-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--dti-surface-sunken); }
+    .dti-md-link { color: var(--dti-brand); text-decoration: none; }
     .dti-md-link:hover { text-decoration: underline; }
     .dti-pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.65; margin: 0;
-      font-family: inherit; color: var(--dsw-alias-label-primary); }
-    .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-tertiary); margin-top: 26px; }
-    .dti-spinner { font-size: 13px; color: var(--dsw-alias-label-tertiary); padding: 32px 0; text-align: center; }
+      font-family: inherit; color: var(--dti-text); }
+    .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dti-text-mute); margin-top: 26px; }
+    .dti-spinner { font-size: 13px; color: var(--dti-text-mute); padding: 32px 0; text-align: center; }
   `;
 
 
@@ -302,15 +523,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   const MD_STYLES = {
-    h2: { fontSize: '16px', fontWeight: 700, margin: '18px 0 8px', color: 'var(--dsw-alias-label-primary)' },
-    h3: { fontSize: '14px', fontWeight: 600, margin: '16px 0 6px', color: 'var(--dsw-alias-label-primary)' },
-    h4: { fontSize: '13px', fontWeight: 600, margin: '12px 0 4px', color: 'var(--dsw-alias-label-secondary)' },
+    h2: { fontSize: '16px', fontWeight: 700, margin: '18px 0 8px', color: 'var(--dti-text)' },
+    h3: { fontSize: '14px', fontWeight: 600, margin: '16px 0 6px', color: 'var(--dti-text)' },
+    h4: { fontSize: '13px', fontWeight: 600, margin: '12px 0 4px', color: 'var(--dti-text-dim)' },
     p: { margin: '0 0 10px', lineHeight: 1.7 },
-    quote: { margin: '0 0 12px', padding: '8px 12px', borderLeft: '2px solid var(--dsw-alias-border-l2)',
-      color: 'var(--dsw-alias-label-secondary)', background: 'var(--dsw-alias-bg-module-platform)', borderRadius: '0 6px 6px 0' },
+    quote: { margin: '0 0 12px', padding: '8px 12px', borderLeft: '2px solid var(--dti-border)',
+      color: 'var(--dti-text-dim)', background: 'var(--dti-surface-sunken)', borderRadius: '0 6px 6px 0' },
     ul: { margin: '0 0 10px', paddingLeft: '20px' },
     li: { margin: '0 0 4px', lineHeight: 1.65 },
-    hr: { border: 'none', borderTop: '0.5px solid var(--dsw-alias-border-l2)', margin: '16px 0' },
+    hr: { border: 'none', borderTop: '0.5px solid var(--dti-border)', margin: '16px 0' },
   };
 
   function renderMarkdown(source) {
@@ -440,7 +661,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   function StateBlock({ state, onRetry, children }) {
-    if (state.status === 'loading') return h('div', { className: 'dti-spinner' }, t('loading'));
+    // A skeleton reads as "content is coming"; a spinner string reads as "wait".
+    if (state.status === 'loading') return h(Skeleton, { rows: 3 });
     if (state.status === 'error') {
       const message = state.code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message: state.error });
       return h('div', { className: 'dti-error' },
@@ -456,24 +678,49 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hint ? h('div', { className: 'dti-empty-hint' }, hint) : null);
   }
 
-  function ReportsTab({ version, onOpen }) {
-    const state = useEndpoint('/reports', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const reports = Array.isArray(data.reports) ? data.reports : [];
-      if (reports.length === 0) return h(Empty, { title: t('listEmpty'), hint: t('listHint') });
-      return h('div', { className: 'dti-page-body' }, reports.map(report => h('div', {
+  function ReportsTab({ version, onOpen, onGotoTasks }) {
+    const [days, setDays] = React.useState('0');
+    const { state, loadMore } = usePagedList('/reports' + '?days=' + days, version, 'reports', 20);
+    const today = new Date().toISOString().slice(0, 10);
+    const parts = [
+      h('div', { className: 'dti-filter-row' },
+        h('button', { type: 'button', className: 'dti-filter' + (days === '7' ? ' dti-filter-on' : ''), onClick: () => setDays('7') }, t('days7')),
+        h('button', { type: 'button', className: 'dti-filter' + (days === '30' ? ' dti-filter-on' : ''), onClick: () => setDays('30') }, t('days30')),
+        h('button', { type: 'button', className: 'dti-filter' + (days === '0' ? ' dti-filter-on' : ''), onClick: () => setDays('0') }, t('daysAll'))),
+    ];
+    if (state.status === 'loading') parts.push(h(Skeleton, { rows: 3 }));
+    else if (state.status === 'error') {
+      parts.push(h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: state.error }))));
+    } else if (state.items.length === 0) {
+      // Graded: no report yet means the user needs a task, not a blank list.
+      parts.push(h('div', { className: 'dti-empty' },
+        h('div', { className: 'dti-empty-title' }, t('listEmpty')),
+        h('div', { className: 'dti-empty-hint' }, t('listHint')),
+        h('div', { className: 'dti-empty-actions' },
+          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
+            t('viewTasks') + ' →'))));
+    } else {
+      // Today's card is highlighted so the newest report is findable at a glance.
+      const cards = state.items.map(report => h('div', {
         key: report.date,
-        className: 'dti-card dti-card-click',
-        role: 'button',
-        tabIndex: 0,
+        className: 'dti-card dti-card-click' + (report.date === today ? ' dti-card-today' : ''),
+        role: 'button', tabIndex: 0,
         onClick: () => onOpen(report.date),
         onKeyDown: event => { if (event.key === 'Enter') onOpen(report.date); },
       },
         h('div', { className: 'dti-card-main' },
           h('div', { className: 'dti-card-title' }, report.title || report.date),
           h('div', { className: 'dti-card-meta' }, [report.date, t('items', { count: report.items })].filter(Boolean).join(' · '))),
-        h('span', { className: 'dti-pill' }, report.date))));
-    });
+        h('span', { className: 'dti-pill' + (report.date === today ? ' dti-pill-ok' : '') },
+          report.date === today ? t('today') : report.date)));
+      parts.push(h('div', { className: 'dti-page-body' }, cards));
+      parts.push(h('div', { className: 'dti-pager' },
+        h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
+        state.hasMore
+          ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
+          : null));
+    }
+    return h('div', { className: 'dti-reports-page' }, parts);
   }
 
   function ReportView({ date, onBack }) {
@@ -525,11 +772,20 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
 
   /** Small stat tile used by the board and the task overview. */
-  function Stat({ label, value, hint, tone }) {
-    return h('div', { className: 'dti-stat' },
+  function Stat({ label, value, hint, tone, onClick }) {
+    const body = h('div', { className: 'dti-stat' + (onClick ? ' dti-stat-link' : '') },
       h('div', { className: 'dti-stat-label' }, label),
       h('div', { className: 'dti-stat-value' + (tone ? ' dti-stat-' + tone : '') }, String(value)),
       hint ? h('div', { className: 'dti-stat-hint' }, hint) : null);
+    if (!onClick) return body;
+    return h('button', { type: 'button', className: 'dti-stat-btn', onClick }, body);
+  }
+
+  function jumpTo(anchor) {
+    try {
+      const node = typeof document !== 'undefined' && document.getElementById('dti-anchor-' + anchor);
+      if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch {}
   }
 
   function formatDuration(ms) {
@@ -623,27 +879,116 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             h("span", { className: "dti-pill" + (run.status === "success" ? " dti-pill-ok" : " dti-pill-err") },
               run.status === "success" ? t("success") : t("failed"))))));
   }
+  /** Skeleton placeholder so a slow endpoint does not show an empty page. */
+  function Skeleton({ rows }) {
+    const count = Number(rows) || 3;
+    const parts = [];
+    for (let index = 0; index < count; index += 1) {
+      parts.push(h('div', { key: String(index), className: 'dti-skeleton-row' },
+        h('div', { className: 'dti-skeleton-bar dti-skeleton-lg' }),
+        h('div', { className: 'dti-skeleton-bar dti-skeleton-sm' })));
+    }
+    return h('div', { className: 'dti-skeleton' }, parts);
+  }
+
+  /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
+  function RunHealthPanel({ health }) {
+    if (!health || typeof health !== 'object') return null;
+    const counts = health.counts && typeof health.counts === 'object' ? health.counts : {};
+    const states = Object.keys(counts);
+    const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
+    const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
+    const labels = COPY[locale()].state || {};
+    const parts = [
+      h('div', { className: 'dti-section-label' }, t('runHealth')),
+      h('div', { className: 'dti-health-chips' }, states.map(key =>
+        h('span', { key, className: 'dti-health-chip' },
+          h('span', { className: 'dti-health-num' }, String(counts[key])),
+          h('span', { className: 'dti-health-label' }, labels[key] || key)))),
+    ];
+    if (issues.length > 0) {
+      parts.push(h('div', { className: 'dti-health-block' },
+        h('div', { className: 'dti-health-title' }, t('recentIssues')),
+        issues.map((issue, index) => h('div', { key: String(index), className: 'dti-health-row' },
+          h('span', { className: 'dti-pill dti-pill-err' }, labels[issue.status] || issue.status),
+          h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
+          h('span', { className: 'dti-card-meta' }, formatTime(issue.startedAt))))));
+    }
+    if (nextRuns.length > 0) {
+      parts.push(h('div', { className: 'dti-health-block' },
+        h('div', { className: 'dti-health-title' }, t('nextRuns')),
+        nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
+          h('span', { className: 'dti-health-name' }, task.title || task.id),
+          h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
+    }
+    if (states.length === 0 && issues.length === 0) {
+      parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
+    }
+    return h('div', { className: 'dti-health' }, parts);
+  }
+
   /** Board: today's counters plus the newest reports and runs. */
-  function BoardView({ version, onOpenReport, onOpenTask }) {
+  function BoardView({ version, onOpenReport, onOpenTask, onGotoTasks }) {
     const state = useEndpoint('/summary', version);
     const [pickedDay, setPickedDay] = React.useState('');
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
       const cards = [
-        { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—' },
-        { label: t('latestItems'), value: data.latestReportItems, hint: t('items', { count: data.latestReportItems }) },
-        { label: t('taskTotal'), value: data.taskCount, hint: t('enabledTasks') + ' ' + data.enabledTasks },
-        { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount },
-        { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '' },
+        { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—', jump: 'reports' },
+        { label: t('latestItems'), value: data.latestReportItems, hint: t('items', { count: data.latestReportItems }), jump: 'reports' },
+        { label: t('taskTotal'), value: data.taskCount, hint: t('enabledTasks') + ' ' + data.enabledTasks, jump: 'tasks' },
+        { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount, jump: 'heatmap' },
+        { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
       ];
       return h('div', { className: 'dti-page-body' },
-        h('div', { className: 'dti-stats' }, cards.map(card => h(Stat, { key: card.label, ...card }))),
-        h(NoticesSection, { version }),
-        // Clicking a cell toggles its day: the same click clears the filter, so
-        // there is no separate "clear" control to find.
-        h(HeatmapSection, { version, selected: pickedDay, onPick: day => setPickedDay(current => (current === day ? '' : day)) }),
+        h('div', { className: 'dti-stats' }, cards.map(card => h(Stat, {
+          key: card.label, label: card.label, value: card.value, hint: card.hint,
+          tone: card.tone,
+          onClick: card.jump === 'tasks' && onGotoTasks
+            ? onGotoTasks
+            : () => jumpTo(card.jump),
+        }))),
+        h(RunHealthPanel, { health: data.health }),
+        h('div', { id: 'dti-anchor-notices' }, h(NoticesSection, { version })),
+        h('div', { id: 'dti-anchor-heatmap' },
+          h(HeatmapSection, { version, selected: pickedDay, onPick: day => setPickedDay(current => (current === day ? '' : day)) })),
         pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
-        h(ReportsTab, { version, onOpen: onOpenReport }));
+        h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
     });
+  }
+
+  /** Compact per-row menu: the frequent actions without opening the detail page. */
+  function TaskRowMenu({ task, onOpen }) {
+    const [open, setOpen] = React.useState(false);
+    const [busy, setBusy] = React.useState('');
+    const [error, setError] = React.useState('');
+    const act = async (action, label) => {
+      setBusy(label); setOpen(false); setError('');
+      try {
+        if (action === 'open') { onOpen(task); setBusy(''); return; }
+        await postJson('/task/action', { id: task.id, action });
+        location.reload();
+      } catch (e) {
+        // A silent catch here would look like a dead button: the row must say
+        // why the action did not take effect.
+        setError(e?.message || t('actionFailed'));
+        setBusy('');
+      }
+    };
+    const parts = [
+      h('button', {
+        className: 'dti-menu-btn', type: 'button', title: t('more'),
+        onClick: event => { event.stopPropagation(); setOpen(v => !v); },
+      }, busy || '⋯'),
+    ];
+    if (open) {
+      parts.push(h('div', { className: 'dti-menu', onClick: event => event.stopPropagation() },
+        h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('run', '…') }, t('runNow')),
+        h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('open', '…') }, t('runDetail')),
+        h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act(task.status === 'active' ? 'pause' : 'resume', '…') },
+          task.status === 'active' ? t('pause') : t('resume'))));
+    }
+    if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
+    return h('div', { className: 'dti-menu-wrap' }, parts);
   }
 
   /** One task row: the six columns the list needs, plus an inline action menu. */
@@ -664,9 +1009,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         onKeyDown: event => { if (event.key === 'Enter') onOpen(task); } },
         h('div', { className: 'dti-card-title' }, task.title || task.id),
         h('div', { className: 'dti-card-meta' }, task.trigger || '—')),
-      h('div', { className: 'dti-task-cols' },
-        h('span', { className: 'dti-pill' + pillClass }, statusLabel),
-        h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
+      h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
+      h('span', { className: 'dti-pill' + pillClass }, statusLabel),
+      h('div', { className: 'dti-task-actions' },
+        h(TaskRowMenu, { task, onOpen }),
         h('button', { className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy, onClick: toggle },
           busy ? '…' : (task.status === 'active' ? t('paused') : t('enabled'))),
         error ? h('span', { className: 'dti-action-error' }, error) : null) );
@@ -680,20 +1026,32 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   ];
 
   /**
-   * Editable task configuration. The timing editor only builds the shapes the
-   * host accepts (daily / weekly), so the payload never carries a rule the
-   * service would reject.
+   * Editable task configuration (CapGen ConfigTab parity). The instruction is
+   * the only executable order; title/description/category/limits are metadata
+   * the plugin folds into the runtime prompt. Builtin tasks pin category and
+   * icon; a copy is required to change them. Edits autosave on blur.
    */
   function TaskConfigForm({ task, onSaved }) {
+    const origin = task.origin || (task.builtin ? 'builtin' : 'custom');
+    const builtin = origin === 'builtin';
+    const cats = COPY[locale()].categories || {};
+    const limits = task.effectiveLimits || {};
     const [title, setTitle] = React.useState(task.title || '');
-    const [prompt, setPrompt] = React.useState(task.prompt || '');
-    const [freq, setFreq] = React.useState(task.kind === 'weekly' ? 'weekly' : 'daily');
+    const [description, setDescription] = React.useState(task.description || '');
+    const [prompt, setPrompt] = React.useState(extractInstruction(task.prompt || ''));
+    const [category, setCategory] = React.useState(task.category || 'daily');
+    const [freq, setFreq] = React.useState(task.kind === 'weekly' || task.category === 'weekly' ? 'weekly'
+      : (task.kind === 'monthly' || task.category === 'monthly' ? 'monthly' : 'daily'));
     const [time, setTime] = React.useState(task.time || '08:00');
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
-    const [saving, setSaving] = React.useState(false);
-    const [message, setMessage] = React.useState('');
-    const [error, setError] = React.useState('');
+    const [limitsOpen, setLimitsOpen] = React.useState(false);
+    const [runTimeout, setRunTimeout] = React.useState(limits.runTimeoutMinutes ?? 60);
+    const [idleTimeout, setIdleTimeout] = React.useState(limits.idleTimeoutMinutes ?? 5);
+    const [maxSteps, setMaxSteps] = React.useState(limits.maxSteps ?? 300);
+    const [maxToolCalls, setMaxToolCalls] = React.useState(limits.maxToolCalls ?? 1200);
+    const [saveState, setSaveState] = React.useState('');
+    const timer = React.useRef(null);
 
     const toggleDay = day => {
       setWeekdays(current => current.includes(day)
@@ -703,73 +1061,251 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
     const buildTiming = () => {
       const clock = time.length === 5 ? time + ':00' : time;
+      if (freq === 'once') {
+        // ScheduleTiming.at takes AtInput = string | {date,time,time_zone}.
+        // A local-calendar object keeps the wall clock the user picked instead
+        // of shifting it through the browser's UTC offset.
+        const [hh, mm] = time.split(':');
+        const at = new Date();
+        at.setHours(Number(hh) || 9, Number(mm) || 0, 0, 0);
+        if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+        const pad = n => String(n).padStart(2, '0');
+        return {
+          kind: 'at',
+          at: {
+            date: at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate()),
+            time: pad(at.getHours()) + ':' + pad(at.getMinutes()) + ':00',
+            time_zone: 'Asia/Shanghai',
+          },
+        };
+      }
       const zone = task.timeZone || 'Asia/Shanghai';
       if (freq === 'weekly') return { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } };
+      if (freq === 'monthly') return { kind: 'cron', cron: { expression: clock.split(':')[1] + ' ' + clock.split(':')[0] + ' 1 * *', time_zone: zone } };
       return { kind: 'daily', daily: { time: clock, time_zone: zone } };
     };
 
-    const save = async () => {
-      setSaving(true); setError(''); setMessage('');
-      try {
-        await postJson('/task/save', {
-          id: task.id,
-          title: title.trim(),
-          prompt: prompt.trim(),
-          timing: buildTiming(),
-          ...(task.updatedAt ? { expectedUpdatedAt: task.updatedAt } : {}),
-        });
-        setMessage(t('saved'));
+    const payload = () => ({
+      id: task.id,
+      title: title.trim(),
+      prompt: prompt.trim(),
+      description: description.trim(),
+      kind: freq,
+      // The saved prompt carries the layered contract; the form sends the order.
+      category,
+      timeZone: task.timeZone || 'Asia/Shanghai',
+      timing: buildTiming(),
+      limits: {
+        runTimeoutMinutes: Number(runTimeout), idleTimeoutMinutes: Number(idleTimeout),
+        maxSteps: Number(maxSteps), maxToolCalls: Number(maxToolCalls),
+      },
+      ...(task.updatedAt ? { expectedUpdatedAt: task.updatedAt } : {}),
+    });
+
+    const valid = () => title.trim().length > 0 && prompt.trim().length > 0;
+
+    const flush = () => {
+      if (!valid()) { setSaveState('invalid'); return; }
+      setSaveState('pending');
+      postJson('/task/save', payload()).then(() => {
+        setSaveState('saved');
         onSaved && onSaved();
-      } catch (e) {
-        setError(e.message || String(e));
-      } finally { setSaving(false); }
+      }).catch(() => setSaveState(''));
+    };
+
+    const schedule = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(flush, 600);
+    };
+
+    const renderLimits = () => {
+      const fields = [
+        [t('runTimeout'), runTimeout, setRunTimeout],
+        [t('idleTimeout'), idleTimeout, setIdleTimeout],
+        [t('maxSteps'), maxSteps, setMaxSteps],
+        [t('maxToolCalls'), maxToolCalls, setMaxToolCalls],
+      ];
+      const inputs = fields.map(([label, value, setter]) => h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, label),
+        h('input', { className: 'dti-input', type: 'number', value,
+          onChange: event => { setter(event.target.value); schedule(); } })));
+      return h('details', { className: 'dti-advanced' },
+        h('summary', { className: 'dti-field-label' }, t('advanced')),
+        h('div', { className: 'dti-limit-grid' }, inputs));
     };
 
     return h('div', { className: 'dti-form' },
       h('label', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('taskTitle')),
         h('input', { className: 'dti-input', value: title, maxLength: 120,
-          onChange: event => setTitle(event.target.value) })),
+          onChange: event => { setTitle(event.target.value); schedule(); } })),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('taskDescription')),
+        h('input', { className: 'dti-input', value: description, placeholder: t('descriptionPlaceholder'),
+          onChange: event => { setDescription(event.target.value); schedule(); } })),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('categoryField')),
+        builtin
+          ? h('div', { className: 'dti-row-gap' },
+              h('span', { className: 'dti-pill' }, cats[category] || category),
+              h('span', { className: 'dti-card-meta' }, t('categoryFixed')))
+          : h('select', { className: 'dti-select', value: category,
+              onChange: event => { setCategory(event.target.value); schedule(); } },
+              Object.keys(cats).map(key => h('option', { key, value: key }, cats[key])))),
       h('label', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('taskPrompt')),
-        h('textarea', { className: 'dti-textarea', rows: 6, value: prompt,
-          onChange: event => setPrompt(event.target.value) })),
+        h('textarea', { className: 'dti-textarea', rows: 8, value: prompt,
+          onChange: event => { setPrompt(event.target.value); schedule(); } })),
       h('div', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('trigger')),
         h('div', { className: 'dti-row-gap' },
-          h('select', { className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value) },
+          h('select', { className: 'dti-select', value: freq,
+            onChange: event => { setFreq(event.target.value); schedule(); } },
             h('option', { value: 'daily' }, t('freqDaily')),
-            h('option', { value: 'weekly' }, t('freqWeekly'))),
+            h('option', { value: 'weekly' }, t('freqWeekly')),
+            h('option', { value: 'monthly' }, t('freqMonthly')),
+            h('option', { value: 'once' }, t('freqOnce'))),
           h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
-            onChange: event => setTime(event.target.value) }))),
+            onChange: event => { setTime(event.target.value); schedule(); } }))),
       freq === 'weekly'
         ? h('div', { className: 'dti-field' },
             h('span', { className: 'dti-field-label' }, t('weekdays')),
             h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-              key: day.value,
-              type: 'button',
+              key: day.value, type: 'button',
               className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-              onClick: () => toggleDay(day.value),
+              onClick: () => { toggleDay(day.value); schedule(); },
             }, day.label))))
         : null,
+      renderLimits(),
       h('div', { className: 'dti-form-foot' },
-        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: saving, onClick: save },
-          saving ? t('saving') : t('save')),
-        message ? h('span', { className: 'dti-form-ok' }, message) : null,
-        error ? h('span', { className: 'dti-action-error' }, error) : null));
+        h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
+        saveState === 'pending' ? h('span', { className: 'dti-card-meta' }, t('autosavePending')) : null,
+        saveState === 'saved' ? h('span', { className: 'dti-form-ok' }, t('autosaveSaved')) : null,
+        saveState === 'invalid' ? h('span', { className: 'dti-action-error' }, t('autosaveInvalid')) : null)
+    );
+  }
+
+  /** New-task wizard (CapGen NewTaskModal parity): build a custom task from scratch. */
+  function NewTaskModal({ onClose, onCreated }) {
+    const cats = COPY[locale()].categories || {};
+    const [title, setTitle] = React.useState('');
+    const [description, setDescription] = React.useState('');
+    const [instruction, setInstruction] = React.useState('');
+    const [category, setCategory] = React.useState('research');
+    const [freq, setFreq] = React.useState('daily');
+    const [time, setTime] = React.useState('09:00');
+    const [weekdays, setWeekdays] = React.useState([1]);
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const toggleDay = day => setWeekdays(cur => cur.includes(day)
+      ? (cur.length === 1 ? cur : cur.filter(d => d !== day)) : [...cur, day].sort((a, b) => a - b));
+    const buildTiming = () => {
+      const clock = time.length === 5 ? time + ':00' : time;
+      if (freq === 'once') {
+        // One-shot: the host accepts an absolute timestamp, so build it from
+        // the chosen clock time on the next occurrence of that time today.
+        const [hh, mm] = time.split(':');
+        const at = new Date();
+        at.setHours(Number(hh) || 9, Number(mm) || 0, 0, 0);
+        if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+        const pad2 = n => String(n).padStart(2, '0');
+        return {
+          kind: 'at',
+          at: {
+            date: at.getFullYear() + '-' + pad2(at.getMonth() + 1) + '-' + pad2(at.getDate()),
+            time: pad2(at.getHours()) + ':' + pad2(at.getMinutes()) + ':00',
+            time_zone: 'Asia/Shanghai',
+          },
+        };
+      }
+      if (freq === 'weekly') return { kind: 'weekly', weekly: { time: clock, time_zone: 'Asia/Shanghai', weekdays } };
+      if (freq === 'monthly') {
+        const [hh, mm] = time.split(':');
+        return { kind: 'cron', cron: { expression: Number(mm) + ' ' + Number(hh) + ' 1 * *', time_zone: 'Asia/Shanghai' } };
+      }
+      return { kind: 'daily', daily: { time: clock, time_zone: 'Asia/Shanghai' } };
+    };
+    const create = async () => {
+      if (!title.trim() || !instruction.trim()) { setError(t('autosaveInvalid')); return; }
+      setBusy(true); setError('');
+      try {
+        await postJson('/task/create', {
+          title: title.trim(), description: description.trim(), instruction: instruction.trim(),
+          category, timing: buildTiming(), timeZone: 'Asia/Shanghai',
+        });
+        onCreated && onCreated();
+        onClose && onClose();
+      } catch (e) { setError(e.message || t('createFailed')); }
+      finally { setBusy(false); }
+    };
+    const parts = [
+      h('div', { className: 'dti-modal-head' },
+        h('h3', { className: 'dti-detail-title' }, t('newTask')),
+        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onClose }, t('cancel'))),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('taskTitle')),
+        h('input', { className: 'dti-input', value: title, maxLength: 120, onChange: e => setTitle(e.target.value) })),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('descriptionField')),
+        h('input', { className: 'dti-input', value: description, onChange: e => setDescription(e.target.value) })),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('categoryField')),
+        h('select', { className: 'dti-select', value: category, onChange: e => setCategory(e.target.value) },
+          Object.keys(cats).map(k => h('option', { key: k, value: k }, cats[k])))),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('instructionField')),
+        h('textarea', { className: 'dti-textarea', rows: 7, value: instruction, onChange: e => setInstruction(e.target.value) })),
+      h('div', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('trigger')),
+        h('div', { className: 'dti-row-gap' },
+          h('select', { className: 'dti-select', value: freq, onChange: e => setFreq(e.target.value) },
+            h('option', { value: 'daily' }, t('freqDaily')),
+            h('option', { value: 'weekly' }, t('freqWeekly')),
+            h('option', { value: 'monthly' }, t('freqMonthly')),
+            h('option', { value: 'once' }, t('freqOnce'))),
+          h('input', { className: 'dti-input dti-input-time', type: 'time', value: time, onChange: e => setTime(e.target.value) }))),
+    ];
+    if (freq === 'weekly') parts.push(h('div', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' }, t('weekdays')),
+      h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
+        key: day.value, type: 'button',
+        className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
+        onClick: () => toggleDay(day.value),
+      }, day.label)))));
+    parts.push(h('div', { className: 'dti-form-foot' },
+      h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: busy, onClick: create },
+        busy ? '…' : t('create')),
+      error ? h('span', { className: 'dti-action-error' }, error) : null));
+    return h('div', { className: 'dti-modal-backdrop' }, h('div', { className: 'dti-modal' }, parts));
   }
 
   function TaskDetail({ task, onBack, version, onChanged }) {
     const [pane, setPane] = React.useState('overview');
     const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
+    const noticesState = useEndpoint('/notices', version);
     const panes = [
       { value: 'overview', label: t('overview') },
       { value: 'config', label: t('config') },
       { value: 'runs', label: t('runs') },
+      { value: 'notices', label: t('notices') },
     ];
     let body;
     if (pane === 'config') {
       body = h(TaskConfigForm, { task, onSaved: onChanged });
+    } else if (pane === 'notices') {
+      body = h(StateBlock, { state: noticesState, onRetry: () => location.reload() }, data => {
+        const all = Array.isArray(data.notices) ? data.notices : [];
+        // Exact match on taskId: two tasks may share a title, and a substring
+        // match would leak another task's alerts into this pane.
+        const mine = all.filter(item => String(item.taskId || '') === String(task.id || ''));
+        if (mine.length === 0) return h(Empty, { title: t('noticesEmpty') });
+        const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
+        return h('div', { className: 'dti-detail-pane' }, mine.map((item, index) =>
+          h('div', { key: String(index), className: 'dti-notice-row' },
+            h('span', { className: 'dti-pill' + tone(item.level) }, item.level),
+            h('span', { className: 'dti-notice-title' }, item.title),
+            h('span', { className: 'dti-card-meta' }, item.detail))));
+      });
     } else if (pane === 'runs') {
       body = h(StateBlock, { state: runsState, onRetry: () => location.reload() }, data => {
         const runs = Array.isArray(data.runs) ? data.runs : [];
@@ -788,9 +1324,13 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h(Stat, { label: t('lastResult'), value: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('notRunYet') }),
           h(Stat, { label: t('schedule'), value: task.trigger || '—' })),
         h('div', { className: 'dti-section-label' }, t('execEnv')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('runMode'))), h('span', { className: 'dti-v' }, task.agentPreset || '—')),
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('runMode')), h('span', { className: 'dti-v' }, task.agentPreset || '—')),
         h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('workspace')), h('span', { className: 'dti-v' }, t('followDefault'))),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('presetKey')), h('span', { className: 'dti-v' }, task.id));
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('origin')),
+          h('span', { className: 'dti-v' }, task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—'))),
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('categoryField')),
+          h('span', { className: 'dti-v' }, (COPY[locale()].categories || {})[task.category] || task.category || '—')),
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('presetKey')), h('span', { className: 'dti-v' }, task.id)));
     }
     return h('div', { className: 'dti-detail' },
       h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
@@ -802,6 +1342,14 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
               onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
             h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
               onClick: async () => { await postJson('/task/action', { id: task.id, action: task.status === 'active' ? 'pause' : 'resume' }); onChanged && onChanged(); } }),
+            task.origin === 'builtin'
+              ? h(ActionButton, { label: t('copyMine'),
+                  onClick: async () => { await postJson('/task/copy', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
+              : null,
+            task.origin === 'builtin'
+              ? h(ActionButton, { label: t('hibernate'),
+                  onClick: async () => { await postJson('/task/hibernate', { id: task.id }); onChanged && onChanged(); } })
+              : null,
             // Deleting is the only destructive action here, so it asks first.
             h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
               onClick: async () => {
@@ -818,6 +1366,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function TasksView({ version, onRefresh }) {
     const state = useEndpoint('/tasks', version);
     const [open, setOpen] = React.useState(null);
+    const [filter, setFilter] = React.useState('all');
+    const [query, setQuery] = React.useState('');
+    const [showNew, setShowNew] = React.useState(false);
     // The row switch writes through the same endpoint the detail page uses, so
     // both surfaces share one contract and one failure path.
     const toggle = async task => {
@@ -826,29 +1377,262 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       onRefresh && onRefresh();
     };
     if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
-    return h('div', { className: 'dti-tasks-page' },
+    const cats = COPY[locale()].categories || {};
+    const pageParts = [
+      h('div', { className: 'dti-page-head' },
+        h('div', null),
+        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => setShowNew(true) }, '+ ' + t('newTask'))),
       h(StateBlock, { state, onRetry: () => location.reload() }, data => {
         if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
-        const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-        if (tasks.length === 0) return h(Empty, { title: t('tasksEmpty'), hint: t('tasksHint') });
-        return h('div', { className: 'dti-page-body' }, tasks.map(task =>
-          h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle })));
+        const all = Array.isArray(data.tasks) ? data.tasks : [];
+        const running = all.filter(task => task.running);
+        const bodyParts = [];
+        if (running.length > 0) {
+          bodyParts.push(h('div', { className: 'dti-running-bar' },
+            h('span', { className: 'dti-live-dot' }),
+            t('runningNow') + ' ' + running.length + ' · ' + running.map(x => x.title || x.id).join('、')));
+        }
+        if (all.length === 0) {
+          // Graded empty state: a first-time user needs a next step, not a
+          // sentence. Templates below are the fastest path; otherwise create.
+          bodyParts.push(h('div', { className: 'dti-empty' },
+            h('div', { className: 'dti-empty-title' }, t('tasksEmpty')),
+            h('div', { className: 'dti-empty-hint' }, t('tasksHint')),
+            h('div', { className: 'dti-empty-actions' },
+              h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => setShowNew(true) },
+                '+ ' + t('newTask')),
+              h('span', { className: 'dti-card-meta' }, t('tasksEmptyOrTemplate')))));
+          return h('div', { className: 'dti-page-body' }, bodyParts);
+        }
+        const counts = { all: all.length };
+        for (const task of all) {
+          const key = task.category || 'daily';
+          counts[key] = (counts[key] || 0) + 1;
+        }
+        const filters = ['all', ...Object.keys(cats)];
+        const needle = String(query || '').trim().toLowerCase();
+        const tasks = all.filter(task => {
+          if (filter !== 'all' && (task.category || 'daily') !== filter) return false;
+          if (!needle) return true;
+          return [task.title, task.description, task.instruction]
+            .some(value => String(value || '').toLowerCase().includes(needle));
+        });
+        bodyParts.push(h('div', { className: 'dti-task-toolbar' },
+          h('input', { className: 'dti-input', value: query, placeholder: t('searchPlaceholder'),
+            onChange: event => setQuery(event.target.value) })));
+        bodyParts.push(h('div', { className: 'dti-filter-row' }, filters.map(key =>
+          h('button', {
+            key, type: 'button',
+            className: 'dti-filter' + (filter === key ? ' dti-filter-on' : ''),
+            onClick: () => setFilter(key),
+          }, (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))));
+        if (tasks.length === 0) {
+          bodyParts.push(h('div', { className: 'dti-empty-hint' },
+            t('noMatch'),
+            h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
+              onClick: () => { setFilter('all'); setQuery(''); } }, t('clearFilter'))));
+        } else {
+          // CapGen renders a column header above the rows so the four fields
+          // read as a table instead of stacked cards. Header and rows share one
+          // container so the border and radius wrap the whole table.
+          const tableParts = [h('div', { className: 'dti-table-head' },
+            h('span', null, t('taskTitle')),
+            h('span', null, t('trigger')),
+            h('span', null, t('lastRun')),
+            h('span', null, t('status')))];
+          for (const task of tasks) {
+            tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle }));
+          }
+          bodyParts.push(h('div', { className: 'dti-table' }, tableParts));
+        }
+        return h('div', { className: 'dti-page-body' }, bodyParts);
       }),
-      h(TemplatesSection, { version, onRefresh }));
+      h(TemplatesSection, { version, onRefresh }),
+      showNew ? h(NewTaskModal, { onClose: () => setShowNew(false), onCreated: () => onRefresh && onRefresh() }) : null,
+    ];
+    return h('div', { className: 'dti-tasks-page' }, pageParts);
   }
 
+  function runStatePill(run) {
+    const status = String(run.status || 'unknown').toLowerCase();
+    const canonical = ['success', 'passed', 'ok', 'done'].includes(status) ? 'succeeded'
+      : ['error', 'errored'].includes(status) ? 'failed'
+      : ['timeout'].includes(status) ? 'timed_out'
+      : ['cancelled'].includes(status) ? 'canceled' : status;
+    const label = (COPY[locale()].state || {})[canonical] || canonical;
+    const tone = ['succeeded'].includes(canonical) ? ' dti-pill-ok'
+      : ['failed', 'timed_out', 'blocked_requires_user'].includes(canonical) ? ' dti-pill-err'
+      : ['running', 'starting', 'queued'].includes(canonical) ? ' dti-pill-warn' : '';
+    return h('span', { className: 'dti-pill' + tone }, label);
+  }
+
+  /** Saved deliveries for one task: the prompt each occurrence actually sent. */
+  function DeliveryHistory({ taskId }) {
+    const [state, setState] = React.useState({ status: 'idle', records: [], error: '' });
+    const [open, setOpen] = React.useState(false);
+    React.useEffect(() => {
+      if (!open || !taskId) return undefined;
+      let alive = true;
+      setState({ status: 'loading', records: [], error: '' });
+      fetch(PAGE_ROUTE + '/run/history?id=' + encodeURIComponent(taskId) + '&limit=10', { headers: { accept: 'application/json' } })
+        .then(async response => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
+          return body;
+        })
+        .then(body => {
+          if (!alive) return;
+          // A miss is not an error: the task may never have been saved.
+          if (Array.isArray(body.records)) setState({ status: 'ready', records: body.records, error: '' });
+          else setState({ status: 'ready', records: [], error: body.code || '' });
+        })
+        .catch(error => { if (alive) setState({ status: 'error', records: [], error: error.message || String(error) }); });
+      return () => { alive = false; };
+    }, [open, taskId]);
+    const parts = [
+      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
+        (open ? '− ' : '+ ') + t('deliveryHistory')),
+    ];
+    if (open) {
+      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
+      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
+      else if (state.records.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('deliveryHistoryEmpty')));
+      else {
+        parts.push(h('div', { className: 'dti-deliveries' }, state.records.map((record, index) =>
+          h('div', { key: String(index), className: 'dti-delivery' },
+            h('div', { className: 'dti-card-meta' }, [record.deliveredAt || record.scheduledAt, record.targetSessionId].filter(Boolean).join(' · ')),
+            record.prompt
+              ? h('pre', { className: 'dti-delivery-prompt' }, record.prompt)
+              : h('div', { className: 'dti-card-meta' }, t('deliveryPromptLegacy'))))));
+      }
+    }
+    return h('div', { className: 'dti-delivery-block' }, parts);
+  }
+
+  function RunRow({ run, onCancel }) {
+    const [open, setOpen] = React.useState(false);
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const cancel = async () => {
+      setBusy(true); setError('');
+      try {
+        await postJson('/run/cancel', { sessionId: run.sessionId });
+        onCancel && onCancel();
+      } catch (e) { setError(e.message || t('cancelFailed')); }
+      finally { setBusy(false); }
+    };
+    const meta = [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs),
+      t('steps') + ' ' + (run.steps || 0), t('toolCalls') + ' ' + (run.toolCalls || 0)]
+      .filter(Boolean).join(' · ');
+    const parts = [
+      h('div', { className: 'dti-card-main dti-task-main', onClick: () => setOpen(v => !v) },
+        h('div', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
+        h('div', { className: 'dti-card-meta' }, meta)),
+      h('div', { className: 'dti-task-cols' },
+        runStatePill(run),
+        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
+          open ? '−' : t('runDetail'))),
+    ];
+    if (open) parts.push(h('div', { className: 'dti-run-detail' },
+      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, 'taskId'), h('span', { className: 'dti-v' }, run.taskId || '—')),
+      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, 'sessionId'), h('span', { className: 'dti-v' }, run.sessionId || '—')),
+      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('trigger')), h('span', { className: 'dti-v' }, run.trigger || '—')),
+      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('errors')), h('span', { className: 'dti-v' }, String(run.errorCount || 0))),
+      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('deliveryStarted')), h('span', { className: 'dti-v' }, formatTime(run.startedAt) || '—')),
+      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('deliveryFinished')), h('span', { className: 'dti-v' }, formatTime(run.finishedAt) || '—')),
+      h(DeliveryHistory, { taskId: run.taskId }),
+      run.message ? h('div', { className: 'dti-run-message' }, run.message) : null,
+      run.sessionId ? h('button', {
+        className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy,
+        onClick: () => { if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
+      }, busy ? '…' : t('runCancel')) : null,
+      error ? h('span', { className: 'dti-action-error' }, error) : null));
+    return h('div', { className: 'dti-card' }, parts);
+  }
+
+  /** Paged run list: the first page loads eagerly, later pages append. */
+  /** Generic paged list: first page eager, later pages append. `key` names the array field. */
+  function usePagedList(baseQuery, version, key, limit) {
+    const size = Number(limit) || 40;
+    const empty = { status: 'loading', items: [], total: 0, hasMore: false, error: '' };
+    const [state, setState] = React.useState(empty);
+    const offsetRef = React.useRef(0);
+    const load = React.useCallback((offset, append) => {
+      const url = PAGE_ROUTE + baseQuery + '&offset=' + offset + '&limit=' + size;
+      if (!append) setState(empty);
+      fetch(url, { headers: { accept: 'application/json' } })
+        .then(async response => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
+          return body;
+        })
+        .then(body => {
+          const next = Array.isArray(body[key]) ? body[key] : [];
+          setState(prev => ({
+            status: 'ready',
+            items: append ? prev.items.concat(next) : next,
+            total: Number(body.total) || 0,
+            hasMore: body.hasMore === true,
+            error: '',
+          }));
+          offsetRef.current = offset + next.length;
+        })
+        .catch(error => setState({ status: 'error', items: [], total: 0, hasMore: false, error: error.message || String(error) }));
+    }, [baseQuery, key, size]);
+    React.useEffect(() => { offsetRef.current = 0; load(0, false); }, [load, version]);
+    const loadMore = () => load(offsetRef.current, true);
+    const reload = () => load(0, false);
+    return { state, loadMore, reload };
+  }
+
+
   function RunsView({ version }) {
-    const state = useEndpoint('/runs', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const runs = Array.isArray(data.runs) ? data.runs : [];
-      if (runs.length === 0) return h(Empty, { title: t('noRunRecord'), hint: t('logsHint') });
-      return h('div', { className: 'dti-page-body' }, runs.map((run, index) => h('div', { key: String(index), className: 'dti-card' },
-        h('div', { className: 'dti-card-main' },
-          h('div', { className: 'dti-card-title' }, (run.status === 'success' ? '● ' : '● ') + (run.title || run.taskId)),
-          h('div', { className: 'dti-card-meta' }, [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs), t('steps') + ' ' + run.steps].filter(Boolean).join(' · '))),
-        h('span', { className: 'dti-pill' + (run.status === 'success' ? ' dti-pill-ok' : ' dti-pill-err') },
-          run.status === 'success' ? t('success') : t('failed')))));
-    });
+    const tasksState = useEndpoint('/tasks', version);
+    const [taskId, setTaskId] = React.useState('');
+    const [status, setStatus] = React.useState('all');
+    const [days, setDays] = React.useState('0');
+    const baseQuery = '/runs?state=' + status + '&days=' + days + (taskId ? '&taskId=' + encodeURIComponent(taskId) : '');
+    const { state, loadMore, reload } = usePagedList(baseQuery, version, 'runs', 40);
+    // Live tracking: while any visible run is still active, poll so the row
+    // settles without the user reloading the page.
+    const hasLive = state.items.some(run => ['running', 'starting', 'queued'].includes(String(run.status || '').toLowerCase()));
+    React.useEffect(() => {
+      if (!hasLive) return undefined;
+      const timer = setInterval(() => reload && reload(), 5000);
+      return () => clearInterval(timer);
+    }, [hasLive, reload]);
+    const tasks = tasksState.status === 'ready' && Array.isArray(tasksState.data?.tasks) ? tasksState.data.tasks : [];
+    const parts = [
+      h('div', { className: 'dti-filter-row' },
+        h('select', { className: 'dti-select', value: taskId, onChange: e => setTaskId(e.target.value) },
+          h('option', { value: '' }, t('taskFilter') + ': ' + t('filterAll')),
+          tasks.map(task => h('option', { key: task.id, value: task.id }, task.title || task.id))),
+        h('select', { className: 'dti-select', value: status, onChange: e => setStatus(e.target.value) },
+          h('option', { value: 'all' }, t('stateAll')),
+          ['succeeded', 'failed', 'running', 'timed_out', 'canceled'].map(s =>
+            h('option', { key: s, value: s }, (COPY[locale()].state || {})[s] || s))),
+        h('select', { className: 'dti-select', value: days, onChange: e => setDays(e.target.value) },
+          h('option', { value: '0' }, t('daysAll')),
+          h('option', { value: '7' }, t('days7')),
+          h('option', { value: '30' }, t('days30')))),
+    ];
+    if (state.status === 'loading') parts.push(h(Skeleton, { rows: 3 }));
+    else if (state.status === 'error') {
+      parts.push(h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: state.error }))));
+    } else if (state.items.length === 0) {
+      parts.push(h(Empty, { title: t('noRunRecord'), hint: t('logsHint') }));
+    } else {
+      const rows = state.items.map((run, index) => h(RunRow, {
+        key: String(run.sessionId || index), run, onCancel: () => loadMore(),
+      }));
+      parts.push(h('div', { className: 'dti-page-body' }, rows));
+      parts.push(h('div', { className: 'dti-pager' },
+        h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
+        state.hasMore
+          ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
+          : null));
+    }
+    return h('div', { className: 'dti-runs-page' }, parts);
   }
 
   /**
@@ -861,10 +1645,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const state = useEndpoint('/templates', version);
     const [busyId, setBusyId] = React.useState('');
     const [error, setError] = React.useState('');
-    const add = async templateId => {
-      setBusyId(templateId); setError('');
+    const act = async (path, templateId) => {
+      setBusyId(templateId + path); setError('');
       try {
-        await postJson('/task/from-template', { templateId });
+        await postJson(path, { templateId });
         onRefresh && onRefresh();
       } catch (e) { setError(e.message || String(e)); }
       finally { setBusyId(''); }
@@ -882,13 +1666,76 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             h('div', { className: 'dti-tpl-summary' }, tpl.summary || '—'),
             h('div', { className: 'dti-tpl-foot' },
               h('span', { className: 'dti-card-meta' }, [tpl.builtin ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
-              h('button', {
-                className: 'dti-btn dti-btn-primary dti-btn-sm',
-                type: 'button',
-                disabled: !tpl.timing || busyId === tpl.id,
-                onClick: () => add(tpl.id),
-              }, busyId === tpl.id ? '…' : '+ ' + t('addTemplate')))))),
+              h('div', { className: 'dti-row-gap' },
+                h('button', {
+                  className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
+                  disabled: !tpl.timing || busyId === tpl.id + '/task/from-template',
+                  onClick: () => act('/task/from-template', tpl.id),
+                }, busyId === tpl.id + '/task/from-template' ? '…' : '+ ' + t('addTemplate')),
+                h('button', {
+                  className: 'dti-btn dti-btn-sm', type: 'button',
+                  disabled: !tpl.builtin || busyId === tpl.id + '/task/copy',
+                  onClick: () => act('/task/copy-by-template', tpl.id),
+                }, busyId === tpl.id + '/task/copy' ? '…' : t('copyMine'))))))),
       error ? h('div', { className: 'dti-action-error' }, error) : null);
+  }
+
+  /** Persisted boolean: a preference the user sets should survive a reload. */
+  function usePersistedFlag(key, fallback) {
+    const [value, setValue] = React.useState(() => {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+        return raw === null ? fallback : raw === '1';
+      } catch { return fallback; }
+    });
+    const set = next => {
+      setValue(next);
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
+    };
+    return [value, set];
+  }
+
+  /** Right rail: run health at a glance plus jump targets. Collapsible, persisted. */
+  function BoardRail({ version, onGotoTasks, onGotoRuns, collapsed, onToggle }) {
+    const state = useEndpoint('/summary', version);
+    if (collapsed) {
+      return h('button', {
+        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
+        onClick: onToggle,
+      }, '‹');
+    }
+    const health = state.status === 'ready' ? state.data?.health : null;
+    const counts = health && health.counts ? health.counts : {};
+    const labels = COPY[locale()].state || {};
+    const parts = [
+      h('div', { className: 'dti-rail-head' },
+        h('span', { className: 'dti-section-label' }, t('runHealth')),
+        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
+    ];
+    if (!health) {
+      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
+    } else {
+      const keys = Object.keys(counts);
+      if (keys.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
+      else {
+        parts.push(h('div', { className: 'dti-rail-chips' }, keys.map(key =>
+          h('span', { key, className: 'dti-health-chip' },
+            h('span', { className: 'dti-health-num' }, String(counts[key])),
+            h('span', { className: 'dti-health-label' }, labels[key] || key)))));
+      }
+      const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns.slice(0, 3) : [];
+      if (nextRuns.length > 0) {
+        parts.push(h('div', { className: 'dti-rail-block' },
+          h('div', { className: 'dti-health-title' }, t('nextRuns')),
+          nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-rail-row' },
+            h('span', { className: 'dti-health-name' }, task.title || task.id),
+            h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
+      }
+    }
+    parts.push(h('div', { className: 'dti-rail-block' },
+      h('button', { className: 'dti-rail-link', type: 'button', onClick: onGotoTasks }, t('viewTasks') + ' →'),
+      h('button', { className: 'dti-rail-link', type: 'button', onClick: onGotoRuns }, t('viewRuns') + ' →')));
+    return h('aside', { className: 'dti-rail' }, parts);
   }
 
   function DtiDailyPage() {
@@ -903,15 +1750,30 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       { value: 'runs', label: t('viewRuns') },
     ];
 
+    const [railCollapsed, setRailCollapsed] = usePersistedFlag('dti.rail.collapsed', false);
+
     let body;
     if (tab === 'board') {
       body = openDate
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
-        : h(BoardView, { version, onOpenReport: setOpenDate });
+        : h(BoardView, { version, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks') });
     } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
     else body = h(RunsView, { version });
 
-    return h('div', { className: 'dti-page' },
+    // The rail only belongs on the board: task and run pages already fill the width.
+    const showRail = tab === 'board' && !openDate;
+    const mainRow = showRail
+      ? h('div', { className: 'dti-split' },
+          h('div', { className: 'dti-split-main' }, body),
+          h(BoardRail, {
+            version, collapsed: railCollapsed,
+            onToggle: () => setRailCollapsed(!railCollapsed),
+            onGotoTasks: () => setTab('tasks'),
+            onGotoRuns: () => setTab('runs'),
+          }))
+      : body;
+
+    return h('div', { className: 'dti-page dti-root' },
       h('div', { className: 'dti-page-head' },
         h('div', { className: 'dti-page-titles' },
           h('h1', { className: 'dti-page-title' }, t('title')),
@@ -925,11 +1787,32 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         disabled: false,
         onChange: next => { setTab(next); setOpenDate(''); },
       }),
-      body);
+      mainRow);
+  }
+
+  const PAGE_LOCALE_NS = 'dti.page';
+
+  /** Register the page's dictionaries with the host locale channel and follow switches. */
+  function installLocale(ctx) {
+    const register = () => {
+      try {
+        ctx.locale.register(PAGE_LOCALE_NS, { zh: COPY.zh, en: COPY.en })
+      } catch {}
+    }
+    const sync = snapshot => {
+      const active = String(snapshot?.active || '')
+      pageLocale = active === 'zh' || active === 'en' ? active : null
+    }
+    try {
+      register()
+      sync(ctx.locale.getSnapshot())
+      ctx.on('locale/change', sync)
+    } catch {}
   }
 
   /** Register the sidebar row and the main panel under one id. */
   function apply(ctx) {
+    installLocale(ctx);
     ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
       name: 'sidebar.panellist',
       id: PANEL_ID,
@@ -940,12 +1823,28 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     ctx.slots.inject('main', () => ctx.slots.register({
       name: 'main',
       key: PANEL_ID,
+      // The host's own schedule UI opens a session through uiWorkspace.openSession
+      // (after checking the link is available). sessionController.open is a
+      // persistence-level call that needs a SessionAccess, so it is not the
+      // right door for a page-level jump.
+      inject: () => ({
+        openSession: id => {
+          try {
+            const workspace = ctx.get?.('uiWorkspace')
+            if (workspace && typeof workspace.openSession === 'function') {
+              workspace.openSession(String(id))
+              return true
+            }
+          } catch {}
+          return false
+        },
+      }),
     }, DtiDailyPage));
   }
 
   exports.name = 'dti-daily-page';
   exports.apply = apply;
-  exports.inject = ['slots'];
+  exports.inject = ['slots', 'locale'];
   exports.DtiDailyPage = DtiDailyPage;
   exports.DtiPanelIcon = DtiPanelIcon;
   exports.PANEL_ID = PANEL_ID;
