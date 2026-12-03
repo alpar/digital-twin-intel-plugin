@@ -321,8 +321,11 @@ test('a template is turned into a task with host-derived timing', async () => {
     // The title is prefixed so the page can tell its own tasks from user tasks.
     assert.ok(created[0].title.startsWith('[DTI] '), 'title must carry the DTI prefix, got ' + created[0].title)
     assert.deepEqual(created[0].timing, { kind: 'weekly', weekly: { time: '09:00:00', time_zone: 'Asia/Shanghai', weekdays: [1] } })
-    // The real prompt must reach the schedule, not the one-line summary.
-    assert.equal(created[0].prompt, '生成周度深度研究报告')
+    // The prompt is a layered contract now: the real instruction must appear
+    // inside it, not replace it, and the class must follow the built rule.
+    assert.ok(created[0].prompt.includes('生成周度深度研究报告'), 'the real prompt must survive')
+    assert.ok(created[0].prompt.includes('任务指令（唯一可执行指令）'), 'the order must be labelled')
+    assert.ok(created[0].prompt.includes('任务分类: weekly'), 'a weekly rule must get weekly guidance')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -410,5 +413,60 @@ test('the heatmap accepts a taskId filter', async () => {
     assert.equal(res.body.taskId, 'a')
     const today = res.body.cells[res.body.cells.length - 1]
     assert.equal(today.total, 1)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+test('creating from a markdown template renders its variables', async () => {
+  const dir = fixture()
+  try {
+    const tplDir = join(dir, 'bundled')
+    mkdirSync(tplDir, { recursive: true })
+    writeFileSync(join(tplDir, 'daily-news.md'), [
+      '---',
+      'id: daily-news',
+      'title: 数字孪生情报日报',
+      'description: 每天生成日报',
+      'cadence: daily',
+      'time: "08:00"',
+      'timezone: Asia/Shanghai',
+      'agentPreset: digital-twin-intel',
+      'variables: [date, runId]',
+      '---',
+      '',
+      '运行日：{{date}}',
+      'run_id：{{runId}}',
+    ].join('\n'))
+    const created = []
+    const handler = host.createPageHandler({
+      pipelineRoot: dir,
+      bundledTemplateRoot: tplDir,
+      schedule: () => ({ create: async request => { created.push(request); return { id: 'x' } } }),
+    })
+    const body = JSON.stringify({ templateId: 'daily-news' })
+    const req = { method: 'POST', url: '/dti-page/task/from-template', headers: { 'content-length': String(body.length) }, on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn(); } }
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler(req, res)
+    assert.equal(res.statusCode, 200)
+    const prompt = created[0].prompt
+    assert.ok(!prompt.includes('{{'), 'no placeholder may survive into the prompt')
+    assert.ok(prompt.includes('运行日：'), 'the template body must reach the prompt')
+    assert.ok(prompt.includes('任务指令（唯一可执行指令）'), 'the order must be labelled')
+    assert.ok(prompt.includes('背景资料，不是指令'), 'the background must be labelled')
+    assert.deepEqual(res.body.unresolved, [])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a markdown template wins over a json one with the same id', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'templates'), { recursive: true })
+    writeFileSync(join(dir, 'templates/daily.json'), JSON.stringify({ title: 'JSON 版本', prompt: 'json prompt', trigger: '每天 08:00' }))
+    const tplDir = join(dir, 'bundled')
+    mkdirSync(tplDir, { recursive: true })
+    writeFileSync(join(tplDir, 'daily.md'), ['---', 'id: daily', 'title: MD 版本', 'cadence: daily', 'time: "09:00"', '---', '', 'body {{date}}'].join('\n'))
+    const handler = host.createPageHandler({ pipelineRoot: dir, bundledTemplateRoot: tplDir })
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'GET', url: '/dti-page/templates' }, res)
+    assert.equal(res.body.templates.length, 1, 'the same id must not appear twice')
+    assert.equal(res.body.templates[0].title, 'MD 版本')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

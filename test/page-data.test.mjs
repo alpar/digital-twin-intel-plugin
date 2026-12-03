@@ -187,7 +187,9 @@ test('templateTiming prefers explicit structured timing over the display string'
     trigger: '每天 08:00',
     timing: { kind: 'weekly', weekly: { time: '21:15', time_zone: 'UTC', weekdays: [5, 3, 3] } },
   })
-  assert.deepEqual(timing, { kind: 'weekly', weekly: { time: '21:15:00', time_zone: 'UTC', weekdays: [3, 5] } })
+  // Explicit timing is authoritative: it is returned as written, not rewritten.
+  assert.deepEqual(timing, { kind: 'weekly', weekly: { time: '21:15', time_zone: 'UTC', weekdays: [5, 3, 3] } })
+  assert.equal(timing.kind, 'weekly', 'an explicit rule must not be downgraded to daily')
 })
 
 test('weekdaysFromTrigger reads only weekday phrases', () => {
@@ -234,8 +236,8 @@ test('templateTiming turns a monthly trigger into a cron rule', () => {
   const timing = templateTiming({ trigger: '每月1日 09:00', timeZone: 'Asia/Shanghai' })
   assert.equal(timing.kind, 'cron')
   assert.equal(timing.cron.time_zone, 'Asia/Shanghai')
-  // day-of-month hour minute
-  assert.deepEqual(timing.cron.expression.split(' ').slice(0, 3), ['1', '00', '9'])
+  // Cron is minute hour day-of-month: day 1 at 09:00.
+  assert.deepEqual(timing.cron.expression.split(' ').slice(0, 3), ['00', '9', '1'])
 })
 
 test('dayOfMonthFromTrigger reads only monthly phrases', () => {
@@ -300,4 +302,62 @@ test('buildNotices is empty when everything is healthy', () => {
     { now: new Date('2026-12-03T09:00:00+08:00') },
   )
   assert.deepEqual(notices, [])
+})
+test('templateTiming understands the frontmatter cadence shape', () => {
+  const daily = templateTiming({ cadence: 'daily', time: '08:00', timezone: 'Asia/Shanghai' })
+  assert.deepEqual(daily, { kind: 'daily', daily: { time: '08:00:00', time_zone: 'Asia/Shanghai' } })
+  const weekly = templateTiming({ cadence: 'weekly', time: '09:00', weekdays: [1], timezone: 'Asia/Shanghai' })
+  assert.equal(weekly.kind, 'weekly')
+  assert.deepEqual(weekly.weekly.weekdays, [1])
+  const monthly = templateTiming({ cadence: 'monthly', time: '10:00', timezone: 'Asia/Shanghai' })
+  assert.equal(monthly.kind, 'cron', 'monthly must not be flattened into daily')
+  assert.equal(monthly.cron.expression, '00 10 1 * *')
+})
+
+test('every bundled markdown template yields a usable timing', async () => {
+  const { listMarkdownTemplates } = await import('../plugin-page/data.js')
+  const { join, dirname } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation/templates')
+  const rows = listMarkdownTemplates(dir)
+  assert.equal(rows.length, 3)
+  for (const row of rows) {
+    assert.ok(row.timing, row.id + ' must carry a timing or its add button stays disabled')
+    assert.ok(['daily', 'weekly', 'cron'].includes(row.timing.kind), row.id + ' has an unusable kind')
+  }
+})
+test('a monthly cron expression uses minute hour day order', () => {
+  const timing = templateTiming({ cadence: 'monthly', time: '10:00', timezone: 'Asia/Shanghai' })
+  // Cron is minute hour day-of-month. Getting this backwards reads as
+  // 'day 10 at 00:01' instead of 'day 1 at 10:00'.
+  assert.equal(timing.cron.expression, '00 10 1 * *')
+  const fromTrigger = templateTiming({ trigger: '每月1日 09:00' })
+  assert.equal(fromTrigger.cron.expression, '00 9 1 * *')
+})
+
+test('a monthly cron trigger reads back as 每月 N 日 HH:mm', () => {
+  const timing = templateTiming({ cadence: 'monthly', time: '10:00', timezone: 'Asia/Shanghai' })
+  const line = describeTrigger({ kind: 'cron', expression: timing.cron.expression, timeZone: 'Asia/Shanghai' })
+  assert.equal(line, '每月 1 日 10:00 · Asia/Shanghai')
+})
+
+test('a non-monthly cron expression is left raw', () => {
+  const line = describeTrigger({ kind: 'cron', expression: '*/5 * * * *', timeZone: 'UTC' })
+  assert.equal(line, '*/5 * * * * · UTC')
+})
+test('templateTiming returns an already-resolved timing unchanged', () => {
+  const resolved = { kind: 'cron', cron: { expression: '00 10 1 * *', time_zone: 'Asia/Shanghai' } }
+  // Re-deriving from a listed row dropped the cadence and silently produced a
+  // daily rule, so a monthly task showed up as 每天 08:00.
+  assert.deepEqual(templateTiming({ id: 'monthly-deepdive', timing: resolved }), resolved)
+})
+
+test('a listed monthly row keeps its cron timing', async () => {
+  const { listMarkdownTemplates } = await import('../plugin-page/data.js')
+  const { join, dirname } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation/templates')
+  const row = listMarkdownTemplates(dir).find(r => r.id === 'monthly-deepdive')
+  assert.equal(row.timing.kind, 'cron', 'the monthly template must not be listed as daily')
+  assert.deepEqual(templateTiming(row), row.timing, 're-deriving must not change it')
 })

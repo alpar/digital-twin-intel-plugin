@@ -11,8 +11,10 @@
  * reference fails the whole row with "window is not defined".
  */
 import z from '@deepseek-ai/schemastery'
+import { buildRunPrompt } from './prompt.js'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   listReports,
   readReport,
@@ -26,6 +28,9 @@ import {
   buildHeatmap,
   buildNotices,
   templateTiming,
+  listMarkdownTemplates,
+  renderTemplateBody,
+  unresolvedPlaceholders,
   TASK_PREFIX,
   appendRun as appendRunRecord,
 } from './data.js'
@@ -40,6 +45,9 @@ export const PAGE_ROUTE = '/dti-page'
 
 /** Resolved once: the same value feeds the schema default and the handler fallback. */
 const DEFAULT_PIPELINE_ROOT = join(homedir(), '.dsh/automation/digital-twin-intel-pipeline')
+
+/** Markdown templates shipped inside this package. */
+export const BUNDLED_TEMPLATE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation', 'templates')
 
 export const Config = z.object({
   pipelineRoot: z.string().default(DEFAULT_PIPELINE_ROOT).volatile(),
@@ -117,7 +125,34 @@ export function createPageHandler(options) {
   const logRoot = join(pipelineRoot, 'logs')
   const runRoot = join(pipelineRoot, 'runs')
   const templateRoot = join(pipelineRoot, 'templates')
+  // The plugin ships richer markdown templates; the pipeline root may hold the
+  // user's own JSON ones. Both are listed, markdown winning on id clash.
+  const bundledTemplateRoot = options.bundledTemplateRoot || ''
   const maxRuns = Number(options.maxRuns) || 40
+  // Values substituted into a template body at creation time.
+  const buildTemplateVars = (template, now) => {
+    const date = new Date(now)
+    const pad = value => String(value).padStart(2, '0')
+    const ymd = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+    const week = ymd.slice(0, 4) + '-W' + String(Math.ceil((date.getDate() + 3) / 7)).padStart(2, '0')
+    return {
+      date: ymd,
+      week,
+      month: ymd.slice(0, 7),
+      runId: ymd + '-' + pad(date.getHours()) + pad(date.getMinutes()),
+      pipelineRoot,
+      reportRoot: join(pipelineRoot, 'reports'),
+    }
+  }
+  // Merge bundled markdown templates with the pipeline's own JSON ones.
+  const listAllTemplates = () => {
+    const seen = new Map()
+    for (const row of listTemplates(templateRoot)) seen.set(row.id, row)
+    if (bundledTemplateRoot) {
+      for (const row of listMarkdownTemplates(bundledTemplateRoot)) seen.set(row.id, row)
+    }
+    return [...seen.values()]
+  }
 
   return async function handler(req, res) {
     if (typeof authorize === 'function') {
@@ -203,7 +238,7 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/templates' || sub === '/templates/') {
-        sendJson(res, 200, { templates: listTemplates(templateRoot) })
+        sendJson(res, 200, { templates: listAllTemplates() })
         return
       }
       if (sub === '/summary' || sub === '/summary/') {
@@ -310,18 +345,45 @@ export function createPageHandler(options) {
         }
         // Re-read the template on the host: the timing must come from the file
         // the service is actually scheduled against, not from the browser.
-        const template = listTemplates(templateRoot).find(row => row.id === templateId)
+        const template = listAllTemplates().find(row => row.id === templateId)
         if (!template) { sendJson(res, 404, { error: 'template_not_found', templateId }); return }
-        const timing = templateTiming(template, template.timeZone)
+        // A listed row already carries a resolved timing; re-deriving from the
+        // row object would lose its cadence and silently fall back to daily.
+        const timing = template.timing || templateTiming(template, template.timeZone)
         if (!timing) { sendJson(res, 422, { error: 'template_has_no_timing', templateId }); return }
         const rawTitle = String(body.title ?? '').trim() || template.title
+
+        // A markdown template carries a body with {{placeholders}}; render it
+        // with the run's real values instead of shipping the raw placeholders.
+        const now = Date.now()
+        const vars = buildTemplateVars(template, now)
+        const instruction = template.body
+          ? renderTemplateBody(template.body, vars)
+          : (template.prompt || template.summary || template.title)
+
+        // The order is wrapped in the same layered contract CapGen's runner
+        // uses, so the unattended run knows its deadline and output shape.
+        const prompt = buildRunPrompt({
+          id: templateId,
+          title: rawTitle,
+          description: template.summary,
+          instruction,
+          // JSON templates carry no cadence, so derive the class from the rule
+          // that was actually built; otherwise a weekly task gets daily guidance.
+          category: template.cadence || timing.kind || 'daily',
+          runId: vars.runId,
+          now,
+          timeZone: template.timeZone,
+          timeoutMinutes: 60,
+        })
+
         const result = await schedule.create({
           title: rawTitle.startsWith(TASK_PREFIX) ? rawTitle : TASK_PREFIX + rawTitle,
-          prompt: template.prompt || template.summary || template.title,
+          prompt,
           timing,
           target: { kind: 'new_once' },
         }, actorSessionId)
-        sendJson(res, 200, { result, templateId })
+        sendJson(res, 200, { result, templateId, unresolved: unresolvedPlaceholders(prompt) })
         return
       }
       if (sub === '/runs/append' && isWrite) {
@@ -364,6 +426,7 @@ export function apply(ctx, config) {
         handler: createPageHandler({
           pipelineRoot: readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT),
           maxReports: readSetting(settings, 'maxReports', 60),
+          bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
           authorize,
           schedule: () => { try { return ctx.get('schedule') } catch { return undefined } },
           appendRun: row => appendRunRecord(join(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), 'runs'), row),

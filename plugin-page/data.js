@@ -191,7 +191,20 @@ export function describeTrigger(entry) {
   if (kind === 'every') return '每 ' + String(entry?.everySeconds ?? 0) + ' 秒' + suffix
   if (kind === 'after') return String(entry?.afterSeconds ?? 0) + ' 秒后' + suffix
   if (kind === 'at') return '单次 ' + String(entry?.scheduledAtLocal ?? entry?.scheduledAt ?? '—')
-  if (kind === 'cron') return String(entry?.expression ?? 'cron') + suffix
+  if (kind === 'cron') {
+    // A "minute hour day-of-month * *" rule is a monthly schedule; show it the
+    // way a person would say it instead of leaking the raw expression.
+    // Cron order is minute hour day-of-month month day-of-week.
+    const parts = String(entry?.expression ?? '').trim().split(/\s+/)
+    const isNum = value => value !== undefined && value !== '*' && Number.isFinite(Number(value))
+    if (parts.length >= 5 && isNum(parts[0]) && isNum(parts[1]) && isNum(parts[2]) && parts[3] === '*' && parts[4] === '*') {
+      const minute = pad2(Number(parts[0]))
+      const hour = pad2(Number(parts[1]))
+      const day = String(Number(parts[2]))
+      return '每月 ' + day + ' 日 ' + hour + ':' + minute + suffix
+    }
+    return String(entry?.expression ?? 'cron') + suffix
+  }
   if (kind === 'rrule') return '按规则重复' + suffix
   return kind || '—'
 }
@@ -285,7 +298,11 @@ export function listTemplates(templateRoot) {
       continue
     }
   }
-  return rows.sort((a, b) => (a.builtin === b.builtin ? a.title.localeCompare(b.title) : a.builtin ? -1 : 1))
+  // Markdown templates are richer (frontmatter + body), so they win on id clash.
+  const merged = new Map()
+  for (const row of rows) merged.set(row.id, row)
+  for (const row of listMarkdownTemplates(templateRoot)) merged.set(row.id, row)
+  return [...merged.values()].sort((a, b) => (a.builtin === b.builtin ? a.title.localeCompare(b.title) : a.builtin ? -1 : 1))
 }
 
 /** Dashboard counters for the overview tab; every number is derived, never guessed. */
@@ -328,9 +345,35 @@ export function appendRun(runRoot, row) {
 export function templateTiming(parsed, fallbackZone) {
   const source = parsed && typeof parsed === 'object' ? parsed : {}
   const zone = String(source.timeZone || fallbackZone || 'Asia/Shanghai')
-  // Explicit structured timing always wins over the display string.
+  // Explicit structured timing always wins over the display string. A listed
+  // row carries this, and re-deriving from it would drop the cadence and fall
+  // back to daily — so the resolved value is returned as-is.
   if (source.timing && typeof source.timing === 'object' && source.timing.kind) {
-    return normalizeTiming(source.timing, zone)
+    return source.timing
+  }
+  // Markdown frontmatter states the rule directly (cadence + time + weekdays);
+  // JSON templates only have a human trigger line. Honour the explicit shape
+  // first so a monthly template is not flattened into a daily one.
+  if (source.cadence) {
+    const cadence = String(source.cadence)
+    const clockValue = String(source.time || '08:00')
+    const clockMatch = /^(\d{1,2}):(\d{2})/.exec(clockValue)
+    const clock = clockMatch ? pad2(Number(clockMatch[1])) + ':' + clockMatch[2] + ':00' : '08:00:00'
+    if (cadence === 'monthly') {
+      const day = Math.min(31, Math.max(1, Number(source.dayOfMonth) || 1))
+      // Cron order is minute hour day-of-month.
+      const minute = clock.slice(3, 5)
+      const hour = String(Number(clock.slice(0, 2)))
+      return { kind: 'cron', cron: { expression: minute + ' ' + hour + ' ' + day + ' * *', time_zone: zone } }
+    }
+    if (cadence === 'weekly') {
+      const weekdays = Array.isArray(source.weekdays)
+        ? [...new Set(source.weekdays.map(Number).filter(d => d >= 1 && d <= 7))].sort((a, b) => a - b)
+        : []
+      if (weekdays.length > 0) return { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } }
+      return { kind: 'daily', daily: { time: clock, time_zone: zone } }
+    }
+    return { kind: 'daily', daily: { time: clock, time_zone: zone } }
   }
   const trigger = String(source.trigger || '')
   const clock = /(\d{1,2}):(\d{2})/.exec(trigger)
@@ -339,7 +382,10 @@ export function templateTiming(parsed, fallbackZone) {
   // test has to run before the weekday parse or it would be read as Sunday.
   const monthlyDay = dayOfMonthFromTrigger(trigger)
   if (monthlyDay !== null) {
-    return { kind: 'cron', cron: { expression: monthlyDay + ' ' + time.slice(3) + ' ' + String(Number(time.slice(0, 2))) + ' * *', time_zone: zone } }
+    // Cron order is minute hour day-of-month.
+    const cronMinute = time.slice(3, 5)
+    const cronHour = String(Number(time.slice(0, 2)))
+    return { kind: 'cron', cron: { expression: cronMinute + ' ' + cronHour + ' ' + monthlyDay + ' * *', time_zone: zone } }
   }
   const weekdays = weekdaysFromTrigger(trigger)
   if (weekdays.length > 0) return { kind: 'weekly', weekly: { time: time + ':00', time_zone: zone, weekdays } }
@@ -492,4 +538,108 @@ export function buildNotices(runs, tasks, options = {}) {
 
   const order = { error: 0, warn: 1, info: 2 }
   return list.sort((a, b) => (order[a.level] ?? 9) - (order[b.level] ?? 9))
+}
+/**
+ * Markdown templates carry frontmatter (cadence, agentPreset, output, variables)
+ * and a body with {{placeholders}}. They are the richer source, so they win over
+ * a JSON template with the same id.
+ */
+export function listMarkdownTemplates(dir) {
+  if (!existsSync(dir)) return []
+  const rows = []
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.md')) continue
+    let text = ''
+    try { text = readFileSync(join(dir, name), 'utf8') } catch { continue }
+    const parsed = parseFrontmatter(text)
+    const meta = parsed.meta
+    if (!meta.id || !meta.title || !meta.cadence) continue
+    rows.push({
+      id: String(meta.id),
+      title: String(meta.title),
+      summary: String(meta.description || ''),
+      category: cadenceLabel(meta.cadence),
+      trigger: describeCadence(meta),
+      timeZone: String(meta.timezone || 'Asia/Shanghai'),
+      builtin: true,
+      cadence: String(meta.cadence),
+      time: String(meta.time || '08:00'),
+      weekdays: Array.isArray(meta.weekdays) ? meta.weekdays.map(Number) : [],
+      agentPreset: String(meta.agentPreset || ''),
+      output: String(meta.output || ''),
+      variables: Array.isArray(meta.variables) ? meta.variables.map(String) : [],
+      body: parsed.body,
+      source: 'markdown',
+      // The add button is disabled without a usable timing, so the row has to
+      // carry one — deriving it here keeps the browser from guessing.
+      timing: templateTiming(meta, String(meta.timezone || 'Asia/Shanghai')),
+    })
+  }
+  return rows
+}
+
+/** "daily" -> 日报, "weekly" -> 周报, "monthly" -> 月度. */
+export function cadenceLabel(cadence) {
+  const value = String(cadence || '')
+  if (value === 'weekly') return '周报'
+  if (value === 'monthly') return '月度'
+  return '日报'
+}
+
+/** Human trigger line rebuilt from cadence fields, never hand-written. */
+export function describeCadence(meta) {
+  const time = String(meta?.time || '08:00')
+  const cadence = String(meta?.cadence || 'daily')
+  if (cadence === 'weekly') {
+    const names = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '日' }
+    const days = Array.isArray(meta?.weekdays) && meta.weekdays.length > 0 ? meta.weekdays.map(Number) : [1]
+    return '每周' + days.map(d => names[d] || '一').join('、') + ' ' + time
+  }
+  if (cadence === 'monthly') return '每月 1 日 ' + time
+  return '每天 ' + time
+}
+
+/** Minimal frontmatter reader: key: value, and [a, b] lists. */
+export function parseFrontmatter(text) {
+  const lines = String(text || '').split(/\r?\n/)
+  if (lines[0] !== '---') return { meta: {}, body: String(text || '').trim() }
+  let end = -1
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i] === '---') { end = i; break }
+  }
+  if (end < 0) return { meta: {}, body: String(text || '').trim() }
+  const meta = {}
+  for (const line of lines.slice(1, end)) {
+    const at = line.indexOf(':')
+    if (at <= 0) continue
+    const key = line.slice(0, at).trim()
+    const raw = line.slice(at + 1).trim()
+    if (raw.startsWith('[') && raw.endsWith(']')) {
+      const inner = raw.slice(1, -1).trim()
+      meta[key] = inner.length === 0 ? [] : inner.split(',').map(item => item.trim().replace(/^["']|["']$/g, ''))
+    } else {
+      meta[key] = raw.replace(/^["']|["']$/g, '')
+    }
+  }
+  return { meta, body: lines.slice(end + 1).join('\n').trim() }
+}
+
+/** Replace {{name}} placeholders; unknown placeholders are left visible. */
+export function renderTemplateBody(body, vars) {
+  let out = String(body || '')
+  for (const key of Object.keys(vars || {})) {
+    out = out.split('{{' + key + '}}').join(String(vars[key]))
+  }
+  return out
+}
+
+/** Placeholders still present after rendering. */
+export function unresolvedPlaceholders(text) {
+  const found = []
+  const re = /\{\{([a-zA-Z0-9_]+)\}\}/g
+  let match
+  while ((match = re.exec(String(text || ''))) !== null) {
+    if (!found.includes(match[1])) found.push(match[1])
+  }
+  return found
 }
