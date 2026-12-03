@@ -643,16 +643,23 @@ test('the heatmap grid keeps square cells inside the narrow rail', async () => {
 })
 
 
-test('the heatmap lives in the right rail, not the reading column', async () => {
+test('the heatmap is built in the page render, not handed up by the board', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  // The board hands its heatmap node up to the page, which places it in the rail.
-  assert.ok(page.includes('onHeatmap'), 'the board must expose its heatmap node')
-  assert.ok(page.includes('dti-split-rail'), 'the rail needs its own column wrapper')
-  const railIdx = page.indexOf("className: 'dti-split-rail'")
-  const railBlock = page.slice(railIdx, page.indexOf('})', railIdx))
-  assert.ok(railBlock.includes('railExtra'), 'the rail must host the heatmap node')
-  // The anchor the stat cards jump to has to survive the move.
-  assert.ok(page.includes("id: 'dti-anchor-heatmap'"), 'the heatmap anchor must be kept')
+  // A callback that assigns the node to a parent local during the child's
+  // render cannot work: the parent has already built its tree by then, so the
+  // node is null and the heatmap silently never renders. String assertions
+  // missed that, so pin the actual shape instead.
+  assert.equal(/onHeatmap\s*:\s*node\s*=>/.test(page), false, 'the board must not hand its node up via callback')
+  const parentStart = page.indexOf('const onHeatmap = () =>')
+  assert.ok(parentStart > 0, 'the page must build the heatmap node itself')
+  const parentBlock = page.slice(parentStart, page.indexOf('const mainRow =', parentStart))
+  assert.ok(parentBlock.includes("id: 'dti-anchor-heatmap'"), 'the node is built in the page render body')
+  assert.ok(page.includes('const railExtra = showRail ? onHeatmap() : null'), 'the rail gets a call result, not a later assignment')
+  // Exactly one heatmap is rendered, or the rail and the column would both show one.
+  const renders = page.match(/h\(HeatmapSection/g) || []
+  assert.equal(renders.length, 1, 'the heatmap must render exactly once, found ' + renders.length)
+  // The picked day is owned by the page so the rail and the column agree.
+  assert.ok(page.includes("const [pickedDay, setPickedDay] = React.useState('')"), 'the page must own the picked day')
 })
 
 test('no stylesheet selector is declared twice', async () => {
