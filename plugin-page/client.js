@@ -146,6 +146,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
     .dti-k { font-size: 12px; color: var(--dsw-alias-label-tertiary); width: 96px; flex: none; }
     .dti-v { font-size: 13px; color: var(--dsw-alias-label-primary); word-break: break-word; }
+    .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
+    .dti-tpl-section { display: flex; flex-direction: column; gap: 8px; }
+    .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
+      border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); }
+    .dti-tpl-head { display: flex; align-items: center; gap: 8px; }
+    .dti-tpl-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+    .dti-tpl-summary { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .dti-tpl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
     .dti-pre { font-size: 12px; line-height: 18px; white-space: pre-wrap; margin: 0;
       color: var(--dsw-alias-label-primary); font-family: inherit; }
     .dti-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
@@ -517,13 +527,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const state = useEndpoint('/tasks', version);
     const [open, setOpen] = React.useState(null);
     if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null) });
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
-      const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-      if (tasks.length === 0) return h(Empty, { title: t('tasksEmpty'), hint: t('tasksHint') });
-      return h('div', { className: 'dti-page-body' }, tasks.map(task =>
-        h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: () => {} })));
-    });
+    return h('div', { className: 'dti-tasks-page' },
+      h(StateBlock, { state, onRetry: () => location.reload() }, data => {
+        if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
+        const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+        if (tasks.length === 0) return h(Empty, { title: t('tasksEmpty'), hint: t('tasksHint') });
+        return h('div', { className: 'dti-page-body' }, tasks.map(task =>
+          h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: () => {} })));
+      }),
+      h(TemplatesSection, { version }));
   }
 
   function RunsView({ version }) {
@@ -540,19 +552,28 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     });
   }
 
-  function TemplatesView({ version }) {
+  /**
+   * Templates are a section under the task list, not its own tab: CapGen puts
+   * them there because adding a template is the main way a task gets created.
+   * Rendered as a grid of cards so a two-line summary does not get truncated
+   * into a single row.
+   */
+  function TemplatesSection({ version }) {
     const state = useEndpoint('/templates', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const templates = Array.isArray(data.templates) ? data.templates : [];
-      if (templates.length === 0) return h(Empty, { title: t('noTemplates'), hint: t('noTemplatesHint') });
-      return h('div', { className: 'dti-page-body' }, templates.map(tpl => h('div', { key: tpl.id, className: 'dti-card' },
-        h('div', { className: 'dti-card-main' },
-          h('div', { className: 'dti-card-title' }, tpl.title),
-          h('div', { className: 'dti-card-meta' }, [tpl.summary, tpl.trigger].filter(Boolean).join(' · '))),
-        h('div', { className: 'dti-row-gap' },
-          tpl.builtin ? h('span', { className: 'dti-pill' }, t('builtin')) : null,
-          h('button', { className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button' }, '+ ' + t('addTemplate'))))));
-    });
+    if (state.status === 'error') return null;
+    const templates = state.status === 'ready' && Array.isArray(state.data?.templates) ? state.data.templates : [];
+    return h('div', { className: 'dti-tpl-section' },
+      h('div', { className: 'dti-section-label' }, t('sectionTemplates')),
+      templates.length === 0
+        ? h('div', { className: 'dti-empty-hint' }, t('noTemplatesHint'))
+        : h('div', { className: 'dti-tpl-grid' }, templates.map(tpl => h('div', { key: tpl.id, className: 'dti-tpl-card' },
+            h('div', { className: 'dti-tpl-head' },
+              h('span', { className: 'dti-tpl-title' }, tpl.title),
+              tpl.category ? h('span', { className: 'dti-pill' }, tpl.category) : null),
+            h('div', { className: 'dti-tpl-summary' }, tpl.summary || '—'),
+            h('div', { className: 'dti-tpl-foot' },
+              h('span', { className: 'dti-card-meta' }, [tpl.builtin ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
+              h('button', { className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button' }, '+ ' + t('addTemplate')))))));
   }
 
   function DtiDailyPage() {
@@ -565,7 +586,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       { value: 'board', label: t('viewBoard') },
       { value: 'tasks', label: t('viewTasks') },
       { value: 'runs', label: t('viewRuns') },
-      { value: 'templates', label: t('templates') },
     ];
 
     let body;
@@ -574,8 +594,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
         : h(BoardView, { version, onOpenReport: setOpenDate });
     } else if (tab === 'tasks') body = h(TasksView, { version });
-    else if (tab === 'runs') body = h(RunsView, { version });
-    else body = h(TemplatesView, { version });
+    else body = h(RunsView, { version });
 
     return h('div', { className: 'dti-page' },
       h('div', { className: 'dti-page-head' },
