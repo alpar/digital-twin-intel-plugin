@@ -2,6 +2,32 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.10.2] - 2026-12-03
+
+### 调整
+
+页面容器宽度与排版对齐 CapGen。
+
+| 属性 | 改前 | 改后 |
+|---|---|---|
+| 宽度 | 撑满可用区 | `min(1080px, 100%)` |
+| 居中 | 无 | `margin: 0 auto` |
+| 内边距 | `20px 24px` | `20px clamp(20px, 3vw, 36px) 72px` |
+| 描述行 | 13px / 18px | 12.5px / 19px，上限 760px |
+| 分区间距 | 8px | 26px |
+
+数值取自 CapGen 的 `.capital-automation-container` 与 `.capital-automation-headinner`，不是目测。
+
+### 验证
+
+| 项 | 结果 |
+|---|---|
+| 视口 1600px 时容器宽度 | 实测 1080px |
+| 居中 | left 400 + 宽 1080 + 右 120 |
+| 计算后 padding | `20px 36px 72px` |
+| page error | 0 |
+| 全量测试 | 91/91 |
+
 ## [0.10.1] - 2026-12-03
 
 ### 调整

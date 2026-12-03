@@ -118,11 +118,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
    * radius, 12px tertiary meta. Kept in one stylesheet so list and detail agree.
    */
   const CSS = `
-    .dti-page { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; height: 100%; box-sizing: border-box; overflow: auto; }
-    .dti-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    /* Width and rhythm copied from CapGen's automation container so the two
+       pages read as one product: 1080px cap, centred, fluid gutters. */
+    .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; overflow: auto;
+      width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 72px; }
+    .dti-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
+    .dti-page-titles { max-width: 760px; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dsw-alias-label-primary); margin: 0; }
-    .dti-page-sub { font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+    .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dsw-alias-label-secondary); max-width: 760px; }
     .dti-page-body { display: flex; flex-direction: column; gap: 8px; }
     .dti-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
     .dti-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px;
@@ -193,7 +197,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-md-link:hover { text-decoration: underline; }
     .dti-pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.65; margin: 0;
       font-family: inherit; color: var(--dsw-alias-label-primary); }
-    .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-tertiary); margin-top: 8px; }
+    .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-tertiary); margin-top: 26px; }
     .dti-spinner { font-size: 13px; color: var(--dsw-alias-label-tertiary); padding: 32px 0; text-align: center; }
   `;
 
