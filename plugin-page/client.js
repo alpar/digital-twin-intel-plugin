@@ -282,6 +282,17 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
     @media (max-width: 1080px) { .dti-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) { .dti-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    /* A five-column task row cannot fit a phone: drop the time and status
+       columns, keeping the pick box, the title and the actions. */
+    @media (max-width: 760px) {
+      /* A fixed 96px label leaves no room for the value on a phone. */
+      .dti-kv { flex-direction: column; gap: 2px; }
+      .dti-k { width: auto; }
+      .dti-task-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; }
+      .dti-task-time, .dti-task-row > .dti-pill { display: none; }
+      .dti-table-head { grid-template-columns: 24px minmax(0, 1fr) auto; }
+      .dti-table-head > span:nth-child(3), .dti-table-head > span:nth-child(4) { display: none; }
+    }
     .dti-stat { display: flex; flex-direction: column; gap: 3px; min-height: 62px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line); border-radius: var(--dti-radius-card);
       background: var(--dti-card); transition: border-color .15s, background .15s, transform .15s; }

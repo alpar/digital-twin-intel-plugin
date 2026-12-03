@@ -591,3 +591,15 @@ test('both dark tracks re-point the same token set', async () => {
   assert.deepEqual(onlyMedia, [], 'tokens only in the media dark track: ' + onlyMedia.join(', '))
   assert.ok(hostTrack.has('--dti-line'), 'the strong rule token must be re-pointed in dark')
 })
+
+test('narrow screens get layout rules, not just a narrower page', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  // The five-column row and the fixed-width key/value label both break on a
+  // phone; the breakpoint has to exist and actually change them.
+  assert.ok(css.includes('@media (max-width: 760px)'), 'task rows need a narrow breakpoint')
+  const narrow = css.slice(css.indexOf('@media (max-width: 760px)'))
+  assert.ok(narrow.includes('.dti-task-row {'), 'the row grid must be redefined')
+  assert.ok(narrow.includes('.dti-kv {'), 'the key/value row must stack')
+  assert.ok(narrow.includes('display: none'), 'the time and status columns must be dropped')
+})
