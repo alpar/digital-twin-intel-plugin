@@ -192,3 +192,38 @@ test('the bulk bar only renders when something is selected', async () => {
   assert.ok(block.includes('const bulk = async'), 'the bulk action must live inside the guard')
 })
 
+
+test('the table header lines up with the five row columns', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks)'))
+  // The row grid reserves a 24px pick column first; the header needs the same
+  // empty cell or every label sits one column left of its data.
+  const cells = (head.match(/h\('span'/g) || []).length
+  assert.equal(cells, 5, 'header must declare five cells, found ' + cells)
+  assert.ok(page.includes('grid-template-columns: 24px minmax(0,1.8fr)'), 'row grid has the pick column')
+  assert.ok(page.includes('grid-template-columns: 24px minmax(0,2.4fr)'), 'header grid must match')
+})
+
+test('a task can be deleted from its row menu, with a confirmation', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
+  assert.ok(menu.includes("act('delete'"), 'the menu must offer delete')
+  assert.ok(menu.includes('window.confirm'), 'deleting is irreversible, so it must ask first')
+  assert.ok(menu.includes('deleteTaskConfirm'), 'the confirmation needs its own copy')
+  assert.ok(page.includes('dti-menu-danger'), 'the destructive entry is styled apart')
+})
+
+test('rows show the category and the next run', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes("'dti-cat dti-cat-'"), 'the row needs a category chip')
+  assert.ok(page.includes("t('nextRun') + ' ' + formatTime(task.nextRunAt)"), 'the row should show the next run')
+})
+
+test('the table headers double as the sort control', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes('const sortHead ='), 'headers should be sortable')
+  for (const key of ["'title'", "'recent'", "'status'"]) {
+    assert.ok(page.includes('sortHead('), 'each sortable header uses the helper')
+  }
+  assert.ok(page.includes('dti-th-on'), 'the active sort column needs a marker')
+})

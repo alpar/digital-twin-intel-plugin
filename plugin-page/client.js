@@ -97,7 +97,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
-      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', duplicate: '复制任务', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt',
+      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt',
     },
     en: {
       panel: 'Digital Twin Daily',
@@ -168,7 +168,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
-      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', duplicate: 'Duplicate', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt',
+      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt',
     },
   };
 
@@ -312,6 +312,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-stat-err { color: var(--dti-err); }
     .dti-stat-hint { margin-top: 1px; font-size: 11px; color: var(--dti-text-mute);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* A small category chip: the label alone did not separate a daily report
+       from a monitor task when scanning the list. */
+    .dti-cat { display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
+      border-radius: 999px; font-size: 10.5px; font-weight: 500;
+      background: color-mix(in srgb, var(--dti-business) 10%, var(--dti-card));
+      color: var(--dti-business); }
+    .dti-cat-market, .dti-cat-monitor { background: color-mix(in srgb, var(--dti-warn) 12%, var(--dti-card)); color: var(--dti-warn); }
+    .dti-cat-weekly, .dti-cat-review { background: color-mix(in srgb, var(--dti-ok) 12%, var(--dti-card)); color: var(--dti-ok); }
+    .dti-cat-monthly, .dti-cat-research { background: color-mix(in srgb, var(--dti-heat-4) 22%, var(--dti-card)); color: var(--dti-text); }
     .dti-task-row { display: grid; grid-template-columns: 24px minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
       border-top: 0.5px solid var(--dti-line-soft);
@@ -328,7 +337,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-task-cols { display: contents; }
     .dti-task-actions { display: flex; align-items: center; justify-content: flex-end;
       gap: 8px; min-width: 0; }
-    .dti-task-time { font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
+    .dti-task-time { justify-self: start; font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
     .dti-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
     .dti-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
     .dti-detail { display: flex; flex-direction: column; gap: 12px; }
@@ -440,6 +449,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
        a single outer border, the header ruled by the soft line. */
     .dti-table { overflow: hidden; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-th { border: 0; background: transparent; padding: 0; font: inherit;
+      font-size: 11.5px; color: var(--dti-caption); cursor: pointer; text-align: left; }
+    .dti-th:hover { color: var(--dti-text); }
+    .dti-th-on { color: var(--dti-text); font-weight: 500; }
+    .dti-th-on::after { content: ' ↓'; font-size: 10px; }
     .dti-table-head { display: grid; grid-template-columns: 24px minmax(0,2.4fr) minmax(0,1.4fr) minmax(0,1fr) 90px;
       gap: 10px; padding: 6px 14px; font-size: 11.5px; color: var(--dti-caption);
       border-bottom: 0.5px solid var(--dti-line-soft); }
@@ -561,8 +575,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
     .dti-card-title { font-size: 13px; font-weight: 500; color: var(--dti-text);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-card-meta { font-size: 12px; line-height: 18px; color: var(--dti-text-mute); }
-    .dti-pill { display: inline-flex; align-items: center; justify-content: center;
+    .dti-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      font-size: 12px; line-height: 18px; color: var(--dti-text-mute); }
+    .dti-pill { display: inline-flex; align-items: center; justify-content: center; justify-self: start;
       font-size: 11px; font-weight: 500; line-height: 17px; padding: 1px 6px;
       border-radius: var(--dti-radius-pill); white-space: nowrap;
       color: var(--dti-text-dim); background: var(--dti-surface-sunken); }
@@ -1135,7 +1150,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act(task.status === 'active' ? 'pause' : 'resume', '…') },
           task.status === 'active' ? t('pause') : t('resume')),
         h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('duplicate', '…') },
-          t('duplicate'))));
+          t('duplicate')),
+        // Deleting is irreversible, so it asks first and is styled apart from
+        // the routine entries above it.
+        h('button', {
+          className: 'dti-menu-item dti-menu-danger', type: 'button',
+          onClick: () => {
+            if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
+            act('delete', '…');
+          },
+        }, t('deleteTask'))));
     }
     if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
     return h('div', { className: 'dti-menu-wrap' }, parts);
@@ -1164,7 +1188,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         onClick: () => onOpen(task),
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(task); } } },
         h('div', { className: 'dti-card-title' }, task.title || task.id),
-        h('div', { className: 'dti-card-meta' }, task.trigger || '—')),
+        h('div', { className: 'dti-card-meta' },
+          task.category ? h('span', { className: 'dti-cat dti-cat-' + String(task.category) },
+            (COPY[locale()].categories || {})[task.category] || task.category) : null,
+          h('span', null, task.trigger || '—'),
+          task.nextRunAt ? h('span', null, t('nextRun') + ' ' + formatTime(task.nextRunAt)) : null)),
       h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
       h('span', { className: 'dti-pill' + pillClass }, statusLabel),
       h('div', { className: 'dti-task-actions' },
@@ -1647,11 +1675,21 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           // CapGen renders a column header above the rows so the four fields
           // read as a table instead of stacked cards. Header and rows share one
           // container so the border and radius wrap the whole table.
+          // The first cell is the pick column: without it every header label
+          // sits one column left of the data it names.
+          // The two sortable headers double as the sort control, which is where
+          // a table user looks first; the toolbar keeps the explicit buttons.
+          const sortHead = (label, key) => h('button', {
+            className: 'dti-th' + (sortBy === key ? ' dti-th-on' : ''), type: 'button',
+            onClick: () => setSortBy(key),
+            'aria-label': t('sortBy') + ': ' + label,
+          }, label);
           const tableParts = [h('div', { className: 'dti-table-head' },
-            h('span', null, t('taskTitle')),
+            h('span', null, ''),
+            h('span', null, sortHead(t('taskTitle'), 'title')),
             h('span', null, t('trigger')),
-            h('span', null, t('lastRun')),
-            h('span', null, t('status')))];
+            h('span', null, sortHead(t('lastRun'), 'recent')),
+            h('span', null, sortHead(t('status'), 'status')))];
           for (const task of tasks) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
               picked: picked.has(task.id), onPick: () => togglePick(task.id) }));
