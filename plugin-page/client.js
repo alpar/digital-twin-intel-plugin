@@ -43,6 +43,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       enabled: '已启用', paused: '已暂停', ended: '已结束',
       notAdded: '未添加', noRunYet: '尚未运行', noRunHint: '添加后开始调度',
       heatmap: '运行热力图', heatmapHint: '近 28 天每日运行次数', heatmapEmpty: '还没有运行记录',
+      notices: '通知中心', noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
+      noticeStale: '长期未运行', noticeNever: '尚未运行',
+      dayRuns: '{date} 的运行', dayEmpty: '当天没有运行记录',
       legend: '少 → 多', added: '已添加', addFailed: '添加失败', toggleFailed: '操作失败',
       notRunYet: '尚未运行', openSession: '打开 session',
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
@@ -105,6 +108,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       noTemplates: 'No template yet', noTemplatesHint: 'Saved prompts show up here.',
       sectionTemplates: 'Templates',
       heatmap: 'Run heatmap', heatmapHint: 'Runs per day, last 28 days', heatmapEmpty: 'No runs yet',
+      notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
+      noticeStale: 'Stale', noticeNever: 'Never run',
+      dayRuns: 'Runs on {date}', dayEmpty: 'No runs that day',
       legend: 'Less → More', added: 'Added', addFailed: 'Add failed', toggleFailed: 'Action failed',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
       trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', weekdays: 'Weekdays',
@@ -195,7 +201,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-l2 { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-bg-l2)); }
     .dti-heat-l3 { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 70%, var(--dsw-alias-bg-l2)); }
     .dti-heat-l4 { background: var(--dsw-alias-state-success-primary); }
+    .dti-heat-cell[role="button"] { cursor: pointer; }
+    .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dsw-alias-label-primary); }
     .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+      border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); }
+    .dti-notice-list { display: flex; flex-direction: column; gap: 6px; }
+    .dti-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dti-notice-title { font-size: 13px; color: var(--dsw-alias-label-primary); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
+    .dti-notice-row .dti-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dti-pill-warn { color: var(--dsw-alias-state-warning-primary); border-color: var(--dsw-alias-state-warning-primary); }
+    .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
     .dti-heat-legend { display: flex; align-items: center; gap: 3px; }
     .dti-heat-legend .dti-heat-cell { width: 10px; height: 10px; aspect-ratio: auto; }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
@@ -526,11 +543,45 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /**
+   * Alerts built from real run records and task state. Severity decides the
+   * colour; an empty list is a real answer, not a placeholder.
+   */
+  /** A label that names the actual condition, not a generic severity word. */
+  function noticeLabel(notice) {
+    if (notice.kind === 'failed') return t('failed');
+    if (notice.kind === 'stale') return t('noticeStale');
+    if (notice.kind === 'never') return t('noticeNever');
+    if (notice.kind === 'paused') return t('paused');
+    if (notice.kind === 'ended') return t('ended');
+    return t('status');
+  }
+
+  function NoticesSection({ version }) {
+    const state = useEndpoint('/notices', version);
+    if (state.status !== 'ready') return null;
+    const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
+    const shown = notices.slice(0, 4);
+    const rest = notices.length - shown.length;
+    const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
+    return h('div', { className: 'dti-notices' },
+      h('div', { className: 'dti-section-label' }, t('notices')),
+      shown.length === 0
+        ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
+        : h('div', { className: 'dti-notice-list' }, shown.map((notice, index) => h('div', {
+            key: notice.kind + '-' + index,
+            className: 'dti-notice-row',
+          },
+            h('span', { className: 'dti-pill' + tone(notice.level) }, noticeLabel(notice)),
+            h('span', { className: 'dti-notice-title' }, notice.title),
+            h('span', { className: 'dti-card-meta' }, notice.detail)))),
+      rest > 0 ? h('div', { className: 'dti-empty-hint' }, t('noticeMore', { count: rest })) : null);
+  }
+  /**
    * Runs per day for the trailing window. Intensity comes from the real count
    * of run records; a day with no record stays at level 0 and is never
    * interpolated.
    */
-  function HeatmapSection({ version }) {
+  function HeatmapSection({ version, onPick, selected }) {
     const state = useEndpoint('/heatmap?days=28', version);
     if (state.status !== 'ready') return null;
     const cells = Array.isArray(state.data?.cells) ? state.data.cells : [];
@@ -541,7 +592,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('div', { className: 'dti-section-label' }, t('heatmap')),
       h('div', { className: 'dti-heat-grid' }, cells.map(cell => h('div', {
         key: cell.date,
-        className: 'dti-heat-cell dti-heat-l' + level(cell.total),
+        className: 'dti-heat-cell dti-heat-l' + level(cell.total) + (selected === cell.date ? ' dti-heat-sel' : ''),
+        role: onPick ? 'button' : undefined,
+        tabIndex: onPick ? 0 : undefined,
+        onClick: onPick ? () => onPick(cell.date) : undefined,
+        onKeyDown: onPick ? event => { if (event.key === 'Enter') onPick(cell.date); } : undefined,
         title: cell.date + ' · ' + cell.total + ' / ' + t('success') + ' ' + cell.success + ' · ' + t('failed') + ' ' + cell.failed,
       }))),
       h('div', { className: 'dti-heat-foot' },
@@ -551,9 +606,27 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           [0, 1, 2, 3, 4].map(l => h('span', { key: l, className: 'dti-heat-cell dti-heat-l' + l })))));
   }
 
+  /** Runs for one picked day; the list is a filter over real records, not a new query. */
+  function DayRuns({ date, version }) {
+    const state = useEndpoint('/runs', version);
+    if (state.status !== 'ready') return null;
+    const runs = (Array.isArray(state.data?.runs) ? state.data.runs : [])
+      .filter(run => String(run.startedAt || "").slice(0, 10) === date);
+    return h("div", { className: "dti-dayruns" },
+      h("div", { className: "dti-section-label" }, t("dayRuns", { date })),
+      runs.length === 0
+        ? h("div", { className: "dti-empty-hint" }, t("dayEmpty"))
+        : h("div", { className: "dti-page-body" }, runs.map((run, index) => h("div", { key: String(index), className: "dti-card" },
+            h("div", { className: "dti-card-main" },
+              h("div", { className: "dti-card-title" }, run.title || run.taskId || "—"),
+              h("div", { className: "dti-card-meta" }, [formatTime(run.startedAt), t("duration") + " " + formatDuration(run.durationMs), t("steps") + " " + run.steps].filter(Boolean).join(" · "))),
+            h("span", { className: "dti-pill" + (run.status === "success" ? " dti-pill-ok" : " dti-pill-err") },
+              run.status === "success" ? t("success") : t("failed"))))));
+  }
   /** Board: today's counters plus the newest reports and runs. */
   function BoardView({ version, onOpenReport, onOpenTask }) {
     const state = useEndpoint('/summary', version);
+    const [pickedDay, setPickedDay] = React.useState('');
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
       const cards = [
         { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—' },
@@ -564,7 +637,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       ];
       return h('div', { className: 'dti-page-body' },
         h('div', { className: 'dti-stats' }, cards.map(card => h(Stat, { key: card.label, ...card }))),
-        h(HeatmapSection, { version }),
+        h(NoticesSection, { version }),
+        // Clicking a cell toggles its day: the same click clears the filter, so
+        // there is no separate "clear" control to find.
+        h(HeatmapSection, { version, selected: pickedDay, onPick: day => setPickedDay(current => (current === day ? '' : day)) }),
+        pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
         h(ReportsTab, { version, onOpen: onOpenReport }));
     });
   }

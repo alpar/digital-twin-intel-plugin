@@ -16,6 +16,8 @@ import {
   normalizeClock,
   normalizeTiming,
   buildHeatmap,
+  buildNotices,
+  dayOfMonthFromTrigger,
 } from '../plugin-page/data.js'
 
 function workspace() {
@@ -227,4 +229,75 @@ test('buildHeatmap counts real runs per day and zero-fills gaps', () => {
 test('buildHeatmap ignores rows without a usable date', () => {
   const cells = buildHeatmap([{ startedAt: '', status: 'success' }, { startedAt: 'nope', status: 'success' }], { days: 2, today: new Date('2026-12-03T00:00:00+08:00') })
   assert.equal(cells.every(c => c.total === 0), true)
+})
+test('templateTiming turns a monthly trigger into a cron rule', () => {
+  const timing = templateTiming({ trigger: '每月1日 09:00', timeZone: 'Asia/Shanghai' })
+  assert.equal(timing.kind, 'cron')
+  assert.equal(timing.cron.time_zone, 'Asia/Shanghai')
+  // day-of-month hour minute
+  assert.deepEqual(timing.cron.expression.split(' ').slice(0, 3), ['1', '00', '9'])
+})
+
+test('dayOfMonthFromTrigger reads only monthly phrases', () => {
+  assert.equal(dayOfMonthFromTrigger('每月1日'), 1)
+  assert.equal(dayOfMonthFromTrigger('每月 15 号'), 15)
+  assert.equal(dayOfMonthFromTrigger('每天 08:00'), null)
+  assert.equal(dayOfMonthFromTrigger('每周日 09:00'), null, '每周日 must not be read as monthly')
+  assert.equal(dayOfMonthFromTrigger('每月32日'), null)
+})
+
+test('buildHeatmap filters to one task without changing the window', () => {
+  const runs = [
+    { taskId: 'a', startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 },
+    { taskId: 'b', startedAt: '2026-12-03T09:00:00+08:00', status: 'failed', errorCount: 1 },
+  ]
+  const all = buildHeatmap(runs, { days: 2, today: new Date('2026-12-03T12:00:00+08:00') })
+  const onlyA = buildHeatmap(runs, { days: 2, today: new Date('2026-12-03T12:00:00+08:00'), taskId: 'a' })
+  assert.equal(all.length, 2)
+  assert.equal(onlyA.length, 2, 'the window length must not shrink when filtering')
+  assert.equal(all[1].total, 2)
+  assert.equal(onlyA[1].total, 1)
+  assert.equal(onlyA[1].success, 1)
+  assert.equal(onlyA[1].failed, 0)
+})
+
+test('buildNotices reports a failed last run as an error', () => {
+  const notices = buildNotices(
+    [{ taskId: 'a', startedAt: '2026-12-03T08:00:00+08:00', status: 'failed', errorCount: 2 }],
+    [{ id: 'a', title: '[DTI] 日报', status: 'active' }],
+    { now: new Date('2026-12-03T09:00:00+08:00') },
+  )
+  assert.equal(notices.length, 1)
+  assert.equal(notices[0].kind, 'failed')
+  assert.equal(notices[0].level, 'error')
+  assert.ok(notices[0].detail.includes('2'))
+})
+
+test('buildNotices flags a task that stopped running', () => {
+  const notices = buildNotices(
+    [{ taskId: 'a', startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 }],
+    [{ id: 'a', title: '[DTI] 日报', status: 'active' }],
+    { now: new Date('2026-12-03T12:00:00+08:00'), staleHours: 48 },
+  )
+  assert.equal(notices.length, 1)
+  assert.equal(notices[0].kind, 'stale')
+})
+
+test('buildNotices separates never-run from stopped-running', () => {
+  const notices = buildNotices(
+    [],
+    [{ id: 'b', title: '[DTI] 新建任务', status: 'active' }],
+    { now: new Date('2026-12-03T12:00:00+08:00') },
+  )
+  assert.equal(notices.length, 1)
+  assert.equal(notices[0].kind, 'never')
+})
+
+test('buildNotices is empty when everything is healthy', () => {
+  const notices = buildNotices(
+    [{ taskId: 'a', startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 }],
+    [{ id: 'a', title: '[DTI] 日报', status: 'active' }],
+    { now: new Date('2026-12-03T09:00:00+08:00') },
+  )
+  assert.deepEqual(notices, [])
 })

@@ -335,9 +335,28 @@ export function templateTiming(parsed, fallbackZone) {
   const trigger = String(source.trigger || '')
   const clock = /(\d{1,2}):(\d{2})/.exec(trigger)
   const time = clock ? pad2(Number(clock[1])) + ':' + clock[2] : '08:00'
+  // Monthly first: "每月1日" also contains a weekday-looking 日, so the monthly
+  // test has to run before the weekday parse or it would be read as Sunday.
+  const monthlyDay = dayOfMonthFromTrigger(trigger)
+  if (monthlyDay !== null) {
+    return { kind: 'cron', cron: { expression: monthlyDay + ' ' + time.slice(3) + ' ' + String(Number(time.slice(0, 2))) + ' * *', time_zone: zone } }
+  }
   const weekdays = weekdaysFromTrigger(trigger)
   if (weekdays.length > 0) return { kind: 'weekly', weekly: { time: time + ':00', time_zone: zone, weekdays } }
   return { kind: 'daily', daily: { time: time + ':00', time_zone: zone } }
+}
+
+/**
+ * "每月1日 09:00" and "每月 15 号" both name a day of month. Returns null when
+ * the text is not monthly, so the weekday and daily paths stay unaffected.
+ */
+export function dayOfMonthFromTrigger(trigger) {
+  const text = String(trigger || '')
+  if (!/每\s*个?\s*月|月\s*\d+\s*[日号]/.test(text)) return null
+  const match = /月\s*(\d{1,2})\s*[日号]/.exec(text)
+  if (!match) return null
+  const day = Number(match[1])
+  return day >= 1 && day <= 31 ? day : null
 }
 
 const WEEKDAY_TOKENS = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 7, 天: 7 }
@@ -394,7 +413,11 @@ export function buildHeatmap(runs, options = {}) {
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   const cells = []
   const byDate = new Map()
+  const taskId = String(options.taskId || '')
   for (const run of Array.isArray(runs) ? runs : []) {
+    // Filtering here (not in the caller) keeps the zero-fill window identical
+    // whether or not a task is selected.
+    if (taskId && String(run?.taskId || '') !== taskId) continue
     const date = String(run?.startedAt || '').slice(0, 10)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
     const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
@@ -411,4 +434,62 @@ export function buildHeatmap(runs, options = {}) {
     cells.push({ date, weekday: day.getDay(), ...bucket })
   }
   return cells
+}
+/**
+ * Alerts derived from real run records and task state. Nothing here is
+ * invented: an alert only exists when a record proves it. Ordered by severity
+ * so the page can show the worst three without re-sorting.
+ */
+export function buildNotices(runs, tasks, options = {}) {
+  const list = []
+  const runRows = Array.isArray(runs) ? runs : []
+  const taskRows = Array.isArray(tasks) ? tasks : []
+  const staleHours = Math.max(1, Number(options.staleHours) || 48)
+  const now = options.now ? new Date(options.now) : new Date()
+
+  // Newest run per task, so a single failure does not repeat in the list.
+  const latest = new Map()
+  for (const run of runRows) {
+    const key = String(run?.taskId || '')
+    if (!key) continue
+    const at = String(run?.startedAt || '')
+    const prev = latest.get(key)
+    if (!prev || at > prev.startedAt) latest.set(key, { startedAt: at, status: run.status, errorCount: Number(run.errorCount) || 0 })
+  }
+
+  for (const task of taskRows) {
+    const title = String(task?.title || task?.id || '')
+    const key = String(task?.id || '')
+    const last = latest.get(key)
+    if (task.status === 'ended') {
+      list.push({ level: 'warn', kind: 'ended', title, detail: '任务已结束，不再调度' })
+      continue
+    }
+    if (last && last.status === 'failed') {
+      list.push({ level: 'error', kind: 'failed', title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条' })
+    }
+    // A paused task is only worth surfacing when it was never paused on purpose
+    // — the page cannot know intent, so it states the fact and lets the user judge.
+    if (task.status === 'paused') {
+      list.push({ level: 'info', kind: 'paused', title, detail: '任务已暂停，不会按计划触发' })
+    }
+    if (last && last.startedAt) {
+      const started = new Date(last.startedAt)
+      const hours = (now.getTime() - started.getTime()) / 3600000
+      if (Number.isFinite(hours) && hours >= staleHours) {
+        list.push({ level: 'warn', kind: 'stale', title, detail: '已 ' + Math.floor(hours) + ' 小时未运行' })
+      }
+    }
+  }
+
+  // Tasks that have never run are a different signal from "stopped running".
+  for (const task of taskRows) {
+    const key = String(task?.id || '')
+    if (!key || latest.has(key)) continue
+    if (task.status !== 'active') continue
+    list.push({ level: 'info', kind: 'never', title: String(task?.title || key), detail: '尚未运行过' })
+  }
+
+  const order = { error: 0, warn: 1, info: 2 }
+  return list.sort((a, b) => (order[a.level] ?? 9) - (order[b.level] ?? 9))
 }

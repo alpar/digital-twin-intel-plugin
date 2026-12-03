@@ -24,6 +24,7 @@ import {
   listTemplates,
   summarize,
   buildHeatmap,
+  buildNotices,
   templateTiming,
   TASK_PREFIX,
   appendRun as appendRunRecord,
@@ -181,8 +182,24 @@ export function createPageHandler(options) {
       }
       if (sub === '/heatmap' || sub === '/heatmap/') {
         const days = Number(url.searchParams.get('days')) || 28
+        const taskId = url.searchParams.get('taskId') || ''
         const runs = readRunHistory(runRoot, 500)
-        sendJson(res, 200, { cells: buildHeatmap(runs, { days }), days })
+        sendJson(res, 200, { cells: buildHeatmap(runs, { days, taskId }), days, taskId })
+        return
+      }
+      if (sub === '/notices' || sub === '/notices/') {
+        const runs = readRunHistory(runRoot, 500)
+        let tasks = []
+        const schedule = resolveSchedule()
+        if (schedule && typeof schedule.list === 'function') {
+          try {
+            const page = await schedule.list({})
+            tasks = filterDtiTasksDetailed(page?.items)
+          } catch {
+            tasks = []
+          }
+        }
+        sendJson(res, 200, { notices: buildNotices(runs, tasks) })
         return
       }
       if (sub === '/templates' || sub === '/templates/') {

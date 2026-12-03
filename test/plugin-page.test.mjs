@@ -374,3 +374,41 @@ test('the detail page exposes delete, and the endpoint supports it', async () =>
     assert.deepEqual(seen[0], { id: 'schedule-1', action: 'delete' })
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+test('the notices endpoint returns alerts derived from real records', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    writeFileSync(join(dir, 'runs/runs.jsonl'),
+      JSON.stringify({ taskId: 't1', startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 }) + '\n')
+    const handler = host.createPageHandler({
+      pipelineRoot: dir,
+      schedule: () => ({ list: async () => ({ items: [
+        { id: 't1', title: '[DTI] 旧任务', status: 'active' },
+        { id: 't2', title: '[DTI] 新任务', status: 'active' },
+      ] }) }),
+    })
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'GET', url: '/dti-page/notices' }, res)
+    assert.equal(res.statusCode, 200)
+    const kinds = res.body.notices.map(n => n.kind)
+    assert.ok(kinds.includes('stale'), 'a task that stopped running must be flagged')
+    assert.ok(kinds.includes('never'), 'a task that never ran must be flagged')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the heatmap accepts a taskId filter', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    writeFileSync(join(dir, 'runs/runs.jsonl'),
+      JSON.stringify({ taskId: 'a', startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 }) + '\n' +
+      JSON.stringify({ taskId: 'b', startedAt: '2026-12-03T09:00:00+08:00', status: 'failed', errorCount: 1 }) + '\n')
+    const handler = host.createPageHandler({ pipelineRoot: dir })
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'GET', url: '/dti-page/heatmap?days=2&taskId=a' }, res)
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.body.taskId, 'a')
+    const today = res.body.cells[res.body.cells.length - 1]
+    assert.equal(today.total, 1)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
