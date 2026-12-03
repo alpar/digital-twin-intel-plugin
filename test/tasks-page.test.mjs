@@ -178,7 +178,10 @@ test('the task list supports multi-select with a bulk bar', async () => {
   }
   // The checkbox is the first grid child, so the row grid must reserve its column.
   assert.ok(page.includes('grid-template-columns: 24px minmax(0,1.8fr)'), 'row grid needs the pick column')
-  assert.ok(page.includes('grid-template-columns: 24px minmax(0,2.4fr)'), 'header grid must match the row grid')
+  // The header must reuse the row's tracks; a different ratio drifts every label.
+  const rowT = page.match(/\.dti-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  const headT = page.match(/\.dti-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  assert.equal(headT.trim(), rowT.trim(), 'header tracks must equal row tracks')
 })
 
 test('the bulk bar only renders when something is selected', async () => {
@@ -201,7 +204,9 @@ test('the table header lines up with the five row columns', async () => {
   const cells = (head.match(/h\('span'/g) || []).length
   assert.equal(cells, 5, 'header must declare five cells, found ' + cells)
   assert.ok(page.includes('grid-template-columns: 24px minmax(0,1.8fr)'), 'row grid has the pick column')
-  assert.ok(page.includes('grid-template-columns: 24px minmax(0,2.4fr)'), 'header grid must match')
+  const rowTracks = page.match(/\.dti-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  const headTracks = page.match(/\.dti-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  assert.equal(headTracks.trim(), rowTracks.trim(), 'header tracks must equal row tracks')
 })
 
 test('a task can be deleted from its row menu, with a confirmation', async () => {

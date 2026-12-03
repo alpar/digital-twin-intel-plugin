@@ -466,8 +466,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-th:hover { color: var(--dti-text); }
     .dti-th-on { color: var(--dti-text); font-weight: 500; }
     .dti-th-on::after { content: ' ↓'; font-size: 10px; }
-    .dti-table-head { display: grid; grid-template-columns: 24px minmax(0,2.4fr) minmax(0,1.4fr) minmax(0,1fr) 90px;
-      gap: 10px; padding: 6px 14px; font-size: 11.5px; color: var(--dti-caption);
+    /* These tracks must match .dti-task-row exactly: the header labels sit over
+       the row cells, so a different ratio drifts every label off its column. */
+    .dti-table-head { display: grid; grid-template-columns: 24px minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
+      align-items: center; gap: 14px; padding: 8px 16px; font-size: 11.5px; color: var(--dti-caption);
       border-bottom: 0.5px solid var(--dti-line-soft); }
     /* Page-level banner: a host-wide problem (storage down, load failed) has to
        surface once at the top, not only inside the block that noticed it. */
@@ -566,7 +568,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-tpl-title { font-size: 13px; font-weight: 600; color: var(--dti-text); }
     .dti-tpl-summary { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .dti-tpl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+    /* The meta line is long ("内置模板 · 每周一 09:00"); without letting it
+       shrink it squeezes the two buttons until they overlap. */
+    .dti-tpl-foot { display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-top: auto; flex-wrap: wrap; }
+    .dti-tpl-foot .dti-card-meta { min-width: 0; flex: 1 1 90px; white-space: normal; }
+    .dti-tpl-foot .dti-row-gap { flex: none; flex-wrap: nowrap; }
     .dti-pre { font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; margin: 0;
       color: var(--dti-text); font-family: inherit; }
     .dti-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
@@ -1709,12 +1716,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             onClick: () => setSortBy(key),
             'aria-label': t('sortBy') + ': ' + label,
           }, label);
+          // Four data cells, matching the row exactly: the row carries no
+          // separate trigger column (the trigger sits in the title's meta line),
+          // so a trigger header would push every later label one column right.
           const tableParts = [h('div', { className: 'dti-table-head' },
             h('span', null, ''),
             h('span', null, sortHead(t('taskTitle'), 'title')),
-            h('span', null, t('trigger')),
             h('span', null, sortHead(t('lastRun'), 'recent')),
-            h('span', null, sortHead(t('status'), 'status')))];
+            h('span', null, sortHead(t('status'), 'status')),
+            h('span', null, ''))];
           for (const task of tasks) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
               picked: picked.has(task.id), onPick: () => togglePick(task.id) }));
