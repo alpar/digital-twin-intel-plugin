@@ -623,24 +623,24 @@ test('stat cards share the panel family rule, radius and padding', async () => {
   assert.ok(stat.includes('padding: 12px 14px'), 'stat padding must match the panels')
 })
 
-test('the heatmap grid keeps square cells inside the narrow rail', async () => {
+test('the heatmap keeps small square cells inside the narrow rail', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
-  const i = css.indexOf('.dti-heat-grid {')
-  assert.ok(i > 0, 'missing heat grid rule')
-  const rule = css.slice(i, css.indexOf('}', i))
-  // Measured: a fixed 28 columns leaves ~6.8px cells in the rail (too small),
-  // but auto-fill let the columns stretch and the cells rendered as bars rather
-  // than squares. A small fixed week grid keeps them square and tappable.
-  assert.equal(/repeat\(\s*28\s*,/.test(rule), false, '28 columns cannot fit the rail')
-  const m = rule.match(/repeat\((\d+)\s*,/)
-  assert.ok(m, 'the grid needs an explicit column count')
-  const cols = Number(m[1])
-  assert.ok(cols >= 5 && cols <= 10, 'expected a week-scale grid, got ' + cols + ' columns')
+  const grid = css.slice(css.indexOf('.dti-heat-grid {'), css.indexOf('}', css.indexOf('.dti-heat-grid {')))
+  // Three shapes were tried: 28 fixed columns (~6.8px, unreadable), auto-fill
+  // with 1fr (cells stretched into bars), and finally fixed-size cells that
+  // flow. Pin the third: a fixed track, never 1fr.
+  assert.equal(/repeat\(\s*28\s*,/.test(grid), false, '28 columns cannot fit the rail')
+  assert.equal(/minmax\([^)]*1fr/.test(grid), false, 'a 1fr track stretches the cells into bars')
+  const track = grid.match(/repeat\(auto-fill,\s*(\d+)px\)/)
+  assert.ok(track, 'cells must flow at a fixed size')
+  const size = Number(track[1])
+  assert.ok(size >= 10 && size <= 14, 'expected a small cell, got ' + size + 'px')
   const cell = css.slice(css.indexOf('.dti-heat-cell {'), css.indexOf('}', css.indexOf('.dti-heat-cell {')))
-  assert.ok(cell.includes('aspect-ratio: 1 / 1'), 'cells must stay square')
-  assert.ok(cell.includes('min-height'), 'cells need a floor so they stay tappable')
+  assert.ok(cell.includes('width: ' + size + 'px'), 'the cell width must match the track')
+  assert.ok(cell.includes('height: ' + size + 'px'), 'the cell height must match the track')
 })
+
 
 
 test('the heatmap is built in the page render, not handed up by the board', async () => {

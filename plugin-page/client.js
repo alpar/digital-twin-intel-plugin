@@ -496,10 +496,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     /* 28 columns in a 300px rail leaves each cell ~6.8px, too small to read or
        tap. Cap the column count and let cells grow to fill the rail instead. */
-    /* A fixed 28-column week grid keeps every cell the same size; auto-fill
-       let the columns stretch and the cells became bars instead of squares. */
-    .dti-heat-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-    .dti-heat-cell { aspect-ratio: 1 / 1; min-height: 14px; border-radius: 3px;
+    /* Small fixed-size cells, as many per row as the rail allows. auto-fill with
+       a fixed track (not 1fr) is what keeps them small: a 1fr track would stretch
+       each cell to fill the row and they rendered as bars. */
+    .dti-heat-grid { display: grid; gap: 3px; justify-content: start;
+      grid-template-columns: repeat(auto-fill, 12px); }
+    .dti-heat-cell { width: 12px; height: 12px; border-radius: 3px;
       background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px var(--dti-border); }
     .dti-heat-l0 { background: var(--dti-heat-0); }
     .dti-heat-l1 { background: var(--dti-heat-1); }
@@ -528,7 +530,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
     .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px; }
-    .dti-heat-legend .dti-heat-cell { width: 10px; aspect-ratio: 1 / 1; }
+    .dti-heat-legend .dti-heat-cell { width: 10px; height: 10px; }
     .dti-heat-legend .dti-card-meta { font-size: 11px; color: var(--dti-caption); }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
     .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
