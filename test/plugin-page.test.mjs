@@ -530,3 +530,24 @@ test('a user edit cannot strip the contract', async () => {
     assert.equal(saved.includes('我自己删掉'), false, 'the user cannot inject their own rules')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+test('every component the page mounts is defined in the same file', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // A mount without a definition only fails at render time, which a source-level
+  // suite would otherwise miss. Keep the two sets in sync.
+  const mounted = new Set([...page.matchAll(/h\(([A-Z][A-Za-z]+),/g)].map(m => m[1]))
+  const defined = new Set([...page.matchAll(/function ([A-Z][A-Za-z]+)\s*\(/g)].map(m => m[1]))
+  // Host primitives arrive through a require destructure; they are not local.
+  for (const m of page.matchAll(/const \{([^}]+)\} = require\(/g)) {
+    for (const name of m[1].split(',')) defined.add(name.trim())
+  }
+  const missing = [...mounted].filter(name => !defined.has(name)).sort()
+  assert.deepEqual(missing, [], 'components mounted but never defined: ' + missing.join(', '))
+})
+
+test('the page surfaces host-wide problems in a banner', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  for (const marker of ['function PageBanners', 'dti-banner', 'dti-banner-warn', 'dti-banner-err', 'bannerScheduleUnavailable']) {
+    assert.ok(page.includes(marker), 'client missing ' + marker)
+  }
+  assert.ok(page.includes('h(PageBanners, { version'), 'the banner must be mounted with the data version')
+})
