@@ -281,9 +281,9 @@ test('a template leaves the list once a task exists for it', async () => {
   assert.equal(body.templates.some(t => t.id === 'daily-news'), false, 'daily-news is in use')
 })
 
-test('the template carries a short order and keeps the logic separate', async () => {
+test('the template carries a substantive order and keeps the logic separate', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/data.js'), 'utf8')
-  assert.ok(page.includes('instruction: String(meta.instruction'), 'the parser must read the short order')
+  assert.ok(page.includes('instruction: String(meta.instruction'), 'the parser must read the order')
   const created = []
   const handler = createPageHandler({
     bundledTemplateRoot: join(ROOT, 'automation/templates'),
@@ -302,7 +302,8 @@ test('the template carries a short order and keeps the logic separate', async ()
   // The order stays short, and the procedure rides as background material so
   // editing the order can never destroy it.
   const order = prompt.split('可执行指令）:')[1].split('核验上下文')[0].trim()
-  assert.ok(order.length < 120, 'the editable order must stay short, got ' + order.length)
+  assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
+  assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
   assert.ok(prompt.includes('collector-cn'), 'the execution logic must travel with the prompt')
   assert.ok(prompt.includes('核验上下文'), 'the logic belongs in the background section')
 })
@@ -329,7 +330,7 @@ test('the order extractor stops at the background section, on both sides', async
     'the client extractor must know the background header')
 })
 
-test('a task created from the real template has a short editable order', async () => {
+test('a task created from the real template has a substantive editable order', async () => {
   const created = []
   const handler = createPageHandler({
     bundledTemplateRoot: join(ROOT, 'automation/templates'),
@@ -348,7 +349,8 @@ test('a task created from the real template has a short editable order', async (
   const order = extractInstruction(created[0].prompt)
   // This is what the form shows and what the user may edit.
   assert.ok(order.length > 0, 'the order must not be empty')
-  assert.ok(order.length < 120, 'the order must stay short, got ' + order.length)
+  assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
+  assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
   assert.equal(order.includes('run_id'), false, 'runtime variables must not leak into the order')
   assert.equal(order.includes('流水线根目录'), false, 'the pipeline root must not leak into the order')
 })
