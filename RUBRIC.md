@@ -79,9 +79,9 @@
 | 主页 | 14/14 | 100.0% |
 | 任务页 | 15/15 | 100.0% |
 | 运行页 | 9/9 | 100.0% |
-| 视觉规格 | 18/18 | 100.0% |
+| 视觉规格 | 19/19 | 100.0% |
 | 功能能力 | 10/10 | 100.0% |
-| **总体** | **66/66** | **100.0%** |
+| **总体** | **67/67** | **100.0%** |
 
 目标：三页分别与总体均 >90%。每轮迭代补齐最高优先级缺口后更新本表。
 
@@ -93,12 +93,13 @@
 | V2 | 统计卡高度 | min-height 62px | 62px + line 边框 + gap 3px | 1 |
 | V3 | 空态图标 | 46x46 圆角方块 | 46x46 + business tint，两处使用 | 1 |
 | V4 | rail 宽度 | minmax(300px,340px) | minmax(280px,320px) + gap 20px | 1 |
-| V5 | 任务行分隔线 | border-top .5px | 行内 border + radius 卡片 | 1 |
+| V5 | 任务行分隔线 | border-top .5px | border-top 表格行 + 相邻选择器去首行 | 1 |
 | V6 | 任务行最小高 | 57px | min-height 57px | 1 |
-| V7 | 空态虚线框 | .5px dashed + radius 16px | 0.5px dashed + radius-panel | 1 |
+| V7 | 空态虚线框 | .5px dashed + radius 16px | 0.5px dashed + radius-card(16px) | 1 |
 | V8 | 运行行分隔线 | border-bottom .5px | dti-run-row border-bottom + hover | 1 |
 | V9 | 运行元信息字号 | 11px caption | dti-run-meta 11px/17px caption | 1 |
 | V10 | 运行状态胶囊 | inline-flex gap 5px 11.5px 500 | dti-run-status 规格对齐 | 1 |
+| V11 | 分段控件胶囊 | 999px 容器 + 28px tab | dti-segmented 结构选择器对齐 | 1 |
 | V11 | 按钮填充 | business 实底反白 | 已修 | 1 |
 | V12 | 按钮过渡 | .15s | 已修 | 1 |
 | V13 | 热力图色阶 | heat-0..4 + fail | 已修 | 1 |

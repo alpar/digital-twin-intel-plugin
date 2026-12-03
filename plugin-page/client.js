@@ -283,9 +283,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-stat-err { color: var(--dti-err); }
     .dti-stat-hint { font-size: 11px; color: var(--dti-text-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-task-row { display: grid; grid-template-columns: 24px minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
-      align-items: center; gap: 14px; padding: 11px 0 11px 16px; min-height: 57px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
-      background: var(--dti-card); transition: border-color .15s, background .15s; }
+      align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
+      border-top: 0.5px solid var(--dti-line-soft);
+      background: var(--dti-card); transition: background .15s; }
+    /* The table header already rules the top of the list, so the first row drops
+       its top divider instead of doubling the line (CapGen .capital-automation-trow). */
+    .dti-table-head + .dti-task-row { border-top: 0; }
     .dti-task-main { cursor: pointer; }
     /* Hover the clickable title and lift the whole row, matching the report
        cards' .dti-card-click:hover affordance. */
@@ -536,7 +539,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     /* A dashed frame reads as "nothing here yet" instead of an unloaded page. */
     .dti-empty { display: flex; flex-direction: column; align-items: center; gap: 6px;
       padding: 42px 20px; text-align: center;
-      border: 0.5px dashed var(--dti-line); border-radius: var(--dti-radius-panel); }
+      border: 0.5px dashed var(--dti-line); border-radius: var(--dti-radius-card); }
+    /* Host SegmentedControl exposes no size prop and draws a rounded-rect container
+       with no border. Align to CapGen's pill (999px) + hairline border through
+       className + structural selectors. The sliding indicator's 4px inset is tied
+       to the host's 4px container padding, so that padding stays untouched and the
+       selected-state colour remains host-controlled. */
+    .dti-root .dti-segmented { border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-pill); }
+    .dti-segmented [role="tab"] { border-radius: var(--dti-radius-pill); padding: 0 14px; font-size: 12.5px; }
+    .dti-segmented > span[aria-hidden="true"] { border-radius: var(--dti-radius-pill); }
     .dti-empty-title { font-size: 13px; font-weight: 500; color: var(--dti-text-dim); }
     .dti-empty-hint { font-size: 12px; line-height: 18px; color: var(--dti-text-mute); max-width: 420px; }
     .dti-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 14px;
@@ -1473,7 +1484,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
                 onChanged && onChanged();
               } }))),
         h('div', { className: 'dti-card-meta' }, task.trigger || '')),
-      h(SegmentedControl, { id: 'dti-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, onChange: setPane }),
+      h(SegmentedControl, { id: 'dti-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'dti-segmented', onChange: setPane }),
       body);
   }
 
@@ -1943,6 +1954,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         options,
         label: t('title'),
         disabled: false,
+        className: 'dti-segmented',
         onChange: next => { setTab(next); setOpenDate(''); },
       }),
       mainRow);
