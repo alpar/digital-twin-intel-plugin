@@ -641,6 +641,7 @@ export function createPageHandler(options) {
         // plugin assembles the contract here. The UI only ever shows the order.
         const prompt = buildRunPrompt({
           id: templateId,
+          templateVersion: template.version,
           title: rawTitle,
           description: template.summary,
           instruction,

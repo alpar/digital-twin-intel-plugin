@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  DTI_ROLE_PRESET_IDS, SIBLING_DENIED_TOOLS, LEAF_WRITE_DENIED_TOOLS,
+  roleGuardReasonFor, registerRoleGuard,
+} from '../automation/lib/role-guard.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+function ctxFor(claim, opts = {}) {
+  const presets = opts.noRegistry
+    ? undefined
+    : {
+        composedPreset: c => {
+          if (opts.throws) throw new Error('boom')
+          return claim
+        },
+      }
+  return {
+    get: key => (key === 'agentPresets' ? presets : undefined),
+  }
+}
+
+test('role ids match the roster filter single source', async () => {
+  const lib = await readFile(join(ROOT, 'lib/index.js'), 'utf8')
+  for (const id of DTI_ROLE_PRESET_IDS) {
+    assert.ok(lib.includes(`'${id}'`), 'roster filter must also hide ' + id)
+  }
+  assert.equal(DTI_ROLE_PRESET_IDS.length, 6)
+})
+
+test('leaf roles are denied sibling-control and workspace-write tools', () => {
+  for (const role of DTI_ROLE_PRESET_IDS) {
+    const reason = roleGuardReasonFor(ctxFor(role))
+    for (const tool of SIBLING_DENIED_TOOLS) {
+      const denial = reason({ name: tool, agent: { ctx: {} } })
+      assert.ok(typeof denial === 'string' && denial.includes(role), `${role}/${tool} must be denied with identity`)
+    }
+    for (const tool of LEAF_WRITE_DENIED_TOOLS) {
+      const denial = reason({ name: tool, agent: { ctx: {} } })
+      assert.ok(typeof denial === 'string' && denial.includes(role), `${role}/${tool} must be denied`)
+    }
+  }
+})
+
+test('non-leaf tools stay allowed for a role', () => {
+  const reason = roleGuardReasonFor(ctxFor('dti-collector-cn'))
+  assert.equal(reason({ name: 'send_message', agent: { ctx: {} } }), undefined)
+  assert.equal(reason({ name: 'skill', agent: { ctx: {} } }), undefined)
+})
+
+test('main preset and unknown identity fail open', () => {
+  for (const claim of ['digital-twin-intel', undefined, 'other-preset']) {
+    const reason = roleGuardReasonFor(ctxFor(claim))
+    assert.equal(reason({ name: 'interrupt_agent', agent: { ctx: {} } }), undefined)
+  }
+})
+
+test('missing registry or a throwing claim fails open', () => {
+  assert.equal(roleGuardReasonFor(ctxFor('dti-verifier', { noRegistry: true }))({ name: 'write', agent: {} }), undefined)
+  assert.equal(roleGuardReasonFor(ctxFor('dti-verifier', { throws: true }))({ name: 'list_agents', agent: {} }), undefined)
+})
+
+test('no tool name means no decision', () => {
+  const reason = roleGuardReasonFor(ctxFor('dti-analyst'))
+  assert.equal(reason({ agent: { ctx: {} } }), undefined)
+})
+
+test('registerRoleGuard installs once and returns false without a guard surface', () => {
+  const root = {}
+  const noGuard = { root, get: () => ({}) }
+  assert.equal(registerRoleGuard(noGuard), false)
+  const guarded = {
+    root: {},
+    get: key => (key === 'tools' ? { guard: () => () => {} } : undefined),
+  }
+  assert.equal(registerRoleGuard(guarded), true)
+  assert.equal(registerRoleGuard(guarded), false, 'second install on the same root is a no-op')
+})

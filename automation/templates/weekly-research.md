@@ -1,7 +1,9 @@
 ---
 id: weekly-research
+version: 1
 title: 数字孪生周度研究
 description: 每周一北京时间 09:00 生成 3-5 个深度主题的研究报告
+category: weekly
 cadence: weekly
 time: "09:00"
 timezone: Asia/Shanghai

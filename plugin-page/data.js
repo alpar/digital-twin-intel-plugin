@@ -6,6 +6,47 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { normalizeRunStatus } from '../automation/lib/run-status.js'
+
+/** Human labels for the canonical run states (CapGen seven-state parity). */
+export const RUN_STATE_LABELS = {
+  queued: 'queued', starting: 'starting', running: 'running',
+  succeeded: 'succeeded', failed: 'failed', canceled: 'canceled',
+  timed_out: 'timed_out', blocked_requires_user: 'needs_user',
+  unknown_after_restart: 'unknown', skipped_overlap: 'skipped',
+  missed: 'missed', unknown: 'unknown',
+}
+
+/** Map a stored run to its canonical state plus a stable UI label. */
+export function runStateOf(run) {
+  const status = normalizeRunStatus(run?.status)
+  return { status, label: RUN_STATE_LABELS[status] ?? 'unknown' }
+}
+
+/** Filter runs by canonical state and trigger window (days back from `now`). */
+export function filterRuns(runs, options = {}) {
+  const state = String(options.state || 'all')
+  // days=0 means "all time"; only clamp when a positive window was requested.
+  const requestedDays = Number(options.days) || 0
+  const days = requestedDays > 0 ? Math.max(1, Math.min(120, requestedDays)) : 0
+  const taskId = String(options.taskId || '')
+  const now = options.now ? new Date(options.now) : new Date()
+  const cutoff = days > 0 ? now.getTime() - days * 86400000 : -Infinity
+  return canonRuns(runs).filter(run => {
+    if (taskId && String(run.taskId || '') !== taskId) return false
+    const { status } = runStateOf(run)
+    if (state !== 'all' && status !== state) return false
+    const at = Date.parse(run.startedAt)
+    if (days > 0 && Number.isFinite(at) && at < cutoff) return false
+    return true
+  })
+}
+
+/** Detail projection for one run: every stored field, normalized once. */
+export function runDetail(runs, key) {
+  const rows = canonRuns(runs)
+  return rows.find(run => String(run.sessionId || '') === key || String(run.taskId || '') === key)
+}
 
 const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2})-.*\.md$/
 const MAX_LOG_BYTES = 512 * 1024
@@ -148,6 +189,10 @@ export function toTaskRowDetailed(entry) {
   return {
     ...base,
     enabled: base.status === 'active',
+    // The host marks a task whose latest delivery is queued/running. Surfacing
+    // it lets the task list show a live indicator instead of a static row.
+    running: entry?.executionActive === true,
+    lastDeliveryStatus: String(entry?.lastDelivery?.status ?? ''),
     kind,
     // The trigger is only meaningful once its own fields are surfaced.
     trigger: describeTrigger(entry),
@@ -250,6 +295,9 @@ function normalizeRun(row) {
   return {
     taskId: String(row.taskId ?? ''),
     title: String(row.title ?? ''),
+    // Keep the raw status here — callers may rely on the original value. The
+    // dashboard/heatmap/alerts normalize aliases at their entry (canonRuns), so
+    // success/passed/succeeded still land in one bucket without rewriting storage.
     status: String(row.status ?? 'unknown'),
     startedAt: String(row.startedAt ?? ''),
     finishedAt: String(row.finishedAt ?? ''),
@@ -261,6 +309,21 @@ function normalizeRun(row) {
     sessionId: String(row.sessionId ?? ''),
     message: String(row.message ?? ''),
   }
+}
+
+/**
+ * CapGen template order: daily -> weekly -> monthly -> once, then title.
+ * Used by both the JSON and markdown template lists so the UI order is stable.
+ */
+export function compareTemplates(a, b) {
+  const order = { daily: 0, weekly: 1, monthly: 2, cron: 2, once: 3, at: 3 }
+  const cadenceOf = row => String(row?.cadence ?? row?.timing?.kind ?? '').toLowerCase()
+  const ac = order[cadenceOf(a)] ?? 9
+  const bc = order[cadenceOf(b)] ?? 9
+  if (ac !== bc) return ac - bc
+  const title = String(a?.title ?? '').localeCompare(String(b?.title ?? ''))
+  if (title !== 0) return title
+  return String(a?.id ?? '').localeCompare(String(b?.id ?? ''))
 }
 
 /**
@@ -302,25 +365,37 @@ export function listTemplates(templateRoot) {
   const merged = new Map()
   for (const row of rows) merged.set(row.id, row)
   for (const row of listMarkdownTemplates(templateRoot)) merged.set(row.id, row)
-  return [...merged.values()].sort((a, b) => (a.builtin === b.builtin ? a.title.localeCompare(b.title) : a.builtin ? -1 : 1))
+  return [...merged.values()].sort((a, b) => {
+    if (a.builtin !== b.builtin) return a.builtin ? -1 : 1
+    return compareTemplates(a, b)
+  })
+}
+
+/** Canonicalize status on incoming run rows so aliases never split a bucket. */
+function canonRuns(runs) {
+  return (Array.isArray(runs) ? runs : []).map(run => ({
+    ...run,
+    status: normalizeRunStatus(run?.status),
+  }))
 }
 
 /** Dashboard counters for the overview tab; every number is derived, never guessed. */
 export function summarize(reports, runs, tasks) {
+  const rows = canonRuns(runs)
   const today = new Date().toISOString().slice(0, 10)
-  const todayRuns = runs.filter(run => run.startedAt.slice(0, 10) === today)
-  const ok = runs.filter(run => run.status === 'success').length
+  const todayRuns = rows.filter(run => String(run.startedAt ?? '').slice(0, 10) === today)
+  const ok = rows.filter(run => run.status === 'succeeded').length
   return {
     reportCount: reports.length,
     latestReport: reports[0]?.date ?? '',
     latestReportItems: reports[0]?.items ?? 0,
     taskCount: tasks.length,
     enabledTasks: tasks.filter(task => task.enabled).length,
-    runCount: runs.length,
+    runCount: rows.length,
     todayRuns: todayRuns.length,
     successCount: ok,
-    failureCount: runs.filter(run => run.status === 'failed').length,
-    totalErrors: runs.reduce((sum, run) => sum + run.errorCount, 0),
+    failureCount: rows.filter(run => run.status === 'failed').length,
+    totalErrors: rows.reduce((sum, run) => sum + (Number(run.errorCount) || 0), 0),
   }
 }
 
@@ -460,7 +535,7 @@ export function buildHeatmap(runs, options = {}) {
   const cells = []
   const byDate = new Map()
   const taskId = String(options.taskId || '')
-  for (const run of Array.isArray(runs) ? runs : []) {
+  for (const run of canonRuns(runs)) {
     // Filtering here (not in the caller) keeps the zero-fill window identical
     // whether or not a task is selected.
     if (taskId && String(run?.taskId || '') !== taskId) continue
@@ -468,7 +543,7 @@ export function buildHeatmap(runs, options = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
     const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
     bucket.total += 1
-    if (run.status === 'success') bucket.success += 1
+    if (run.status === 'succeeded') bucket.success += 1
     else if (run.status === 'failed') bucket.failed += 1
     bucket.errors += Number(run.errorCount) || 0
     byDate.set(date, bucket)
@@ -482,13 +557,45 @@ export function buildHeatmap(runs, options = {}) {
   return cells
 }
 /**
+ * Run health aggregate (CapGen healthOf parity): counts per canonical state,
+ * the newest failures, and the next scheduled runs. Every number derives from
+ * real records; a state with no rows is simply absent from the counts.
+ */
+export function buildRunHealth(runs, tasks, options = {}) {
+  const rows = canonRuns(runs)
+  const taskRows = Array.isArray(tasks) ? tasks : []
+  const counts = {}
+  for (const run of rows) {
+    const { status } = runStateOf(run)
+    counts[status] = (counts[status] || 0) + 1
+  }
+  const failedStates = ['failed', 'timed_out', 'blocked_requires_user', 'unknown_after_restart']
+  const recentIssues = rows
+    .filter(run => failedStates.includes(runStateOf(run).status))
+    .slice(0, 5)
+    .map(run => ({
+      taskId: String(run.taskId || ''),
+      title: String(run.title || run.taskId || ''),
+      status: runStateOf(run).status,
+      startedAt: String(run.startedAt || ''),
+      errorCount: Number(run.errorCount) || 0,
+    }))
+  const nextRuns = taskRows
+    .filter(task => task.status === 'active' && task.nextRunAt)
+    .sort((a, b) => String(a.nextRunAt).localeCompare(String(b.nextRunAt)))
+    .slice(0, 3)
+    .map(task => ({ id: String(task.id || ''), title: String(task.title || ''), nextRunAt: String(task.nextRunAt) }))
+  return { counts, recentIssues, nextRuns, total: rows.length, active: counts.running || 0 }
+}
+
+/**
  * Alerts derived from real run records and task state. Nothing here is
  * invented: an alert only exists when a record proves it. Ordered by severity
  * so the page can show the worst three without re-sorting.
  */
 export function buildNotices(runs, tasks, options = {}) {
   const list = []
-  const runRows = Array.isArray(runs) ? runs : []
+  const runRows = canonRuns(runs)
   const taskRows = Array.isArray(tasks) ? tasks : []
   const staleHours = Math.max(1, Number(options.staleHours) || 48)
   const now = options.now ? new Date(options.now) : new Date()
@@ -508,22 +615,22 @@ export function buildNotices(runs, tasks, options = {}) {
     const key = String(task?.id || '')
     const last = latest.get(key)
     if (task.status === 'ended') {
-      list.push({ level: 'warn', kind: 'ended', title, detail: '任务已结束，不再调度' })
+      list.push({ level: 'warn', kind: 'ended', taskId: key, title, detail: '任务已结束，不再调度' })
       continue
     }
     if (last && last.status === 'failed') {
-      list.push({ level: 'error', kind: 'failed', title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条' })
+      list.push({ level: 'error', kind: 'failed', taskId: key, title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条' })
     }
     // A paused task is only worth surfacing when it was never paused on purpose
     // — the page cannot know intent, so it states the fact and lets the user judge.
     if (task.status === 'paused') {
-      list.push({ level: 'info', kind: 'paused', title, detail: '任务已暂停，不会按计划触发' })
+      list.push({ level: 'info', kind: 'paused', taskId: key, title, detail: '任务已暂停，不会按计划触发' })
     }
     if (last && last.startedAt) {
       const started = new Date(last.startedAt)
       const hours = (now.getTime() - started.getTime()) / 3600000
       if (Number.isFinite(hours) && hours >= staleHours) {
-        list.push({ level: 'warn', kind: 'stale', title, detail: '已 ' + Math.floor(hours) + ' 小时未运行' })
+        list.push({ level: 'warn', kind: 'stale', taskId: key, title, detail: '已 ' + Math.floor(hours) + ' 小时未运行' })
       }
     }
   }
@@ -533,7 +640,7 @@ export function buildNotices(runs, tasks, options = {}) {
     const key = String(task?.id || '')
     if (!key || latest.has(key)) continue
     if (task.status !== 'active') continue
-    list.push({ level: 'info', kind: 'never', title: String(task?.title || key), detail: '尚未运行过' })
+    list.push({ level: 'info', kind: 'never', taskId: key, title: String(task?.title || key), detail: '尚未运行过' })
   }
 
   const order = { error: 0, warn: 1, info: 2 }
@@ -556,6 +663,9 @@ export function listMarkdownTemplates(dir) {
     if (!meta.id || !meta.title || !meta.cadence) continue
     rows.push({
       id: String(meta.id),
+      // A task is created from a template and records which revision it came
+      // from, so a later template edit can be told apart from a stale task.
+      version: Number.isFinite(Number(meta.version)) ? Number(meta.version) : 1,
       title: String(meta.title),
       summary: String(meta.description || ''),
       category: cadenceLabel(meta.cadence),

@@ -227,3 +227,36 @@ test('the table headers double as the sort control', async () => {
   }
   assert.ok(page.includes('dti-th-on'), 'the active sort column needs a marker')
 })
+
+test('a task is created from a template and records its revision', async () => {
+  const created = []
+  const handler = createPageHandler({
+    // The bundled markdown templates are read from this root; without it the
+    // handler has nothing to create from and answers 404.
+    bundledTemplateRoot: join(ROOT, 'automation/templates'),
+    schedule: () => ({ create: async req => { created.push(req); return { id: 'schedule-v' } } }),
+  })
+  // postReq targets /task/create; this route needs its own URL.
+  const text = JSON.stringify({ templateId: 'daily-news' })
+  const req = {
+    method: 'POST', url: '/dti-page/task/from-template',
+    headers: { 'content-length': String(text.length) },
+    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
+  }
+  const r = res()
+  await handler(req, r)
+  assert.equal(r.statusCode, 200)
+  // The revision travels in the contract so a run can be traced to the exact
+  // template text it followed.
+  assert.ok(created[0].prompt.includes('模板 v'), 'the prompt must record the template revision')
+})
+
+test('the task page offers template creation, not a from-scratch wizard', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // A task can only come from a template, so the primary action points at the
+  // template list and the from-scratch modal is not mounted.
+  assert.ok(page.includes("t('newFromTemplate')"), 'the primary action should say from-template')
+  assert.equal(page.includes('h(NewTaskModal'), false, 'the from-scratch wizard must not be mounted')
+  assert.ok(page.includes("id: 'dti-anchor-templates'"), 'the template list needs a scroll target')
+  assert.ok(page.includes('tasksFromTemplateOnly'), 'the empty state should say tasks come from templates')
+})

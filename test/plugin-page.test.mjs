@@ -304,9 +304,14 @@ test('the heatmap endpoint aggregates real runs per day', async () => {
   const dir = fixture()
   try {
     mkdirSync(join(dir, 'runs'), { recursive: true })
+    // Anchor to today: a hard-coded date silently expires and the "today" cell
+    // becomes zero the next morning.
+    const nowDate = new Date()
+    const pad2 = n => String(n).padStart(2, '0')
+    const stamp = hh => nowDate.getFullYear() + '-' + pad2(nowDate.getMonth() + 1) + '-' + pad2(nowDate.getDate()) + 'T' + hh + ':00:00+08:00'
     writeFileSync(join(dir, 'runs/runs.jsonl'),
-      JSON.stringify({ startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 }) + '\n' +
-      JSON.stringify({ startedAt: '2026-12-03T09:00:00+08:00', status: 'failed', errorCount: 3 }) + '\n')
+      JSON.stringify({ startedAt: stamp('08'), status: 'success', errorCount: 0 }) + '\n' +
+      JSON.stringify({ startedAt: stamp('09'), status: 'failed', errorCount: 3 }) + '\n')
     const handler = host.createPageHandler({ pipelineRoot: dir })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     await handler({ method: 'GET', url: '/dti-page/heatmap?days=3' }, res)
@@ -424,9 +429,14 @@ test('the heatmap accepts a taskId filter', async () => {
   const dir = fixture()
   try {
     mkdirSync(join(dir, 'runs'), { recursive: true })
+    // Today, not a fixed date: the last cell is "today" and would read zero
+    // the day after this fixture was written.
+    const d = new Date()
+    const p2 = n => String(n).padStart(2, '0')
+    const at = hh => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + hh + ':00:00+08:00'
     writeFileSync(join(dir, 'runs/runs.jsonl'),
-      JSON.stringify({ taskId: 'a', startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 }) + '\n' +
-      JSON.stringify({ taskId: 'b', startedAt: '2026-12-03T09:00:00+08:00', status: 'failed', errorCount: 1 }) + '\n')
+      JSON.stringify({ taskId: 'a', startedAt: at('08'), status: 'success', errorCount: 0 }) + '\n' +
+      JSON.stringify({ taskId: 'b', startedAt: at('09'), status: 'failed', errorCount: 1 }) + '\n')
     const handler = host.createPageHandler({ pipelineRoot: dir })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     await handler({ method: 'GET', url: '/dti-page/heatmap?days=2&taskId=a' }, res)

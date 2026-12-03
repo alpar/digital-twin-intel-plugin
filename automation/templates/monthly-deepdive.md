@@ -1,7 +1,9 @@
 ---
 id: monthly-deepdive
+version: 1
 title: 数字孪生月度深潜
 description: 每月 1 日北京时间 10:00 生成月度趋势与数据质量审计
+category: monthly
 cadence: monthly
 time: "10:00"
 timezone: Asia/Shanghai

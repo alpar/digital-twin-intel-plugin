@@ -1,7 +1,9 @@
 ---
 id: daily-news
+version: 1
 title: 数字孪生情报日报
 description: 每个运行日北京时间 08:00 生成 15-25 条中文日报
+category: daily
 cadence: daily
 time: "08:00"
 timezone: Asia/Shanghai

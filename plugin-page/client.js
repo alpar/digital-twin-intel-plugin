@@ -97,7 +97,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
-      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt',
+      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt',
     },
     en: {
       panel: 'Digital Twin Daily',
@@ -168,7 +168,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
-      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt',
+      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt',
     },
   };
 
@@ -342,6 +342,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
     .dti-detail { display: flex; flex-direction: column; gap: 12px; }
     .dti-detail-head { display: flex; flex-direction: column; gap: 4px; }
+    /* Identity block: an icon tile anchors the header the way the reference page
+       does; without it the detail view opened on a bare line of text. */
+    .dti-detail-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+    .dti-detail-icon { display: grid; place-items: center; flex: none;
+      width: 40px; height: 40px; border-radius: 12px; font-size: 18px;
+      background: color-mix(in srgb, var(--dti-business) 12%, var(--dti-card));
+      color: var(--dti-business); }
+    .dti-detail-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .dti-detail-namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dti-detail-sub { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
+      overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .dti-detail-title { font-size: 16px; font-weight: 600; color: var(--dti-text); margin: 0; }
     .dti-detail-pane { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
@@ -1520,7 +1532,14 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
       h('div', { className: 'dti-detail-head' },
         h('div', { className: 'dti-detail-titlerow' },
-          h('h2', { className: 'dti-detail-title' }, task.title || task.id),
+          h('div', { className: 'dti-detail-identity' },
+            h('div', { className: 'dti-detail-icon' }, (COPY[locale()].categories || {})[task.category] ? '◷' : '◷'),
+            h('div', { className: 'dti-detail-heading' },
+              h('div', { className: 'dti-detail-namerow' },
+                h('h2', { className: 'dti-detail-title' }, task.title || task.id),
+                h('span', { className: 'dti-pill ' + (task.status === 'active' ? 'dti-pill-ok' : task.status === 'ended' ? 'dti-pill-err' : 'dti-pill-warn') },
+                  task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
+              task.description ? h('div', { className: 'dti-detail-sub' }, task.description) : null)),
           h('div', { className: 'dti-row-gap' },
             h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
               onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
@@ -1577,7 +1596,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const pageParts = [
       h('div', { className: 'dti-page-head' },
         h('div', null),
-        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => setShowNew(true), 'aria-label': t('newTask') }, '+ ' + t('newTask'))),
+        h('button', {
+          className: 'dti-btn dti-btn-primary', type: 'button',
+          onClick: () => { const n = document.getElementById('dti-anchor-templates'); if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+          'aria-label': t('newFromTemplate'),
+        }, '+ ' + t('newFromTemplate'))),
       h(StateBlock, { state, onRetry: () => location.reload() }, data => {
         if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
         const all = Array.isArray(data.tasks) ? data.tasks : [];
@@ -1596,9 +1619,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             h('div', { className: 'dti-empty-title' }, t('tasksEmpty')),
             h('div', { className: 'dti-empty-hint' }, t('tasksHint')),
             h('div', { className: 'dti-empty-actions' },
-              h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => setShowNew(true) },
-                '+ ' + t('newTask')),
-              h('span', { className: 'dti-card-meta' }, t('tasksEmptyOrTemplate')))));
+              h('button', {
+                className: 'dti-btn dti-btn-primary', type: 'button',
+                onClick: () => { const n = document.getElementById('dti-anchor-templates'); if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+              }, '+ ' + t('newFromTemplate')),
+              h('span', { className: 'dti-card-meta' }, t('tasksFromTemplateOnly')))));
           return h('div', { className: 'dti-page-body' }, bodyParts);
         }
         const counts = { all: all.length };
@@ -1698,8 +1723,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         }
         return h('div', { className: 'dti-page-body' }, bodyParts);
       }),
-      h(TemplatesSection, { version, onRefresh }),
-      showNew ? h(NewTaskModal, { onClose: () => setShowNew(false), onCreated: () => onRefresh && onRefresh() }) : null,
+      h('div', { id: 'dti-anchor-templates' }, h(TemplatesSection, { version, onRefresh })),
     ];
     return h('div', { className: 'dti-tasks-page' }, pageParts);
   }

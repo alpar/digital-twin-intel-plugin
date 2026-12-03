@@ -18,6 +18,7 @@ import {
   buildHeatmap,
   buildNotices,
   dayOfMonthFromTrigger,
+  compareTemplates,
 } from '../plugin-page/data.js'
 
 function workspace() {
@@ -360,4 +361,19 @@ test('a listed monthly row keeps its cron timing', async () => {
   const row = listMarkdownTemplates(dir).find(r => r.id === 'monthly-deepdive')
   assert.equal(row.timing.kind, 'cron', 'the monthly template must not be listed as daily')
   assert.deepEqual(templateTiming(row), row.timing, 're-deriving must not change it')
+})
+test('compareTemplates orders daily before weekly before monthly, then title', () => {
+  const list = [
+    { id: 'm', title: '月度', cadence: 'monthly' },
+    { id: 'd2', title: '日报B', cadence: 'daily' },
+    { id: 'w', title: '周报', cadence: 'weekly' },
+    { id: 'd1', title: '日报A', cadence: 'daily' },
+  ]
+  assert.deepEqual(list.sort(compareTemplates).map(t => t.id), ['d1', 'd2', 'w', 'm'])
+})
+
+test('compareTemplates falls back to timing.kind for JSON templates', () => {
+  const a = { id: 'a', title: 'A', timing: { kind: 'daily' } }
+  const b = { id: 'b', title: 'B', timing: { kind: 'cron' } }
+  assert.ok(compareTemplates(a, b) < 0, 'daily sorts before cron/monthly')
 })

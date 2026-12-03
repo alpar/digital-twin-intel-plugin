@@ -84,3 +84,16 @@ test('tool descriptions and errors resolve through i18n', async () => {
   assert.ok(automation.includes("t('tools."), 'tool descriptions must use t()')
   assert.ok(automation.includes("t('errors."), 'error messages must use t()')
 })
+
+test('meta.detail points each locale at an existing, distinct detail page', async () => {
+  assert.equal(zh.meta.detail, 'plugin-page/README.zh.md')
+  assert.equal(en.meta.detail, 'plugin-page/README.en.md')
+  assert.notEqual(zh.meta.detail, en.meta.detail, 'locales must not share one detail page')
+  for (const rel of [zh.meta.detail, en.meta.detail]) {
+    const text = await readFile(join(ROOT, rel), 'utf8')
+    assert.ok(text.length > 200, rel + ' is too short to be a detail page')
+  }
+  // The old broken link must be gone from the root README.
+  const rootReadme = await readFile(join(ROOT, 'README.md'), 'utf8')
+  assert.equal(rootReadme.includes('docs/plugin-detail-page-config-spec.md'), false)
+})
