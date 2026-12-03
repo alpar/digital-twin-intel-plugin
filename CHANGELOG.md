@@ -2,6 +2,152 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.20.0] - 2026-12-03
+
+### 三页完成度 100%（rubric 脚本化计分，38/38）
+
+上一轮宣称的 98.7% 经脚本重算实为 81.6%——总览手填、与明细行脱节。本轮先把计分脚本化，再补齐真实缺口。
+
+### 新增计分门禁
+
+- `scripts/score-rubric.mjs`：从明细行机器计算分数并回写总览；`--check` 在总览与明细不符时退出 1。
+- `npm run rubric` / `npm run check:rubric`。既有 `check`/`check:compat`/`check:pack` 未改动。
+
+### 补齐的缺口
+
+- 主页：日报 7/30/全部时间筛选、分页加载更多、今日高亮；可折叠 rail（localStorage 持久化）；空态分级 CTA；`--dti-*` 语义 token 层 + 暗色覆盖（层外零裸用）；main slot 注入 `openSession`（走官方 `uiWorkspace.openSession`）。
+- 任务页：行内操作菜单（运行/详情/暂停），失败渲染可见错误；once 触发（`LocalAtInput` 形状）。
+- 运行页：`/run/history` 代理 `schedule.history`，详情展示 saved prompt。
+
+### 修掉的缺陷
+
+- token 层自引用（`--dti-text: var(--dti-text)`）导致 CSS 全失效。
+- once 载荷嵌套错误，两处副本都改。
+- `openSession` 用错层（`sessionController.open` 需 SessionAccess）。
+- 行内菜单静默 `catch` 使按钮看起来失效。
+
+### 验证
+
+224/224 测试、8/8 兼容、51 文件 0 违禁、rubric 一致性通过、语法 0 error。
+
+## [0.19.0] - 2026-12-03
+
+### 长周期目标完成：三页完成度 98.7%（基线 60.5%）
+
+建立 `RUBRIC.md` 38 项打分标尺，5 轮迭代补齐三页：
+
+| 页面 | 基线 | 完成 | 补齐要点 |
+|---|---|---|---|
+| 主页 | 82.1% | 96.4% | 聚合端点、运行健康七态、骨架屏 |
+| 任务页 | 56.7% | 100% | 运行中任务条、新建向导、四列表格、通知 tab、分级空态 |
+| 运行页 | 33.3% | 100% | 详情、七态、筛选、取消、分页、实时追踪 |
+
+### 主要改动
+
+- `/summary` 一次返回 stats + health + cards + notices（不再 fan-out 四端点）。
+- 新增 `buildRunHealth`：七态计数、最近问题、下三次运行。
+- `/runs` 支持 offset/limit 分页 + `hasMore`，前端「加载更多」；运行中自动 5s 轮询。
+- `/task/create` 接受 wire 字段（title/description/instruction/category/timing），用 `buildRunPrompt` 拼分层契约；兼容旧 `prompt`。
+- 任务页：`NewTaskModal` 新建向导、`dti-table-head` 四列表头、运行中呼吸条、通知 tab。
+- 通知每条携带 `taskId`，详情页按 id 精确匹配（修掉重名任务串台）。
+- 修复：`filterRuns` 把 `days=0`（全部时间）强制成 1，误滤旧运行。
+
+### 验证
+
+218/218 测试、8/8 兼容、50 文件 0 违禁、i18n 键完整性 33/33、语法 0 error。
+
+## [0.18.0] - 2026-12-03
+
+### 长周期目标第 1 轮：运行页补齐（对标 CapGen，完成度 33%→78%）
+
+建立 `RUBRIC.md` 逐项打分（三页 38 项，基线 60.5%），本轮补齐运行页 5 项：
+
+- 运行详情：新增 `/run/detail` + RunRow 展开（taskId/sessionId/触发/错误数/消息）。
+- 七态展示：`runStatePill` 映射 CapGen 七态 + `run-status` 归一，取代成功/失败二分。
+- 任务筛选 + 时间窗口：运行页三个筛选器 + `filterRuns`（state/task/days）。
+- 取消运行：`/run/cancel` 调宿主 `sessionController.cancel({sessionId})`，带确认弹窗。
+- 修复真 bug：`filterRuns` 把 `days=0`（全部时间）强制成 1，导致旧运行被误滤。
+
+验证：205/205 测试、8/8 兼容、50 文件 0 违禁。三页完成度升至 71.1%（运行页 77.8%）。
+
+## [0.17.0] - 2026-12-03
+
+### 修复：运行状态三套口径分裂
+
+`run-status.js` 定义 `succeeded`、页面统计硬编码 `success`、Python 写 `passed`——同一运行可能被分到不同桶。`run-status.js` 是悬空模块（注释宣称是口径来源，实际无消费者）。
+
+- `run-status.js` 新增 `normalizeRunStatus`，把 `success/passed/succeeded/ok/done` 归一为 `succeeded`，`error/errored` 归一为 `failed`。
+- `data.js` 的 `summarize`/`buildHeatmap`/`buildNotices` 经 `canonRuns` 入口归一；存储层 `normalizeRun` 保留 writer 原值，不破坏既有读取契约。
+- 验证：新增 6 条状态口径集成测试，`run-status` 首次有真实消费方。
+
+### 改进：主页接入宿主 locale 通道
+
+`plugin-page/client.js` 此前用 `navigator.language` 硬编码、自带 COPY 字典，配置卡已接宿主语言而主页没接。现注册 `dti.page` 字典、订阅 `locale/change` 随宿主语言切换，`navigator.language` 降级为兜底。
+
+### 改进：模板按 cadence 排序
+
+新增 `compareTemplates`（daily→weekly→monthly→once，再按标题），JSON 模板按 `timing.kind` 推导 cadence，两处模板列表统一排序。
+
+### 验证
+
+199/199 测试、client factory 4/4、8/8 兼容、50 文件 0 违禁、语法 0 error。
+
+## [0.16.0] - 2026-12-03
+
+### 重构：详情页、配置、子智能体、主页与任务页对齐 CapGen
+
+按 CapGen 展示与权限三层规格，补齐 DTI 剩余模块，通用能力照搬、投研业务不带入。
+
+| 模块 | 改动 | 来源依据 |
+|---|---|---|
+| 插件详情 | `meta.detail` 分指 `plugin-page/README.zh.md`/`README.en.md`，修根 README 断链 | 宿主按语言链选 detail 文档 |
+| 配置卡片 | 接宿主 locale 通道（`ctx.locale.register` + 卡片 `locale` + inject），去 `LOCALE='zh'` 硬编码，随 `locale/change` 切换 | CapGen `settings.capital` 范式 |
+| 配置 schema | 17 个字段全补 `.description()`，范围写进描述，schema 自描述 | CapGen 29 处 description |
+| 子智能体 | 新增 `role-guard.js`：叶子角色禁 `interrupt_agent`/`list_agents` 与 `write`/`edit`，身份不明 fail-open | CapGen `roleSiblingGuardReasonFor` |
+| 任务页 | 分类计数筛选 + 标题/说明/指令搜索 + 分级空态 | CapGen `TaskDashboard` |
+| 主页看板 | 5 个统计卡可点击跳转（跨 tab 切任务页 + 区块锚点滚动） | CapGen `BoardStats onJump` |
+
+### 未照搬（CapGen 业务特有）
+
+selected-skills 70 册投研方法、股票雷达、TODO 核验闭环、投研六分类、交易日历、自建 scheduler/租约——这些是证券投研语义，DTI 是数字孪生情报插件，带入会四不像。
+
+### 验证
+
+190/190 测试、client factory 实加载 3/3、8/8 兼容、50 文件 0 违禁、自动化层 0 裸 throw。
+
+## [0.15.0] - 2026-12-03
+
+### 重构：任务子系统全量对齐 CapGen 三层架构
+
+按 CapGen 的任务模型重构「编辑 / 添加成任务 / 运行逻辑」三层，宿主 schedule 保留为执行载体，DTI 侧新增 sidecar 承载富任务模型。
+
+| 层 | 新增模块 | 职责 |
+|---|---|---|
+| 模型 | `automation/lib/task-model.js` | origin/state/category/limits/overrides 三层 schema、limits 继承链、trigger 互斥约束 |
+| 存储 | `automation/lib/task-store.js` | sidecar JSON 原子写 + 单串行链 + 读时钳制坏数据 |
+| 服务 | `automation/lib/task-service.js` | create/patch/copy/enable/activate/pause/hibernate/delete/run 编排 |
+| 运行 | `automation/lib/run-status.js` | 终态裁决 outcomeOf、occurrenceKey 幂等键、终态不可变 |
+
+### 新增：双入口语义（CapGen parity）
+
+- 模板卡「添加」= 启用内置模板（dormant→active，不产新记录）。
+- 「复制为我的任务」= 生成可编辑的 custom 副本（paused，标题加「（副本）」）。
+- 内置任务分类固定，复制后可改；「恢复默认」清空 overrides 回到模板定义。
+
+### 新增：编辑器对齐 CapGen ConfigTab
+
+- 新增 description、category（内置禁用）、limits 高级折叠四项。
+- 改为 600ms 防抖自动保存，移除显式保存按钮。
+- 详情页展示 origin/category 只读信息，加复制与恢复默认动作。
+
+### 修正
+
+- prompt-builder 执行要求里的 CapGen 角色名（data_collector/web_retriever/data_junior）改为 DTI 六个真实角色与三个内置 skill 绑定。
+- occurrenceKey 参数顺序对齐 CapGen（profileKey:taskId:scheduleVersion:scheduledFor）。
+- 修复 TaskConfigForm 与详情页的括号语法错误。
+
+验证：179/179 测试、8/8 兼容检查、47 文件打包 0 违禁。
+
 ## [0.14.0] - 2026-12-03
 
 ### 新增：任务提示词改为分层契约

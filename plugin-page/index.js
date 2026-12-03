@@ -11,7 +11,9 @@
  * reference fails the whole row with "window is not defined".
  */
 import z from '@deepseek-ai/schemastery'
-import { buildRunPrompt } from './prompt.js'
+import { buildRunPrompt, extractInstruction } from './prompt.js'
+import { createTaskStore } from '../automation/lib/task-store.js'
+import { createTaskService } from '../automation/lib/task-service.js'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,12 +25,16 @@ import {
   filterDtiTasks,
   filterDtiTasksDetailed,
   readRunHistory,
+  filterRuns,
+  runDetail,
   listTemplates,
   summarize,
   buildHeatmap,
   buildNotices,
+  buildRunHealth,
   templateTiming,
   listMarkdownTemplates,
+  compareTemplates,
   renderTemplateBody,
   unresolvedPlaceholders,
   TASK_PREFIX,
@@ -151,7 +157,38 @@ export function createPageHandler(options) {
     if (bundledTemplateRoot) {
       for (const row of listMarkdownTemplates(bundledTemplateRoot)) seen.set(row.id, row)
     }
-    return [...seen.values()]
+    return [...seen.values()].sort(compareTemplates)
+  }
+
+  // CapGen-style task service: sidecar model joined with the host carrier.
+  // Built lazily because the schedule service mounts after this plugin.
+  let taskServicePromise
+  const pageStore = createTaskStore({ root: pipelineRoot })
+  const getTaskService = () => {
+    if (taskServicePromise !== undefined) return taskServicePromise
+    const schedule = resolveSchedule()
+    if (!schedule || typeof schedule.list !== 'function') return Promise.resolve(undefined)
+    taskServicePromise = (async () => {
+      const definitions = new Map()
+      for (const row of listAllTemplates()) {
+        definitions.set(row.id, {
+          category: row.category || row.cadence || 'daily',
+          title: row.title,
+          description: row.summary || '',
+          instruction: row.body ? renderTemplateBody(row.body, buildTemplateVars(row, Date.now())) : (row.prompt || row.summary || row.title),
+          trigger: {
+            cadence: row.cadence || 'daily', time: row.time || '08:00',
+            timeZone: row.timeZone || 'Asia/Shanghai', weekdays: row.weekdays || [],
+          },
+          limits: undefined, notifications: undefined,
+        })
+      }
+      return createTaskService({
+        store: pageStore, schedule, definitions,
+        defaultCwd: pipelineRoot, profileName: 'desktop', settings: {},
+      })
+    })()
+    return taskServicePromise
   }
 
   return async function handler(req, res) {
@@ -185,7 +222,20 @@ export function createPageHandler(options) {
 
     try {
       if (sub === '/reports' || sub === '/reports/') {
-        sendJson(res, 200, { reports: listReports(reportRoot).slice(0, maxReports), reportRoot })
+        const all = listReports(reportRoot).slice(0, maxReports)
+        const days = Number(url.searchParams.get('days')) || 0
+        const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
+        const limit = Math.max(1, Math.min(120, Number(url.searchParams.get('limit')) || 20))
+        let filtered = all
+        if (days > 0) {
+          const cutoff = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)
+          filtered = all.filter(report => String(report.date || '') >= cutoff)
+        }
+        const reports = filtered.slice(offset, offset + limit)
+        sendJson(res, 200, {
+          reports, reportRoot, total: filtered.length, offset, limit,
+          hasMore: offset + reports.length < filtered.length,
+        })
         return
       }
       if (sub === '/report') {
@@ -205,14 +255,88 @@ export function createPageHandler(options) {
           return
         }
         const page = await schedule.list({})
-        sendJson(res, 200, { tasks: filterDtiTasksDetailed(page?.items), total: page?.total ?? 0 })
+        const rows = filterDtiTasksDetailed(page?.items)
+        // Overlay the CapGen-style model fields (origin/state/category/limits)
+        // when the sidecar knows the task; legacy carriers keep the plain row.
+        const svc = await getTaskService().catch(() => undefined)
+        if (svc !== undefined) {
+          const models = await svc.list().catch(() => [])
+          const byCarrier = new Map(models.map(model => [String(model.carrierId), model]))
+          for (const row of rows) {
+            const model = byCarrier.get(String(row.id))
+            if (model === undefined) continue
+            row.origin = model.origin
+            row.state = model.state
+            row.category = model.category
+            row.effectiveLimits = model.effectiveLimits
+            row.modelId = model.id
+            row.instruction = extractInstruction(row.prompt || '')
+          }
+        }
+        sendJson(res, 200, { tasks: rows, total: page?.total ?? rows.length })
         return
       }
       if (sub === '/runs' || sub === '/runs/') {
-        const runs = readRunHistory(runRoot, maxRuns)
+        const all = readRunHistory(runRoot, maxRuns)
         const taskId = url.searchParams.get('taskId') || ''
-        const filtered = taskId ? runs.filter(run => run.taskId === taskId) : runs
-        sendJson(res, 200, { runs: filtered, total: filtered.length })
+        const state = url.searchParams.get('state') || 'all'
+        const days = Number(url.searchParams.get('days')) || 0
+        const filtered = filterRuns(all, { taskId, state, days })
+        // Cursor paging over an already-ordered list: offset is a position, not
+        // a timestamp, so a new run arriving mid-scroll cannot shift the window.
+        const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
+        const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit')) || 40))
+        const runs = filtered.slice(offset, offset + limit)
+        sendJson(res, 200, {
+          runs, total: filtered.length, offset, limit,
+          hasMore: offset + runs.length < filtered.length,
+        })
+        return
+      }
+      if (sub === '/run/detail' || sub === '/run/detail/') {
+        const key = url.searchParams.get('key') || ''
+        if (!key) { sendJson(res, 400, { error: 'invalid_request', reason: 'key is required' }); return }
+        const detail = runDetail(readRunHistory(runRoot, maxRuns), key)
+        if (!detail) { sendJson(res, 404, { error: 'run_not_found', key }); return }
+        sendJson(res, 200, { run: detail })
+        return
+      }
+      if (sub === '/run/history' || sub === '/run/history/') {
+        // Saved deliveries carry the prompt that was actually sent, which the
+        // run log cannot reconstruct. The host owns this page; we only proxy it.
+        const schedule = resolveSchedule()
+        if (!schedule || typeof schedule.history !== 'function') {
+          sendJson(res, 503, { error: 'history_unavailable' })
+          return
+        }
+        const id = url.searchParams.get('id') || ''
+        if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
+        const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 20))
+        const before = url.searchParams.get('before') || undefined
+        try {
+          const page = await schedule.history(before ? { id, limit, before } : { id, limit })
+          sendJson(res, 200, page)
+        } catch (error) {
+          sendJson(res, 422, { error: 'history_failed', message: String(error?.message ?? error) })
+        }
+        return
+      }
+      if (sub === '/run/cancel' && isWrite) {
+        // Cancellation is a write to a live session, not a run-record edit.
+        const sessionController = (() => { try { return ctx.get('sessionController') } catch { return undefined } })()
+        if (!sessionController || typeof sessionController.cancel !== 'function') {
+          sendJson(res, 503, { error: 'cancel_unavailable' })
+          return
+        }
+        const body = await readJsonBody(req)
+        const sessionId = String(body.sessionId ?? '')
+        if (!sessionId) { sendJson(res, 400, { error: 'invalid_request', reason: 'sessionId is required' }); return }
+        try {
+          const result = sessionController.cancel({ sessionId })
+          sendJson(res, 200, { ok: true, result })
+        } catch (error) {
+          sendJson(res, 422, { error: 'cancel_failed', message: String(error?.message ?? error) })
+        }
         return
       }
       if (sub === '/heatmap' || sub === '/heatmap/') {
@@ -220,6 +344,31 @@ export function createPageHandler(options) {
         const taskId = url.searchParams.get('taskId') || ''
         const runs = readRunHistory(runRoot, 500)
         sendJson(res, 200, { cells: buildHeatmap(runs, { days, taskId }), days, taskId })
+        return
+      }
+      if (sub === '/task/prompt' || sub === '/task/prompt/') {
+        // Preview of what a run would actually send: the stored order plus the
+        // runtime contract. Read-only, so the form can show both without the
+        // contract ever being saved.
+        const id = url.searchParams.get('id') || ''
+        const schedule = resolveSchedule()
+        if (!schedule || typeof schedule.list !== 'function') {
+          sendJson(res, 503, { error: 'schedule_unavailable' })
+          return
+        }
+        const page = await schedule.list({})
+        const task = filterDtiTasksDetailed(page?.items).find(row => row.id === id)
+        if (!task) { sendJson(res, 404, { error: 'task_not_found', id }); return }
+        const instruction = extractInstruction(task.prompt)
+        const assembled = buildRunPrompt({
+          id: task.id,
+          title: task.title,
+          instruction,
+          category: task.kind || 'daily',
+          timeZone: task.timeZone,
+          timeoutMinutes: 60,
+        })
+        sendJson(res, 200, { id, instruction, assembled })
         return
       }
       if (sub === '/notices' || sub === '/notices/') {
@@ -254,7 +403,15 @@ export function createPageHandler(options) {
             tasks = []
           }
         }
-        sendJson(res, 200, summarize(reports, runs, tasks))
+        sendJson(res, 200, {
+          ...summarize(reports, runs, tasks),
+          // One aggregate so the board does not fan out to four endpoints.
+          health: buildRunHealth(runs, tasks),
+          cards: reports.slice(0, 12).map(report => ({
+            date: report.date, title: report.title, items: report.items, bytes: report.bytes,
+          })),
+          notices: buildNotices(runs, tasks),
+        })
         return
       }
       if (sub === '/logs' || sub === '/logs/') {
@@ -275,7 +432,19 @@ export function createPageHandler(options) {
         if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
         const patch = {}
         if (typeof body.title === 'string') patch.title = body.title
-        if (typeof body.prompt === 'string') patch.prompt = body.prompt
+        // The form only edits the order. The contract is rebuilt here so a user
+        // edit can never strip or corrupt it.
+        if (typeof body.prompt === 'string') {
+          const instruction = extractInstruction(body.prompt)
+          patch.prompt = buildRunPrompt({
+            id: String(body.id || ''),
+            title: typeof body.title === 'string' ? body.title : '',
+            instruction,
+            category: String(body.category || body.kind || 'daily'),
+            timeZone: String(body.timeZone || ''),
+            timeoutMinutes: 60,
+          })
+        }
         if (body.timing && typeof body.timing === 'object') patch.timing = body.timing
         const result = await schedule.edit({
           id,
@@ -284,6 +453,68 @@ export function createPageHandler(options) {
           ...(body.expectedUpdatedAt ? { expectedUpdatedAt: body.expectedUpdatedAt } : {}),
         }, actorSessionId)
         sendJson(res, 200, { result })
+        return
+      }
+      if (sub === '/task/copy-by-template' && isWrite) {
+        // Copy a built-in template straight into an editable custom task without
+        // first enabling it (CapGen's "copy as my task" from the template list).
+        const svc = await getTaskService()
+        if (svc === undefined) { sendJson(res, 503, { error: 'schedule_unavailable' }); return }
+        const body = await readJsonBody(req)
+        const templateId = String(body.templateId ?? '')
+        const now = Date.now()
+        const template = listAllTemplates().find(row => row.id === templateId)
+        if (template === undefined) { sendJson(res, 404, { error: 'template_not_found', templateId }); return }
+        const vars = buildTemplateVars(template, now)
+        const instruction = template.body
+          ? renderTemplateBody(template.body, vars)
+          : (template.prompt || template.summary || template.title)
+        try {
+          const created = await svc.create({
+            title: String(template.title || '').slice(0, 40) + '（副本）',
+            description: template.summary || '',
+            instruction,
+            category: template.category || template.cadence || 'daily',
+            trigger: {
+              cadence: template.cadence || 'daily', time: template.time || '08:00',
+              timeZone: template.timeZone || 'Asia/Shanghai', weekdays: template.weekdays || [],
+            },
+          })
+          const paused = await svc.setState(created.id, 'paused')
+          sendJson(res, 200, { id: paused.id, carrierId: paused.carrierId, title: paused.title, origin: paused.origin, state: paused.state })
+        } catch (error) {
+          sendJson(res, 422, { error: error?.code || 'copy_failed', message: String(error?.message ?? error) })
+        }
+        return
+      }
+      if (sub === '/task/copy' && isWrite) {
+        // CapGen copy-as-mine: a builtin becomes an editable, paused custom task.
+        const svc = await getTaskService()
+        if (svc === undefined) { sendJson(res, 503, { error: 'schedule_unavailable' }); return }
+        const body = await readJsonBody(req)
+        const id = String(body.id ?? '')
+        if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
+        try {
+          const copied = await svc.copy(id)
+          sendJson(res, 200, { id: copied.id, carrierId: copied.carrierId, title: copied.title, origin: copied.origin, state: copied.state })
+        } catch (error) {
+          sendJson(res, error?.code === 'NOT_FOUND' ? 404 : 422, { error: error?.code || 'copy_failed', message: String(error?.message ?? error) })
+        }
+        return
+      }
+      if (sub === '/task/hibernate' && isWrite) {
+        // Restore a builtin to its dormant definition, clearing overrides.
+        const svc = await getTaskService()
+        if (svc === undefined) { sendJson(res, 503, { error: 'schedule_unavailable' }); return }
+        const body = await readJsonBody(req)
+        const id = String(body.id ?? '')
+        if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
+        try {
+          const task = await svc.hibernate(id)
+          sendJson(res, 200, { id: task.id, title: task.title, state: task.state })
+        } catch (error) {
+          sendJson(res, error?.code === 'NOT_FOUND' ? 404 : 422, { error: error?.code || 'hibernate_failed', message: String(error?.message ?? error) })
+        }
         return
       }
       if (sub === '/task/action' && isWrite) {
@@ -299,6 +530,27 @@ export function createPageHandler(options) {
         if (action === 'run') {
           if (typeof schedule.run !== 'function') { sendJson(res, 503, { error: 'run_unavailable' }); return }
           const result = await schedule.run({ id }, actorSessionId)
+          sendJson(res, 200, { result })
+          return
+        }
+        if (action === 'duplicate') {
+          // Copy the carrier prompt and cadence verbatim; only the title gets a
+          // suffix so the copy is distinguishable in the list.
+          if (typeof schedule.list !== 'function' || typeof schedule.create !== 'function') {
+            sendJson(res, 503, { error: 'schedule_unavailable' })
+            return
+          }
+          const listed = await schedule.list({})
+          const items = Array.isArray(listed?.items) ? listed.items : []
+          const source = items.find(item => String(item?.id ?? '') === id)
+          if (!source) { sendJson(res, 404, { error: 'schedule_not_found', id }); return }
+          const baseTitle = String(source.title ?? '').replace(/^\[DTI\]\s*/, '').replace(/\s*（副本）$/, '')
+          const result = await schedule.create({
+            title: TASK_PREFIX + baseTitle + '（副本）',
+            prompt: String(source.prompt ?? ''),
+            timing: source.timing,
+            target: { kind: 'new_once' },
+          }, actorSessionId)
           sendJson(res, 200, { result })
           return
         }
@@ -321,13 +573,37 @@ export function createPageHandler(options) {
         }
         const body = await readJsonBody(req)
         const title = String(body.title ?? '').trim()
-        const prompt = String(body.prompt ?? '').trim()
         const timing = body.timing
-        if (!title || !prompt || !timing) {
-          sendJson(res, 400, { error: 'invalid_request', reason: 'title, prompt and timing are required' })
+        if (!title || !timing) {
+          sendJson(res, 400, { error: 'invalid_request', reason: 'title and timing are required' })
           return
         }
-        const result = await schedule.create({ title, prompt, timing, target: { kind: 'new_once' } }, actorSessionId)
+        const instruction = String(body.instruction ?? '').trim()
+        const legacyPrompt = String(body.prompt ?? '').trim()
+        if (!instruction && !legacyPrompt) {
+          sendJson(res, 400, { error: 'invalid_request', reason: 'instruction is required' })
+          return
+        }
+        // A custom task stores the same layered contract as a template task:
+        // the instruction is the only executable order, everything else is
+        // plugin-owned. Legacy callers that already send a full prompt pass through.
+        const prompt = legacyPrompt && !body.instruction
+          ? legacyPrompt
+          : buildRunPrompt({
+              title: title.startsWith(TASK_PREFIX) ? title : TASK_PREFIX + title,
+              description: String(body.description ?? ''),
+              instruction,
+              category: String(body.category || 'research'),
+              runId: String(Date.now()),
+              trigger: 'scheduled',
+              profileName: String(options.profileName || 'desktop'),
+              now: Date.now(),
+              timeZone: String(body.timeZone || 'Asia/Shanghai'),
+              timeoutMinutes: 60,
+              idleMinutes: 5,
+            })
+        const carrierTitle = title.startsWith(TASK_PREFIX) ? title : TASK_PREFIX + title
+        const result = await schedule.create({ title: carrierTitle, prompt, timing, target: { kind: 'new_once' } }, actorSessionId)
         sendJson(res, 200, { result })
         return
       }
@@ -361,8 +637,8 @@ export function createPageHandler(options) {
           ? renderTemplateBody(template.body, vars)
           : (template.prompt || template.summary || template.title)
 
-        // The order is wrapped in the same layered contract CapGen's runner
-        // uses, so the unattended run knows its deadline and output shape.
+        // The host delivers the prompt verbatim and offers no hook, so the
+        // plugin assembles the contract here. The UI only ever shows the order.
         const prompt = buildRunPrompt({
           id: templateId,
           title: rawTitle,
@@ -372,11 +648,14 @@ export function createPageHandler(options) {
           // that was actually built; otherwise a weekly task gets daily guidance.
           category: template.cadence || timing.kind || 'daily',
           runId: vars.runId,
+          occurrence: vars.runId,
+          trigger: 'scheduled',
+          profileName: String(options.profileName || 'desktop'),
           now,
           timeZone: template.timeZone,
           timeoutMinutes: 60,
+          idleMinutes: 5,
         })
-
         const result = await schedule.create({
           title: rawTitle.startsWith(TASK_PREFIX) ? rawTitle : TASK_PREFIX + rawTitle,
           prompt,
@@ -427,6 +706,7 @@ export function apply(ctx, config) {
           pipelineRoot: readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT),
           maxReports: readSetting(settings, 'maxReports', 60),
           bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
+          profileName: readSetting(settings, 'profileName', 'desktop'),
           authorize,
           schedule: () => { try { return ctx.get('schedule') } catch { return undefined } },
           appendRun: row => appendRunRecord(join(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), 'runs'), row),

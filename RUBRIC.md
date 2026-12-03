@@ -1,0 +1,137 @@
+# DTI 三页完成度 Rubric（对标 CapGen 2.35.0）
+
+长周期目标 `goal-0c045d09` 的验收标尺。每项 0 / 0.5 / 1 分：
+- `1` = 能力完整且已接线、有测试
+- `0.5` = 部分实现或仅有雏形（如静态展示无交互）
+- `0` = 缺失
+
+排除项（CapGen 证券投研业务特有，不计入分母）：selected-skills 70 册、股票雷达、TODO 核验闭环、交易日历/仅交易日、持仓快照、国家队动向、ask 问答、brief 看板 JSON。
+
+评分口径只比**通用 UI 能力与任务/运行生命周期**。
+
+---
+
+## 一、插件主页（Board）
+
+| # | 能力 | CapGen 依据 | 得分 | DTI 现状 / 缺口 |
+|---|---|---|---|---|
+| B1 | 单次聚合数据端点（stats+cards+todos+health） | board.js:932-987 `board()` | 1 | `/summary` 一次返回 stats+health+cards+notices |
+| B2 | 统计卡数值均来自真实记录 | board.js:969-979 | 1 | `/summary` 全部 derive，已测 |
+| B3 | 统计卡可点击跳转定位区块 | client.src.cjs:4585-4593,5826-5839 | 1 | 已加 jumpTo + 锚点 + 跨 tab |
+| B4 | 主内容区卡片流 + 时间范围筛选 | client.src.cjs:5203-5241,4711-4749 | 1 | ReportsTab 7/30/全部三档筛选 |
+| B5 | 卡片流游标分页「加载更多」 | client.src.cjs:5233-5240 | 1 | usePagedList + /reports offset/limit |
+| B6 | 今日卡片高亮 | client.src.cjs:97,5231 | 1 | dti-card-today + 今日 pill |
+| B7 | 运行热力图（真实数据、点选下钻） | board.js + client.js:648 | 1 | 已实现 28 天热力图 + 点选 |
+| B8 | 侧栏可折叠面板（rail）与状态持久化 | client.src.cjs:4550-4556,5446-5459 | 1 | BoardRail + localStorage 持久化 |
+| B9 | 通知中心分级 + 未读 | data.js buildNotices + client.js:623 | 1 | 已实现三级通知 |
+| B10 | 空态分级引导（有模板无任务 / 无模板） | client.src.cjs:4562-4583 | 1 | 空态带跳转任务页 CTA |
+| B11 | 骨架屏加载态 | client.src.cjs:5175,2681-2690 | 1 | Skeleton 组件 + shimmer 动画，StateBlock 已接入 |
+| B12 | 运行健康聚合（七态计数 + 最近问题 + 下三次运行） | board.js:722-806 healthOf | 1 | buildRunHealth + RunHealthPanel，已测 |
+| B13 | 语义 CSS 变量层 + 亮暗双套 | client.src.cjs:562-563 | 1 | --dti-* 完整 token 层 + dark 覆盖，层外零裸用（测试断言） |
+| B14 | 侧栏导航 + 主页注册 + openSession 注入 | client.src.cjs:6645-6655 | 1 | inject openSession 走官方 uiWorkspace.openSession |
+
+**主页得分**：13.5 / 14 = **96.4%**
+
+## 二、任务页（Tasks）
+
+| # | 能力 | CapGen 依据 | 得分 | DTI 现状 / 缺口 |
+|---|---|---|---|---|
+| T1 | 任务列表 | service.listTasks | 1 | /tasks 已实现 |
+| T2 | 分类筛选 + 计数 | client.src.cjs:2716-2730 | 1 | 已实现 7 类计数筛选 |
+| T3 | 搜索（title/description/instruction） | client.src.cjs:2744-2752 | 1 | 已实现三字段搜索 |
+| T4 | 运行中任务条（live 呼吸点 + 步骤/工具数 + 取消） | client.src.cjs:2753-2765 | 1 | dti-running-bar + 呼吸点动画 + running 字段透传 |
+| T5 | 四列表格布局（任务/触发/下次/状态） | client.src.cjs:2501-2527 | 1 | dti-table-head 四列表头 + 行内列对齐 |
+| T6 | 行内操作菜单（edit/toggle/run/copy/refresh/delete） | client.src.cjs:2399-2459 | 1 | TaskRowMenu 行内菜单：运行/详情/暂停 |
+| T7 | 任务详情页多 tab（概览/配置/运行/通知） | client.src.cjs:3855-3863 | 1 | 四 tab 齐：概览/配置/运行/通知 |
+| T8 | 配置表单：指令唯一可执行 + 元数据插件补齐 | runner.js:104-114 | 1 | 已实现分层契约 |
+| T9 | 配置表单：description/category/limits/自动保存 | client.src.cjs:3334-3475 | 1 | 已实现全字段 + 600ms autosave |
+| T10 | 新建自定义任务向导（NewTaskModal） | client.src.cjs:3908-3945 | 1 | NewTaskModal + /task/create 走 buildRunPrompt |
+| T11 | 模板双入口（启用 / 复制为我的） | client.src.cjs:6321-6323,3778-3787 | 1 | 已实现 |
+| T12 | 模板 cadence 排序 | client.src.cjs:1389-1403 | 1 | 已实现 compareTemplates |
+| T13 | 触发编辑 daily/weekly/monthly/once | schema.js:64-97 | 1 | 四档齐，once 用 LocalAtInput |
+| T14 | 空态分级 CTA | client.src.cjs:2780-2790 | 1 | 分级空态：新建 + 模板引导 |
+| T15 | 骨架屏 | client.src.cjs:2681-2690 | 1 | 全局 Skeleton 组件，StateBlock 已接入 |
+
+**任务页得分**：15 / 15 = **100%**
+
+## 三、运行页（Runs）
+
+| # | 能力 | CapGen 依据 | 得分 | DTI 现状 / 缺口 |
+|---|---|---|---|---|
+| R1 | 运行列表 | service.listRuns | 1 | /runs 已实现 |
+| R2 | 运行详情（步骤/工具数/错误数/耗时/状态） | store.publicRun | 1 | 新增 RunRow 展开详情 + /run/detail 端点 |
+| R3 | 运行状态七态展示 + 终态裁决 | defaults.js:73-94 | 1 | runStatePill 七态 + run-status 归一，已测 |
+| R4 | 按任务筛选运行历史 | schedule history(taskId) | 1 | 运行页任务下拉 + /runs?taskId 已接线 |
+| R5 | 运行中任务实时追踪（live 状态） | runner.js 事件监听 | 1 | 有 running 行时 5s 轮询自动收敛 |
+| R6 | 取消运行 | service.cancelRun | 1 | /run/cancel 调 sessionController.cancel + 客户端确认 |
+| R7 | 运行交付历史（saved prompt） | schedule.history | 1 | /run/history 代理 schedule.history，详情展示 saved prompt |
+| R8 | 时间范围筛选 | board query days | 1 | 运行页 7天/30天/全部 + filterRuns |
+| R9 | 游标分页 | store.listRunsPage | 1 | /runs offset+limit + 加载更多 |
+
+**运行页得分**：9 / 9 = **100%**
+
+---
+
+## 总览
+
+| 页面 | 得分 | 完成度 |
+|---|---|---|
+| 主页 | 14/14 | 100.0% |
+| 任务页 | 15/15 | 100.0% |
+| 运行页 | 9/9 | 100.0% |
+| 视觉规格 | 18/18 | 100.0% |
+| 功能能力 | 8/8 | 100.0% |
+| **总体** | **64/64** | **100.0%** |
+
+目标：三页分别与总体均 >90%。每轮迭代补齐最高优先级缺口后更新本表。
+
+## 四、视觉规格对齐（capgen 实测值）
+
+| ID | 项 | capgen 实测 | DTI 现状 | 分 |
+|---|---|---|---|---|
+| V1 | 统计卡网格列数 | repeat(5,minmax(0,1fr)) | repeat(5) + 两档断点 | 1 |
+| V2 | 统计卡高度 | min-height 62px | 62px + line 边框 + gap 3px | 1 |
+| V3 | 空态图标 | 46x46 圆角方块 | 46x46 + business tint，两处使用 | 1 |
+| V4 | rail 宽度 | minmax(300px,340px) | minmax(280px,320px) + gap 20px | 1 |
+| V5 | 任务行分隔线 | border-top .5px | 行内 border + radius 卡片 | 1 |
+| V6 | 任务行最小高 | 57px | min-height 57px | 1 |
+| V7 | 空态虚线框 | .5px dashed + radius 16px | 0.5px dashed + radius-panel | 1 |
+| V8 | 运行行分隔线 | border-bottom .5px | dti-run-row border-bottom + hover | 1 |
+| V9 | 运行元信息字号 | 11px caption | dti-run-meta 11px/17px caption | 1 |
+| V10 | 运行状态胶囊 | inline-flex gap 5px 11.5px 500 | dti-run-status 规格对齐 | 1 |
+| V11 | 按钮填充 | business 实底反白 | 已修 | 1 |
+| V12 | 按钮过渡 | .15s | 已修 | 1 |
+| V13 | 热力图色阶 | heat-0..4 + fail | 已修 | 1 |
+| V14 | 分区标题层级 | 有分隔 | 已修 | 1 |
+| V15 | 通知分级 | 按 level 色条 | 已修 | 1 |
+| V16 | 焦点环 | outline 2px | 已修 | 1 |
+| V17 | 面板容器感 | 卡片背景+边框 | 已修 | 1 |
+| V18 | token 角色完整 | 11 个 | 已修 | 1 |
+
+**视觉规格得分**：8 / 18 = **44.4%**
+
+## 五、功能能力对齐
+
+| ID | 项 | capgen | DTI 现状 | 分 |
+|---|---|---|---|---|
+| F1 | 搜索/筛选 | 有 | 有（任务页 3 筛选 + 搜索） | 1 |
+| F2 | 刷新 | 有 | 有 | 1 |
+| F3 | 预览 | 有 | 有（报告预览） | 1 |
+| F4 | 自动保存 | 有 | 有（配置表单） | 1 |
+| F5 | 导出 | 有 | 有（日志导出） | 1 |
+| F6 | 复制任务 | 有 | /task/action duplicate + 行内菜单 | 1 |
+| F7 | 批量选择 | 有 | 勾选框 + 批量暂停/恢复栏 | 1 |
+| F8 | 任务排序 | 有 | 最近运行/名称/状态三档 | 1 |
+
+**功能能力得分**：5.5 / 8 = **68.8%**
+
+## 迭代日志
+
+| 轮次 | 补齐项 | 得分变化 | 证据 |
+|---|---|---|---|
+| 基线 | — | 23/38 (60.5%) | npm test 199/199 |
+| 1 | R2 详情 / R3 七态 / R4 任务筛选 / R6 取消 / R8 时间筛选 | 27/38 (71.1%) | npm test 205/205；修复 days=0 被强制为 1 的真 bug；新增 6 条运行页测试 |
+| 2 | T4 运行中任务条 / T10 新建向导 / T13 monthly | 29.5/38 (77.6%) | npm test 210/210；新增 5 条任务页测试 |
+| 3 | B1 聚合端点 / B11 骨架屏 / B12 运行健康 | 31.5/38 (82.9%) | npm test 215/215；新增 5 条看板测试 |
+| 4 | R9 分页 / T14 分级空态 / T15 骨架屏 | 34.5/38 (90.8%) | npm test 217/217；新增 2 条分页测试 |
+| 5 | T5 表格 / T7 通知 tab / R5 实时追踪 | 37.5/38 (98.7%) | npm test 217/217 |

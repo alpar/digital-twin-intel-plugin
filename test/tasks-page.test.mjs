@@ -1,0 +1,192 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createPageHandler } from '../plugin-page/index.js'
+import { toTaskRowDetailed } from '../plugin-page/data.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+function res() {
+  return { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v }, end(b) { this.body = b } }
+}
+
+function postReq(body) {
+  const text = JSON.stringify(body)
+  return {
+    method: 'POST', url: '/dti-page/task/create',
+    headers: { 'content-length': String(text.length) },
+    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
+  }
+}
+
+function handler(created) {
+  return createPageHandler({
+    pipelineRoot: '/tmp/dti-create-test',
+    profileName: 'desktop',
+    schedule: () => ({
+      list: async () => ({ items: [] }),
+      create: async req => { created.push(req); return { id: 'sch-1', title: req.title, status: 'active', scheduledAt: '2026-12-04T00:00:00Z' } },
+    }),
+  })
+}
+
+test('a custom task is created from wire fields with the layered contract', async () => {
+  const created = []
+  const h = handler(created)
+  const r = res()
+  await h(postReq({
+    title: '我的数字孪生周报', description: '背景说明', instruction: '只做这件事',
+    category: 'weekly', timing: { kind: 'weekly', weekly: { time: '09:00:00', time_zone: 'Asia/Shanghai', weekdays: [1] } },
+  }), r)
+  assert.equal(r.statusCode, 200)
+  assert.equal(created.length, 1)
+  const req = created[0]
+  assert.ok(req.title.startsWith('[DTI] '), 'carrier title carries the DTI prefix')
+  assert.ok(req.prompt.includes('任务指令（唯一可执行指令）'), 'layered contract present')
+  assert.ok(req.prompt.includes('只做这件事'), 'instruction survives')
+  assert.ok(req.prompt.includes('任务分类: weekly'), 'category reaches the contract')
+  assert.equal(req.target.kind, 'new_once')
+})
+
+test('creating without an instruction is rejected', async () => {
+  const created = []
+  const h = handler(created)
+  const r = res()
+  await h(postReq({ title: 'x', timing: { kind: 'daily', daily: { time: '08:00:00' } } }), r)
+  assert.equal(r.statusCode, 400)
+  assert.equal(created.length, 0)
+})
+
+test('a legacy full prompt still passes through unchanged', async () => {
+  const created = []
+  const h = handler(created)
+  const r = res()
+  await h(postReq({ title: 'legacy', prompt: 'raw prompt text', timing: { kind: 'daily', daily: { time: '08:00:00' } } }), r)
+  assert.equal(r.statusCode, 200)
+  assert.equal(created[0].prompt, 'raw prompt text')
+})
+
+test('toTaskRowDetailed surfaces the host running flag', () => {
+  const row = toTaskRowDetailed({ id: 't', title: '[DTI] x', status: 'active', executionActive: true })
+  assert.equal(row.running, true)
+  const idle = toTaskRowDetailed({ id: 't2', title: '[DTI] y', status: 'active' })
+  assert.equal(idle.running, false)
+})
+
+test('the task page wires the new-task wizard and running bar', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  for (const marker of ['NewTaskModal', 'dti-modal-backdrop', 'dti-running-bar', 'dti-live-dot',
+    "postJson('/task/create'", 'newTask', 'instructionField']) {
+    assert.ok(page.includes(marker), 'client missing ' + marker)
+  }
+})
+
+test('the once trigger uses the host LocalAtInput shape, not a nested object', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // ScheduleTiming.at accepts AtInput = string | {date, time, time_zone}.
+  // A nested {at: {at: ...}} would be silently rejected by the host.
+  assert.ok(page.includes("kind: 'at'"), 'once must use the at timing kind')
+  assert.ok(page.includes('time_zone: \'Asia/Shanghai\''), 'LocalAtInput carries a zone')
+  assert.equal(page.includes("at: { at:"), false, 'must not nest an at object inside at')
+  assert.ok(page.includes('freqOnce'), 'the wizard offers the once cadence')
+})
+
+test('the task row exposes an inline action menu', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  for (const marker of ['TaskRowMenu', 'dti-menu-btn', 'dti-menu-item', 'more']) {
+    assert.ok(page.includes(marker), 'client missing ' + marker)
+  }
+})
+
+test('the row menu surfaces an action failure instead of swallowing it', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
+  assert.ok(menu.includes('dti-action-error'), 'a failed action must render an error')
+  assert.ok(menu.includes('actionFailed'), 'the error has a localised fallback')
+  assert.equal(/catch\s*\{\s*\/\*/.test(menu), false, 'a silent catch makes the button look dead')
+})
+
+/** The handler reads the body as a stream, so a POST needs on/data/end. */
+function streamReq(url, payload) {
+  const text = JSON.stringify(payload)
+  return {
+    method: 'POST', url,
+    headers: { 'content-type': 'application/json', 'content-length': String(text.length) },
+    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
+  }
+}
+
+test('duplicate copies the carrier prompt and cadence with a suffixed title', async () => {
+  const created = []
+  const h = createPageHandler({
+    pipelineRoot: '/tmp/dti-dup-test',
+    schedule: () => ({
+      list: async () => ({ items: [{ id: 'sch-1', title: '[DTI] 每日复盘', prompt: '原始指令', timing: { kind: 'daily', daily: { time: '09:00:00', time_zone: 'Asia/Shanghai' } } }] }),
+      create: async (request, actor) => { created.push({ request, actor }); return { id: 'sch-2' } },
+      edit: async () => ({ ok: true }),
+    }),
+  })
+  const r = res()
+  await h(streamReq('/dti-page/task/action', { id: 'sch-1', action: 'duplicate' }), r)
+  assert.equal(r.statusCode, 200)
+  assert.equal(created.length, 1)
+  assert.equal(created[0].request.prompt, '原始指令', 'the prompt must be copied verbatim')
+  assert.deepEqual(created[0].request.timing, { kind: 'daily', daily: { time: '09:00:00', time_zone: 'Asia/Shanghai' } })
+  assert.ok(created[0].request.title.includes('副本'), 'the copy must be distinguishable')
+  assert.equal(created[0].request.title.startsWith('[DTI] '), true, 'the prefix is not doubled')
+})
+
+test('duplicate reports a missing source instead of creating an empty task', async () => {
+  const created = []
+  const h = createPageHandler({
+    pipelineRoot: '/tmp/dti-dup-test2',
+    schedule: () => ({
+      list: async () => ({ items: [] }),
+      create: async req => { created.push(req); return { id: 'x' } },
+      edit: async () => ({ ok: true }),
+    }),
+  })
+  const r = res()
+  await h(streamReq('/dti-page/task/action', { id: 'missing', action: 'duplicate' }), r)
+  assert.equal(r.statusCode, 404)
+  assert.equal(created.length, 0, 'nothing may be created for a missing source')
+})
+
+test('the task row menu offers duplicate', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
+  assert.ok(menu.includes("act('duplicate'"), 'the row menu must expose duplicate')
+  assert.ok(menu.includes("t('duplicate')"), 'the entry needs a label')
+})
+
+test('the task list offers three sort orders and sorts after filtering', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  for (const marker of ['sortBy', 'sortRecent', 'sortTitle', 'sortStatus']) {
+    assert.ok(page.includes(marker), 'client missing ' + marker)
+  }
+  // Sorting must operate on the filtered result, not the raw catalog.
+  assert.ok(page.includes('const sorted = [...matched]'), 'sort must run on the filtered list')
+  assert.ok(page.includes('const tasks = sorted'), 'the rendered list must be the sorted one')
+})
+
+test('the task list supports multi-select with a bulk bar', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  for (const marker of ['togglePick', 'dti-pick', 'dti-bulk-bar', 'dti-row-picked', 'pickedCount', 'clearPicked']) {
+    assert.ok(page.includes(marker), 'client missing ' + marker)
+  }
+  // The checkbox is the first grid child, so the row grid must reserve its column.
+  assert.ok(page.includes('grid-template-columns: 24px minmax(0,1.8fr)'), 'row grid needs the pick column')
+  assert.ok(page.includes('grid-template-columns: 24px minmax(0,2.4fr)'), 'header grid must match the row grid')
+})
+
+test('the bulk bar only renders when something is selected', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // The first hit is the CSS rule; the rendered bar is the one in JSX, and its
+  // guard sits just above it.
+  const idx = page.indexOf("className: 'dti-bulk-bar'")
+  assert.ok(idx > 0, 'the bulk bar must be rendered')
+  const guard = page.slice(Math.max(0, idx - 400), idx)
+  assert.ok(guard.includes('picked.size > 0'), 'the bulk bar must be gated on a non-empty selection')
+})
