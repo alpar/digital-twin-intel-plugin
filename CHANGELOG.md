@@ -2,6 +2,31 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.6.0] - 2026-12-03
+
+UI 全面对齐 CapGen 设计语言。
+
+### 变更
+
+- 配置页改用宿主 `Switch` 控件替代原生 checkbox。
+- 字段行统一为 0.5px 分隔线 + 12px 三级色提示，短数值字段进入 auto-fit 网格。
+- 两个界面共用一套设计 token，不出现任何字面色值。
+- 导航页标签改用 `SegmentedControl`，与配置页一致。
+- 日报详情从纯文本改为 markdown 渲染：标题、列表、引用、粗体、链接。
+
+### 修复
+
+- 配置页出现两个保存按钮（自绘 + 宿主自带），移除自绘按钮，复用 `SettingsForm` 的 footer。
+- 日志文件时间显示原始 ISO 字符串，改为本地 `YYYY-MM-DD HH:mm`。
+
+### 安全
+
+- markdown 渲染先转义 HTML 再构建 React 元素，不使用 `dangerouslySetInnerHTML`，外链带 `rel="noopener noreferrer"`。
+
+### 测试
+
+- 新增 7 项 UI 规范测试：样式注入、token 约束、Switch 使用、网格布局、宿主行隐藏、markdown 安全、时间格式。
+
 ## [0.5.1] - 2026-12-03
 
 ### 修复

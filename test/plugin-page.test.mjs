@@ -146,3 +146,65 @@ test('volatile settings are unwrapped before use', async () => {
   assert.equal(host.readSetting({}, 'root', '/fallback'), '/fallback')
   assert.equal(host.readSetting({ root: '' }, 'root', '/fallback'), '/fallback')
 })
+
+test('the settings card injects one stylesheet built from host tokens', async () => {
+  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  assert.ok(client.includes("document.createElement('style')"), 'stylesheet must be injected')
+  assert.ok(client.includes('dti-config-style'), 'style tag needs a stable id to stay single')
+  // Every colour must come from a host token, never a literal: a hardcoded hex
+  // breaks the light/dark switch and the theme check.
+  const css = client.slice(client.indexOf('const CSS ='), client.indexOf('function ensureStyle'))
+  assert.equal(/#[0-9a-fA-F]{3,6}/.test(css), false, 'literal hex colour in the settings stylesheet')
+  assert.ok(css.includes('var(--dsw-alias-label-primary)'), 'must use the host label token')
+  assert.ok(css.includes('0.5px solid var(--dsw-alias-border-l2)'), 'field separators must use the 0.5px border token')
+})
+
+test('boolean settings use the host Switch, not a raw checkbox', async () => {
+  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  assert.ok(client.includes('Switch'), 'Switch must be imported')
+  assert.equal(/type: 'checkbox'/.test(client), false, 'raw checkbox left in the settings card')
+})
+
+test('short numeric fields sit in an auto-fit grid', async () => {
+  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  assert.ok(client.includes('repeat(auto-fit, minmax(160px, 1fr))'), 'numeric grid missing')
+  assert.ok(client.includes("className: 'dti-grid'"), 'grid class not used')
+})
+
+test('the page reuses the same design tokens as the settings card', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  assert.equal(/#[0-9a-fA-F]{3,6}/.test(css), false, 'literal hex colour in the page stylesheet')
+  for (const token of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary', '--dsw-alias-border-l2', '--dsw-alias-bg-base']) {
+    assert.ok(css.includes('var(' + token + ')'), 'page stylesheet missing token: ' + token)
+  }
+  assert.ok(page.includes('SegmentedControl'), 'page tabs should reuse the host SegmentedControl')
+})
+
+test('the settings card hides the host rows it replaces', async () => {
+  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  // Without this the profile rows render under our card and the page shows each field twice.
+  assert.ok(client.includes('section[data-plugin-rows]'), 'host rows must be hidden')
+  assert.ok(client.includes(':has(.dti-config-card)'), 'hide rule must key on our card')
+})
+
+test('markdown rendering cannot inject HTML', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // The only safe shape: escape the source, then build React elements. Any use of
+  // dangerouslySetInnerHTML would turn a report into an XSS vector.
+  assert.equal(page.includes('dangerouslySetInnerHTML'), false, 'raw HTML injection point')
+  assert.ok(page.includes('function escapeHtml'), 'source must be escaped first')
+  for (const pair of [["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ['"', "&quot;"]]) {
+    assert.ok(page.includes("replace(/" + pair[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "/g, '" + pair[1] + "')") || page.includes('&' + pair[1].slice(1)),
+      'escapeHtml must handle ' + pair[0])
+  }
+  assert.ok(page.includes('renderMarkdown'), 'markdown renderer missing')
+  // Links must not leak the opener.
+  assert.ok(page.includes("rel: 'noopener noreferrer'"), 'external links need rel=noopener')
+})
+
+test('log timestamps are formatted, not raw ISO', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes('function formatTime'), 'formatTime missing')
+  assert.ok(page.includes('formatTime(file.modifiedAt)'), 'log file times must be formatted')
+})
