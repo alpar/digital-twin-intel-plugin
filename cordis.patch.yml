@@ -15,7 +15,7 @@
         feishuDomain: 'feishu'
 
 # ── Daily-report page (host plane) ────────────────────────────────────────────
-# Adds the "数字孪生日报" sidebar row plus its main panel.
+# Adds the "数字孪生情报" sidebar row plus its main panel.
 #
 # Host plane, not a preset row: client bundles are injected at index.html render
 # time, so a bundle mounted on a preset row never reaches an already-open page.

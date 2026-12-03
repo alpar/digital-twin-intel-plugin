@@ -15,8 +15,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
   const COPY = {
     zh: {
-      panel: '数字孪生日报',
-      title: '数字孪生日报',
+      panel: '数字孪生情报',
+      title: '数字孪生情报',
       subtitle: '物理 AI / 世界模型 / 数字孪生情报',
       tabList: '列表', tabTasks: '任务', tabLogs: '日志',
       refresh: '刷新',

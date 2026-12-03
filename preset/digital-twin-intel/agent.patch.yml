@@ -7,7 +7,7 @@
         id: dti-collector-cn
         name: 数字孪生中文采集
         description: 中文源采集角色（内部）：Sogou、微博、公众号、B站线索；只抓全不做取舍。
-        order: 10
+        order: -6
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -82,7 +82,7 @@
         id: dti-collector-en
         name: 数字孪生英文采集
         description: 英文源采集角色（内部）：Google News、HN、GitHub、Reddit、英文媒体；只抓全不做取舍。
-        order: 11
+        order: -5
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -157,7 +157,7 @@
         id: dti-verifier
         name: 数字孪生验收
         description: 独立验收角色（内部）：去重、日期、来源分级、计数闭合、格式 lint。
-        order: 12
+        order: -4
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -226,7 +226,7 @@
         id: dti-analyst
         name: 数字孪生分析
         description: 分析角色（内部）：事件聚类、排序、趋势与反例；不取数不写稿。
-        order: 13
+        order: -3
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -291,9 +291,9 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dti-daily-writer
-        name: 数字孪生日报
+        name: 数字孪生日报撰写
         description: 日报写作角色（内部）：按模板输出 15-25 条日报。
-        order: 14
+        order: -2
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -357,7 +357,7 @@
         id: dti-research-writer
         name: 数字孪生研究报告
         description: 研究报告写作角色（内部）：输出 3-5 个深度主题。
-        order: 15
+        order: -1
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -419,7 +419,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: digital-twin-intel
-        name: 数字孪生情报·自动模式
+        name: 数字孪生情报
         description: 数字孪生、物理AI、世界模型情报主模式：编排六个角色，产出日报与研究报告。
         order: 5
         plugins:

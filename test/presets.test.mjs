@@ -37,3 +37,46 @@ test('every preset has persona and skill rows', async () => {
     assert.ok(block.includes("name: '@deepseek-ai/dsh-tool-skill'"), 'missing tool skill')
   }
 })
+
+test('the main preset is named 数字孪生情报 without the 自动模式 suffix', async () => {
+  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  assert.match(patch, /id: digital-twin-intel\n\s+name: 数字孪生情报\n/)
+  assert.equal(patch.includes('数字孪生情报·自动模式'), false, 'old suffix still present')
+})
+
+test('internal roles sort below the user-facing preset', async () => {
+  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  const rows = [...patch.matchAll(/id: (dti-[\w-]+)\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/g)]
+  assert.equal(rows.length, 6, 'expected six internal roles, got ' + rows.length)
+  for (const [, id, order] of rows) {
+    // Negative orders keep the roles out of the user's way in the picker while
+    // still being resolvable by the main preset's agentPreset pointers.
+    assert.ok(Number(order) < 0, id + ' must sort below the main preset, got order ' + order)
+  }
+  const main = /id: digital-twin-intel\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/.exec(patch)
+  assert.ok(main, 'main preset order not found')
+  assert.ok(Number(main[1]) > 0, 'main preset must stay above the internal roles')
+})
+
+test('every internal role is still reachable through an agentPreset pointer', async () => {
+  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  // A role that is registered but never pointed at is dead weight; one that is
+  // pointed at but not registered fails at spawn time.
+  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
+    assert.ok(patch.includes('id: ' + id), 'role not registered: ' + id)
+    assert.ok(patch.includes('agentPreset: ' + id), 'role not wired to a spawn tool: ' + id)
+  }
+})
+
+test('the plugin list shows a Chinese alias', async () => {
+  const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
+  assert.ok(pkg.description.startsWith('数字孪生情报（DTI）'), 'description must lead with the alias')
+  assert.equal(pkg.displayName, '数字孪生情报（DTI）')
+})
+
+test('the sidebar entry is named 数字孪生情报', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes("panel: '数字孪生情报'"), 'sidebar label not renamed')
+  assert.ok(page.includes("title: '数字孪生情报'"), 'page title not renamed')
+  assert.equal(page.includes("'数字孪生日报'"), false, 'old sidebar label still present')
+})
