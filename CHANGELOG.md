@@ -2,6 +2,28 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.5.0] - 2026-12-03
+
+侧栏页面接通真实数据。
+
+### 新增
+
+- `plugin-page/data.js`：读 reports / operation-log / 日志文件 / 定时任务的纯函数层。
+- `plugin-page/index.js` 注册 `webServer` prefix 路由 `/dti-page`，五个端点：reports、report、tasks、logs、health。
+- 授权器 fail-closed：connection 抛错或为 undefined 时返回 401。
+- 列表页支持点进详情看完整 markdown，可返回。
+- 任务页读宿主 schedule 服务，按 `[DTI] ` 前缀过滤。
+- 日志页展示 operation-log 条目与日志文件清单（含大小与修改时间）。
+
+### 修复
+
+- `pipelineRoot` 读到 `.volatile()` 包装对象导致路径变成 `[object Object]/reports`，所有端点返回空。改用 `readSetting` 解包。
+
+### 说明
+
+- 路由前缀在 host 与 browser 两半各有一份常量，测试断言两边一致，漂移即失败。
+- 读取 operation log 有 512KB 上限，超出只读尾部，避免日志膨胀拖垮页面。
+
 ## [0.4.0] - 2026-12-03
 
 侧栏页面与配置分页。
