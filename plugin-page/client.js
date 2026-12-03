@@ -272,16 +272,17 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; overflow: auto;
       width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 72px; }
     .dti-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
-    .dti-page-titles { max-width: 760px; }
-    .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
     .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
     .dti-page-body { display: flex; flex-direction: column; gap: 8px; }
     /* Fixed column count keeps card widths from jumping as counts change;
        the breakpoints drop to fewer columns before the cards get cramped. */
-    .dti-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-    @media (max-width: 1080px) { .dti-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 720px) { .dti-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    /* The board now sits in a split layout, so the stats column is ~700px wide
+       even on a large window: a fixed 5-up grid wrapped onto a second row. */
+    /* 5 stats must stay on one row inside the ~700px main column, so the floor
+       is what decides it: 130px x 5 + 4 gaps fits, 150px does not. */
+    .dti-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; }
     /* A five-column task row cannot fit a phone: drop the time and status
        columns, keeping the pick box, the title and the actions. */
     @media (max-width: 760px) {
@@ -309,8 +310,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-stat-value { font-size: 23px; font-weight: 600; line-height: 28px;
       color: var(--dti-text); font-variant-numeric: tabular-nums; }
     .dti-stat-err { color: var(--dti-err); }
-    .dti-stat-hint { margin-top: 1px; }
-    .dti-stat-hint { font-size: 11px; color: var(--dti-text-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dti-stat-hint { margin-top: 1px; font-size: 11px; color: var(--dti-text-mute);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-task-row { display: grid; grid-template-columns: 24px minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
       border-top: 0.5px solid var(--dti-line-soft);
@@ -330,7 +331,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-task-time { font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
     .dti-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
     .dti-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
-    .dti-detail { display: flex; flex-direction: column; gap: 14px; }
+    .dti-detail { display: flex; flex-direction: column; gap: 12px; }
     .dti-detail-head { display: flex; flex-direction: column; gap: 4px; }
     .dti-detail-title { font-size: 16px; font-weight: 600; color: var(--dti-text); margin: 0; }
     .dti-detail-pane { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
@@ -348,8 +349,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       color: var(--dti-text-dim); background: var(--dti-surface);
       border: 0.5px solid var(--dti-border); }
     .dti-filter-on { color: var(--dti-brand); border-color: var(--dti-brand); }
-    .dti-empty-hint { font-size: 12.5px; color: var(--dti-text-mute); display: flex;
-      align-items: center; gap: 12px; padding: 12px 0; }
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
        stack of separate cards, so a long history reads as a timeline. */
@@ -471,7 +470,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       border-radius: 6px; font-family: inherit; box-sizing: border-box;
       transition: border-color .15s; }
     .dti-input, .dti-select { height: 30px; padding: 0 10px; }
-    .dti-textarea { padding: 7px 10px; }
+    .dti-textarea { padding: 7px 10px; resize: vertical; line-height: 19px; }
     .dti-input:focus, .dti-select:focus, .dti-textarea:focus { outline: none; border-color: var(--dti-brand); }
     .dti-input:focus-visible, .dti-select:focus-visible, .dti-textarea:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
     /* Keyboard focus was invisible on the card and button surfaces. */
@@ -482,7 +481,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
     .dti-select { width: 120px; }
-    .dti-textarea { resize: vertical; line-height: 19px; }
     .dti-days { display: flex; gap: 6px; }
     .dti-day { width: 30px; height: 30px; font-size: 12px; border-radius: 8px; cursor: pointer;
       color: var(--dti-text-dim); background: var(--dti-surface);
@@ -498,9 +496,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     /* 28 columns in a 300px rail leaves each cell ~6.8px, too small to read or
        tap. Cap the column count and let cells grow to fill the rail instead. */
-    .dti-heat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11px, 1fr)); gap: 3px; }
-    .dti-heat-cell { min-width: 11px; }
-    .dti-heat-cell { aspect-ratio: 1 / 1; border-radius: 3px;
+    /* A fixed 28-column week grid keeps every cell the same size; auto-fill
+       let the columns stretch and the cells became bars instead of squares. */
+    .dti-heat-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .dti-heat-cell { aspect-ratio: 1 / 1; min-height: 14px; border-radius: 3px;
       background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px var(--dti-border); }
     .dti-heat-l0 { background: var(--dti-heat-0); }
     .dti-heat-l1 { background: var(--dti-heat-1); }
@@ -540,7 +539,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-tpl-summary { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .dti-tpl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
-    .dti-pre { font-size: 12px; line-height: 18px; white-space: pre-wrap; margin: 0;
+    .dti-pre { font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; margin: 0;
       color: var(--dti-text); font-family: inherit; }
     .dti-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -591,15 +590,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       /* Fill and text were the same token, so the message was invisible. */
       background: color-mix(in srgb, var(--dti-err) 12%, var(--dti-card)); }
     .dti-error-text { font-size: 13px; line-height: 20px; color: var(--dti-err); }
-    .dti-detail { display: flex; flex-direction: column; gap: 12px; }
     .dti-detail-body { padding: 16px 18px; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-md { font-size: 13px; line-height: 1.7; color: var(--dti-text); }
     .dti-md-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--dti-surface-sunken); }
     .dti-md-link { color: var(--dti-brand); text-decoration: none; }
     .dti-md-link:hover { text-decoration: underline; }
-    .dti-pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.65; margin: 0;
-      font-family: inherit; color: var(--dti-text); }
     .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dti-text-mute); margin-top: 26px;
       padding-bottom: 6px; border-bottom: 0.5px solid var(--dti-line-soft); }
     .dti-spinner { font-size: 13px; color: var(--dti-text-mute); padding: 32px 0; text-align: center; }

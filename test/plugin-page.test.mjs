@@ -623,20 +623,25 @@ test('stat cards share the panel family rule, radius and padding', async () => {
   assert.ok(stat.includes('padding: 12px 14px'), 'stat padding must match the panels')
 })
 
-test('the heatmap grid stays tappable inside the narrow rail', async () => {
+test('the heatmap grid keeps square cells inside the narrow rail', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   const i = css.indexOf('.dti-heat-grid {')
   assert.ok(i > 0, 'missing heat grid rule')
   const rule = css.slice(i, css.indexOf('}', i))
-  // A fixed 28 columns in a 280-320px rail leaves ~7px cells: too small to read
-  // or tap, so the column count has to come from a minimum cell width.
-  assert.equal(/repeat\(\s*28\s*,/.test(rule), false, 'a fixed 28-column grid cannot fit the rail')
-  assert.ok(rule.includes('auto-fill'), 'columns must be derived from a minimum cell width')
-  const min = rule.match(/minmax\((\d+)px/)
-  assert.ok(min, 'the grid needs a minimum cell width')
-  assert.ok(Number(min[1]) >= 10, 'cells below 10px are not tappable, got ' + min[1] + 'px')
+  // Measured: a fixed 28 columns leaves ~6.8px cells in the rail (too small),
+  // but auto-fill let the columns stretch and the cells rendered as bars rather
+  // than squares. A small fixed week grid keeps them square and tappable.
+  assert.equal(/repeat\(\s*28\s*,/.test(rule), false, '28 columns cannot fit the rail')
+  const m = rule.match(/repeat\((\d+)\s*,/)
+  assert.ok(m, 'the grid needs an explicit column count')
+  const cols = Number(m[1])
+  assert.ok(cols >= 5 && cols <= 10, 'expected a week-scale grid, got ' + cols + ' columns')
+  const cell = css.slice(css.indexOf('.dti-heat-cell {'), css.indexOf('}', css.indexOf('.dti-heat-cell {')))
+  assert.ok(cell.includes('aspect-ratio: 1 / 1'), 'cells must stay square')
+  assert.ok(cell.includes('min-height'), 'cells need a floor so they stay tappable')
 })
+
 
 test('the heatmap lives in the right rail, not the reading column', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
@@ -648,4 +653,18 @@ test('the heatmap lives in the right rail, not the reading column', async () => 
   assert.ok(railBlock.includes('railExtra'), 'the rail must host the heatmap node')
   // The anchor the stat cards jump to has to survive the move.
   assert.ok(page.includes("id: 'dti-anchor-heatmap'"), 'the heatmap anchor must be kept')
+})
+
+test('no stylesheet selector is declared twice', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  // A second declaration of the same selector silently drops the earlier one,
+  // which is how the heat cells lost their minimum width and the stat hint lost
+  // its margin. One selector, one rule.
+  const counts = new Map()
+  for (const m of css.matchAll(/^\s{4}(\.[a-z0-9-]+)\s*\{/gm)) {
+    counts.set(m[1], (counts.get(m[1]) || 0) + 1)
+  }
+  const dups = [...counts].filter(([, n]) => n > 1).map(([sel]) => sel).sort()
+  assert.deepEqual(dups, [], 'selectors declared more than once: ' + dups.join(', '))
 })
