@@ -2,6 +2,32 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.7.2] - 2026-12-03
+
+### 修复
+
+- `exports` 补上 `"./locale/*.json"`，插件列表的中文别名真正生效。
+
+### 根因
+
+宿主的 `readPluginMeta` 通过 `resolvePluginResource('<pkg>/locale/en.json')` 读取显示名，这个解析走 `exports` 映射。缺这条通配导出时解析失败，`meta` 为 `undefined`，客户端回退到包名——即使 `locale/*.json` 里写好了 `meta.title` 也不会被读到。
+
+0.7.1 只补了 locale 文件内容，没补导出，所以重启后仍显示 `@dti/digital-twin-intel`。
+
+### 验证
+
+`readPluginMeta` 实测返回：
+
+```json
+{ "title": { "en": "Digital Twin Intelligence (DTI)", "zh": "数字孪生情报（DTI）" } }
+```
+
+插件列表卡片标题已变为「数字孪生情报（DTI）」，包名不再出现。
+
+### 测试
+
+- 新增 1 项：断言 `exports` 含 `./locale/*.json`，且 zh/en 的 `meta.title` 非空。
+
 ## [0.7.1] - 2026-12-03
 
 ### 变更

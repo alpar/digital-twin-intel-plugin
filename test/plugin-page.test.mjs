@@ -208,3 +208,21 @@ test('log timestamps are formatted, not raw ISO', async () => {
   assert.ok(page.includes('function formatTime'), 'formatTime missing')
   assert.ok(page.includes('formatTime(file.modifiedAt)'), 'log file times must be formatted')
 })
+
+test('locale files are exported so the host can read the display name', async () => {
+  const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
+  // readPluginMeta resolves <pkg>/locale/<lang>.json through the exports map.
+  // Without this wildcard the host silently falls back to the package name, so
+  // the plugin list keeps showing "@dti/digital-twin-intel" no matter what the
+  // locale files contain.
+  assert.ok(pkg.exports['./locale/*.json'], 'exports must map ./locale/*.json')
+  for (const lang of ['zh', 'en']) {
+    const dict = JSON.parse(await readFile(join(ROOT, 'locale', lang + '.json'), 'utf8'))
+    assert.ok(dict.meta, lang + '.json must carry a meta block')
+    assert.equal(typeof dict.meta.title, 'string', lang + '.json meta.title missing')
+    assert.ok(dict.meta.title.length > 0, lang + '.json meta.title empty')
+  }
+  // English is the file the host reads first; without it the whole lookup is skipped.
+  const en = JSON.parse(await readFile(join(ROOT, 'locale/en.json'), 'utf8'))
+  assert.ok(en.meta.title.includes('Digital Twin'), 'en title must be present')
+})

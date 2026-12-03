@@ -1,6 +1,6 @@
 {
   "name": "@dti/digital-twin-intel",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "数字孪生情报（DTI）：数字孪生 / 物理AI / 世界模型情报插件，多角色编排、日报与周期性研究模板",
   "type": "module",
   "main": "./lib/index.js",
@@ -9,7 +9,8 @@
     "./automation": "./automation/index.js",
     "./package.json": "./package.json",
     "./config": "./config/index.js",
-    "./client": "./lib/client.js"
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib",
