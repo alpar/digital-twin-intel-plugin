@@ -603,3 +603,37 @@ test('narrow screens get layout rules, not just a narrower page', async () => {
   assert.ok(narrow.includes('.dti-kv {'), 'the key/value row must stack')
   assert.ok(narrow.includes('display: none'), 'the time and status columns must be dropped')
 })
+
+test('stat cards share the panel family rule, radius and padding', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const rule = name => {
+    const i = css.indexOf('.' + name + ' {')
+    assert.ok(i > 0, 'missing rule: ' + name)
+    return css.slice(i, css.indexOf('}', i))
+  }
+  const stat = rule('dti-stat')
+  const panel = rule('dti-health')
+  // The complaint was that the stat boxes looked unlike every other panel, so
+  // pin the three properties that define the family.
+  for (const prop of ['border: 0.5px solid var(--dti-line-soft)', 'border-radius: var(--dti-radius-panel)', 'background: var(--dti-card)']) {
+    assert.ok(stat.includes(prop), 'stat must match the panel family: ' + prop)
+    assert.ok(panel.includes(prop), 'panel rule drifted: ' + prop)
+  }
+  assert.ok(stat.includes('padding: 12px 14px'), 'stat padding must match the panels')
+})
+
+test('the heatmap grid stays tappable inside the narrow rail', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const i = css.indexOf('.dti-heat-grid {')
+  assert.ok(i > 0, 'missing heat grid rule')
+  const rule = css.slice(i, css.indexOf('}', i))
+  // A fixed 28 columns in a 280-320px rail leaves ~7px cells: too small to read
+  // or tap, so the column count has to come from a minimum cell width.
+  assert.equal(/repeat\(\s*28\s*,/.test(rule), false, 'a fixed 28-column grid cannot fit the rail')
+  assert.ok(rule.includes('auto-fill'), 'columns must be derived from a minimum cell width')
+  const min = rule.match(/minmax\((\d+)px/)
+  assert.ok(min, 'the grid needs a minimum cell width')
+  assert.ok(Number(min[1]) >= 10, 'cells below 10px are not tappable, got ' + min[1] + 'px')
+})
