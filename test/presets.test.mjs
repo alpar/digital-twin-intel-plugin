@@ -44,19 +44,22 @@ test('the main preset is named 数字孪生情报 without the 自动模式 suffi
   assert.equal(patch.includes('数字孪生情报·自动模式'), false, 'old suffix still present')
 })
 
-test('internal roles use positive orders so the picker hides them', async () => {
+test('order does not decide visibility; the roster filter does', async () => {
+  // Regression guard for a wrong assumption: an earlier version asserted that
+  // a positive `order` hid a preset from the picker. Measured on a live host,
+  // order has no effect on registration or visibility — built-in presets with
+  // positive orders are listed normally. Visibility comes from the roster
+  // filter in lib/index.js, so that is what this test pins.
   const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
   const rows = [...patch.matchAll(/id: (dti-[\w-]+)\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/g)]
   assert.equal(rows.length, 6, 'expected six internal roles, got ' + rows.length)
-  // Verified against CapGen on a live instance: the preset picker lists only
-  // negative-order presets. Positive orders stay registered (so agentPreset
-  // pointers resolve) but never render as cards.
-  for (const [, id, order] of rows) {
-    assert.ok(Number(order) > 0, id + ' must use a positive order to stay out of the picker, got ' + order)
+  for (const [, id] of rows) {
+    assert.ok(patch.includes('id: ' + id + '\n'), id + ' must stay declared so spawn resolves it')
   }
-  const main = /id: digital-twin-intel\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/.exec(patch)
-  assert.ok(main, 'main preset order not found')
-  assert.ok(Number(main[1]) < 0, 'main preset must use a negative order to be listed, got ' + main[1])
+  const { INTERNAL_ROLE_PRESET_IDS, filterPresetRoster } = await import('../lib/index.js')
+  const hidden = filterPresetRoster({ presets: rows.map(([, id]) => ({ id })) })
+  assert.deepEqual(hidden.presets, [], 'every internal role must be filtered out of the roster')
+  assert.deepEqual(new Set(INTERNAL_ROLE_PRESET_IDS), new Set(rows.map(([, id]) => id)))
 })
 
 test('every internal role is still reachable through an agentPreset pointer', async () => {

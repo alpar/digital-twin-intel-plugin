@@ -11,6 +11,11 @@ import {
   listTemplates,
   summarize,
   shortTime,
+  templateTiming,
+  weekdaysFromTrigger,
+  normalizeClock,
+  normalizeTiming,
+  buildHeatmap,
 } from '../plugin-page/data.js'
 
 function workspace() {
@@ -162,4 +167,64 @@ test('a task row never repeats the time zone', () => {
   // describeTrigger already carries the zone; the row must expose it once.
   const occurrences = row.trigger.split('Asia/Shanghai').length - 1
   assert.equal(occurrences, 1)
+})
+test('templateTiming derives a host-valid timing from the trigger text', () => {
+  const daily = templateTiming({ trigger: '每天 08:00', timeZone: 'Asia/Shanghai' })
+  assert.deepEqual(daily, { kind: 'daily', daily: { time: '08:00:00', time_zone: 'Asia/Shanghai' } })
+  const weekly = templateTiming({ trigger: '每周一 09:00' })
+  assert.deepEqual(weekly, { kind: 'weekly', weekly: { time: '09:00:00', time_zone: 'Asia/Shanghai', weekdays: [1] } })
+})
+
+test('templateTiming falls back to 08:00 when no clock is written', () => {
+  const timing = templateTiming({ trigger: '每天' })
+  assert.equal(timing.daily.time, '08:00:00')
+})
+
+test('templateTiming prefers explicit structured timing over the display string', () => {
+  const timing = templateTiming({
+    trigger: '每天 08:00',
+    timing: { kind: 'weekly', weekly: { time: '21:15', time_zone: 'UTC', weekdays: [5, 3, 3] } },
+  })
+  assert.deepEqual(timing, { kind: 'weekly', weekly: { time: '21:15:00', time_zone: 'UTC', weekdays: [3, 5] } })
+})
+
+test('weekdaysFromTrigger reads only weekday phrases', () => {
+  assert.deepEqual(weekdaysFromTrigger('每周一、周三'), [1, 3])
+  assert.deepEqual(weekdaysFromTrigger('每周一,周三'), [1, 3])
+  assert.deepEqual(weekdaysFromTrigger('每周日'), [7])
+  assert.deepEqual(weekdaysFromTrigger('每天 08:00'), [])
+  assert.deepEqual(weekdaysFromTrigger(''), [])
+})
+
+test('normalizeClock always produces HH:mm:ss', () => {
+  assert.equal(normalizeClock('9:05'), '09:05:00')
+  assert.equal(normalizeClock('09:30:00.000'), '09:30:00')
+  assert.equal(normalizeClock('nope'), '08:00:00')
+})
+
+test('normalizeTiming demotes a weekly rule with no weekdays to daily', () => {
+  const timing = normalizeTiming({ kind: 'weekly', weekly: { time: '09:00', weekdays: [] } })
+  assert.deepEqual(timing, { kind: 'daily', daily: { time: '09:00:00', time_zone: 'Asia/Shanghai' } })
+})
+
+test('buildHeatmap counts real runs per day and zero-fills gaps', () => {
+  const runs = [
+    { startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 },
+    { startedAt: '2026-12-03T09:00:00+08:00', status: 'failed', errorCount: 2 },
+    { startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 },
+  ]
+  const cells = buildHeatmap(runs, { days: 3, today: new Date('2026-12-03T12:00:00+08:00') })
+  assert.equal(cells.length, 3)
+  assert.deepEqual(cells.map(c => c.date), ['2026-12-01', '2026-12-02', '2026-12-03'])
+  assert.equal(cells[0].total, 1)
+  assert.equal(cells[1].total, 0, 'a day with no record stays zero, never interpolated')
+  assert.equal(cells[2].total, 2)
+  assert.equal(cells[2].success, 1)
+  assert.equal(cells[2].failed, 1)
+  assert.equal(cells[2].errors, 2)
+})
+
+test('buildHeatmap ignores rows without a usable date', () => {
+  const cells = buildHeatmap([{ startedAt: '', status: 'success' }, { startedAt: 'nope', status: 'success' }], { days: 2, today: new Date('2026-12-03T00:00:00+08:00') })
+  assert.equal(cells.every(c => c.total === 0), true)
 })

@@ -279,3 +279,98 @@ test('every t() key used in the client exists in both locales', async () => {
   assert.deepEqual(missingZh, [], 'missing zh keys: ' + missingZh.join(', '))
   assert.deepEqual(missingEn, [], 'missing en keys: ' + missingEn.join(', '))
 })
+test('the heatmap endpoint aggregates real runs per day', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    writeFileSync(join(dir, 'runs/runs.jsonl'),
+      JSON.stringify({ startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 }) + '\n' +
+      JSON.stringify({ startedAt: '2026-12-03T09:00:00+08:00', status: 'failed', errorCount: 3 }) + '\n')
+    const handler = host.createPageHandler({ pipelineRoot: dir })
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'GET', url: '/dti-page/heatmap?days=3' }, res)
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.body.cells.length, 3)
+    const today = res.body.cells[res.body.cells.length - 1]
+    assert.equal(today.total, 2)
+    assert.equal(today.success, 1)
+    assert.equal(today.failed, 1)
+    assert.equal(today.errors, 3)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a template is turned into a task with host-derived timing', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'templates'), { recursive: true })
+    writeFileSync(join(dir, 'templates/weekly.json'), JSON.stringify({
+      title: '周度研究', summary: '每周一汇总', trigger: '每周一 09:00', timeZone: 'Asia/Shanghai', builtin: true,
+      prompt: '生成周度深度研究报告',
+    }))
+    const created = []
+    const handler = host.createPageHandler({
+      pipelineRoot: dir,
+      schedule: () => ({ create: async request => { created.push(request); return { id: 'schedule-x' } } }),
+    })
+    const body = JSON.stringify({ templateId: 'weekly' })
+    const req = { method: 'POST', url: '/dti-page/task/from-template', headers: { 'content-length': String(body.length) }, on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn(); } }
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler(req, res)
+    assert.equal(res.statusCode, 200)
+    assert.equal(created.length, 1)
+    // The title is prefixed so the page can tell its own tasks from user tasks.
+    assert.ok(created[0].title.startsWith('[DTI] '), 'title must carry the DTI prefix, got ' + created[0].title)
+    assert.deepEqual(created[0].timing, { kind: 'weekly', weekly: { time: '09:00:00', time_zone: 'Asia/Shanghai', weekdays: [1] } })
+    // The real prompt must reach the schedule, not the one-line summary.
+    assert.equal(created[0].prompt, '生成周度深度研究报告')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('creating from an unknown template is a 404, not a silent success', async () => {
+  const dir = fixture()
+  try {
+    const handler = host.createPageHandler({
+      pipelineRoot: dir,
+      schedule: () => ({ create: async () => ({ id: 'x' }) }),
+    })
+    const body = JSON.stringify({ templateId: 'missing' })
+    const req = { method: 'POST', url: '/dti-page/task/from-template', headers: { 'content-length': String(body.length) }, on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn(); } }
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler(req, res)
+    assert.equal(res.statusCode, 404)
+    assert.equal(res.body.error, 'template_not_found')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the templates endpoint carries a timing the host can accept', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'templates'), { recursive: true })
+    writeFileSync(join(dir, 'templates/daily.json'), JSON.stringify({ title: '日报', prompt: '生成当日日报', trigger: '每天 08:00', builtin: true }))
+    const handler = host.createPageHandler({ pipelineRoot: dir })
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'GET', url: '/dti-page/templates' }, res)
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.body.templates.length, 1)
+    assert.deepEqual(res.body.templates[0].timing, { kind: 'daily', daily: { time: '08:00:00', time_zone: 'Asia/Shanghai' } })
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+test('the detail page exposes delete, and the endpoint supports it', async () => {
+  const client = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(client.includes("action: 'delete'"), 'the detail page must wire a delete action')
+  assert.ok(client.includes('deleteConfirm'), 'delete must ask before running')
+  const dir = fixture()
+  try {
+    const seen = []
+    const handler = host.createPageHandler({
+      pipelineRoot: dir,
+      schedule: () => ({ edit: async request => { seen.push(request); return { id: request.id } } }),
+    })
+    const body = JSON.stringify({ id: 'schedule-1', action: 'delete' })
+    const req = { method: 'POST', url: '/dti-page/task/action', headers: { 'content-length': String(body.length) }, on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn(); } }
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler(req, res)
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual(seen[0], { id: 'schedule-1', action: 'delete' })
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

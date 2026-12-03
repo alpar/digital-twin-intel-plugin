@@ -263,14 +263,23 @@ export function listTemplates(templateRoot) {
       const parsed = JSON.parse(readFileSync(join(templateRoot, name), 'utf8'))
       if (!parsed || typeof parsed !== 'object') continue
       if (!parsed.title || !parsed.prompt) continue
+      const timeZone = String(parsed.timeZone ?? 'Asia/Shanghai')
       rows.push({
         id: name.replace(/\.json$/, ''),
         title: String(parsed.title),
         summary: String(parsed.summary ?? ''),
         category: String(parsed.category ?? ''),
         trigger: String(parsed.trigger ?? ''),
-        timeZone: String(parsed.timeZone ?? 'Asia/Shanghai'),
+        timeZone,
+        // The row is only listed when a prompt exists; dropping it here would
+        // force the caller to fall back to the one-line summary as the task
+        // instruction, which is a different (much weaker) prompt.
+        prompt: String(parsed.prompt),
         builtin: parsed.builtin === true,
+        // A template is only addable when it resolves to a timing the host
+        // accepts. Deriving it here (not in the browser) keeps one source of
+        // truth and lets the rule be unit-tested without a host.
+        timing: templateTiming(parsed, timeZone),
       })
     } catch {
       continue
@@ -308,4 +317,98 @@ export function appendRun(runRoot, row) {
   mkdirSync(runRoot, { recursive: true })
   appendFileSync(target, JSON.stringify(payload) + '\n', 'utf8')
   return payload
+}
+/**
+ * Turn a template into the timing union the schedule service accepts.
+ * Templates written by hand carry a human "trigger" line, so the clock and the
+ * weekday set are parsed back out of it instead of being retyped. Returns null
+ * when nothing usable can be derived: the caller then hides the add button
+ * rather than sending a rule the host will reject.
+ */
+export function templateTiming(parsed, fallbackZone) {
+  const source = parsed && typeof parsed === 'object' ? parsed : {}
+  const zone = String(source.timeZone || fallbackZone || 'Asia/Shanghai')
+  // Explicit structured timing always wins over the display string.
+  if (source.timing && typeof source.timing === 'object' && source.timing.kind) {
+    return normalizeTiming(source.timing, zone)
+  }
+  const trigger = String(source.trigger || '')
+  const clock = /(\d{1,2}):(\d{2})/.exec(trigger)
+  const time = clock ? pad2(Number(clock[1])) + ':' + clock[2] : '08:00'
+  const weekdays = weekdaysFromTrigger(trigger)
+  if (weekdays.length > 0) return { kind: 'weekly', weekly: { time: time + ':00', time_zone: zone, weekdays } }
+  return { kind: 'daily', daily: { time: time + ':00', time_zone: zone } }
+}
+
+const WEEKDAY_TOKENS = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 7, 天: 7 }
+
+/** "每周一、周三" and "每周一,周三" both yield [1, 3]; "每天" yields []. */
+export function weekdaysFromTrigger(trigger) {
+  const text = String(trigger || '')
+  if (!/每\s*周|周[一二三四五六日天]/.test(text)) return []
+  const found = new Set()
+  for (const [, day] of text.matchAll(/周\s*([一二三四五六日天])/g)) {
+    const value = WEEKDAY_TOKENS[day]
+    if (value) found.add(value)
+  }
+  return [...found].sort((a, b) => a - b)
+}
+
+function pad2(value) {
+  const text = String(Number(value) || 0)
+  return text.length >= 2 ? text : '0' + text
+}
+
+/** Clamp a structured timing to the two shapes this page can edit. */
+export function normalizeTiming(timing, fallbackZone) {
+  // The zone lives inside the kind object ("weekly.time_zone"), not at the top
+  // level: reading only the outer field silently replaced an explicit UTC rule
+  // with the caller's default.
+  const inner = timing?.kind === 'weekly' ? timing.weekly : timing?.daily
+  const zone = String(inner?.time_zone || inner?.timeZone || timing?.time_zone || timing?.timeZone || fallbackZone || 'Asia/Shanghai')
+  if (timing.kind === 'weekly') {
+    const weekdays = Array.isArray(timing.weekly?.weekdays)
+      ? [...new Set(timing.weekly.weekdays.map(Number).filter(d => d >= 1 && d <= 7))].sort((a, b) => a - b)
+      : []
+    const time = normalizeClock(timing.weekly?.time)
+    if (weekdays.length > 0) return { kind: 'weekly', weekly: { time, time_zone: zone, weekdays } }
+    return { kind: 'daily', daily: { time, time_zone: zone } }
+  }
+  return { kind: 'daily', daily: { time: normalizeClock(timing.daily?.time), time_zone: zone } }
+}
+
+/** Host stores "HH:mm:ss.SSS"; a bare "HH:mm" would be rejected. */
+export function normalizeClock(value) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ''))
+  if (!match) return '08:00:00'
+  return pad2(Number(match[1])) + ':' + match[2] + ':00'
+}
+
+/**
+ * Runs per calendar day for the trailing window. Every cell is counted from a
+ * real run record; days with no record are zero, never interpolated.
+ */
+export function buildHeatmap(runs, options = {}) {
+  const days = Math.max(1, Math.min(120, Number(options.days) || 28))
+  const today = options.today ? new Date(options.today) : new Date()
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const cells = []
+  const byDate = new Map()
+  for (const run of Array.isArray(runs) ? runs : []) {
+    const date = String(run?.startedAt || '').slice(0, 10)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
+    const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
+    bucket.total += 1
+    if (run.status === 'success') bucket.success += 1
+    else if (run.status === 'failed') bucket.failed += 1
+    bucket.errors += Number(run.errorCount) || 0
+    byDate.set(date, bucket)
+  }
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const day = new Date(end.getFullYear(), end.getMonth(), end.getDate() - offset)
+    const date = day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate())
+    const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
+    cells.push({ date, weekday: day.getDay(), ...bucket })
+  }
+  return cells
 }

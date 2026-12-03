@@ -23,6 +23,9 @@ import {
   readRunHistory,
   listTemplates,
   summarize,
+  buildHeatmap,
+  templateTiming,
+  TASK_PREFIX,
   appendRun as appendRunRecord,
 } from './data.js'
 
@@ -176,6 +179,12 @@ export function createPageHandler(options) {
         sendJson(res, 200, { runs: filtered, total: filtered.length })
         return
       }
+      if (sub === '/heatmap' || sub === '/heatmap/') {
+        const days = Number(url.searchParams.get('days')) || 28
+        const runs = readRunHistory(runRoot, 500)
+        sendJson(res, 200, { cells: buildHeatmap(runs, { days }), days })
+        return
+      }
       if (sub === '/templates' || sub === '/templates/') {
         sendJson(res, 200, { templates: listTemplates(templateRoot) })
         return
@@ -268,6 +277,34 @@ export function createPageHandler(options) {
         }
         const result = await schedule.create({ title, prompt, timing, target: { kind: 'new_once' } }, actorSessionId)
         sendJson(res, 200, { result })
+        return
+      }
+      if (sub === '/task/from-template' && isWrite) {
+        const schedule = resolveSchedule()
+        if (!schedule || typeof schedule.create !== 'function') {
+          sendJson(res, 503, { error: 'schedule_unavailable' })
+          return
+        }
+        const body = await readJsonBody(req)
+        const templateId = String(body.templateId ?? '')
+        if (!templateId || !/^[\w.-]+$/.test(templateId)) {
+          sendJson(res, 400, { error: 'invalid_request', reason: 'templateId is required' })
+          return
+        }
+        // Re-read the template on the host: the timing must come from the file
+        // the service is actually scheduled against, not from the browser.
+        const template = listTemplates(templateRoot).find(row => row.id === templateId)
+        if (!template) { sendJson(res, 404, { error: 'template_not_found', templateId }); return }
+        const timing = templateTiming(template, template.timeZone)
+        if (!timing) { sendJson(res, 422, { error: 'template_has_no_timing', templateId }); return }
+        const rawTitle = String(body.title ?? '').trim() || template.title
+        const result = await schedule.create({
+          title: rawTitle.startsWith(TASK_PREFIX) ? rawTitle : TASK_PREFIX + rawTitle,
+          prompt: template.prompt || template.summary || template.title,
+          timing,
+          target: { kind: 'new_once' },
+        }, actorSessionId)
+        sendJson(res, 200, { result, templateId })
         return
       }
       if (sub === '/runs/append' && isWrite) {
