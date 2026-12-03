@@ -250,14 +250,24 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
        both, because the host may set the attribute without the media query
        following. This block sits inside the token layer so it may name host
        aliases directly; every rule below still reads --dti-*. */
+    /* The host's own dark switch. Keep this block in step with the media query
+       below: both must re-point the same set of tokens. */
     body[data-ds-dark-theme] .dti-root {
       --dti-surface-alt: var(--dsw-alias-bg-l1);
       --dti-border: var(--dsw-alias-border-l1);
       --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+      --dti-line: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
       --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+      --dti-field: var(--dsw-alias-bg-layer-1);
     }
     @media (prefers-color-scheme: dark) {
-      .dti-root { --dti-surface-alt: var(--dsw-alias-bg-l1); --dti-border: var(--dsw-alias-border-l1); --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1)); --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); }
+      /* line and line-soft must move together: re-pointing only the soft one
+         left the stronger rule on a light-only alias and it vanished. */
+      .dti-root { --dti-surface-alt: var(--dsw-alias-bg-l1); --dti-border: var(--dsw-alias-border-l1);
+        --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+        --dti-line: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+        --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+        --dti-field: var(--dsw-alias-bg-layer-1); }
     }
     .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; overflow: auto;
       width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 72px; }

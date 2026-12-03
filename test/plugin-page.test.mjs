@@ -572,3 +572,22 @@ test('every clickable row also answers Enter and Space', async () => {
     assert.ok(m[1].includes("event.key === ' '"), 'a row handler must also answer Space')
   }
 })
+
+test('both dark tracks re-point the same token set', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // The host switches theme two ways; a token moved in one block and not the
+  // other disappears under the other theme.
+  const grab = start => {
+    const i = page.indexOf(start)
+    assert.ok(i > 0, 'missing dark track: ' + start)
+    const body = page.slice(i, page.indexOf('}', i))
+    return new Set([...body.matchAll(/(--dti-[a-z-]+)\s*:/g)].map(m => m[1]))
+  }
+  const hostTrack = grab('body[data-ds-dark-theme] .dti-root')
+  const mediaTrack = grab('@media (prefers-color-scheme: dark)')
+  const onlyHost = [...hostTrack].filter(t => !mediaTrack.has(t)).sort()
+  const onlyMedia = [...mediaTrack].filter(t => !hostTrack.has(t)).sort()
+  assert.deepEqual(onlyHost, [], 'tokens only in the host dark track: ' + onlyHost.join(', '))
+  assert.deepEqual(onlyMedia, [], 'tokens only in the media dark track: ' + onlyMedia.join(', '))
+  assert.ok(hostTrack.has('--dti-line'), 'the strong rule token must be re-pointed in dark')
+})
