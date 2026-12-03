@@ -354,3 +354,25 @@ test('a task created from the real template has a substantive editable order', a
   assert.equal(order.includes('run_id'), false, 'runtime variables must not leak into the order')
   assert.equal(order.includes('流水线根目录'), false, 'the pipeline root must not leak into the order')
 })
+
+test('every rubric row uses a numeric id the scorer can count', async () => {
+  const rubric = await readFile(join(ROOT, 'RUBRIC.md'), 'utf8')
+  // A row like "F31b" is silently skipped by the scorer, so the item disappears
+  // from the total while the summary still reads 100%. Keep ids numeric.
+  const odd = rubric.split('\n')
+    .filter(line => /^\|\s*[A-Z]\d+[a-z]\s*\|/.test(line))
+  assert.deepEqual(odd, [], 'rubric ids must be numeric: ' + odd.join(' | '))
+})
+
+test('the template order states coverage, tie-breaking and failure handling', async () => {
+  const { listMarkdownTemplates } = await import('../plugin-page/data.js')
+  const rows = listMarkdownTemplates(join(ROOT, 'automation/templates'))
+  assert.equal(rows.length, 3)
+  for (const row of rows) {
+    // A brief that only names the deliverable leaves the run to invent the rest.
+    assert.ok(row.instruction.length >= 150, row.id + ' order too thin: ' + row.instruction.length)
+    assert.ok(row.instruction.length <= 350, row.id + ' order too long: ' + row.instruction.length)
+    assert.ok(/条|主题|主线/.test(row.instruction), row.id + ' must state what to produce')
+    assert.ok(/不足|超出|超过|落空|错|缺失/.test(row.instruction), row.id + ' must say what to do when it goes wrong')
+  }
+})
