@@ -575,3 +575,25 @@ test('a task with no runs leaves lastDelivery empty', async () => {
     assert.equal(task.lastDeliveryStatus, '')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('board report list is a real table with headers, not cards', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const start = page.indexOf('function ReportsTab')
+  const end = page.indexOf('function ReportView', start)
+  const section = page.slice(start, end)
+  assert.ok(section.includes("className: 'dti-report-list'"), 'reports must render as a list container')
+  assert.ok(section.includes("className: 'dti-report-row"), 'one row per report')
+  assert.ok(section.includes("t('colDate')") && section.includes("t('colTitle')") && section.includes("t('colItems')"),
+    'list must have date/title/count headers')
+  assert.equal(section.includes("className: 'dti-card dti-card-click'"), false, 'report cards must be gone')
+})
+
+test('board stats strip spans full width above the split', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes('function BoardStats'), 'stats must be a standalone full-width component')
+  assert.ok(page.includes("'dti-stats dti-stats-full'"), 'stats strip must use the full-width class')
+  assert.ok(/\.dti-stats-full\s*\{[^}]*width:\s*100%/.test(page), 'full strip must span the page')
+  const statsAt = page.indexOf('const statsRow = showRail')
+  const mainAt = page.indexOf('const mainRow = showRail')
+  assert.ok(statsAt >= 0 && mainAt > statsAt, 'stats must be composed before the split')
+})

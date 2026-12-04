@@ -45,6 +45,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       loadFailed: '读取失败：{message}',
       retry: '重试',
       listEmpty: '还没有生成过日报',
+      colDate: '日期', colTitle: '报告', colItems: '条数',
       listHint: '在「任务」标签里创建定时任务，或让主会话调用 dti_task_create。',
       tasksEmpty: '还没有定时任务',
       tasksHint: '使用 dti_task_create 创建日报、周报或月度深挖任务。',
@@ -125,6 +126,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       loadFailed: 'Failed to load: {message}',
       retry: 'Retry',
       listEmpty: 'No report has been generated yet',
+      colDate: 'Date', colTitle: 'Report', colItems: 'Items',
       listHint: 'Create a scheduled task in Tasks, or call dti_task_create from the main session.',
       tasksEmpty: 'No scheduled task yet',
       tasksHint: 'Use dti_task_create to schedule daily, weekly or monthly research.',
@@ -315,6 +317,30 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
        is what decides it: 130px x 5 + 4 gaps fits, 150px does not. */
     /* Six cards now; 126px squeezed every label into two lines. */
     .dti-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; }
+    .dti-stats-full { width: 100%; margin-bottom: 12px;
+      grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    @media (max-width: 1100px) { .dti-stats-full { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .dti-stats-full { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    /* Report list: aligned columns like the run table, one row per report. */
+    .dti-report-list { display: flex; flex-direction: column; border: 0.5px solid var(--dti-line-soft);
+      border-radius: var(--dti-radius-panel); overflow: hidden; background: var(--dti-card); }
+    .dti-report-head, .dti-report-row { display: grid; align-items: center; gap: 12px;
+      grid-template-columns: 108px minmax(0, 1fr) 72px 52px; padding: 10px 14px; }
+    .dti-report-head { font-size: 11.5px; color: var(--dti-text-mute);
+      border-bottom: 0.5px solid var(--dti-border); }
+    .dti-report-head > :last-child, .dti-report-row > :last-child { text-align: right; }
+    .dti-report-row { min-height: 52px; border-bottom: 0.5px solid var(--dti-border); }
+    .dti-report-row:last-child { border-bottom: 0; }
+    .dti-report-row:hover { background: var(--dti-hover); }
+    .dti-report-date { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
+    .dti-report-title { font-size: 13px; color: var(--dti-text); min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dti-report-count { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
+    .dti-report-today { background: color-mix(in srgb, var(--dti-brand) 6%, transparent); }
+    @media (max-width: 640px) {
+      .dti-report-head, .dti-report-row { grid-template-columns: 84px minmax(0, 1fr) 52px; }
+      .dti-report-head > :nth-child(3), .dti-report-count { display: none; }
+    }
     /* A five-column task row cannot fit a phone: drop the time and status
        columns, keeping the pick box, the title and the actions. */
     @media (max-width: 760px) {
@@ -1016,20 +1042,27 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
             t('viewTasks') + ' →'))));
     } else {
-      // Today's card is highlighted so the newest report is findable at a glance.
-      const cards = state.items.map(report => h('div', {
+      // A real list: one row per report with aligned date / title / count
+      // columns, so the newest entries are scannable like the run table.
+      const rows = state.items.map(report => h('div', {
         key: report.date,
-        className: 'dti-card dti-card-click' + (report.date === today ? ' dti-card-today' : ''),
+        className: 'dti-report-row dti-card-click' + (report.date === today ? ' dti-report-today' : ''),
         role: 'button', tabIndex: 0,
         onClick: () => onOpen(report.date),
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(report.date); } },
       },
-        h('div', { className: 'dti-card-main' },
-          h('div', { className: 'dti-card-title' }, report.title || report.date),
-          h('div', { className: 'dti-card-meta' }, [report.date, t('items', { count: report.items })].filter(Boolean).join(' · '))),
+        h('span', { className: 'dti-report-date' }, report.date),
+        h('span', { className: 'dti-report-title' }, report.title || report.date),
+        h('span', { className: 'dti-report-count' }, t('items', { count: report.items })),
         h('span', { className: 'dti-pill' + (report.date === today ? ' dti-pill-ok' : '') },
-          report.date === today ? t('today') : report.date)));
-      parts.push(h('div', { className: 'dti-page-body' }, cards));
+          report.date === today ? t('today') : '›')));
+      parts.push(h('div', { className: 'dti-report-list' },
+        h('div', { className: 'dti-report-head' },
+          h('span', null, t('colDate')),
+          h('span', null, t('colTitle')),
+          h('span', null, t('colItems')),
+          h('span', null, '')),
+        ...rows));
       parts.push(h('div', { className: 'dti-pager' },
         h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
         state.hasMore
@@ -1249,11 +1282,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
   }
 
-  /** Board: today's counters plus the newest reports and runs. */
-  function BoardView({ version, onOpenReport, onOpenTask, onGotoTasks, pickedDay }) {
+  /** Full-width stat strip: six counters spanning the whole board page. */
+  function BoardStats({ version, onGotoTasks }) {
     const state = useEndpoint('/summary', version);
-    // Cross-run dedup is the one number that says whether the pipeline is still
-    // seeing new material; without a surface it accumulates invisibly.
     const dedup = useEndpoint('/dedup/stats', version);
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
       const dedupData = dedup.data || {};
@@ -1265,17 +1296,21 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
         { label: t('dedupTotal'), value: dedupData.total ?? '—', hint: dedupData.lastRunId ? t('dedupLast') + ' ' + dedupData.lastRunId : t('dedupEmpty') },
       ];
-      return h('div', { className: 'dti-page-body' },
-        h('div', { className: 'dti-stats' }, cards.map(card => h(Stat, {
-          key: card.label, label: card.label, value: card.value, hint: card.hint,
-          tone: card.tone,
-          onClick: card.jump === 'tasks' && onGotoTasks
-            ? onGotoTasks
-            : () => jumpTo(card.jump),
-        }))),
-        pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
-        h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
+      return h('div', { className: 'dti-stats dti-stats-full' }, cards.map(card => h(Stat, {
+        key: card.label, label: card.label, value: card.value, hint: card.hint,
+        tone: card.tone,
+        onClick: card.jump === 'tasks' && onGotoTasks
+          ? onGotoTasks
+          : () => jumpTo(card.jump),
+      })));
     });
+  }
+
+  /** Board: the report reading column; stats and rail live outside it. */
+  function BoardView({ version, onOpenReport, onGotoTasks, pickedDay }) {
+    return h('div', { className: 'dti-page-body' },
+      pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
+      h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
   }
 
   /** Compact per-row menu: the frequent actions without opening the detail page. */
@@ -2626,6 +2661,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
     // The rail only belongs on the board: task and run pages already fill the width.
     const showRail = tab === 'board' && !openDate;
+    // Stats sit above the split so they span the full page width, independent
+    // of the reading column / rail split below.
+    const statsRow = showRail
+      ? h(BoardStats, { version, onGotoTasks: () => setTab('tasks') })
+      : null;
     // The heatmap lives in the right rail above the run-health block; the
     // picked day is lifted here so the rail and the reading column share it.
     const onHeatmap = () => h('div', { id: 'dti-anchor-heatmap' },
@@ -2669,6 +2709,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
+      statsRow,
       mainRow,
       h(NewTaskModal, {
         open: showNewTask,
