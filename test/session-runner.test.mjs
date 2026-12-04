@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { runTaskInNewSession } from '../automation/lib/session-runner.js'
 
 function fakeContext(overrides = {}) {
-  const calls = { create: [], prompt: [], rename: [] }
+  const calls = { create: [], prompt: [], promptSignals: [], rename: [] }
   const workspace = { id: 'ws-1', title: '投研工作区', path: '/tmp/dti-workspace' }
   const agent = { id: 'session-1', session: { seq: 1 }, whenIdle: async () => {} }
   const services = {
@@ -15,7 +15,15 @@ function fakeContext(overrides = {}) {
       create: async request => { calls.create.push(request); return { sessionId: 'session-1' } },
       rename: async request => { calls.rename.push(request); return { title: request.title, seq: 1 } },
       resolveAgent: async () => ({ agent }),
-      prompt: async request => { calls.prompt.push(request); return { accepted: true } },
+      prompt: async (request, signal) => {
+        // Mirror the Host Remote implementation: this is the exact first line
+        // that produced "Cannot read properties of undefined (reading
+        // 'throwIfAborted')" when the runner forgot the second argument.
+        signal.throwIfAborted()
+        calls.prompt.push(request)
+        calls.promptSignals.push(signal)
+        return { accepted: true }
+      },
     },
     subagents: undefined,
     sessions: undefined,
@@ -44,6 +52,8 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.equal(record.sessionId, 'session-1')
     assert.equal(calls.create[0].workspaceId, 'ws-1')
     assert.equal(calls.prompt[0].sessionId, 'session-1')
+    assert.ok(calls.promptSignals[0] instanceof AbortSignal, 'prompt must receive an AbortSignal as its second argument')
+    assert.equal(typeof calls.promptSignals[0].throwIfAborted, 'function')
     assert.match(calls.prompt[0].content[0].text, /【数字孪生情报 · 自动任务】/)
     assert.match(calls.prompt[0].content[0].text, /工作区: "投研工作区"/)
     assert.match(calls.prompt[0].content[0].text, /任务指令（唯一可执行指令）:/)
@@ -62,7 +72,11 @@ test('runTaskInNewSession records a failed run when prompt admission fails', asy
           create: async () => ({ sessionId: 'session-2' }),
           rename: async () => {},
           resolveAgent: async () => ({ agent: { id: 'session-2', session: { seq: 1 }, whenIdle: async () => {} } }),
-          prompt: async () => { throw new Error('prompt rejected') },
+          prompt: async (request, signal) => {
+            assert.ok(signal instanceof AbortSignal, 'the Remote prompt contract requires an AbortSignal')
+            assert.equal(typeof signal.throwIfAborted, 'function')
+            throw new Error('prompt rejected')
+          },
         }
       : key === 'workspaceRegistry' ? { list: () => [{ id: 'ws-1', title: 'W', path: '/tmp/w' }] } : undefined
     const record = await runTaskInNewSession(ctx, {

@@ -62,6 +62,17 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
   const runRoot = options.runRoot || join(workspace.path || options.fallbackCwd || process.cwd(), 'runs')
   const runtime = options.runtime || {}
   const triggerLabel = options.trigger === 'manual' ? 'manual' : 'scheduled'
+  // The host `sessionController.prompt(request, signal)` is a Remote method:
+  // its second argument is a required AbortSignal, and the implementation
+  // calls `signal.throwIfAborted()` before admitting the prompt. Calling it
+  // with a request object only throws "Cannot read properties of undefined
+  // (reading 'throwIfAborted')" before the Session ever runs. Own a run-level
+  // controller so a cancelled/aborted run can also stop prompt admission.
+  const lifetime = new AbortController()
+  if (options.signal) {
+    if (options.signal.aborted) lifetime.abort(options.signal.reason)
+    else options.signal.addEventListener('abort', () => lifetime.abort(options.signal.reason), { once: true })
+  }
   let sessionId = ''
   let failure = ''
   let agent
@@ -114,7 +125,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
         mode: 'queue',
         content: [{ type: 'text', text: prompt }],
         clientTimeZone: task.trigger?.timeZone || task.timeZone || 'Asia/Shanghai',
-      })
+      }, lifetime.signal)
       await agent.whenIdle()
       const subagents = (() => { try { return ctx.get('subagents') } catch { return undefined } })()
       if (subagents && typeof subagents.waitForTreeWork === 'function') {
