@@ -461,3 +461,13 @@ test('the page exposes host workspaces and persists workspace fields', async () 
   assert.equal(created.body.task.workspace, 'ws-1')
   assert.equal(created.body.task.workspaceTitle, '投研区')
 })
+
+test('task row menu refreshes in place instead of reloading the page', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const start = page.indexOf('function TaskRowMenu')
+  const end = page.indexOf('function TaskRow({', start)
+  const menu = page.slice(start, end)
+  assert.ok(start >= 0 && end > start, 'TaskRowMenu source must be present')
+  assert.equal(menu.includes('location.reload'), false, 'menu actions must not reload the DSH page')
+  assert.ok(menu.includes('onRefresh'), 'menu actions must use an in-page refresh callback')
+})
