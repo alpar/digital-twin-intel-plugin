@@ -25,11 +25,19 @@ test('only collectors have web tools', async () => {
   }
 })
 
-test('writers do not have bash or web', async () => {
+test('writers have bash for local lint but no web', async () => {
   const text = await readFile(PATCH, 'utf8')
   for (const id of ['dti-daily-writer','dti-research-writer']) {
     const block = blockFor(text, id)
-    assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-bash'"), false, id + ' must not have bash')
+    assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-bash'"), true, id + ' needs bash for local lint')
     assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-web'"), false, id + ' must not have web')
+  }
+})
+
+test('leaf roles use the DTI tool guard', async () => {
+  const text = await readFile(PATCH, 'utf8')
+  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
+    const block = blockFor(text, id)
+    assert.equal(block.includes("name: '@dti/digital-twin-intel/tool-guard'"), true, id + ' must guard inherited global tools')
   }
 })

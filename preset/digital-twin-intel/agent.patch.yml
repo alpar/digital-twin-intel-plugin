@@ -30,6 +30,8 @@
 
                 # FORBIDDEN
                 不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
+          - id: dti-tool-guard
+            name: '@dti/digital-twin-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -105,6 +107,8 @@
 
                 # FORBIDDEN
                 不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
+          - id: dti-tool-guard
+            name: '@dti/digital-twin-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -179,6 +183,8 @@
                 # FORBIDDEN
                 不得改写候选内容，不得补造条目，不得发布，不得写日报正文。
                 统计不闭合时回传 failed 与缺口清单，不输出 keep 结论。
+          - id: dti-tool-guard
+            name: '@dti/digital-twin-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -246,6 +252,8 @@
 
                 # FORBIDDEN
                 不得取数，不得写最终报告，不得发布，不得凭记忆补事实。缺证据时写缺口。
+          - id: dti-tool-guard
+            name: '@dti/digital-twin-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -311,7 +319,9 @@
                 5. 完成后回传文件路径、条数与四类计数。
 
                 # FORBIDDEN
-                不得新增事实，不得改标题事实，不得调用检索，不得发布。模板禁止表格与 ---。
+                不得新增事实，不得改标题事实，不得调用检索，不得发布。模板禁止表格与 ---。不得使用 codebuddy_ask，不得创建子代理或团队。
+          - id: dti-tool-guard
+            name: '@dti/digital-twin-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -329,6 +339,8 @@
               read: true
               write: true
               edit: true
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
           - id: compaction
             name: cordis:group
             group: true
@@ -376,6 +388,8 @@
 
                 # FORBIDDEN
                 不得取数，不得写日报，不得发布，不得把推测写成事实。
+          - id: dti-tool-guard
+            name: '@dti/digital-twin-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -393,6 +407,8 @@
               read: true
               write: true
               edit: true
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
           - id: compaction
             name: cordis:group
             group: true
