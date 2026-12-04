@@ -423,3 +423,25 @@ test('the new-task modal backend creates a custom task', async () => {
     assert.equal(listed.body.total, 1)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('template detail edits are applied by /task/from-template', async () => {
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/from-template', {
+      templateId: 'daily-news',
+      title: '我的定制日报',
+      description: '定制说明',
+      instruction: '这是用户在模板配置页修改后的任务指令。',
+      category: 'research',
+      trigger: { cadence: 'weekly', time: '10:30', timeZone: 'Asia/Shanghai', weekdays: [1, 3] },
+    })
+    assert.equal(created.statusCode, 200)
+    const task = created.body.result
+    assert.equal(task.title, '我的定制日报')
+    assert.equal(task.description, '定制说明')
+    assert.equal(task.category, 'research')
+    assert.equal(task.instruction, '这是用户在模板配置页修改后的任务指令。')
+    assert.equal(task.trigger.cadence, 'weekly')
+    assert.equal(task.trigger.time, '10:30')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

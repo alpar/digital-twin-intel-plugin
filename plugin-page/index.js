@@ -773,6 +773,9 @@ export function createPageHandler(options) {
         // row object would lose its cadence and silently fall back to daily.
         const timing = template.timing || templateTiming(template, template.timeZone)
         if (!timing) { sendJson(res, 422, { error: 'template_has_no_timing', templateId }); return }
+        // The template card is an entry point, not a submit button. The detail
+        // screen may override title/description/instruction/category/trigger;
+        // keep the template body as the immutable execution context.
         const rawTitle = String(body.title ?? '').trim() || template.title
 
         // A markdown template carries a body with {{placeholders}}; render it
@@ -785,7 +788,8 @@ export function createPageHandler(options) {
         const executionLogic = template.body
           ? renderTemplateBody(template.body, vars)
           : (template.prompt || '')
-        const instruction = template.instruction
+        const instruction = String(body.instruction ?? '').trim()
+          || template.instruction
           || String(template.summary || template.title || '').trim()
         // The class follows the rule actually derived: a JSON weekly template
         // must not fall back to the daily guidance just because it has no
@@ -793,16 +797,20 @@ export function createPageHandler(options) {
         const timingKind = timing.kind === 'cron' ? 'monthly' : timing.kind
         // `template.category` is a display label in markdown frontmatter, not
         // the DTI category code; the cadence is the only safe code source here.
-        const category = template.cadence || timingKind || 'daily'
+        const category = String(body.category ?? '').trim() || template.cadence || timingKind || 'daily'
+        const overrideTrigger = body.trigger && typeof body.trigger === 'object' ? body.trigger : undefined
         try {
           const svc = await getTaskService()
           const created = await svc.enableTemplate(templateId)
-          const trigger = triggerFromTiming(timing, template.timeZone)
+          const trigger = overrideTrigger || triggerFromTiming(timing, template.timeZone)
+          const description = body.description !== undefined
+            ? String(body.description).trim().slice(0, 500)
+            : (template.summary ? String(template.summary).slice(0, 500) : '')
           const patched = await svc.patch(created.id, {
             title: rawTitle,
             instruction,
             category,
-            ...(template.summary ? { description: String(template.summary).slice(0, 500) } : {}),
+            ...(description ? { description } : {}),
             ...(trigger ? { trigger } : {}),
           })
           // Template body and revision are prompt context, not editable order:
