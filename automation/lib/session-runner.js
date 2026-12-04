@@ -88,9 +88,14 @@ function workspaceFor(ctx, task, fallbackPath) {
   const wanted = String(task.workspace || '').trim()
   let entity = wanted && registry && typeof registry.get === 'function' ? registry.get(wanted) : undefined
   if (!entity && wanted) entity = entities.find(item => String(item.path || '') === wanted)
-  if (!entity && entities.length > 0) entity = entities[0]
-  if (!entity && wanted) return { id: '', title: String(task.workspaceTitle || ''), path: wanted }
-  if (!entity) return { id: '', title: '', path: fallbackPath }
+  // Older task rows may store a display title instead of an id. Resolve that
+  // title against the live registry; a renamed workspace keeps its id, so the
+  // id lookup above remains the normal path.
+  if (!entity && task.workspaceTitle) {
+    entity = entities.find(item => String(item.title || '') === String(task.workspaceTitle))
+  }
+  if (!entity && entities.length > 0 && !wanted) entity = entities[0]
+  if (!entity) return { id: '', title: String(task.workspaceTitle || ''), path: fallbackPath }
   return { id: String(entity.id || ''), title: String(entity.title || ''), path: String(entity.path || fallbackPath) }
 }
 
@@ -115,6 +120,14 @@ async function runWorkspaceFor(ctx, task, fallbackPath, pipelineRoot) {
   if (!registry || typeof registry.create !== 'function') return selected
   try {
     await mkdir(root, { recursive: true })
+    // A workspace may have been renamed after it was registered. Resolve by
+    // its canonical path first so a stale title never creates a second one.
+    if (typeof registry.resolveByPath === 'function') {
+      const existing = await registry.resolveByPath(root)
+      if (existing && existing.path) {
+        return { id: String(existing.id || ''), title: String(existing.title || ''), path: String(existing.path) }
+      }
+    }
     const entity = await registry.create(root, '数字孪生情报管线')
     if (entity && entity.path) {
       return { id: String(entity.id || ''), title: String(entity.title || '数字孪生情报管线'), path: String(entity.path) }

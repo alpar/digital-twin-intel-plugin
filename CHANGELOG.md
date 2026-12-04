@@ -30,6 +30,7 @@
 - 修复 DTI 任务在 workspace-write 会话中无法创建管线 `runs/<run_id>`、从而申请 danger-full-access 的问题：runner 先把管线根目录注册为 DSH workspace，再让运行会话落在该 workspace；prompt 的写文件限制改为“禁止在会话工作区之外写文件或提权”
 - 任务会话标题统一为 `MM-DD 任务名 8位哈希`，使用运行开始日期、任务名和 runId 的稳定 8 位哈希
 - 修复 DTI 写作/验收角色缺少本地执行工具、daily-writer 转而调用 `codebuddy_ask` 的问题：叶子 preset 补 `bash`，并用 `dti-tool-guard` 屏蔽继承的 CodeBuddy、团队、家居、绘图等无关全局工具；daily-writer 禁止创建子代理或团队
+- 修复工作区改名后任务运行按旧名称新建 workspace 的问题：运行解析优先按 workspace id/路径/当前标题匹配，找不到时回退默认 cwd；管线 workspace 先按 canonical path 复用，不再把旧标题当路径传给会话
 - 模板添加页与任务配置页增加模式下拉（DSH agent preset），模式随任务保存并用于新会话执行
 - 任务模板说明与任务指令统一为数字孪生领域表达，移除自选股/个股/标的等投研股票口吻，模板版本升至 v2
 - 删除 pipelineRoot 中错误的 JSON 模板 `daily.json` / `weekly.json`，模板列表恢复为三个内置模板

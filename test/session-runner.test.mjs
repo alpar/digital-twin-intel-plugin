@@ -191,3 +191,69 @@ test('registers an outside pipeline root as the run workspace so no escalation i
     assert.equal(record.workspace, 'ws-pipeline')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('uses the current title when the selected workspace was renamed', async () => {
+  const { calls, ctx } = fakeContext({
+    get: key => key === 'workspaceRegistry'
+      ? {
+          list: () => [{ id: 'ws-1', title: '改名后的投研区', path: '/tmp/dti-workspace' }],
+          get: id => (id === 'ws-1' ? { id: 'ws-1', title: '改名后的投研区', path: '/tmp/dti-workspace' } : undefined),
+        }
+      : key === 'sessionController'
+        ? {
+            create: async request => { calls.create.push(request); return { sessionId: 'session-1' } },
+            rename: async () => {},
+            resolveAgent: async () => ({ agent: { id: 'session-1', session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] }, whenIdle: async () => {} } }),
+            prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+          }
+        : undefined,
+  })
+  const root = mkdtempSync(join(tmpdir(), 'dti-renamed-ws-'))
+  try {
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-renamed', title: '改名任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', workspaceTitle: '旧名字', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.status, 'succeeded')
+    assert.equal(calls.create[0].workspaceId, 'ws-1')
+    assert.equal(record.workspaceTitle, '改名后的投研区')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('reuses a renamed pipeline workspace by path instead of creating another', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-renamed-pipeline-'))
+  const pipelineRoot = join(root, 'pipeline')
+  mkdirSync(pipelineRoot, { recursive: true })
+  try {
+    const selected = { id: 'ws-user', title: '用户工作区', path: join(root, 'user-workspace') }
+    const pipeline = { id: 'ws-pipeline', title: '改名后的管线', path: pipelineRoot }
+    const calls = { create: [], resolve: [] }
+    const agent = { id: 'session-p', session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] }, whenIdle: async () => {} }
+    const ctx = {
+      get: key => key === 'workspaceRegistry'
+        ? {
+            list: () => [selected],
+            get: () => selected,
+            resolveByPath: async path => { calls.resolve.push(path); return path === pipelineRoot ? pipeline : undefined },
+            create: async () => { throw new Error('must not create a renamed pipeline workspace') },
+          }
+        : key === 'sessionController'
+          ? {
+              create: async request => { calls.create.push(request); return { sessionId: 'session-p' } },
+              rename: async () => {},
+              resolveAgent: async () => ({ agent }),
+              prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+            }
+          : undefined,
+      on: () => () => {},
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-renamed-pipeline', title: '管线任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-user', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: join(pipelineRoot, 'runs'), pipelineRoot, trigger: 'manual' })
+    assert.equal(record.status, 'succeeded')
+    assert.deepEqual(calls.resolve, [pipelineRoot])
+    assert.equal(calls.create[0].workspaceId, 'ws-pipeline')
+    assert.equal(record.workspaceTitle, '改名后的管线')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
