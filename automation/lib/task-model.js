@@ -144,6 +144,7 @@ export function validateWire(input) {
   if (!CATEGORIES.includes(category)) issues.category = '未知任务分类'
   if (value.workspace !== undefined && String(value.workspace).length > 500) issues.workspace = '工作区标识过长'
   if (value.workspaceTitle !== undefined && String(value.workspaceTitle).length > 200) issues.workspaceTitle = '工作区名称过长'
+  if (value.mode !== undefined && String(value.mode).length > 120) issues.mode = '模式标识过长'
 
   const origin = String(value.origin ?? 'custom')
   if (!ORIGINS.includes(origin)) issues.origin = '未知任务来源'
@@ -161,6 +162,7 @@ export function defaultCustomConfig(settings = {}) {
     instruction: '按任务说明完成一次数字孪生情报研究并给出可核查的结论。',
     workspace: '',
     workspaceTitle: '',
+    mode: 'digital-twin-intel',
     trigger: normalizeTrigger({ cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' }),
     limits: undefined,
     notifications: clone(NOTIFICATION_DEFAULTS),
@@ -199,6 +201,7 @@ export function resolveTask(stored, definition, settings = {}) {
     description: String(pick('description') ?? ''),
     workspace: String(pick('workspace') ?? ''),
     workspaceTitle: String(pick('workspaceTitle') ?? ''),
+    mode: String(pick('mode') ?? 'digital-twin-intel'),
     trigger: normalizeTrigger(pick('trigger')),
     instruction: String(pick('instruction') ?? ''),
     limits: pinnedLimits,
@@ -217,7 +220,7 @@ export function resolveTask(stored, definition, settings = {}) {
  */
 export function buildStoredPatch(wire, origin, settings = {}) {
   const w = isRecord(wire) ? wire : {}
-  const fields = ['category', 'title', 'description', 'instruction', 'workspace', 'workspaceTitle', 'trigger', 'notifications']
+  const fields = ['category', 'title', 'description', 'instruction', 'workspace', 'workspaceTitle', 'mode', 'trigger', 'notifications']
   const patch = {}
   for (const key of fields) {
     if (w[key] !== undefined) patch[key] = key === 'trigger' ? normalizeTrigger(w[key]) : clone(w[key])
@@ -243,6 +246,7 @@ export function copyAsMine(resolved, id) {
       instruction: resolved.instruction,
       workspace: resolved.workspace || '',
       workspaceTitle: resolved.workspaceTitle || '',
+      mode: resolved.mode || 'digital-twin-intel',
       trigger: clone(resolved.trigger),
       limits: resolved.limits,
       notifications: clone(resolved.notifications),

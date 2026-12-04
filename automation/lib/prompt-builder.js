@@ -109,6 +109,7 @@ export function buildRunPrompt(input) {
   lines.push('当前时间: ' + local + '（' + timeZone + '）')
   lines.push('最晚结束: ' + deadline + '（' + timeZone + '）')
   if (task.profileName) lines.push('profile: ' + promptData(task.profileName))
+  if (task.mode) lines.push('模式: ' + promptData(task.mode))
   if (task.workspaceTitle || task.workspace) lines.push('工作区: ' + promptData(task.workspaceTitle || task.workspace))
   lines.push('任务分类: ' + category)
   lines.push('无人值守策略: ' + POLICY_ID)

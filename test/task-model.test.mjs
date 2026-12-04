@@ -134,3 +134,12 @@ test('workspace and workspaceTitle round-trip through resolve and stored patch',
   assert.equal(patch.custom.workspace, 'ws-2')
   assert.equal(patch.custom.workspaceTitle, '研究区')
 })
+
+
+test('mode defaults to the DTI preset and round-trips through the stored patch', () => {
+  const resolved = resolveTask({ id: 't', origin: 'custom', state: 'active', category: 'daily',
+    custom: { title: '日报', instruction: 'x', category: 'daily', trigger: {} } }, null, {})
+  assert.equal(resolved.mode, 'digital-twin-intel')
+  const patch = buildStoredPatch({ mode: 'research-mode' }, 'custom', {})
+  assert.equal(patch.custom.mode, 'research-mode')
+})

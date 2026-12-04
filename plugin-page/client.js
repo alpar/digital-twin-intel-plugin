@@ -96,7 +96,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notifySection: '通知', freqLabel: '频率', timeLabel: '时间',
       testFeishu: '测试推送', testing: '测试中…', feishuOk: '已送达',
       dedupTotal: '去重库', dedupLast: '最近', dedupEmpty: '尚无记录',
-      timeZone: '时区', workspace: '工作区', followDefault: '跟随默认工作区',
+      timeZone: '时区', workspace: '工作区', mode: '模式', autoMode: '自动模式', followDefault: '跟随默认工作区',
       notifySectionOld: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
       notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
       notifyFeishuHint: '飞书 webhook 在插件设置里配置；未配置时此处开关不生效。',
@@ -175,7 +175,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notifySection: 'Notifications', freqLabel: 'Frequency', timeLabel: 'Time',
       testFeishu: 'Send test', testing: 'Testing…', feishuOk: 'Delivered',
       dedupTotal: 'Dedup store', dedupLast: 'Latest', dedupEmpty: 'Empty',
-      timeZone: 'Time zone', workspace: 'Workspace', followDefault: 'Follow the default workspace',
+      timeZone: 'Time zone', workspace: 'Workspace', mode: 'Mode', autoMode: 'Auto mode', followDefault: 'Follow the default workspace',
       notifySectionOld: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
       notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
       notifyFeishuHint: 'The Feishu webhook is set in the plugin settings; this switch does nothing until it is.',
@@ -1398,7 +1398,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [timeZone, setTimeZone] = React.useState(task.timeZone || 'Asia/Shanghai');
     const [workspace, setWorkspace] = React.useState(task.workspace || '');
     const [workspaceTitle, setWorkspaceTitle] = React.useState(task.workspaceTitle || '');
+    const [mode, setMode] = React.useState(task.mode || 'digital-twin-intel');
     const workspacesState = useEndpoint('/workspaces', 0);
+    const modesState = useEndpoint('/modes', 0);
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
     const [limitsOpen, setLimitsOpen] = React.useState(false);
@@ -1487,6 +1489,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       timeZone,
       workspace,
       workspaceTitle,
+      mode,
       timing: buildTiming(),
       limits: {
         runTimeoutMinutes: Number(runTimeout), idleTimeoutMinutes: Number(idleTimeout),
@@ -1589,6 +1592,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     if (workspace && !workspaceOptions.some(row => String(row.id) === String(workspace))) {
       workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
     }
+    const modeRows = modesState.status === 'ready' && Array.isArray(modesState.data?.modes) ? modesState.data.modes : [];
+    const modeOptions = modeRows.slice();
+    if (!modeOptions.some(row => String(row.id) === String(mode)) && mode) {
+      modeOptions.push({ id: mode, title: mode });
+    }
     const workspaceCard = h('div', { className: 'dti-form-card' },
       h('label', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('workspace')),
@@ -1603,6 +1611,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('option', { value: '' }, t('followDefault')),
           workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
             row.title || row.path || String(row.id))))),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('mode')),
+        h('select', { className: 'dti-select', value: mode, onChange: event => setMode(event.target.value) },
+          modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
+            row.title || String(row.id))))),
       h('div', { className: 'dti-form-note' }, t('followDefault')));
 
     // Notification rows read as label-left, switch-right, one per line.
@@ -2328,6 +2341,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
     const [instruction, setInstruction] = React.useState(template.instruction || template.summary || '');
+    const [workspace, setWorkspace] = React.useState('');
+    const [workspaceTitle, setWorkspaceTitle] = React.useState('');
+    const [mode, setMode] = React.useState('digital-twin-intel');
+    const workspacesState = useEndpoint('/workspaces', 0);
+    const modesState = useEndpoint('/modes', 0);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
 
@@ -2339,9 +2357,25 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       setTime(template.time || '08:00');
       setWeekdays(Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
       setInstruction(template.instruction || template.summary || '');
+      setWorkspace('');
+      setWorkspaceTitle('');
+      setMode('digital-twin-intel');
       setBusy(false);
       setError('');
     }, [template]);
+
+    const workspaceRows = workspacesState.status === 'ready' && Array.isArray(workspacesState.data?.workspaces)
+      ? workspacesState.data.workspaces : [];
+    const modeRows = modesState.status === 'ready' && Array.isArray(modesState.data?.modes)
+      ? modesState.data.modes : [];
+    const workspaceOptions = workspaceRows.slice();
+    if (workspace && !workspaceOptions.some(row => String(row.id) === String(workspace))) {
+      workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
+    }
+    const modeOptions = modeRows.slice();
+    if (mode && !modeOptions.some(row => String(row.id) === String(mode))) {
+      modeOptions.push({ id: mode, title: mode });
+    }
 
     const toggleDay = day => setWeekdays(current => current.includes(day)
       ? (current.length === 1 ? current : current.filter(value => value !== day))
@@ -2358,6 +2392,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           description: description.trim(),
           instruction: instruction.trim(),
           category,
+          workspace,
+          workspaceTitle,
+          mode,
           trigger: {
             cadence: freq,
             time,
@@ -2374,65 +2411,88 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const field = (label, node) => h('label', { className: 'dti-field' },
       h('span', { className: 'dti-field-label' }, label), node);
 
+    const workspaceSelect = h('select', {
+      className: 'dti-select', value: workspace,
+      onChange: event => {
+        const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
+        setWorkspace(event.target.value);
+        setWorkspaceTitle(selected?.title || '');
+      },
+    },
+      h('option', { value: '' }, t('followDefault')),
+      workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
+        row.title || row.path || String(row.id))));
+
+    const modeSelect = h('select', {
+      className: 'dti-select', value: mode, onChange: event => setMode(event.target.value),
+    }, modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
+      row.title || String(row.id))));
+
+    const head = h('div', { className: 'dti-detail-head' },
+      h('div', { className: 'dti-detail-titlerow' },
+        h('div', { className: 'dti-detail-identity' },
+          h('div', { className: 'dti-detail-icon' }, '◷'),
+          h('div', { className: 'dti-detail-heading' },
+            h('div', { className: 'dti-detail-namerow' },
+              h('h2', { className: 'dti-detail-title' }, template.title || template.id),
+              h('span', { className: 'dti-pill' }, t('builtin'))),
+            h('div', { className: 'dti-detail-sub' }, template.summary || ''))),
+        h('div', { className: 'dti-row-gap' },
+          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: busy, onClick: add },
+            busy ? '…' : '+ ' + t('addTemplate')))));
+
+    const form = h('div', { className: 'dti-form' },
+      field(t('taskTitle'), h('input', {
+        className: 'dti-input', value: title, maxLength: 120,
+        onChange: event => setTitle(event.target.value),
+      })),
+      field(t('descriptionField'), h('input', {
+        className: 'dti-input', value: description, maxLength: 100,
+        placeholder: t('descriptionPlaceholder'),
+        onChange: event => setDescription(event.target.value),
+      })),
+      h('div', { className: 'dti-schedule-row' },
+        field(t('categoryField'), h('select', {
+          className: 'dti-select', value: category,
+          onChange: event => setCategory(event.target.value),
+        }, Object.keys(cats).map(key => h('option', { key, value: key }, cats[key])))),
+        field(t('freqLabel'), h('select', {
+          className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value),
+        },
+          h('option', { value: 'daily' }, t('freqDaily')),
+          h('option', { value: 'weekly' }, t('freqWeekly')),
+          h('option', { value: 'monthly' }, t('freqMonthly')))),
+        field(t('timeLabel'), h('input', {
+          className: 'dti-input dti-input-time', type: 'time', value: time,
+          onChange: event => setTime(event.target.value),
+        })),
+        field(t('timeZone'), h('span', { className: 'dti-static dti-static-control' }, template.timeZone || 'Asia/Shanghai'))),
+      freq === 'weekly'
+        ? h('div', { className: 'dti-field' },
+            h('span', { className: 'dti-field-label' }, t('weekdays')),
+            h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
+              key: day.value, type: 'button',
+              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
+              onClick: () => toggleDay(day.value),
+            }, day.label))))
+        : null,
+      field(t('instructionField'), h('textarea', {
+        className: 'dti-textarea', rows: 8, value: instruction, maxLength: 1000,
+        placeholder: t('instructionPlaceholder'),
+        onChange: event => setInstruction(event.target.value),
+      })),
+      h('div', { className: 'dti-prompt-toolbar' },
+        field(t('workspace'), workspaceSelect),
+        field(t('mode'), modeSelect)));
+
+    const back = h('div', null,
+      h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')));
+
     return h('div', { className: 'dti-detail' },
-      h('div', { className: 'dti-detail-head' },
-        h('div', { className: 'dti-detail-titlerow' },
-          h('div', { className: 'dti-detail-identity' },
-            h('div', { className: 'dti-detail-icon' }, '◷'),
-            h('div', { className: 'dti-detail-heading' },
-              h('div', { className: 'dti-detail-namerow' },
-                h('h2', { className: 'dti-detail-title' }, template.title || template.id),
-                h('span', { className: 'dti-pill' }, t('builtin'))),
-              h('div', { className: 'dti-detail-sub' }, template.summary || ''))),
-          h('div', { className: 'dti-row-gap' },
-            h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: busy, onClick: add },
-              busy ? '…' : '+ ' + t('addTemplate'))))),
-      h('div', { className: 'dti-form' },
-        field(t('taskTitle'), h('input', {
-          className: 'dti-input', value: title, maxLength: 120,
-          onChange: event => setTitle(event.target.value),
-        })),
-        field(t('descriptionField'), h('input', {
-          className: 'dti-input', value: description, maxLength: 100,
-          placeholder: t('descriptionPlaceholder'),
-          onChange: event => setDescription(event.target.value),
-        })),
-        h('div', { className: 'dti-schedule-row' },
-          field(t('categoryField'), h('select', {
-            className: 'dti-select', value: category,
-            onChange: event => setCategory(event.target.value),
-          }, Object.keys(cats).map(key => h('option', { key, value: key }, cats[key])))),
-          field(t('freqLabel'), h('select', {
-            className: 'dti-select', value: freq,
-            onChange: event => setFreq(event.target.value),
-          },
-            h('option', { value: 'daily' }, t('freqDaily')),
-            h('option', { value: 'weekly' }, t('freqWeekly')),
-            h('option', { value: 'monthly' }, t('freqMonthly')))),
-          field(t('timeLabel'), h('input', {
-            className: 'dti-input dti-input-time', type: 'time', value: time,
-            onChange: event => setTime(event.target.value),
-          })),
-          field(t('timeZone'), h('span', { className: 'dti-static dti-static-control' }, template.timeZone || 'Asia/Shanghai'))),
-        freq === 'weekly'
-          ? h('div', { className: 'dti-field' },
-              h('span', { className: 'dti-field-label' }, t('weekdays')),
-              h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-                key: day.value, type: 'button',
-                className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-                onClick: () => toggleDay(day.value),
-              }, day.label))))
-          : null,
-        field(t('instructionField'), h('textarea', {
-          className: 'dti-textarea', rows: 8, value: instruction, maxLength: 1000,
-          placeholder: t('instructionPlaceholder'),
-          onChange: event => setInstruction(event.target.value),
-        })),
-        h('div', { className: 'dti-prompt-toolbar' },
-          h('span', null, t('workspace') + '：' + t('followDefault')),
-          h('span', { className: 'dti-pill' }, '✦ ' + t('autoMode')))),
+      head,
+      form,
       error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
-      h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))));
+      back);
   }
 
   function TemplatesSection({ version, onRefresh, onOpen }) {

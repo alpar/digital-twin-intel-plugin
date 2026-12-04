@@ -139,6 +139,7 @@ export function createPageHandler(options) {
   const maxReports = Number(options.maxReports) || 60
   const runTask = typeof options.runTask === 'function' ? options.runTask : undefined
   const listWorkspaces = typeof options.listWorkspaces === 'function' ? options.listWorkspaces : () => []
+  const listModes = typeof options.listModes === 'function' ? options.listModes : async () => []
   const actorSessionId = options.actorSessionId
   const appendRun = options.appendRun || (() => {})
   const authorize = options.authorize
@@ -284,6 +285,7 @@ export function createPageHandler(options) {
       category: model.category,
       workspace: model.workspace || '',
       workspaceTitle: model.workspaceTitle || '',
+      mode: model.mode || '',
       effectiveLimits: model.effectiveLimits,
       sourceBuiltinId: model.sourceBuiltinId,
       notifications: model.notifications,
@@ -585,6 +587,12 @@ export function createPageHandler(options) {
         sendJson(res, 200, { workspaces: Array.isArray(workspaces) ? workspaces : [] })
         return
       }
+      if (sub === '/modes' || sub === '/modes/') {
+        let modes = []
+        try { modes = await listModes() } catch { modes = [] }
+        sendJson(res, 200, { modes: Array.isArray(modes) ? modes : [] })
+        return
+      }
       if (sub === '/summary' || sub === '/summary/') {
         const reports = listReports(reportRoot).slice(0, maxReports)
         const runs = readRunHistory(runRoot, maxRuns)
@@ -620,6 +628,7 @@ export function createPageHandler(options) {
         if (typeof body.category === 'string') wire.category = body.category
         if (typeof body.workspace === 'string') wire.workspace = body.workspace.trim()
         if (typeof body.workspaceTitle === 'string') wire.workspaceTitle = body.workspaceTitle.trim()
+        if (typeof body.mode === 'string') wire.mode = body.mode.trim()
         const trigger = triggerFromTiming(body.timing, body.timeZone)
           || (body.trigger && typeof body.trigger === 'object' ? body.trigger : undefined)
         if (trigger !== undefined) wire.trigger = trigger
@@ -646,6 +655,7 @@ export function createPageHandler(options) {
             category: String(body.category ?? 'research'),
             workspace: String(body.workspace ?? '').trim(),
             workspaceTitle: String(body.workspaceTitle ?? '').trim(),
+            mode: String(body.mode ?? '').trim(),
             trigger: body.trigger,
             notifications: body.notifications,
             limits: body.limits,
@@ -748,6 +758,7 @@ export function createPageHandler(options) {
               category: source.category,
               workspace: source.workspace,
               workspaceTitle: source.workspaceTitle,
+              mode: source.mode,
               trigger: source.trigger,
               notifications: source.notifications,
               limits: source.limits,
@@ -949,6 +960,17 @@ export function apply(ctx, config) {
           profileName: readSetting(settings, 'profileName', 'desktop'),
           authorize,
           runTask: buildPageRunTask(ctx, readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), readSetting(settings, 'subagentProvider', '')),
+          listModes: async () => {
+            try {
+              const registry = ctx.get('agentPresets')
+              if (!registry || typeof registry.list !== 'function') return []
+              return (await registry.list()).map(preset => ({
+                id: String(preset.id || ''),
+                title: String(preset.name || preset.id || ''),
+                description: String(preset.description || ''),
+              })).filter(preset => preset.id)
+            } catch { return [] }
+          },
           listWorkspaces: () => {
             try {
               const registry = ctx.get('workspaceRegistry')

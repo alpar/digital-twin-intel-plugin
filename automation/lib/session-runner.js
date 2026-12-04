@@ -69,7 +69,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
   try {
     const created = await sessionController.create({
       ...(workspace.id ? { workspaceId: workspace.id } : { cwd: workspace.path }),
-      agentPreset: options.agentPreset || 'digital-twin-intel',
+      agentPreset: task.mode || options.agentPreset || 'digital-twin-intel',
     })
     sessionId = String(created.sessionId || '')
     if (!sessionId) throw upstream('sessionController.create returned no sessionId')
@@ -93,6 +93,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       occurrence: runId,
       trigger: triggerLabel,
       profileName: options.profileName || 'desktop',
+      mode: task.mode || 'digital-twin-intel',
       workspaceTitle: workspace.title,
       workspace: workspace.path,
       now: Date.now(),

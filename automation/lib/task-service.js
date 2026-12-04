@@ -70,6 +70,7 @@ export function createTaskService(options) {
       instruction: resolved.instruction,
       workspace: resolved.workspace || '',
       workspaceTitle: resolved.workspaceTitle || '',
+      mode: resolved.mode || 'digital-twin-intel',
       category: resolved.category,
       context: resolved.context,
       templateVersion: resolved.templateVersion,

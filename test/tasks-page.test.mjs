@@ -34,6 +34,7 @@ function handler() {
       bundledTemplateRoot: join(ROOT, 'automation/templates'),
       profileName: 'desktop',
       listWorkspaces: () => [{ id: 'ws-1', title: '投研区', path: '/tmp/dti-workspace' }],
+      listModes: () => [{ id: 'digital-twin-intel', title: '自动模式' }],
     }),
   }
 }
@@ -470,4 +471,18 @@ test('task row menu refreshes in place instead of reloading the page', async () 
   assert.ok(start >= 0 && end > start, 'TaskRowMenu source must be present')
   assert.equal(menu.includes('location.reload'), false, 'menu actions must not reload the DSH page')
   assert.ok(menu.includes('onRefresh'), 'menu actions must use an in-page refresh callback')
+})
+
+
+test('the page exposes DSH modes and persists the selected mode', async () => {
+  const { h } = handler()
+  const modes = await call(h, 'GET', '/dti-page/modes')
+  assert.equal(modes.statusCode, 200)
+  assert.equal(modes.body.modes[0].id, 'digital-twin-intel')
+  const created = await call(h, 'POST', '/dti-page/task/create', {
+    title: '模式任务', instruction: 'x', category: 'daily', mode: 'digital-twin-intel',
+    trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+  })
+  assert.equal(created.statusCode, 200)
+  assert.equal(created.body.task.mode, 'digital-twin-intel')
 })
