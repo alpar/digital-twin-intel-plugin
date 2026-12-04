@@ -256,9 +256,10 @@ test('a task is created from a template and records its revision', async () => {
 
 test('the task page offers template creation, not a from-scratch wizard', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  // A task can only come from a template, so the primary action points at the
-  // template list and the from-scratch modal is not mounted.
-  assert.ok(page.includes("t('newFromTemplate')"), 'the primary action should say from-template')
+  // A task can only come from a template. The header action says "new task";
+  // the old "+ from template" button was removed from the task body.
+  assert.ok(page.includes("t('newTask')"), 'the header action should say new task')
+  assert.equal(page.includes("'+ ' + t('newFromTemplate')"), false, 'the old template-create button must be gone')
   assert.equal(page.includes('h(NewTaskModal'), false, 'the from-scratch wizard must not be mounted')
   assert.ok(page.includes("id: 'dti-anchor-templates'"), 'the template list needs a scroll target')
   assert.ok(page.includes('tasksFromTemplateOnly'), 'the empty state should say tasks come from templates')
@@ -401,4 +402,11 @@ test('hibernating a builtin removes it from the task list', async () => {
     const after = await call(h, 'GET', '/dti-page/tasks')
     assert.equal(after.body.total, 0, 'dormant builtins belong to templates, not tasks')
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the page header centers navigation and has one new-task action', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes("className: 'dti-page-nav'"), 'navigation must sit between title and action')
+  assert.ok(page.includes("t('newTask')"), 'the header action must be new task')
+  assert.equal(page.includes("t('refresh')"), false, 'the old page refresh button must be gone')
 })

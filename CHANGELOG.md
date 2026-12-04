@@ -15,10 +15,11 @@
 - 清理模板 `agentPreset` 兼容字段：模板不再声明 preset，运行时不再依赖 preset 指针
 - 任务页操作文案改为动作标签（暂停/启用）；内置任务只提供恢复默认，休眠任务从列表移除；详情页「预设标识」改为「任务 ID」
 - 修复页面触发运行时 `getRuntimeConfig` 对 `pushChannels` 非数组的容错
+- 页面顶栏改为三段式：插件名左侧、导航居中、新建任务右侧；移除刷新与「+ 从模板创建」按钮
 
 ### 验证
 
-365/365 测试、`check` 通过、rubric 100%、compat 8/8、pack 61 文件 / 12 required / 0 forbidden。
+366/366 测试、`check` 通过、rubric 100%、compat 8/8、pack 61 文件 / 12 required / 0 forbidden。
 
 ## [0.23.0] - 2026-12-04
 

@@ -40,6 +40,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       subtitle: '物理 AI / 世界模型 / 数字孪生情报',
       tabList: '列表', tabTasks: '任务', tabLogs: '日志',
       refresh: '刷新',
+      newTask: '新建任务',
       loading: '加载中…',
       loadFailed: '读取失败：{message}',
       retry: '重试',
@@ -118,6 +119,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       subtitle: 'Physical AI / world models / digital twins',
       tabList: 'Reports', tabTasks: 'Tasks', tabLogs: 'Logs',
       refresh: 'Refresh',
+      newTask: 'New task',
       loading: 'Loading…',
       loadFailed: 'Failed to load: {message}',
       retry: 'Retry',
@@ -291,10 +293,17 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     }
     .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; overflow: auto;
       width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 72px; }
-    .dti-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
+    .dti-page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
     .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
+    .dti-page-nav { display: flex; justify-content: center; min-width: 0; }
+    .dti-page-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
+    @media (max-width: 900px) {
+      .dti-page-head { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .dti-page-nav { justify-content: flex-start; }
+      .dti-page-actions { justify-content: flex-start; }
+    }
     .dti-page-body { display: flex; flex-direction: column; gap: 8px; }
     /* Fixed column count keeps card widths from jumping as counts change;
        the breakpoints drop to fewer columns before the cards get cramped. */
@@ -914,8 +923,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const issues = health && Array.isArray(health.recentIssues) ? health.recentIssues : [];
     if (issues.length > 0) {
       banners.push(h('div', { key: 'issues', className: 'dti-banner dti-banner-warn' },
-        h('span', { className: 'dti-banner-text' }, t('bannerRecentIssues', { count: issues.length })),
-        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('refresh')) : null));
+        h('span', { className: 'dti-banner-text' }, t('bannerRecentIssues', { count: issues.length }))));
     }
     if (loadError) {
       banners.push(h('div', { key: 'load', className: 'dti-banner dti-banner-err' },
@@ -1692,13 +1700,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
     const cats = COPY[locale()].categories || {};
     const pageParts = [
-      h('div', { className: 'dti-page-head' },
-        h('div', null),
-        h('button', {
-          className: 'dti-btn dti-btn-primary', type: 'button',
-          onClick: () => { const n = document.getElementById('dti-anchor-templates'); if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-          'aria-label': t('newFromTemplate'),
-        }, '+ ' + t('newFromTemplate'))),
       h(StateBlock, { state, onRetry: () => location.reload() }, data => {
         if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
         const all = Array.isArray(data.tasks) ? data.tasks : [];
@@ -1717,10 +1718,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             h('div', { className: 'dti-empty-title' }, t('tasksEmpty')),
             h('div', { className: 'dti-empty-hint' }, t('tasksHint')),
             h('div', { className: 'dti-empty-actions' },
-              h('button', {
-                className: 'dti-btn dti-btn-primary', type: 'button',
-                onClick: () => { const n = document.getElementById('dti-anchor-templates'); if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-              }, '+ ' + t('newFromTemplate')),
               h('span', { className: 'dti-card-meta' }, t('tasksFromTemplateOnly')))));
           return h('div', { className: 'dti-page-body' }, bodyParts);
         }
@@ -2212,22 +2209,35 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             })))
       : body;
 
+    const openNewTask = () => {
+      setTab('tasks');
+      setOpenDate('');
+      setPickedDay('');
+      setTimeout(() => {
+        const node = document.getElementById('dti-anchor-templates');
+        if (node && node.scrollIntoView) node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 0);
+    };
+
     return h('div', { className: 'dti-page dti-root' },
       h('div', { className: 'dti-page-head' },
         h('div', { className: 'dti-page-titles' },
           h('h1', { className: 'dti-page-title' }, t('title')),
           h('div', { className: 'dti-page-sub' }, t('subtitle'))),
-        h('button', { className: 'dti-btn', type: 'button', onClick: () => setVersion(value => value + 1) }, t('refresh'))),
+        h('div', { className: 'dti-page-nav' },
+          h(SegmentedControl, {
+            id: 'dti-page-tabs',
+            value: tab,
+            options,
+            label: t('title'),
+            disabled: false,
+            className: 'dti-segmented',
+            onChange: next => { setTab(next); setOpenDate(''); setPickedDay(''); },
+          })),
+        h('div', { className: 'dti-page-actions' },
+          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
+            '+ ' + t('newTask')))),
       h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
-      h(SegmentedControl, {
-        id: 'dti-page-tabs',
-        value: tab,
-        options,
-        label: t('title'),
-        disabled: false,
-        className: 'dti-segmented',
-        onChange: next => { setTab(next); setOpenDate(''); setPickedDay(''); },
-      }),
       mainRow);
   }
 
