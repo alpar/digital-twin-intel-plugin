@@ -91,7 +91,7 @@ dsh plugin --profile dti remove @dti/digital-twin-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 367 项测试
+npm test           # 369 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~

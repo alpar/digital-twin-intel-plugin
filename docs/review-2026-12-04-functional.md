@@ -22,19 +22,21 @@
 | `task-service.list()` 返回 dormant 内置模板 | 服务层把 dormant 当普通任务 | 服务层过滤 `state === 'dormant'`，页面和 `dti_task_list` 统一不再看到模板 |
 | `dti_task_list` 可能列出已休眠模板 | 直接消费未过滤的 `task-service.list()` | 随服务层修复，工具自动收敛 |
 | 工具描述过时 | locale 文案仍指向宿主 `schedule` | 改为“本地任务表，由 DTI 调度器执行”；任务列表说明休眠模板不出现 |
+| `feishu.send` 忽略推送配置 | `pushTimeoutMs` / `pushRetryCount` / `quietHours*` 未消费 | 加入超时、重试、安静时段，并补配置测试 |
+| `autoPublish` / `notifyOnFailure` 未控制投递 | Runner 的 `onComplete` 无条件调用 | Runner 增加三层投递门控并补测试 |
 
 ## 三、仍待补齐的功能边界
 
 | 项 | 现状 | 处理 |
 |---|---|---|
-| `pushTimeoutMs` / `pushRetryCount` / `quietHoursStart` / `quietHoursEnd` | 配置卡可编辑，`feishu.send` 尚未消费超时/重试/安静时段 | 列入后续配置消费任务，不在本次伪称已打通 |
-| `autoPublish` / `notifyOnFailure` / `dailySchedule` / `weeklySchedule` | 配置卡可编辑，尚未接入 Runner/模板创建 | 需产品确认语义后再接线，避免把旧字段误当新能力 |
+| `autoPublish` / `notifyOnFailure` 的生产投递调用 | Runner 门控已实现，但页面/定时调度的生产 `onComplete` 调用仍未接线 | 下一步把 `feishu.send` 注入页面 run 与调度 run，不能只说配置已读 |
+| `dailySchedule` / `weeklySchedule` | 配置卡可编辑，模板创建仍使用模板自带时刻 | 需产品确认是否覆盖模板默认，避免 UI 与实际不一致 |
 | `feishuAppId` / `feishuAppSecretRef` / `feishuHomeChatId` | 当前走 webhook 单通道，应用模式 Q7 未决 | 保留配置，按 Q7 决策后实现 |
 | 真实页面「立即运行」 | `pushChannels` 修复已落代码与测试，需 DSH 重启加载宿主 config 模块后复测 | 未复测前不宣称全流程最终通过 |
 
 ## 四、验证与结论
 
-- `npm test`：367/367
+- `npm test`：369/369
 - `npm run check`：通过
 - `npm run check:rubric`：100%
 - `npm run check:compat`：8/8

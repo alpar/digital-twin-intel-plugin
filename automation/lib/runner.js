@@ -53,10 +53,19 @@ function runtimeConfigOf(options) {
   const config = ctx && ctx.config && typeof ctx.config === 'object' ? ctx.config : {}
   const reportLimit = Number(config.reportLimit)
   const dedupWindowDays = Number(config.dedupWindowDays)
+  const pushTimeoutMs = Number(config.pushTimeoutMs)
+  const pushRetryCount = Number(config.pushRetryCount)
   return {
     reportLimit: Number.isFinite(reportLimit) && reportLimit >= 15 && reportLimit <= 25 ? Math.floor(reportLimit) : 20,
     dedupWindowDays: Number.isFinite(dedupWindowDays) && dedupWindowDays >= 1 && dedupWindowDays <= 7 ? Math.floor(dedupWindowDays) : 4,
     pushEnabled: config.pushEnabled !== false,
+    autoPublish: config.autoPublish !== false,
+    notifyOnFailure: config.notifyOnFailure !== false,
+    pushChannels: Array.isArray(config.pushChannels) ? config.pushChannels.map(String) : ['feishu'],
+    pushTimeoutMs: Number.isFinite(pushTimeoutMs) && pushTimeoutMs >= 1000 && pushTimeoutMs <= 30000 ? Math.floor(pushTimeoutMs) : 10000,
+    pushRetryCount: Number.isFinite(pushRetryCount) && pushRetryCount >= 0 && pushRetryCount <= 3 ? Math.floor(pushRetryCount) : 2,
+    quietHoursStart: String(config.quietHoursStart || '22:00'),
+    quietHoursEnd: String(config.quietHoursEnd || '08:00'),
   }
 }
 
@@ -254,7 +263,12 @@ export async function runOnce(task, options = {}) {
 
   // A push switch turned off must not emit a delivery; an optional notifier is
   // called only when the config allows it.
-  if (runtimeConfig.pushEnabled && typeof options.onComplete === 'function') {
+  // Delivery is opt-in at three levels: push enabled, auto-publish enabled,
+  // and failure notifications enabled when the run actually failed.
+  const shouldNotify = runtimeConfig.pushEnabled
+    && runtimeConfig.autoPublish
+    && (status !== 'failed' || runtimeConfig.notifyOnFailure)
+  if (shouldNotify && typeof options.onComplete === 'function') {
     try {
       const delivery = await options.onComplete(record, runtimeConfig)
       if (delivery !== undefined) record.delivery = delivery

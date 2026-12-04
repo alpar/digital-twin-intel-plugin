@@ -18,10 +18,11 @@
 - 页面顶栏改为三段式：插件名左侧、导航居中、新建任务右侧；移除刷新与「+ 从模板创建」按钮
 - 任务列表菜单不再被表格裁切；新建任务弹窗支持自定义任务；模板卡改为先看详情再点右上角「添加」
 - 任务服务排除 dormant 模板，`dti_task_list` 不再返回模板；工具描述改为本地任务表语义
+- `feishu.send` 消费 `pushTimeoutMs` / `pushRetryCount` / `quietHours*`；Runner 增加 `autoPublish` / `notifyOnFailure` 投递门控
 
 ### 验证
 
-367/367 测试、`check` 通过、rubric 100%、compat 8/8、pack 61 文件 / 12 required / 0 forbidden。
+369/369 测试、`check` 通过、rubric 100%、compat 8/8、pack 61 文件 / 12 required / 0 forbidden。
 
 ## [0.23.0] - 2026-12-04
 

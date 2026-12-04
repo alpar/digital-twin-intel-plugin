@@ -39,6 +39,21 @@ export function buildCard({ title, body, date, url }) {
   }
 }
 
+/** Parse HH:mm into minutes; malformed values disable quiet-hours handling. */
+function minutesOf(value) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''))
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null
+}
+
+/** True when `now` falls inside the configured quiet-hours window. */
+function inQuietHours(config, now) {
+  const start = minutesOf(config.quietHoursStart)
+  const end = minutesOf(config.quietHoursEnd)
+  if (start === null || end === null || start === end) return false
+  const current = now.getHours() * 60 + now.getMinutes()
+  return start < end ? current >= start && current < end : current >= start || current < end
+}
+
 /**
  * Deliver one message. Returns a verdict instead of throwing so the caller can
  * record a failed push on the run without losing the run itself.
@@ -50,6 +65,9 @@ export async function send(webhook, payload, options = {}) {
   if (config.pushEnabled === false) return { ok: false, code: 'push_disabled', detail: '推送已关闭' }
   const channels = Array.isArray(config.pushChannels) ? config.pushChannels.map(String) : ['feishu']
   if (!channels.includes('feishu')) return { ok: false, code: 'channel_disabled', detail: '飞书通道未启用' }
+  if (inQuietHours(config, options.now instanceof Date ? options.now : new Date())) {
+    return { ok: false, code: 'quiet_hours', detail: '当前处于安静时段' }
+  }
   const url = String(webhook || '').trim()
   if (!url) return { ok: false, code: 'not_configured', detail: '未配置飞书 webhook' }
   if (!/^https:\/\/open\.(feishu\.cn|larksuite\.com)\/open-apis\/bot\/v2\/hook\//.test(url)) {
@@ -59,21 +77,35 @@ export async function send(webhook, payload, options = {}) {
   }
   const fetchImpl = options.fetch || globalThis.fetch
   if (typeof fetchImpl !== 'function') return { ok: false, code: 'no_fetch', detail: '当前环境无 fetch' }
-  try {
-    const response = await fetchImpl(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    let body = {}
-    try { body = await response.json() } catch {}
-    // Feishu answers 200 with a non-zero code on logical failures.
-    const code = Number(body.code ?? body.StatusCode ?? 0)
-    if (!response.ok || code !== 0) {
-      return { ok: false, code: 'rejected', detail: String(body.msg || body.StatusMessage || ('HTTP ' + response.status)) }
+  const timeoutMs = Number.isFinite(Number(config.pushTimeoutMs)) && Number(config.pushTimeoutMs) > 0
+    ? Math.min(30000, Math.max(1000, Number(config.pushTimeoutMs)))
+    : 10000
+  const retries = Number.isFinite(Number(config.pushRetryCount)) && Number(config.pushRetryCount) >= 0
+    ? Math.min(3, Math.max(0, Math.trunc(Number(config.pushRetryCount))))
+    : 2
+  let last = { ok: false, code: 'network', detail: 'push failed' }
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null
+    try {
+      const response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        ...(controller ? { signal: controller.signal } : {}),
+      })
+      let body = {}
+      try { body = await response.json() } catch {}
+      // Feishu answers 200 with a non-zero code on logical failures.
+      const code = Number(body.code ?? body.StatusCode ?? 0)
+      if (response.ok && code === 0) return { ok: true, code: 'sent' }
+      last = { ok: false, code: 'rejected', detail: String(body.msg || body.StatusMessage || ('HTTP ' + response.status)) }
+    } catch (error) {
+      const aborted = error && error.name === 'AbortError'
+      last = { ok: false, code: aborted ? 'timeout' : 'network', detail: error instanceof Error ? error.message : String(error) }
+    } finally {
+      if (timer !== null) clearTimeout(timer)
     }
-    return { ok: true, code: 'sent' }
-  } catch (error) {
-    return { ok: false, code: 'network', detail: error instanceof Error ? error.message : String(error) }
   }
+  return last
 }

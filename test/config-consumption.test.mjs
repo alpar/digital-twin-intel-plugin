@@ -38,7 +38,11 @@ test('the runner reads ctx.config and stamps the effective values on the run', a
       },
     )
     assert.equal(record.status, 'succeeded')
-    assert.deepEqual(record.runtime, { reportLimit: 25, dedupWindowDays: 2, pushEnabled: false })
+    assert.equal(record.runtime.reportLimit, 25)
+    assert.equal(record.runtime.dedupWindowDays, 2)
+    assert.equal(record.runtime.pushEnabled, false)
+    assert.equal(record.runtime.autoPublish, true)
+    assert.equal(record.runtime.notifyOnFailure, true)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -89,6 +93,34 @@ test('pushEnabled gates the post-run notifier', async () => {
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test('autoPublish and notifyOnFailure gate the post-run notifier', async () => {
+  const root = tempRoot()
+  try {
+    let calls = 0
+    await runOnce(
+      { taskId: 'cfg-5', instruction: 'x', roles: [{ id: 'r', wave: 1 }] },
+      {
+        runsRoot: root,
+        launcher: async () => ({ status: 'succeeded' }),
+        ctx: { config: { autoPublish: false } },
+        onComplete: () => { calls += 1; return { ok: true, code: 'sent' } },
+      },
+    )
+    assert.equal(calls, 0, 'autoPublish=false must not deliver')
+
+    await runOnce(
+      { taskId: 'cfg-6', instruction: 'x', roles: [{ id: 'r', wave: 1 }] },
+      {
+        runsRoot: root,
+        launcher: async () => ({ status: 'failed' }),
+        ctx: { config: { notifyOnFailure: false } },
+        onComplete: () => { calls += 1; return { ok: true, code: 'sent' } },
+      },
+    )
+    assert.equal(calls, 0, 'notifyOnFailure=false must suppress failed-run delivery')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('feishu.send honours the config switch before touching the network', async () => {
   let fetched = 0
   const fakeFetch = async () => { fetched += 1; return { ok: true, status: 200, json: async () => ({ code: 0 }) } }
@@ -120,4 +152,27 @@ test('getRuntimeConfig tolerates a missing or malformed pushChannels field', () 
   apply(undefined, { pushChannels: 'feishu' })
   assert.deepEqual(getRuntimeConfig().pushChannels, ['feishu'])
   apply(undefined, {})
+})
+
+test('feishu.send honours retry count and quiet hours', async () => {
+  let attempts = 0
+  const flaky = async () => {
+    attempts += 1
+    if (attempts === 1) throw new Error('temporary network')
+    return { ok: true, status: 200, json: async () => ({ code: 0 }) }
+  }
+  const retried = await send('https://open.feishu.cn/open-apis/bot/v2/hook/abc', buildCard({ title: 't', body: 'b' }), {
+    fetch: flaky, config: { pushTimeoutMs: 1000, pushRetryCount: 1 },
+  })
+  assert.equal(retried.ok, true)
+  assert.equal(attempts, 2, 'one retry means two attempts')
+
+  let quietFetches = 0
+  const quiet = await send('https://open.feishu.cn/open-apis/bot/v2/hook/abc', buildCard({ title: 't', body: 'b' }), {
+    fetch: async () => { quietFetches += 1; return { ok: true, status: 200, json: async () => ({ code: 0 }) } },
+    config: { quietHoursStart: '22:00', quietHoursEnd: '08:00' },
+    now: new Date(2026, 11, 4, 23, 0, 0),
+  })
+  assert.equal(quiet.code, 'quiet_hours')
+  assert.equal(quietFetches, 0, 'quiet hours must not touch the network')
 })
