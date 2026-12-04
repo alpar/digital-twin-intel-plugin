@@ -1,0 +1,5 @@
+
+> @dti/digital-twin-intel@0.23.0 check:pack
+> node scripts/check-pack.mjs
+
+ok   61 files packed, 12 required entries present, 0 forbidden

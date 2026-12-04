@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: defaults to dual-write and exposes { tick, status, start, stop }
+ok 1 - defaults to dual-write and exposes { tick, status, start, stop }
+  ---
+  duration_ms: 0.532125
+  type: 'test'
+  ...
+# Subtest: tick scans the task table and reports a summary
+ok 2 - tick scans the task table and reports a summary
+  ---
+  duration_ms: 0.763625
+  type: 'test'
+  ...
+# Subtest: dual-write: an identical next-fire produces no trigger_mismatch
+ok 3 - dual-write: an identical next-fire produces no trigger_mismatch
+  ---
+  duration_ms: 0.39925
+  type: 'test'
+  ...
+# Subtest: dual-write: a diverging scheduledAt is logged as trigger_mismatch
+ok 4 - dual-write: a diverging scheduledAt is logged as trigger_mismatch
+  ---
+  duration_ms: 0.277083
+  type: 'test'
+  ...
+# Subtest: dual-write never fires, even when a task is due
+ok 5 - dual-write never fires, even when a task is due
+  ---
+  duration_ms: 0.809708
+  type: 'test'
+  ...
+# Subtest: tick is not re-entrant: a second tick while one is running is skipped
+ok 6 - tick is not re-entrant: a second tick while one is running is skipped
+  ---
+  duration_ms: 0.307375
+  type: 'test'
+  ...
+# Subtest: own mode fires a due task, advances lastFiredAt and persists state
+ok 7 - own mode fires a due task, advances lastFiredAt and persists state
+  ---
+  duration_ms: 0.432625
+  type: 'test'
+  ...
+# Subtest: own mode will not fire a task that already holds a live run lease
+ok 8 - own mode will not fire a task that already holds a live run lease
+  ---
+  duration_ms: 1.317125
+  type: 'test'
+  ...
+# Subtest: own mode reclaims a stale lease and fires the task
+ok 9 - own mode reclaims a stale lease and fires the task
+  ---
+  duration_ms: 0.534083
+  type: 'test'
+  ...
+# Subtest: paused tasks and tasks without a trigger are not compared
+ok 10 - paused tasks and tasks without a trigger are not compared
+  ---
+  duration_ms: 0.307208
+  type: 'test'
+  ...
+# Subtest: a bad trigger is isolated: tick records the error and keeps going
+ok 11 - a bad trigger is isolated: tick records the error and keeps going
+  ---
+  duration_ms: 0.244125
+  type: 'test'
+  ...
+# Subtest: status reflects mode, counters and the last tick
+ok 12 - status reflects mode, counters and the last tick
+  ---
+  duration_ms: 0.125667
+  type: 'test'
+  ...
+# Subtest: start is idempotent and stop clears the timer
+ok 13 - start is idempotent and stop clears the timer
+  ---
+  duration_ms: 0.121709
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 61.689583

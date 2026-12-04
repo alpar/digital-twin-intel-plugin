@@ -1,0 +1,2186 @@
+
+> @dti/digital-twin-intel@0.23.0 test
+> node --test test/*.test.mjs
+
+TAP version 13
+# Subtest: registers seven automation tools
+ok 1 - registers seven automation tools
+  ---
+  duration_ms: 10.071
+  type: 'test'
+  ...
+# Subtest: lists and previews templates
+ok 2 - lists and previews templates
+  ---
+  duration_ms: 43.292
+  type: 'test'
+  ...
+# Subtest: creates a task in the local table without touching the host schedule
+ok 3 - creates a task in the local table without touching the host schedule
+  ---
+  duration_ms: 68.118083
+  type: 'test'
+  ...
+# Subtest: secret is write-only and masked
+ok 4 - secret is write-only and masked
+  ---
+  duration_ms: 3.866042
+  type: 'test'
+  ...
+# Subtest: lists tasks from the local table
+ok 5 - lists tasks from the local table
+  ---
+  duration_ms: 32.497875
+  type: 'test'
+  ...
+# Subtest: every automation tool has a render function
+ok 6 - every automation tool has a render function
+  ---
+  duration_ms: 1.657917
+  type: 'test'
+  ...
+# Subtest: buildRunHealth counts every canonical state
+ok 7 - buildRunHealth counts every canonical state
+  ---
+  duration_ms: 3.086417
+  type: 'test'
+  ...
+# Subtest: buildRunHealth lists recent issues and next runs
+ok 8 - buildRunHealth lists recent issues and next runs
+  ---
+  duration_ms: 15.823625
+  type: 'test'
+  ...
+# Subtest: buildRunHealth is empty-safe
+ok 9 - buildRunHealth is empty-safe
+  ---
+  duration_ms: 0.418958
+  type: 'test'
+  ...
+# Subtest: /summary returns health and cards in one aggregate
+ok 10 - /summary returns health and cards in one aggregate
+  ---
+  duration_ms: 7.856416
+  type: 'test'
+  ...
+# Subtest: the board wires the health panel and skeleton loading
+ok 11 - the board wires the health panel and skeleton loading
+  ---
+  duration_ms: 3.869542
+  type: 'test'
+  ...
+# Subtest: every notice carries the taskId so the detail pane can match exactly
+ok 12 - every notice carries the taskId so the detail pane can match exactly
+  ---
+  duration_ms: 0.253416
+  type: 'test'
+  ...
+# Subtest: plugin-page client factory loads and exports its components
+ok 13 - plugin-page client factory loads and exports its components
+  ---
+  duration_ms: 17.773375
+  type: 'test'
+  ...
+# Subtest: config client factory loads and wires the host locale channel
+ok 14 - config client factory loads and wires the host locale channel
+  ---
+  duration_ms: 23.544083
+  type: 'test'
+  ...
+# Subtest: page follows the host locale channel
+ok 15 - page follows the host locale channel
+  ---
+  duration_ms: 14.37825
+  type: 'test'
+  ...
+# Subtest: rewritten task and board code is present in the client source
+ok 16 - rewritten task and board code is present in the client source
+  ---
+  duration_ms: 2.731541
+  type: 'test'
+  ...
+# Subtest: config card entry, package key and slot stay aligned
+ok 17 - config card entry, package key and slot stay aligned
+  ---
+  duration_ms: 31.37125
+  type: 'test'
+  ...
+# Subtest: config.apply publishes the settings snapshot for execution consumers
+ok 18 - config.apply publishes the settings snapshot for execution consumers
+  ---
+  duration_ms: 4.086417
+  type: 'test'
+  ...
+# Subtest: the runner reads ctx.config and stamps the effective values on the run
+ok 19 - the runner reads ctx.config and stamps the effective values on the run
+  ---
+  duration_ms: 10.389583
+  type: 'test'
+  ...
+# Subtest: the runner clamps out-of-range config values instead of trusting the file
+ok 20 - the runner clamps out-of-range config values instead of trusting the file
+  ---
+  duration_ms: 6.12725
+  type: 'test'
+  ...
+# Subtest: pushEnabled gates the post-run notifier
+ok 21 - pushEnabled gates the post-run notifier
+  ---
+  duration_ms: 1.588833
+  type: 'test'
+  ...
+# Subtest: feishu.send honours the config switch before touching the network
+ok 22 - feishu.send honours the config switch before touching the network
+  ---
+  duration_ms: 0.450042
+  type: 'test'
+  ...
+# Subtest: every documented default matches the schema default
+ok 23 - every documented default matches the schema default
+  ---
+  duration_ms: 4.817375
+  type: 'test'
+  ...
+# Subtest: volatile fields expose get() instead of a bare value
+ok 24 - volatile fields expose get() instead of a bare value
+  ---
+  duration_ms: 1.239083
+  type: 'test'
+  ...
+# Subtest: numeric fields reject values outside their documented range
+ok 25 - numeric fields reject values outside their documented range
+  ---
+  duration_ms: 6.023084
+  type: 'test'
+  ...
+# Subtest: time fields reject malformed clock strings
+ok 26 - time fields reject malformed clock strings
+  ---
+  duration_ms: 9.829208
+  type: 'test'
+  ...
+# Subtest: weekly schedule requires WEEKDAY HH:mm
+ok 27 - weekly schedule requires WEEKDAY HH:mm
+  ---
+  duration_ms: 0.419792
+  type: 'test'
+  ...
+# Subtest: feishuDomain only accepts feishu or lark
+ok 28 - feishuDomain only accepts feishu or lark
+  ---
+  duration_ms: 0.26775
+  type: 'test'
+  ...
+# Subtest: schema file documents the same 17 fields as the runtime schema
+ok 29 - schema file documents the same 17 fields as the runtime schema
+  ---
+  duration_ms: 13.240958
+  type: 'test'
+  ...
+# Subtest: compat check script passes on the current tree
+ok 30 - compat check script passes on the current tree
+  ---
+  duration_ms: 99.673791
+  type: 'test'
+  ...
+# Subtest: dedup recognises a title across punctuation and tracking params
+ok 31 - dedup recognises a title across punctuation and tracking params
+  ---
+  duration_ms: 0.720625
+  type: 'test'
+  ...
+# Subtest: the second run only gets what the first did not see
+ok 32 - the second run only gets what the first did not see
+  ---
+  duration_ms: 11.538708
+  type: 'test'
+  ...
+# Subtest: a repeated candidate inside one batch is not stored twice
+ok 33 - a repeated candidate inside one batch is not stored twice
+  ---
+  duration_ms: 1.384583
+  type: 'test'
+  ...
+# Subtest: the dedup store records which run first saw a title
+ok 34 - the dedup store records which run first saw a title
+  ---
+  duration_ms: 2.0815
+  type: 'test'
+  ...
+# Subtest: feishu refuses a webhook that is not a bot endpoint
+ok 35 - feishu refuses a webhook that is not a bot endpoint
+  ---
+  duration_ms: 4.67225
+  type: 'test'
+  ...
+# Subtest: feishu treats a logical failure inside HTTP 200 as a failure
+ok 36 - feishu treats a logical failure inside HTTP 200 as a failure
+  ---
+  duration_ms: 0.529667
+  type: 'test'
+  ...
+# Subtest: feishu reports success only when the platform says code 0
+ok 37 - feishu reports success only when the platform says code 0
+  ---
+  duration_ms: 0.706792
+  type: 'test'
+  ...
+# Subtest: the feishu switch is off by default and holds no credential
+ok 38 - the feishu switch is off by default and holds no credential
+  ---
+  duration_ms: 0.081833
+  type: 'test'
+  ...
+# Subtest: zh and en expose exactly the same key set
+ok 39 - zh and en expose exactly the same key set
+  ---
+  duration_ms: 1.004917
+  type: 'test'
+  ...
+# Subtest: no locale value is empty or a bare placeholder
+ok 40 - no locale value is empty or a bare placeholder
+  ---
+  duration_ms: 0.323417
+  type: 'test'
+  ...
+# Subtest: placeholder names agree between locales
+ok 41 - placeholder names agree between locales
+  ---
+  duration_ms: 3.745084
+  type: 'test'
+  ...
+# Subtest: missing keys fall back to the key, never throw
+ok 42 - missing keys fall back to the key, never throw
+  ---
+  duration_ms: 0.171083
+  type: 'test'
+  ...
+# Subtest: placeholder substitution is literal and leaves unknown names intact
+ok 43 - placeholder substitution is literal and leaves unknown names intact
+  ---
+  duration_ms: 0.100166
+  type: 'test'
+  ...
+# Subtest: translator binds one locale
+ok 44 - translator binds one locale
+  ---
+  duration_ms: 0.075416
+  type: 'test'
+  ...
+# Subtest: the client bundle carries the same tables and lookup semantics
+ok 45 - the client bundle carries the same tables and lookup semantics
+  ---
+  duration_ms: 9.886541
+  type: 'test'
+  ...
+# Subtest: tool descriptions and errors resolve through i18n
+ok 46 - tool descriptions and errors resolve through i18n
+  ---
+  duration_ms: 1.240834
+  type: 'test'
+  ...
+# Subtest: meta.detail points each locale at an existing, distinct detail page
+ok 47 - meta.detail points each locale at an existing, distinct detail page
+  ---
+  duration_ms: 8.880084
+  type: 'test'
+  ...
+# Subtest: only collectors have web tools
+ok 48 - only collectors have web tools
+  ---
+  duration_ms: 20.662291
+  type: 'test'
+  ...
+# Subtest: writers do not have bash or web
+ok 49 - writers do not have bash or web
+  ---
+  duration_ms: 12.430916
+  type: 'test'
+  ...
+# Subtest: package declares a DSH bundle with existing patch files
+ok 50 - package declares a DSH bundle with existing patch files
+  ---
+  duration_ms: 24.233417
+  type: 'test'
+  ...
+# Subtest: package entry and automation entry exist
+ok 51 - package entry and automation entry exist
+  ---
+  duration_ms: 5.631875
+  type: 'test'
+  ...
+# Subtest: parses four data schemas
+ok 52 - parses four data schemas
+  ---
+  duration_ms: 16.12925
+  type: 'test'
+  ...
+# Subtest: bundle declares host config row and config entry exists
+ok 53 - bundle declares host config row and config entry exists
+  ---
+  duration_ms: 5.023625
+  type: 'test'
+  ...
+# Subtest: P4 shadow driver treats an empty daily report as a failed quality gate
+ok 54 - P4 shadow driver treats an empty daily report as a failed quality gate
+  ---
+  duration_ms: 12.551625
+  type: 'test'
+  ...
+# Subtest: P4 shadow driver accumulates dedup only from published records
+ok 55 - P4 shadow driver accumulates dedup only from published records
+  ---
+  duration_ms: 5.120667
+  type: 'test'
+  ...
+# Subtest: P4 acceptance artifact records measured results and the token gap
+ok 56 - P4 acceptance artifact records measured results and the token gap
+  ---
+  duration_ms: 16.987541
+  type: 'test'
+  ...
+# Subtest: P4 token accounting separates role sessions from development chat
+ok 57 - P4 token accounting separates role sessions from development chat
+  ---
+  duration_ms: 5.37075
+  type: 'test'
+  ...
+# Subtest: P5 drill copies nested scripts and bin, not just hashes them
+ok 58 - P5 drill copies nested scripts and bin, not just hashes them
+  ---
+  duration_ms: 18.379167
+  type: 'test'
+  ...
+# Subtest: P5 drill never sends a Feishu message on its own
+ok 59 - P5 drill never sends a Feishu message on its own
+  ---
+  duration_ms: 8.215583
+  type: 'test'
+  ...
+# Subtest: P5 manifest shows a green switch drill with an intact rollback
+ok 60 - P5 manifest shows a green switch drill with an intact rollback
+  ---
+  duration_ms: 6.14025
+  type: 'test'
+  ...
+# Subtest: published files list covers every runtime directory
+ok 61 - published files list covers every runtime directory
+  ---
+  duration_ms: 10.1125
+  type: 'test'
+  ...
+# Subtest: pack check reports no forbidden or missing entries
+ok 62 - pack check reports no forbidden or missing entries
+  ---
+  duration_ms: 665.293416
+  type: 'test'
+  ...
+# Subtest: no source file hardcodes a developer home path
+ok 63 - no source file hardcodes a developer home path
+  ---
+  duration_ms: 24.903292
+  type: 'test'
+  ...
+# Subtest: automation code uses typed errors only
+ok 64 - automation code uses typed errors only
+  ---
+  duration_ms: 6.3165
+  type: 'test'
+  ...
+# Subtest: the dead config/default.json is gone
+ok 65 - the dead config/default.json is gone
+  ---
+  duration_ms: 0.129292
+  type: 'test'
+  ...
+# Subtest: describeTrigger renders each schedule kind as one readable line
+ok 66 - describeTrigger renders each schedule kind as one readable line
+  ---
+  duration_ms: 1.580792
+  type: 'test'
+  ...
+# Subtest: toTaskRowDetailed surfaces the fields the detail panes read
+ok 67 - toTaskRowDetailed surfaces the fields the detail panes read
+  ---
+  duration_ms: 0.23025
+  type: 'test'
+  ...
+# Subtest: filterDtiTasksDetailed keeps the prefix rule and drops foreign tasks
+ok 68 - filterDtiTasksDetailed keeps the prefix rule and drops foreign tasks
+  ---
+  duration_ms: 2.7375
+  type: 'test'
+  ...
+# Subtest: readRunHistory skips malformed lines and returns newest first
+ok 69 - readRunHistory skips malformed lines and returns newest first
+  ---
+  duration_ms: 3.777125
+  type: 'test'
+  ...
+# Subtest: readRunHistory honours the limit and an absent file
+ok 70 - readRunHistory honours the limit and an absent file
+  ---
+  duration_ms: 4.635333
+  type: 'test'
+  ...
+# Subtest: listTemplates requires a title and a prompt
+ok 71 - listTemplates requires a title and a prompt
+  ---
+  duration_ms: 4.589375
+  type: 'test'
+  ...
+# Subtest: summarize derives every counter from the rows it is given
+ok 72 - summarize derives every counter from the rows it is given
+  ---
+  duration_ms: 1.320916
+  type: 'test'
+  ...
+# Subtest: readRunHistory sorts on the timestamp, not on file order
+ok 73 - readRunHistory sorts on the timestamp, not on file order
+  ---
+  duration_ms: 2.20425
+  type: 'test'
+  ...
+# Subtest: shortTime drops the fractional seconds the host stores
+ok 74 - shortTime drops the fractional seconds the host stores
+  ---
+  duration_ms: 0.545
+  type: 'test'
+  ...
+# Subtest: describeTrigger never leaks milliseconds into the UI
+ok 75 - describeTrigger never leaks milliseconds into the UI
+  ---
+  duration_ms: 0.427792
+  type: 'test'
+  ...
+# Subtest: a task row never repeats the time zone
+ok 76 - a task row never repeats the time zone
+  ---
+  duration_ms: 0.119417
+  type: 'test'
+  ...
+# Subtest: templateTiming derives a host-valid timing from the trigger text
+ok 77 - templateTiming derives a host-valid timing from the trigger text
+  ---
+  duration_ms: 0.249292
+  type: 'test'
+  ...
+# Subtest: templateTiming falls back to 08:00 when no clock is written
+ok 78 - templateTiming falls back to 08:00 when no clock is written
+  ---
+  duration_ms: 0.033125
+  type: 'test'
+  ...
+# Subtest: templateTiming prefers explicit structured timing over the display string
+ok 79 - templateTiming prefers explicit structured timing over the display string
+  ---
+  duration_ms: 0.042583
+  type: 'test'
+  ...
+# Subtest: weekdaysFromTrigger reads only weekday phrases
+ok 80 - weekdaysFromTrigger reads only weekday phrases
+  ---
+  duration_ms: 0.062959
+  type: 'test'
+  ...
+# Subtest: normalizeClock always produces HH:mm:ss
+ok 81 - normalizeClock always produces HH:mm:ss
+  ---
+  duration_ms: 0.041542
+  type: 'test'
+  ...
+# Subtest: normalizeTiming demotes a weekly rule with no weekdays to daily
+ok 82 - normalizeTiming demotes a weekly rule with no weekdays to daily
+  ---
+  duration_ms: 0.057
+  type: 'test'
+  ...
+# Subtest: buildHeatmap counts real runs per day and zero-fills gaps
+ok 83 - buildHeatmap counts real runs per day and zero-fills gaps
+  ---
+  duration_ms: 0.162209
+  type: 'test'
+  ...
+# Subtest: buildHeatmap ignores rows without a usable date
+ok 84 - buildHeatmap ignores rows without a usable date
+  ---
+  duration_ms: 0.043875
+  type: 'test'
+  ...
+# Subtest: templateTiming turns a monthly trigger into a cron rule
+ok 85 - templateTiming turns a monthly trigger into a cron rule
+  ---
+  duration_ms: 0.054875
+  type: 'test'
+  ...
+# Subtest: dayOfMonthFromTrigger reads only monthly phrases
+ok 86 - dayOfMonthFromTrigger reads only monthly phrases
+  ---
+  duration_ms: 0.042083
+  type: 'test'
+  ...
+# Subtest: buildHeatmap filters to one task without changing the window
+ok 87 - buildHeatmap filters to one task without changing the window
+  ---
+  duration_ms: 0.115083
+  type: 'test'
+  ...
+# Subtest: buildNotices reports a failed last run as an error
+ok 88 - buildNotices reports a failed last run as an error
+  ---
+  duration_ms: 0.13275
+  type: 'test'
+  ...
+# Subtest: buildNotices flags a task that stopped running
+ok 89 - buildNotices flags a task that stopped running
+  ---
+  duration_ms: 0.035292
+  type: 'test'
+  ...
+# Subtest: buildNotices separates never-run from stopped-running
+ok 90 - buildNotices separates never-run from stopped-running
+  ---
+  duration_ms: 0.030125
+  type: 'test'
+  ...
+# Subtest: buildNotices is empty when everything is healthy
+ok 91 - buildNotices is empty when everything is healthy
+  ---
+  duration_ms: 0.031917
+  type: 'test'
+  ...
+# Subtest: templateTiming understands the frontmatter cadence shape
+ok 92 - templateTiming understands the frontmatter cadence shape
+  ---
+  duration_ms: 0.053584
+  type: 'test'
+  ...
+# Subtest: every bundled markdown template yields a usable timing
+ok 93 - every bundled markdown template yields a usable timing
+  ---
+  duration_ms: 3.710583
+  type: 'test'
+  ...
+# Subtest: a monthly cron expression uses minute hour day order
+ok 94 - a monthly cron expression uses minute hour day order
+  ---
+  duration_ms: 0.117417
+  type: 'test'
+  ...
+# Subtest: a monthly cron trigger reads back as 每月 N 日 HH:mm
+ok 95 - a monthly cron trigger reads back as 每月 N 日 HH:mm
+  ---
+  duration_ms: 0.120584
+  type: 'test'
+  ...
+# Subtest: a non-monthly cron expression is left raw
+ok 96 - a non-monthly cron expression is left raw
+  ---
+  duration_ms: 0.037667
+  type: 'test'
+  ...
+# Subtest: templateTiming returns an already-resolved timing unchanged
+ok 97 - templateTiming returns an already-resolved timing unchanged
+  ---
+  duration_ms: 0.036167
+  type: 'test'
+  ...
+# Subtest: a listed monthly row keeps its cron timing
+ok 98 - a listed monthly row keeps its cron timing
+  ---
+  duration_ms: 1.637916
+  type: 'test'
+  ...
+# Subtest: compareTemplates orders daily before weekly before monthly, then title
+ok 99 - compareTemplates orders daily before weekly before monthly, then title
+  ---
+  duration_ms: 7.966167
+  type: 'test'
+  ...
+# Subtest: compareTemplates falls back to timing.kind for JSON templates
+ok 100 - compareTemplates falls back to timing.kind for JSON templates
+  ---
+  duration_ms: 0.299375
+  type: 'test'
+  ...
+# Subtest: listReports reads dated reports newest first and skips other files
+ok 101 - listReports reads dated reports newest first and skips other files
+  ---
+  duration_ms: 6.043333
+  type: 'test'
+  ...
+# Subtest: reportItemCount returns 0 when the summary line is missing
+ok 102 - reportItemCount returns 0 when the summary line is missing
+  ---
+  duration_ms: 0.308916
+  type: 'test'
+  ...
+# Subtest: readReport rejects a path traversal attempt
+ok 103 - readReport rejects a path traversal attempt
+  ---
+  duration_ms: 2.779459
+  type: 'test'
+  ...
+# Subtest: parseOperationLog splits headings into entries, newest first
+ok 104 - parseOperationLog splits headings into entries, newest first
+  ---
+  duration_ms: 0.610209
+  type: 'test'
+  ...
+# Subtest: filterDtiTasks keeps only plugin-owned tasks
+ok 105 - filterDtiTasks keeps only plugin-owned tasks
+  ---
+  duration_ms: 0.117708
+  type: 'test'
+  ...
+# Subtest: the route serves reports, a single report and logs
+ok 106 - the route serves reports, a single report and logs
+  ---
+  duration_ms: 7.413417
+  type: 'test'
+  ...
+# Subtest: the route accepts GET and POST, and rejects everything else
+ok 107 - the route accepts GET and POST, and rejects everything else
+  ---
+  duration_ms: 1.646709
+  type: 'test'
+  ...
+# Subtest: a write endpoint reports 404 for an unknown local task
+ok 108 - a write endpoint reports 404 for an unknown local task
+  ---
+  duration_ms: 9.599875
+  type: 'test'
+  ...
+# Subtest: a write endpoint refuses an oversized body before buffering it
+ok 109 - a write endpoint refuses an oversized body before buffering it
+  ---
+  duration_ms: 5.295541
+  type: 'test'
+  ...
+# Subtest: an authorizer that throws fails closed as 401
+ok 110 - an authorizer that throws fails closed as 401
+  ---
+  duration_ms: 3.000333
+  type: 'test'
+  ...
+# Subtest: client and host agree on the route prefix
+ok 111 - client and host agree on the route prefix
+  ---
+  duration_ms: 2.550958
+  type: 'test'
+  ...
+# Subtest: the page fetches every tab from the host route
+ok 112 - the page fetches every tab from the host route
+  ---
+  duration_ms: 3.877083
+  type: 'test'
+  ...
+# Subtest: volatile settings are unwrapped before use
+ok 113 - volatile settings are unwrapped before use
+  ---
+  duration_ms: 1.0885
+  type: 'test'
+  ...
+# Subtest: the settings card injects one stylesheet built from host tokens
+ok 114 - the settings card injects one stylesheet built from host tokens
+  ---
+  duration_ms: 3.005584
+  type: 'test'
+  ...
+# Subtest: boolean settings use the host Switch, not a raw checkbox
+ok 115 - boolean settings use the host Switch, not a raw checkbox
+  ---
+  duration_ms: 2.002917
+  type: 'test'
+  ...
+# Subtest: short numeric fields sit in an auto-fit grid
+ok 116 - short numeric fields sit in an auto-fit grid
+  ---
+  duration_ms: 3.364583
+  type: 'test'
+  ...
+# Subtest: the page reuses the same design tokens as the settings card
+ok 117 - the page reuses the same design tokens as the settings card
+  ---
+  duration_ms: 5.078
+  type: 'test'
+  ...
+# Subtest: a failed heatmap day renders the fail class ahead of the intensity ramp
+ok 118 - a failed heatmap day renders the fail class ahead of the intensity ramp
+  ---
+  duration_ms: 14.932625
+  type: 'test'
+  ...
+# Subtest: the settings card hides the host rows it replaces
+ok 119 - the settings card hides the host rows it replaces
+  ---
+  duration_ms: 11.264542
+  type: 'test'
+  ...
+# Subtest: markdown rendering cannot inject HTML
+ok 120 - markdown rendering cannot inject HTML
+  ---
+  duration_ms: 5.724917
+  type: 'test'
+  ...
+# Subtest: log timestamps are formatted, not raw ISO
+ok 121 - log timestamps are formatted, not raw ISO
+  ---
+  duration_ms: 8.891292
+  type: 'test'
+  ...
+# Subtest: locale files are exported so the host can read the display name
+ok 122 - locale files are exported so the host can read the display name
+  ---
+  duration_ms: 8.254667
+  type: 'test'
+  ...
+# Subtest: every t() key used in the client exists in both locales
+ok 123 - every t() key used in the client exists in both locales
+  ---
+  duration_ms: 1.483125
+  type: 'test'
+  ...
+# Subtest: the heatmap endpoint aggregates real runs per day
+ok 124 - the heatmap endpoint aggregates real runs per day
+  ---
+  duration_ms: 6.684
+  type: 'test'
+  ...
+# Subtest: a template is turned into a local task with derived timing
+ok 125 - a template is turned into a local task with derived timing
+  ---
+  duration_ms: 34.000041
+  type: 'test'
+  ...
+# Subtest: creating from an unknown template is a 404, not a silent success
+ok 126 - creating from an unknown template is a 404, not a silent success
+  ---
+  duration_ms: 3.668833
+  type: 'test'
+  ...
+# Subtest: the templates endpoint carries a timing the host can accept
+ok 127 - the templates endpoint carries a timing the host can accept
+  ---
+  duration_ms: 4.810667
+  type: 'test'
+  ...
+# Subtest: the detail page exposes delete, and the endpoint supports it
+ok 128 - the detail page exposes delete, and the endpoint supports it
+  ---
+  duration_ms: 9.054
+  type: 'test'
+  ...
+# Subtest: the notices endpoint returns alerts derived from real records
+ok 129 - the notices endpoint returns alerts derived from real records
+  ---
+  duration_ms: 7.582
+  type: 'test'
+  ...
+# Subtest: the heatmap accepts a taskId filter
+ok 130 - the heatmap accepts a taskId filter
+  ---
+  duration_ms: 5.792209
+  type: 'test'
+  ...
+# Subtest: creating from a markdown template renders its variables
+ok 131 - creating from a markdown template renders its variables
+  ---
+  duration_ms: 34.509916
+  type: 'test'
+  ...
+# Subtest: a markdown template wins over a json one with the same id
+ok 132 - a markdown template wins over a json one with the same id
+  ---
+  duration_ms: 2.453209
+  type: 'test'
+  ...
+# Subtest: saving an order rebuilds the contract around it
+ok 133 - saving an order rebuilds the contract around it
+  ---
+  duration_ms: 4.959625
+  type: 'test'
+  ...
+# Subtest: a user edit cannot strip the contract
+ok 134 - a user edit cannot strip the contract
+  ---
+  duration_ms: 5.374
+  type: 'test'
+  ...
+# Subtest: every component the page mounts is defined in the same file
+ok 135 - every component the page mounts is defined in the same file
+  ---
+  duration_ms: 1.436833
+  type: 'test'
+  ...
+# Subtest: the page surfaces host-wide problems in a banner
+ok 136 - the page surfaces host-wide problems in a banner
+  ---
+  duration_ms: 2.804334
+  type: 'test'
+  ...
+# Subtest: glyph-only controls carry an accessible name
+ok 137 - glyph-only controls carry an accessible name
+  ---
+  duration_ms: 4.51475
+  type: 'test'
+  ...
+# Subtest: every clickable row also answers Enter and Space
+ok 138 - every clickable row also answers Enter and Space
+  ---
+  duration_ms: 3.272125
+  type: 'test'
+  ...
+# Subtest: both dark tracks re-point the same token set
+ok 139 - both dark tracks re-point the same token set
+  ---
+  duration_ms: 7.751416
+  type: 'test'
+  ...
+# Subtest: narrow screens get layout rules, not just a narrower page
+ok 140 - narrow screens get layout rules, not just a narrower page
+  ---
+  duration_ms: 0.780875
+  type: 'test'
+  ...
+# Subtest: stat cards share the panel family rule, radius and padding
+ok 141 - stat cards share the panel family rule, radius and padding
+  ---
+  duration_ms: 1.419167
+  type: 'test'
+  ...
+# Subtest: the heatmap keeps small square cells inside the narrow rail
+ok 142 - the heatmap keeps small square cells inside the narrow rail
+  ---
+  duration_ms: 1.824542
+  type: 'test'
+  ...
+# Subtest: the heatmap is built in the page render, not handed up by the board
+ok 143 - the heatmap is built in the page render, not handed up by the board
+  ---
+  duration_ms: 1.275417
+  type: 'test'
+  ...
+# Subtest: no stylesheet selector is declared twice
+ok 144 - no stylesheet selector is declared twice
+  ---
+  duration_ms: 0.978291
+  type: 'test'
+  ...
+# Subtest: declares seven presets
+ok 145 - declares seven presets
+  ---
+  duration_ms: 6.655291
+  type: 'test'
+  ...
+# Subtest: main preset has six dedicated spawn tools
+ok 146 - main preset has six dedicated spawn tools
+  ---
+  duration_ms: 3.654334
+  type: 'test'
+  ...
+# Subtest: every preset has persona and skill rows
+ok 147 - every preset has persona and skill rows
+  ---
+  duration_ms: 1.727291
+  type: 'test'
+  ...
+# Subtest: the main preset is named 数字孪生情报 without the 自动模式 suffix
+ok 148 - the main preset is named 数字孪生情报 without the 自动模式 suffix
+  ---
+  duration_ms: 7.18625
+  type: 'test'
+  ...
+# Subtest: order does not decide visibility; the roster filter does
+ok 149 - order does not decide visibility; the roster filter does
+  ---
+  duration_ms: 3.04825
+  type: 'test'
+  ...
+# Subtest: every internal role is still reachable through an agentPreset pointer
+ok 150 - every internal role is still reachable through an agentPreset pointer
+  ---
+  duration_ms: 2.09925
+  type: 'test'
+  ...
+# Subtest: the plugin list shows a Chinese alias
+ok 151 - the plugin list shows a Chinese alias
+  ---
+  duration_ms: 3.3405
+  type: 'test'
+  ...
+# Subtest: the sidebar entry is named 数字孪生情报
+ok 152 - the sidebar entry is named 数字孪生情报
+  ---
+  duration_ms: 5.22475
+  type: 'test'
+  ...
+# Subtest: every internal role documents that it is delegated, not hand-picked
+ok 153 - every internal role documents that it is delegated, not hand-picked
+  ---
+  duration_ms: 3.613833
+  type: 'test'
+  ...
+# Subtest: roster filter hides exactly the six delegated roles
+ok 154 - roster filter hides exactly the six delegated roles
+  ---
+  duration_ms: 0.916459
+  type: 'test'
+  ...
+# Subtest: roster filter passes unknown shapes through untouched
+ok 155 - roster filter passes unknown shapes through untouched
+  ---
+  duration_ms: 0.390708
+  type: 'test'
+  ...
+# Subtest: every internal id in the filter is a declared preset
+ok 156 - every internal id in the filter is a declared preset
+  ---
+  duration_ms: 2.393583
+  type: 'test'
+  ...
+# Subtest: dti_task_create stores the canonical layered contract inputs
+ok 157 - dti_task_create stores the canonical layered contract inputs
+  ---
+  duration_ms: 114.24625
+  type: 'test'
+  ...
+# Subtest: template preview and task creation produce the same contract
+ok 158 - template preview and task creation produce the same contract
+  ---
+  duration_ms: 30.043583
+  type: 'test'
+  ...
+# Subtest: run rules name DTI roles and bind the three bundled skills
+ok 159 - run rules name DTI roles and bind the three bundled skills
+  ---
+  duration_ms: 0.954417
+  type: 'test'
+  ...
+# Subtest: a newline in background metadata cannot impersonate the order
+ok 160 - a newline in background metadata cannot impersonate the order
+  ---
+  duration_ms: 0.683417
+  type: 'test'
+  ...
+# Subtest: each category selects exactly one guidance block
+ok 161 - each category selects exactly one guidance block
+  ---
+  duration_ms: 0.412334
+  type: 'test'
+  ...
+# Subtest: the prompt separates background material from the one order
+ok 162 - the prompt separates background material from the one order
+  ---
+  duration_ms: 82.871833
+  type: 'test'
+  ...
+# Subtest: the prompt states a real deadline from the budget
+ok 163 - the prompt states a real deadline from the budget
+  ---
+  duration_ms: 0.593041
+  type: 'test'
+  ...
+# Subtest: the prompt forbids asking the user during an unattended run
+ok 164 - the prompt forbids asking the user during an unattended run
+  ---
+  duration_ms: 0.712667
+  type: 'test'
+  ...
+# Subtest: a newline in metadata cannot impersonate a section
+ok 165 - a newline in metadata cannot impersonate a section
+  ---
+  duration_ms: 2.258
+  type: 'test'
+  ...
+# Subtest: category guidance is selected per task class
+ok 166 - category guidance is selected per task class
+  ---
+  duration_ms: 3.270166
+  type: 'test'
+  ...
+# Subtest: monthly has its own guidance, not the daily text
+ok 167 - monthly has its own guidance, not the daily text
+  ---
+  duration_ms: 0.581375
+  type: 'test'
+  ...
+# Subtest: an unknown category falls back to the daily guidance
+ok 168 - an unknown category falls back to the daily guidance
+  ---
+  duration_ms: 1.108542
+  type: 'test'
+  ...
+# Subtest: formatLocal renders in the given zone
+ok 169 - formatLocal renders in the given zone
+  ---
+  duration_ms: 0.640125
+  type: 'test'
+  ...
+# Subtest: promptData quotes a value and strips line separators
+ok 170 - promptData quotes a value and strips line separators
+  ---
+  duration_ms: 0.659125
+  type: 'test'
+  ...
+# Subtest: the form shows the order only, never the runtime contract
+ok 171 - the form shows the order only, never the runtime contract
+  ---
+  duration_ms: 1.519542
+  type: 'test'
+  ...
+# Subtest: the prompt carries every field the runner states
+ok 172 - the prompt carries every field the runner states
+  ---
+  duration_ms: 0.960583
+  type: 'test'
+  ...
+# Subtest: a manual trigger is stated as 手动运行
+ok 173 - a manual trigger is stated as 手动运行
+  ---
+  duration_ms: 0.535125
+  type: 'test'
+  ...
+# Subtest: a complete report passes every observable check
+ok 174 - a complete report passes every observable check
+  ---
+  duration_ms: 1.067
+  type: 'test'
+  ...
+# Subtest: the gate rejects a count outside the agreed range
+ok 175 - the gate rejects a count outside the agreed range
+  ---
+  duration_ms: 3.848958
+  type: 'test'
+  ...
+# Subtest: the gate rejects an entry without a source link
+ok 176 - the gate rejects an entry without a source link
+  ---
+  duration_ms: 0.249291
+  type: 'test'
+  ...
+# Subtest: the gate rejects a missing category
+ok 177 - the gate rejects a missing category
+  ---
+  duration_ms: 0.138291
+  type: 'test'
+  ...
+# Subtest: the gate rejects markdown tables and rules
+ok 178 - the gate rejects markdown tables and rules
+  ---
+  duration_ms: 0.23675
+  type: 'test'
+  ...
+# Subtest: the gate only counts entries that carry a dated source
+ok 179 - the gate only counts entries that carry a dated source
+  ---
+  duration_ms: 0.047666
+  type: 'test'
+  ...
+# Subtest: role ids match the roster filter single source
+ok 180 - role ids match the roster filter single source
+  ---
+  duration_ms: 10.547542
+  type: 'test'
+  ...
+# Subtest: leaf roles are denied sibling-control and workspace-write tools
+ok 181 - leaf roles are denied sibling-control and workspace-write tools
+  ---
+  duration_ms: 0.723458
+  type: 'test'
+  ...
+# Subtest: non-leaf tools stay allowed for a role
+ok 182 - non-leaf tools stay allowed for a role
+  ---
+  duration_ms: 0.080292
+  type: 'test'
+  ...
+# Subtest: main preset and unknown identity fail open
+ok 183 - main preset and unknown identity fail open
+  ---
+  duration_ms: 0.089791
+  type: 'test'
+  ...
+# Subtest: missing registry or a throwing claim fails open
+ok 184 - missing registry or a throwing claim fails open
+  ---
+  duration_ms: 2.592542
+  type: 'test'
+  ...
+# Subtest: no tool name means no decision
+ok 185 - no tool name means no decision
+  ---
+  duration_ms: 0.194958
+  type: 'test'
+  ...
+# Subtest: registerRoleGuard installs once and returns false without a guard surface
+ok 186 - registerRoleGuard installs once and returns false without a guard surface
+  ---
+  duration_ms: 0.604583
+  type: 'test'
+  ...
+# Subtest: writes the run, wave and agent layers to their own files
+ok 187 - writes the run, wave and agent layers to their own files
+  ---
+  duration_ms: 3.322167
+  type: 'test'
+  ...
+# Subtest: wave and agent layers are isolated per runId
+ok 188 - wave and agent layers are isolated per runId
+  ---
+  duration_ms: 17.135875
+  type: 'test'
+  ...
+# Subtest: records keep extra fields and normalize numbers
+ok 189 - records keep extra fields and normalize numbers
+  ---
+  duration_ms: 0.372666
+  type: 'test'
+  ...
+# Subtest: every writer requires its identifiers with a typed INVALID_INPUT
+ok 190 - every writer requires its identifiers with a typed INVALID_INPUT
+  ---
+  duration_ms: 0.369834
+  type: 'test'
+  ...
+# Subtest: same runId written many times: readRunHistory returns only the last line
+ok 191 - same runId written many times: readRunHistory returns only the last line
+  ---
+  duration_ms: 2.219375
+  type: 'test'
+  ...
+# Subtest: readRunHistory keeps legacy rows without a runId distinct
+ok 192 - readRunHistory keeps legacy rows without a runId distinct
+  ---
+  duration_ms: 2.429958
+  type: 'test'
+  ...
+# Subtest: readers return [] for a run that has no wave/agent files yet
+ok 193 - readers return [] for a run that has no wave/agent files yet
+  ---
+  duration_ms: 1.075709
+  type: 'test'
+  ...
+# Subtest: normalizeRunStatus folds every writer spelling into one vocabulary
+ok 194 - normalizeRunStatus folds every writer spelling into one vocabulary
+  ---
+  duration_ms: 1.252542
+  type: 'test'
+  ...
+# Subtest: summarize counts aliases as success, not as failures
+ok 195 - summarize counts aliases as success, not as failures
+  ---
+  duration_ms: 1.545959
+  type: 'test'
+  ...
+# Subtest: heatmap buckets passed and succeeded together
+ok 196 - heatmap buckets passed and succeeded together
+  ---
+  duration_ms: 0.834083
+  type: 'test'
+  ...
+# Subtest: raw storage keeps its status but the dashboard normalizes it
+ok 197 - raw storage keeps its status but the dashboard normalizes it
+  ---
+  duration_ms: 5.455208
+  type: 'test'
+  ...
+# Subtest: notices treat a succeeded last run as healthy and a failed one as error
+ok 198 - notices treat a succeeded last run as healthy and a failed one as error
+  ---
+  duration_ms: 0.6435
+  type: 'test'
+  ...
+# Subtest: outcomeOf and settle stay consistent with the canonical vocabulary
+ok 199 - outcomeOf and settle stay consistent with the canonical vocabulary
+  ---
+  duration_ms: 0.12075
+  type: 'test'
+  ...
+# Subtest: status sets are disjoint and complete
+ok 200 - status sets are disjoint and complete
+  ---
+  duration_ms: 1.885916
+  type: 'test'
+  ...
+# Subtest: outcomeOf maps every observed signal to a terminal status
+ok 201 - outcomeOf maps every observed signal to a terminal status
+  ---
+  duration_ms: 0.381334
+  type: 'test'
+  ...
+# Subtest: a missing turn boundary is unknown, never a guess
+ok 202 - a missing turn boundary is unknown, never a guess
+  ---
+  duration_ms: 0.059792
+  type: 'test'
+  ...
+# Subtest: occurrenceKey is stable and includes all four parts
+ok 203 - occurrenceKey is stable and includes all four parts
+  ---
+  duration_ms: 0.91325
+  type: 'test'
+  ...
+# Subtest: scheduleVersion ignores weekday order and object key order
+ok 204 - scheduleVersion ignores weekday order and object key order
+  ---
+  duration_ms: 0.71975
+  type: 'test'
+  ...
+# Subtest: settle keeps the first terminal status and is idempotent
+ok 205 - settle keeps the first terminal status and is idempotent
+  ---
+  duration_ms: 0.149625
+  type: 'test'
+  ...
+# Subtest: success: single role writes its artifact and the run is recorded
+ok 206 - success: single role writes its artifact and the run is recorded
+  ---
+  duration_ms: 5.101791
+  type: 'test'
+  ...
+# Subtest: success: roles of the wave run in parallel
+ok 207 - success: roles of the wave run in parallel
+  ---
+  duration_ms: 64.577708
+  type: 'test'
+  ...
+# Subtest: failure: launcher-reported failure is recorded with its message
+ok 208 - failure: launcher-reported failure is recorded with its message
+  ---
+  duration_ms: 1.85075
+  type: 'test'
+  ...
+# Subtest: failure: a throwing launcher becomes a failed run, never a crash
+ok 209 - failure: a throwing launcher becomes a failed run, never a crash
+  ---
+  duration_ms: 1.911667
+  type: 'test'
+  ...
+# Subtest: failure: claimed success without the declared artifact fails loudly (no silent success)
+ok 210 - failure: claimed success without the declared artifact fails loudly (no silent success)
+  ---
+  duration_ms: 1.944208
+  type: 'test'
+  ...
+# Subtest: blocked: a blocked role surfaces as blocked_requires_user, not failed
+ok 211 - blocked: a blocked role surfaces as blocked_requires_user, not failed
+  ---
+  duration_ms: 1.319834
+  type: 'test'
+  ...
+# Subtest: timeout: a hanging role is marked timed_out and the run still records
+ok 212 - timeout: a hanging role is marked timed_out and the run still records
+  ---
+  duration_ms: 82.594375
+  type: 'test'
+  ...
+# Subtest: timeout: a role that settles before the deadline keeps its own status
+ok 213 - timeout: a role that settles before the deadline keeps its own status
+  ---
+  duration_ms: 122.6575
+  type: 'test'
+  ...
+# Subtest: no launcher: refuses with NOT_CONFIGURED and writes nothing
+ok 214 - no launcher: refuses with NOT_CONFIGURED and writes nothing
+  ---
+  duration_ms: 0.972542
+  type: 'test'
+  ...
+# Subtest: runs.jsonl lines keep the fields the plugin page reads today
+ok 215 - runs.jsonl lines keep the fields the plugin page reads today
+  ---
+  duration_ms: 1.538667
+  type: 'test'
+  ...
+# Subtest: createRunner binds launcher and runsRoot for production wiring
+ok 216 - createRunner binds launcher and runsRoot for production wiring
+  ---
+  duration_ms: 2.045084
+  type: 'test'
+  ...
+# Subtest: invalid task shapes are rejected before anything is written
+ok 217 - invalid task shapes are rejected before anything is written
+  ---
+  duration_ms: 0.627791
+  type: 'test'
+  ...
+# Subtest: runStateOf maps aliases to canonical state and a UI label
+ok 218 - runStateOf maps aliases to canonical state and a UI label
+  ---
+  duration_ms: 0.842417
+  type: 'test'
+  ...
+# Subtest: filterRuns narrows by state, task and day window
+ok 219 - filterRuns narrows by state, task and day window
+  ---
+  duration_ms: 0.233083
+  type: 'test'
+  ...
+# Subtest: runDetail finds a run by sessionId or taskId
+ok 220 - runDetail finds a run by sessionId or taskId
+  ---
+  duration_ms: 0.062667
+  type: 'test'
+  ...
+# Subtest: /runs endpoint applies state/task/day filters
+ok 221 - /runs endpoint applies state/task/day filters
+  ---
+  duration_ms: 2.882625
+  type: 'test'
+  ...
+# Subtest: /run/detail returns a specific run
+ok 222 - /run/detail returns a specific run
+  ---
+  duration_ms: 2.838375
+  type: 'test'
+  ...
+# Subtest: /run/cancel delegates to sessionController.cancel
+ok 223 - /run/cancel delegates to sessionController.cancel
+  ---
+  duration_ms: 9.654708
+  type: 'test'
+  ...
+# Subtest: /runs pages with offset/limit and reports hasMore
+ok 224 - /runs pages with offset/limit and reports hasMore
+  ---
+  duration_ms: 1.1495
+  type: 'test'
+  ...
+# Subtest: the runs page wires paging and the load-more control
+ok 225 - the runs page wires paging and the load-more control
+  ---
+  duration_ms: 2.45625
+  type: 'test'
+  ...
+# Subtest: /run/history reads the engine run log for one task
+ok 226 - /run/history reads the engine run log for one task
+  ---
+  duration_ms: 6.457958
+  type: 'test'
+  ...
+# Subtest: /run/history clamps the limit and rejects a missing id
+ok 227 - /run/history clamps the limit and rejects a missing id
+  ---
+  duration_ms: 3.365333
+  type: 'test'
+  ...
+# Subtest: the runs page renders saved deliveries with their prompt
+ok 228 - the runs page renders saved deliveries with their prompt
+  ---
+  duration_ms: 2.167916
+  type: 'test'
+  ...
+# Subtest: /runs/:id/waves serves the wave layer as an array
+ok 229 - /runs/:id/waves serves the wave layer as an array
+  ---
+  duration_ms: 2.77725
+  type: 'test'
+  ...
+# Subtest: the run detail renders a wave view backed by the waves endpoint
+ok 230 - the run detail renders a wave view backed by the waves endpoint
+  ---
+  duration_ms: 1.369791
+  type: 'test'
+  ...
+# Subtest: /scheduler/status reports the persisted scheduler snapshot
+ok 231 - /scheduler/status reports the persisted scheduler snapshot
+  ---
+  duration_ms: 5.031666
+  type: 'test'
+  ...
+# Subtest: module surface is exactly the three documented functions
+ok 232 - module surface is exactly the three documented functions
+  ---
+  duration_ms: 2.515292
+  type: 'test'
+  ...
+# Subtest: daily: same-day fire when the time has not passed yet
+ok 233 - daily: same-day fire when the time has not passed yet
+  ---
+  duration_ms: 49.540916
+  type: 'test'
+  ...
+# Subtest: daily: rolls to tomorrow after the time passed (跨日)
+ok 234 - daily: rolls to tomorrow after the time passed (跨日)
+  ---
+  duration_ms: 0.580125
+  type: 'test'
+  ...
+# Subtest: daily: the fire instant itself is strictly after `from`
+ok 235 - daily: the fire instant itself is strictly after `from`
+  ---
+  duration_ms: 0.549833
+  type: 'test'
+  ...
+# Subtest: daily: crosses the year boundary (跨年)
+ok 236 - daily: crosses the year boundary (跨年)
+  ---
+  duration_ms: 0.93625
+  type: 'test'
+  ...
+# Subtest: daily: accepts template-style keys and HH:MM:SS clock
+ok 237 - daily: accepts template-style keys and HH:MM:SS clock
+  ---
+  duration_ms: 0.152708
+  type: 'test'
+  ...
+# Subtest: weekly: fires on the next matching weekday (跨周)
+ok 238 - weekly: fires on the next matching weekday (跨周)
+  ---
+  duration_ms: 0.178917
+  type: 'test'
+  ...
+# Subtest: weekly: same day later time still counts today, then +7 days
+ok 239 - weekly: same day later time still counts today, then +7 days
+  ---
+  duration_ms: 0.198667
+  type: 'test'
+  ...
+# Subtest: weekly: multiple weekdays pick the earliest next match
+ok 240 - weekly: multiple weekdays pick the earliest next match
+  ---
+  duration_ms: 1.034791
+  type: 'test'
+  ...
+# Subtest: weekly: empty weekdays default to Monday
+ok 241 - weekly: empty weekdays default to Monday
+  ---
+  duration_ms: 1.431167
+  type: 'test'
+  ...
+# Subtest: weekly: JS-getDay 0 (Sunday) maps to ISO 7
+ok 242 - weekly: JS-getDay 0 (Sunday) maps to ISO 7
+  ---
+  duration_ms: 0.51025
+  type: 'test'
+  ...
+# Subtest: weekly: crosses the year boundary (跨周跨年)
+ok 243 - weekly: crosses the year boundary (跨周跨年)
+  ---
+  duration_ms: 0.311667
+  type: 'test'
+  ...
+# Subtest: monthly: day-of-month rolls to next month (跨月跨年)
+ok 244 - monthly: day-of-month rolls to next month (跨月跨年)
+  ---
+  duration_ms: 0.270333
+  type: 'test'
+  ...
+# Subtest: monthly: the fire instant itself is strictly after `from`
+ok 245 - monthly: the fire instant itself is strictly after `from`
+  ---
+  duration_ms: 0.088167
+  type: 'test'
+  ...
+# Subtest: monthly: months without the day are skipped (day 31 vs February)
+ok 246 - monthly: months without the day are skipped (day 31 vs February)
+  ---
+  duration_ms: 0.11125
+  type: 'test'
+  ...
+# Subtest: monthly: 'last' maps to the month's final day
+ok 247 - monthly: 'last' maps to the month's final day
+  ---
+  duration_ms: 0.097625
+  type: 'test'
+  ...
+# Subtest: monthly: previous fire walks back months
+ok 248 - monthly: previous fire walks back months
+  ---
+  duration_ms: 0.110083
+  type: 'test'
+  ...
+# Subtest: once: future date resolves to that instant
+ok 249 - once: future date resolves to that instant
+  ---
+  duration_ms: 0.091583
+  type: 'test'
+  ...
+# Subtest: once: past date never fires again
+ok 250 - once: past date never fires again
+  ---
+  duration_ms: 0.11
+  type: 'test'
+  ...
+# Subtest: once: isDue treats an un-fired past date as one catch-up fire
+ok 251 - once: isDue treats an un-fired past date as one catch-up fire
+  ---
+  duration_ms: 0.703584
+  type: 'test'
+  ...
+# Subtest: previousFireAt is inclusive, nextFireAt exclusive, and they bracket `from`
+ok 252 - previousFireAt is inclusive, nextFireAt exclusive, and they bracket `from`
+  ---
+  duration_ms: 0.453125
+  type: 'test'
+  ...
+# Subtest: previousFireAt walks back to the previous matching weekday before today’s fire
+ok 253 - previousFireAt walks back to the previous matching weekday before today’s fire
+  ---
+  duration_ms: 0.472
+  type: 'test'
+  ...
+# Subtest: isDue: never-fired recurring trigger whose occurrence passed is due (catch-up)
+ok 254 - isDue: never-fired recurring trigger whose occurrence passed is due (catch-up)
+  ---
+  duration_ms: 0.151958
+  type: 'test'
+  ...
+# Subtest: isDue: false once the latest fire is recorded, true again after a new one
+ok 255 - isDue: false once the latest fire is recorded, true again after a new one
+  ---
+  duration_ms: 0.211709
+  type: 'test'
+  ...
+# Subtest: isDue: boundary at the fire instant itself is inclusive of `now`
+ok 256 - isDue: boundary at the fire instant itself is inclusive of `now`
+  ---
+  duration_ms: 0.098416
+  type: 'test'
+  ...
+# Subtest: DST gap: normal day before the transition fires at wall time
+ok 257 - DST gap: normal day before the transition fires at wall time
+  ---
+  duration_ms: 0.21325
+  type: 'test'
+  ...
+# Subtest: DST gap: nonexistent 02:30 resolves to the first valid instant (03:00)
+ok 258 - DST gap: nonexistent 02:30 resolves to the first valid instant (03:00)
+  ---
+  duration_ms: 0.161375
+  type: 'test'
+  ...
+# Subtest: DST gap: the clamped fire counts as that day's occurrence afterwards
+ok 259 - DST gap: the clamped fire counts as that day's occurrence afterwards
+  ---
+  duration_ms: 0.272542
+  type: 'test'
+  ...
+# Subtest: DST gap: the day after returns to wall time on the new offset
+ok 260 - DST gap: the day after returns to wall time on the new offset
+  ---
+  duration_ms: 0.148917
+  type: 'test'
+  ...
+# Subtest: DST fall-back: ambiguous wall time picks the earlier occurrence
+ok 261 - DST fall-back: ambiguous wall time picks the earlier occurrence
+  ---
+  duration_ms: 0.089625
+  type: 'test'
+  ...
+# Subtest: DST fall-back: the local time fires once, not twice
+ok 262 - DST fall-back: the local time fires once, not twice
+  ---
+  duration_ms: 0.062125
+  type: 'test'
+  ...
+# Subtest: DST fall-back: the earlier duplicate is the fire previousFireAt reports
+ok 263 - DST fall-back: the earlier duplicate is the fire previousFireAt reports
+  ---
+  duration_ms: 0.923917
+  type: 'test'
+  ...
+# Subtest: invalid cadence is rejected
+ok 264 - invalid cadence is rejected
+  ---
+  duration_ms: 1.095417
+  type: 'test'
+  ...
+# Subtest: invalid clock is rejected
+ok 265 - invalid clock is rejected
+  ---
+  duration_ms: 0.076417
+  type: 'test'
+  ...
+# Subtest: invalid time zone is rejected with INVALID_INPUT, not a raw RangeError
+ok 266 - invalid time zone is rejected with INVALID_INPUT, not a raw RangeError
+  ---
+  duration_ms: 0.428708
+  type: 'test'
+  ...
+# Subtest: once requires a real calendar date
+ok 267 - once requires a real calendar date
+  ---
+  duration_ms: 0.272791
+  type: 'test'
+  ...
+# Subtest: isDue rejects an unparseable lastFiredAt
+ok 268 - isDue rejects an unparseable lastFiredAt
+  ---
+  duration_ms: 0.75925
+  type: 'test'
+  ...
+# Subtest: defaults to dual-write and exposes { tick, status, start, stop }
+ok 269 - defaults to dual-write and exposes { tick, status, start, stop }
+  ---
+  duration_ms: 1.6805
+  type: 'test'
+  ...
+# Subtest: tick scans the task table and reports a summary
+ok 270 - tick scans the task table and reports a summary
+  ---
+  duration_ms: 1.261292
+  type: 'test'
+  ...
+# Subtest: dual-write: an identical next-fire produces no trigger_mismatch
+ok 271 - dual-write: an identical next-fire produces no trigger_mismatch
+  ---
+  duration_ms: 1.029959
+  type: 'test'
+  ...
+# Subtest: dual-write: a diverging scheduledAt is logged as trigger_mismatch
+ok 272 - dual-write: a diverging scheduledAt is logged as trigger_mismatch
+  ---
+  duration_ms: 0.713708
+  type: 'test'
+  ...
+# Subtest: dual-write never fires, even when a task is due
+ok 273 - dual-write never fires, even when a task is due
+  ---
+  duration_ms: 0.54525
+  type: 'test'
+  ...
+# Subtest: tick is not re-entrant: a second tick while one is running is skipped
+ok 274 - tick is not re-entrant: a second tick while one is running is skipped
+  ---
+  duration_ms: 0.98925
+  type: 'test'
+  ...
+# Subtest: own mode fires a due task, advances lastFiredAt and persists state
+ok 275 - own mode fires a due task, advances lastFiredAt and persists state
+  ---
+  duration_ms: 1.175583
+  type: 'test'
+  ...
+# Subtest: own mode will not fire a task that already holds a live run lease
+ok 276 - own mode will not fire a task that already holds a live run lease
+  ---
+  duration_ms: 1.645125
+  type: 'test'
+  ...
+# Subtest: own mode reclaims a stale lease and fires the task
+ok 277 - own mode reclaims a stale lease and fires the task
+  ---
+  duration_ms: 8.984458
+  type: 'test'
+  ...
+# Subtest: paused tasks and tasks without a trigger are not compared
+ok 278 - paused tasks and tasks without a trigger are not compared
+  ---
+  duration_ms: 0.960125
+  type: 'test'
+  ...
+# Subtest: a bad trigger is isolated: tick records the error and keeps going
+ok 279 - a bad trigger is isolated: tick records the error and keeps going
+  ---
+  duration_ms: 0.850833
+  type: 'test'
+  ...
+# Subtest: status reflects mode, counters and the last tick
+ok 280 - status reflects mode, counters and the last tick
+  ---
+  duration_ms: 0.185917
+  type: 'test'
+  ...
+# Subtest: start is idempotent and stop clears the timer
+ok 281 - start is idempotent and stop clears the timer
+  ---
+  duration_ms: 0.173125
+  type: 'test'
+  ...
+# Subtest: buildActivationSpec emits the flat rc.5 shape with a ContentBlock prompt
+ok 282 - buildActivationSpec emits the flat rc.5 shape with a ContentBlock prompt
+  ---
+  duration_ms: 2.3265
+  type: 'test'
+  ...
+# Subtest: spec never carries a preset pointer field
+ok 283 - spec never carries a preset pointer field
+  ---
+  duration_ms: 0.368042
+  type: 'test'
+  ...
+# Subtest: optional fields pass through and the resolved output path is embedded in the prompt
+ok 284 - optional fields pass through and the resolved output path is embedded in the prompt
+  ---
+  duration_ms: 0.349208
+  type: 'test'
+  ...
+# Subtest: invalid context is rejected with INVALID_INPUT before any spawn
+ok 285 - invalid context is rejected with INVALID_INPUT before any spawn
+  ---
+  duration_ms: 0.284
+  type: 'test'
+  ...
+# Subtest: spawnRole calls startActivation with the flat spec and no preset field, then closes out
+ok 286 - spawnRole calls startActivation with the flat spec and no preset field, then closes out
+  ---
+  duration_ms: 0.295041
+  type: 'test'
+  ...
+# Subtest: stop reasons map onto the runner status vocabulary with a message on non-success
+ok 287 - stop reasons map onto the runner status vocabulary with a message on non-success
+  ---
+  duration_ms: 0.230125
+  type: 'test'
+  ...
+# Subtest: resultToStatus / mapStopReason treat unknown reasons as failed
+ok 288 - resultToStatus / mapStopReason treat unknown reasons as failed
+  ---
+  duration_ms: 0.05075
+  type: 'test'
+  ...
+# Subtest: spawnRole refuses without a subagent service
+ok 289 - spawnRole refuses without a subagent service
+  ---
+  duration_ms: 0.0765
+  type: 'test'
+  ...
+# Subtest: a throwing startActivation propagates from spawnRole
+ok 290 - a throwing startActivation propagates from spawnRole
+  ---
+  duration_ms: 0.27
+  type: 'test'
+  ...
+# Subtest: createLauncher turns a spawn failure into a failed role result and never throws
+ok 291 - createLauncher turns a spawn failure into a failed role result and never throws
+  ---
+  duration_ms: 0.399209
+  type: 'test'
+  ...
+# Subtest: createLauncher + runOnce: a completed leaf writes its artifact and the run succeeds
+ok 292 - createLauncher + runOnce: a completed leaf writes its artifact and the run succeeds
+  ---
+  duration_ms: 4.656458
+  type: 'test'
+  ...
+# Subtest: createLauncher + runOnce: an errored leaf marks the run failed with its diagnostic
+ok 293 - createLauncher + runOnce: an errored leaf marks the run failed with its diagnostic
+  ---
+  duration_ms: 0.871542
+  type: 'test'
+  ...
+# Subtest: role-guard denies a leaf identified only by its activation name
+ok 294 - role-guard denies a leaf identified only by its activation name
+  ---
+  duration_ms: 3.370084
+  type: 'test'
+  ...
+# Subtest: role-guard lets the root (self = lead) keep its tools
+ok 295 - role-guard lets the root (self = lead) keep its tools
+  ---
+  duration_ms: 1.188584
+  type: 'test'
+  ...
+# Subtest: categories and bounds mirror DTI classes with CapGen limit ranges
+ok 296 - categories and bounds mirror DTI classes with CapGen limit ranges
+  ---
+  duration_ms: 31.123458
+  type: 'test'
+  ...
+# Subtest: clamp respects bounds and falls back on non-numbers
+ok 297 - clamp respects bounds and falls back on non-numbers
+  ---
+  duration_ms: 2.185291
+  type: 'test'
+  ...
+# Subtest: normalizeLimits clamps each field and settings shift the inherited default
+ok 298 - normalizeLimits clamps each field and settings shift the inherited default
+  ---
+  duration_ms: 0.375
+  type: 'test'
+  ...
+# Subtest: limits equal to defaults are treated as inherit
+ok 299 - limits equal to defaults are treated as inherit
+  ---
+  duration_ms: 0.521834
+  type: 'test'
+  ...
+# Subtest: normalizeTrigger keeps only cadence-relevant fields
+ok 300 - normalizeTrigger keeps only cadence-relevant fields
+  ---
+  duration_ms: 0.445958
+  type: 'test'
+  ...
+# Subtest: timingOf maps daily/weekly/monthly to host shapes
+ok 301 - timingOf maps daily/weekly/monthly to host shapes
+  ---
+  duration_ms: 0.521834
+  type: 'test'
+  ...
+# Subtest: validateWire reports required fields and unknown category
+ok 302 - validateWire reports required fields and unknown category
+  ---
+  duration_ms: 0.272417
+  type: 'test'
+  ...
+# Subtest: defaultCustomConfig is active custom research
+ok 303 - defaultCustomConfig is active custom research
+  ---
+  duration_ms: 0.096333
+  type: 'test'
+  ...
+# Subtest: resolveTask overlays builtin overrides and keeps runtime fields from storage
+ok 304 - resolveTask overlays builtin overrides and keeps runtime fields from storage
+  ---
+  duration_ms: 6.915292
+  type: 'test'
+  ...
+# Subtest: buildStoredPatch writes overrides for builtin and drops default limits
+ok 305 - buildStoredPatch writes overrides for builtin and drops default limits
+  ---
+  duration_ms: 3.537333
+  type: 'test'
+  ...
+# Subtest: copyAsMine produces a paused custom task with a suffixed title
+ok 306 - copyAsMine produces a paused custom task with a suffixed title
+  ---
+  duration_ms: 0.199209
+  type: 'test'
+  ...
+# Subtest: create writes a custom task to the local table with a scheduler trigger
+ok 307 - create writes a custom task to the local table with a scheduler trigger
+  ---
+  duration_ms: 33.03075
+  type: 'test'
+  ...
+# Subtest: enableTemplate activates a builtin once, without a custom copy
+ok 308 - enableTemplate activates a builtin once, without a custom copy
+  ---
+  duration_ms: 4.384625
+  type: 'test'
+  ...
+# Subtest: copy creates a paused custom task with its own trigger
+ok 309 - copy creates a paused custom task with its own trigger
+  ---
+  duration_ms: 9.057666
+  type: 'test'
+  ...
+# Subtest: copy rejects a custom task
+ok 310 - copy rejects a custom task
+  ---
+  duration_ms: 2.635667
+  type: 'test'
+  ...
+# Subtest: patch writes overrides for builtin and keeps the scheduler trigger in sync
+ok 311 - patch writes overrides for builtin and keeps the scheduler trigger in sync
+  ---
+  duration_ms: 3.3345
+  type: 'test'
+  ...
+# Subtest: patch rejects an empty instruction via validateWire
+ok 312 - patch rejects an empty instruction via validateWire
+  ---
+  duration_ms: 2.655583
+  type: 'test'
+  ...
+# Subtest: state transitions and hibernate clear overrides
+ok 313 - state transitions and hibernate clear overrides
+  ---
+  duration_ms: 10.637792
+  type: 'test'
+  ...
+# Subtest: delete removes the custom row, but refuses builtin
+ok 314 - delete removes the custom row, but refuses builtin
+  ---
+  duration_ms: 5.344458
+  type: 'test'
+  ...
+# Subtest: list reads the local table without any host carrier
+ok 315 - list reads the local table without any host carrier
+  ---
+  duration_ms: 4.663958
+  type: 'test'
+  ...
+# Subtest: run delegates to the injected runner
+ok 316 - run delegates to the injected runner
+  ---
+  duration_ms: 5.418333
+  type: 'test'
+  ...
+# Subtest: run fails closed when no runner is bound
+ok 317 - run fails closed when no runner is bound
+  ---
+  duration_ms: 2.21025
+  type: 'test'
+  ...
+# Subtest: store persists tasks and round-trips them
+ok 318 - store persists tasks and round-trips them
+  ---
+  duration_ms: 13.645625
+  type: 'test'
+  ...
+# Subtest: patch preserves identity and bumps updatedAt; remove deletes
+ok 319 - patch preserves identity and bumps updatedAt; remove deletes
+  ---
+  duration_ms: 4.809542
+  type: 'test'
+  ...
+# Subtest: serialize prevents interleaved writes
+ok 320 - serialize prevents interleaved writes
+  ---
+  duration_ms: 5.748625
+  type: 'test'
+  ...
+# Subtest: repair clamps stored limits on read instead of failing the table
+ok 321 - repair clamps stored limits on read instead of failing the table
+  ---
+  duration_ms: 14.016791
+  type: 'test'
+  ...
+# Subtest: a fresh store with no file starts empty
+ok 322 - a fresh store with no file starts empty
+  ---
+  duration_ms: 1.021208
+  type: 'test'
+  ...
+# Subtest: a template task carries the layered contract
+ok 323 - a template task carries the layered contract
+  ---
+  duration_ms: 41.297833
+  type: 'test'
+  ...
+# Subtest: toTaskRowDetailed surfaces the host running flag
+ok 324 - toTaskRowDetailed surfaces the host running flag
+  ---
+  duration_ms: 0.485375
+  type: 'test'
+  ...
+# Subtest: the task page offers no from-scratch creation, only templates
+ok 325 - the task page offers no from-scratch creation, only templates
+  ---
+  duration_ms: 1.689333
+  type: 'test'
+  ...
+# Subtest: the once trigger uses the host LocalAtInput shape, not a nested object
+ok 326 - the once trigger uses the host LocalAtInput shape, not a nested object
+  ---
+  duration_ms: 2.591667
+  type: 'test'
+  ...
+# Subtest: the task row exposes an inline action menu
+ok 327 - the task row exposes an inline action menu
+  ---
+  duration_ms: 0.859209
+  type: 'test'
+  ...
+# Subtest: the row menu surfaces an action failure instead of swallowing it
+ok 328 - the row menu surfaces an action failure instead of swallowing it
+  ---
+  duration_ms: 0.907375
+  type: 'test'
+  ...
+# Subtest: duplicate copies the local task with a suffixed paused title
+ok 329 - duplicate copies the local task with a suffixed paused title
+  ---
+  duration_ms: 10.353084
+  type: 'test'
+  ...
+# Subtest: duplicate reports a missing source instead of creating an empty task
+ok 330 - duplicate reports a missing source instead of creating an empty task
+  ---
+  duration_ms: 1.358167
+  type: 'test'
+  ...
+# Subtest: the task row menu offers duplicate
+ok 331 - the task row menu offers duplicate
+  ---
+  duration_ms: 0.987917
+  type: 'test'
+  ...
+# Subtest: the task list offers three sort orders and sorts after filtering
+ok 332 - the task list offers three sort orders and sorts after filtering
+  ---
+  duration_ms: 1.986791
+  type: 'test'
+  ...
+# Subtest: the task list supports multi-select with a bulk bar
+ok 333 - the task list supports multi-select with a bulk bar
+  ---
+  duration_ms: 1.580375
+  type: 'test'
+  ...
+# Subtest: the bulk bar only renders when something is selected
+ok 334 - the bulk bar only renders when something is selected
+  ---
+  duration_ms: 1.136
+  type: 'test'
+  ...
+# Subtest: the table header lines up with the five row columns
+ok 335 - the table header lines up with the five row columns
+  ---
+  duration_ms: 1.385625
+  type: 'test'
+  ...
+# Subtest: a task can be deleted from its row menu, with a confirmation
+ok 336 - a task can be deleted from its row menu, with a confirmation
+  ---
+  duration_ms: 3.529916
+  type: 'test'
+  ...
+# Subtest: rows show the category and the next run
+ok 337 - rows show the category and the next run
+  ---
+  duration_ms: 2.676292
+  type: 'test'
+  ...
+# Subtest: the table headers double as the sort control
+ok 338 - the table headers double as the sort control
+  ---
+  duration_ms: 1.071917
+  type: 'test'
+  ...
+# Subtest: a task is created from a template and records its revision
+ok 339 - a task is created from a template and records its revision
+  ---
+  duration_ms: 3.43325
+  type: 'test'
+  ...
+# Subtest: the task page offers template creation, not a from-scratch wizard
+ok 340 - the task page offers template creation, not a from-scratch wizard
+  ---
+  duration_ms: 0.887292
+  type: 'test'
+  ...
+# Subtest: a template leaves the list once a task exists for it
+ok 341 - a template leaves the list once a task exists for it
+  ---
+  duration_ms: 3.124083
+  type: 'test'
+  ...
+# Subtest: the template carries a substantive order and keeps the logic separate
+ok 342 - the template carries a substantive order and keeps the logic separate
+  ---
+  duration_ms: 6.718
+  type: 'test'
+  ...
+# Subtest: the order extractor stops at the background section, on both sides
+ok 343 - the order extractor stops at the background section, on both sides
+  ---
+  duration_ms: 2.282375
+  type: 'test'
+  ...
+# Subtest: a task created from the real template has a substantive editable order
+ok 344 - a task created from the real template has a substantive editable order
+  ---
+  duration_ms: 5.129958
+  type: 'test'
+  ...
+# Subtest: every rubric row uses a numeric id the scorer can count
+ok 345 - every rubric row uses a numeric id the scorer can count
+  ---
+  duration_ms: 1.756917
+  type: 'test'
+  ...
+# Subtest: the template order states coverage, tie-breaking and failure handling
+ok 346 - the template order states coverage, tie-breaking and failure handling
+  ---
+  duration_ms: 0.691292
+  type: 'test'
+  ...
+# Subtest: the endpoints that had no surface now have one
+ok 347 - the endpoints that had no surface now have one
+  ---
+  duration_ms: 1.428083
+  type: 'test'
+  ...
+# Subtest: no route exists for creating a task from scratch
+ok 348 - no route exists for creating a task from scratch
+  ---
+  duration_ms: 0.834084
+  type: 'test'
+  ...
+# Subtest: loads three templates with required fields
+ok 349 - loads three templates with required fields
+  ---
+  duration_ms: 6.264292
+  type: 'test'
+  ...
+# Subtest: renders daily template without unresolved variables
+ok 350 - renders daily template without unresolved variables
+  ---
+  duration_ms: 1.764958
+  type: 'test'
+  ...
+# Subtest: builds valid rrule per cadence
+ok 351 - builds valid rrule per cadence
+  ---
+  duration_ms: 3.176709
+  type: 'test'
+  ...
+# Subtest: every template declares a structured, multi-wave roles plan
+ok 352 - every template declares a structured, multi-wave roles plan
+  ---
+  duration_ms: 2.712875
+  type: 'test'
+  ...
+# Subtest: a template roles plan drives runner waves serially, parallel within a wave
+ok 353 - a template roles plan drives runner waves serially, parallel within a wave
+  ---
+  duration_ms: 6.841834
+  type: 'test'
+  ...
+# Subtest: verify_candidates closes stats and filters duplicate/old items
+ok 354 - verify_candidates closes stats and filters duplicate/old items
+  ---
+  duration_ms: 92.078458
+  type: 'test'
+  ...
+# Subtest: lint accepts a valid daily report
+ok 355 - lint accepts a valid daily report
+  ---
+  duration_ms: 55.116375
+  type: 'test'
+  ...
+# Subtest: lint rejects tables and horizontal rules
+ok 356 - lint rejects tables and horizontal rules
+  ---
+  duration_ms: 53.9795
+  type: 'test'
+  ...
+# Subtest: render_report builds a daily report from analysis and verified items
+ok 357 - render_report builds a daily report from analysis and verified items
+  ---
+  duration_ms: 120.965875
+  type: 'test'
+  ...
+# Subtest: lint accepts a valid research report
+ok 358 - lint accepts a valid research report
+  ---
+  duration_ms: 42.474084
+  type: 'test'
+  ...
+# Subtest: render_report builds a research report from themes
+ok 359 - render_report builds a research report from themes
+  ---
+  duration_ms: 101.265
+  type: 'test'
+  ...
+# Subtest: build_analysis produces themes from verified items
+ok 360 - build_analysis produces themes from verified items
+  ---
+  duration_ms: 90.82275
+  type: 'test'
+  ...
+# Subtest: run_pipeline completes verify-analyze-render-lint
+ok 361 - run_pipeline completes verify-analyze-render-lint
+  ---
+  duration_ms: 305.616875
+  type: 'test'
+  ...
+# Subtest: dti_task_create/list use the local task table, never the host schedule
+ok 362 - dti_task_create/list use the local task table, never the host schedule
+  ---
+  duration_ms: 18.180333
+  type: 'test'
+  ...
+1..362
+# tests 362
+# suites 0
+# pass 362
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1582.151625
