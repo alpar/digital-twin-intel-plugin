@@ -507,13 +507,14 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     /* The form reads in two columns: what the task is on the left, when it runs
        on the right. One long column buried the trigger settings. */
     .dti-form-grid { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
-      gap: 18px; align-items: start; }
+      gap: 18px; align-items: stretch; }
     .dti-form-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; height: 100%; }
     .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(120px,.8fr); gap: 12px; }
     .dti-form-note { font-size: 11.5px; line-height: 17px; color: var(--dti-text-mute); margin-top: -6px; }
     .dti-form-section { display: flex; flex-direction: column; gap: 2px; padding-top: 6px;
       border-top: 0.5px solid var(--dti-line-soft); }
-    .dti-form-card { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px;
+    .dti-form-card > .dti-field + .dti-field { padding-top: 10px; border-top: 0.5px solid var(--dti-line-soft); }
+    .dti-form-card { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; flex: 1 1 auto;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-surface-alt); }
     .dti-count { margin-left: auto; font-weight: 400; color: var(--dti-caption); }
@@ -1433,7 +1434,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const categoryField = h('label', { className: 'dti-field' },
       h('span', { className: 'dti-field-label' }, t('categoryField')),
       builtin
-        ? h('div', { className: 'dti-static dti-static-pill' }, cats[category] || category)
+        ? h('select', { className: 'dti-select', value: category, disabled: true },
+            h('option', { value: category }, cats[category] || category))
         : h('select', { className: 'dti-select', value: category,
             onChange: event => { setCategory(event.target.value); schedule(); } },
             Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
@@ -1499,12 +1501,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
            h('span', { className: 'dti-switch-knob' }))));
 
     return h('div', { className: 'dti-form' },
+      // The reference puts category at the top of the right column, level with the
+      // title. Keeping it on the left left the right column two items short, so it
+      // ended well above the left and the page read as unbalanced.
       h('div', { className: 'dti-form-grid' },
         h('div', { className: 'dti-form-col' },
-          h('div', { className: 'dti-form-row2' }, titleField, categoryField),
+          titleField,
           descriptionField,
           promptField),
-        h('div', { className: 'dti-form-col' }, triggerCard, renderLimits())),
+        h('div', { className: 'dti-form-col' },
+          categoryField,
+          triggerCard,
+          renderLimits())),
       h('div', { className: 'dti-form-section' },
         h('div', { className: 'dti-section-label' }, t('notifySection')),
         notifyRows,
