@@ -69,7 +69,7 @@ test('creates a task in the local table without touching the host schedule', asy
   const createTool = ctx.registered.find(t => t.name === 'dti_task_create')
   const result = await createTool.execute({ id: 'daily-news', date: '2026-12-04' }, {})
   assert.equal(result.id, 'dti_builtin_daily-news')
-  assert.equal(result.title, '数字孪生情报日报')
+  assert.equal(result.title, '数字孪生日报')
   assert.equal(result.status, 'active')
   assert.ok(result.scheduledAt, 'next fire is derived from the local trigger')
   assert.equal('agentPreset' in result, false, 'no preset pointer in the create result')
@@ -115,7 +115,7 @@ test('lists tasks from the local table', async () => {
   const result = await listTool.execute({}, {})
   assert.equal(result.total, 1)
   assert.equal(result.tasks[0].id, 'dti_builtin_daily-news')
-  assert.ok(result.tasks[0].title.startsWith('[DTI] ') || result.tasks[0].title === '数字孪生情报日报')
+  assert.ok(result.tasks[0].title.startsWith('[DTI] ') || result.tasks[0].title === '数字孪生日报')
   assert.equal(ctx.calls.list, 0, 'the host schedule must not be listed')
 })
 

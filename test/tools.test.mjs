@@ -186,7 +186,7 @@ test('dti_task_create/list use the local task table, never the host schedule', a
   const exec = { agent: { id: 'agent-1', session: { id: 'session-1' } } }
   const created = await tools.get('dti_task_create').execute({ id: 'daily-news', date: '2026-12-03' }, exec)
   assert.equal(created.id, 'dti_builtin_daily-news')
-  assert.equal(created.title, '数字孪生情报日报')
+  assert.equal(created.title, '数字孪生日报')
   assert.equal(created.status, 'active')
   assert.ok(created.scheduledAt, 'next fire is computed from the local trigger')
   assert.equal('agentPreset' in created, false, 'no preset pointer in the create result')
