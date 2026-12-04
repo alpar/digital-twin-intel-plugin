@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       runDetail: '详情', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败',
       stateAll: '全部状态', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间', taskFilter: '按任务筛选',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
-      newTask: '新建任务', newTaskHint: '从零创建一个定时任务', create: '创建', createFailed: '创建失败',
+      newTask: '新建任务', newTaskTitle: '新建投研任务', newTaskDefaultTitle: '我的投研任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日自选股行情、公告与相关新闻，按「结论—证据—风险」整理成一份可复核的盘后复盘。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
@@ -186,7 +186,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       runDetail: 'Details', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed',
       stateAll: 'All states', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', taskFilter: 'Filter by task',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
-      newTask: 'New task', newTaskHint: 'Create a scheduled task from scratch', create: 'Create', createFailed: 'Create failed',
+      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s watchlist quotes, filings and news, then write a verifiable after-market review under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
@@ -353,6 +353,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-cat-monthly, .dti-cat-research { background: color-mix(in srgb, var(--dti-heat-4) 22%, var(--dti-card)); color: var(--dti-text); }
     .dti-task-row { display: grid; grid-template-columns: 24px minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
+      position: relative;
       border-top: 0.5px solid var(--dti-line-soft);
       background: var(--dti-card); transition: background .15s; }
     /* The table header already rules the top of the list, so the first row drops
@@ -362,6 +363,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     /* Hover the clickable title and lift the whole row, matching the report
        cards' .dti-card-click:hover affordance. */
     .dti-task-row:has(.dti-task-main:hover) { background: var(--dti-hover); }
+    .dti-task-row:hover, .dti-task-row:focus-within { z-index: 5; }
     /* The row is a four-column grid, so the wrapper dissolves and its children
        land in columns two and three; the action group takes column four. */
     .dti-task-cols { display: contents; }
@@ -426,6 +428,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       display: flex; flex-direction: column; gap: 12px;
       border: 0.5px solid var(--dti-border); }
     .dti-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .dti-modal-new { width: min(640px, 100%); }
+    .dti-modal-title { flex: 1; font-size: 15px; font-weight: 600; }
+    .dti-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+    .dti-modal-headline { display: flex; align-items: center; gap: 10px; }
+    .dti-modal-section { display: flex; flex-direction: column; gap: 6px; }
+    .dti-prompt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--dti-text-dim); }
     .dti-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
     .dti-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
@@ -489,7 +497,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
     /* Table container mirrors CapGen's .capital-automation-table: one card with
        a single outer border, the header ruled by the soft line. */
-    .dti-table { overflow: hidden; border: 0.5px solid var(--dti-line-soft);
+    /* Menus fly out of the row; clipping the table cuts them off on the last rows. */
+    .dti-table { overflow: visible; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-th { border: 0; background: transparent; padding: 0; font: inherit;
       font-size: 11.5px; color: var(--dti-caption); cursor: pointer; text-align: left; }
@@ -648,6 +657,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-legend .dti-card-meta { font-size: 11px; color: var(--dti-caption); }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
     .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
+    .dti-tpl-main { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0;
+      background: transparent; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+    .dti-tpl-main:hover .dti-tpl-title { color: var(--dti-brand); }
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); transition: border-color .15s, background .15s; }
     .dti-tpl-card:hover { border-color: var(--dti-line); }
     .dti-tpl-head { display: flex; align-items: center; gap: 8px; }
@@ -829,7 +841,13 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
   function ensureStyle() {
     if (typeof document === 'undefined') return;
-    if (document.getElementById(STYLE_ID)) return;
+    const existing = document.getElementById(STYLE_ID);
+    if (existing) {
+      // HMR replaces the client module but keeps the old <style> node. Without
+      // refreshing its text, CSS fixes appear to not apply until an app restart.
+      if (existing.textContent !== CSS) existing.textContent = CSS;
+      return;
+    }
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.dataset.dtiPage = 'true';
@@ -1675,9 +1693,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function TasksView({ version, onRefresh }) {
     const state = useEndpoint('/tasks', version);
     const [open, setOpen] = React.useState(null);
+    const [openTemplate, setOpenTemplate] = React.useState(null);
     const [filter, setFilter] = React.useState('all');
     const [query, setQuery] = React.useState('');
-    const [showNew, setShowNew] = React.useState(false);
     // Sorting is client-side: the catalog is small and the order is a view
     // preference, so it must not trigger another host read.
     const [sortBy, setSortBy] = React.useState('recent');
@@ -1698,6 +1716,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       onRefresh && onRefresh();
     };
     if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
+    if (openTemplate) return h(TemplateDetail, { template: openTemplate, onBack: () => setOpenTemplate(null), onAdded: onRefresh });
     const cats = COPY[locale()].categories || {};
     const pageParts = [
       h(StateBlock, { state, onRetry: () => location.reload() }, data => {
@@ -1821,7 +1840,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         }
         return h('div', { className: 'dti-page-body' }, bodyParts);
       }),
-      h('div', { id: 'dti-anchor-templates' }, h(TemplatesSection, { version, onRefresh })),
+      h('div', { id: 'dti-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate })),
     ];
     return h('div', { className: 'dti-tasks-page' }, pageParts);
   }
@@ -2060,7 +2079,176 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
    * Rendered as a grid of cards so a two-line summary does not get truncated
    * into a single row.
    */
-  function TemplatesSection({ version, onRefresh }) {
+  /** Create a custom task from scratch, mirroring CapGen's NewTaskModal. */
+  function NewTaskModal({ open, onClose, onCreated }) {
+    const [title, setTitle] = React.useState('');
+    const [description, setDescription] = React.useState('');
+    const [instruction, setInstruction] = React.useState('');
+    const [freq, setFreq] = React.useState('daily');
+    const [time, setTime] = React.useState('09:00');
+    const [weekdays, setWeekdays] = React.useState([1]);
+    const [category, setCategory] = React.useState('research');
+    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: false });
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const cats = COPY[locale()].categories || {};
+
+    React.useEffect(() => {
+      if (!open) return;
+      setTitle(t('newTaskDefaultTitle'));
+      setDescription('');
+      setInstruction('');
+      setFreq('daily');
+      setTime('09:00');
+      setWeekdays([1]);
+      setCategory('research');
+      setNotify({ inApp: true, onFailure: true, onSuccess: false });
+      setBusy(false);
+      setError('');
+    }, [open]);
+
+    if (!open) return null;
+
+    const toggleDay = day => setWeekdays(current => current.includes(day)
+      ? (current.length === 1 ? current : current.filter(value => value !== day))
+      : [...current, day].sort((a, b) => a - b));
+
+    const create = async () => {
+      if (!title.trim()) { setError(t('titleRequired')); return; }
+      if (!instruction.trim()) { setError(t('instructionRequired')); return; }
+      setBusy(true); setError('');
+      try {
+        const created = await postJson('/task/create', {
+          title: title.trim(),
+          description: description.trim(),
+          instruction: instruction.trim(),
+          category,
+          trigger: {
+            cadence: freq,
+            time,
+            timeZone: 'Asia/Shanghai',
+            ...(freq === 'weekly' ? { weekdays } : {}),
+          },
+          notifications: notify,
+        });
+        onCreated && onCreated(created.task || created.result || null);
+      } catch (failure) {
+        setError(failure.message || t('createFailed'));
+      } finally { setBusy(false); }
+    };
+
+    const field = (label, node) => h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' }, label), node);
+
+    return h('div', {
+      className: 'dti-modal-backdrop',
+      onMouseDown: event => { if (!busy && event.target === event.currentTarget) onClose(); },
+    },
+    h('div', { className: 'dti-modal dti-modal-new', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('newTaskTitle') },
+      h('div', { className: 'dti-modal-head' },
+        h('h2', { className: 'dti-detail-title' }, t('newTaskTitle')),
+        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
+      h('div', { className: 'dti-modal-headline' },
+        h('span', { className: 'dti-detail-icon' }, '◷'),
+        h('input', {
+          className: 'dti-input dti-modal-title', value: title, maxLength: 120,
+          placeholder: t('titlePlaceholder'), 'aria-label': t('taskTitle'),
+          onChange: event => setTitle(event.target.value),
+        })),
+      field(t('descriptionField'), h('input', {
+        className: 'dti-input', value: description, maxLength: 100,
+        placeholder: t('descriptionPlaceholder'),
+        onChange: event => setDescription(event.target.value),
+      })),
+      h('div', { className: 'dti-modal-section' },
+        h('span', { className: 'dti-field-label' }, t('trigger')),
+        h('div', { className: 'dti-form-row2' },
+          h('select', { className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value) },
+            h('option', { value: 'daily' }, t('freqDaily')),
+            h('option', { value: 'weekly' }, t('freqWeekly')),
+            h('option', { value: 'monthly' }, t('freqMonthly'))),
+          h('input', { className: 'dti-input dti-input-time', type: 'time', value: time, onChange: event => setTime(event.target.value) }),
+          h('span', { className: 'dti-static dti-static-control' }, 'Asia/Shanghai')),
+        freq === 'weekly'
+          ? h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
+              key: day.value, type: 'button',
+              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
+              onClick: () => toggleDay(day.value),
+            }, day.label)))
+          : null),
+      h('div', { className: 'dti-modal-section' },
+        h('span', { className: 'dti-field-label' }, t('instructionField')),
+        h('textarea', {
+          className: 'dti-textarea', rows: 7, value: instruction, maxLength: 1000,
+          placeholder: t('instructionPlaceholder'),
+          onChange: event => setInstruction(event.target.value),
+        }),
+        h('div', { className: 'dti-prompt-toolbar' },
+          h('span', null, t('workspace') + '：' + t('followDefault')),
+          h('span', null, t('categoryField') + '：'),
+          h('select', { className: 'dti-select', value: category, onChange: event => setCategory(event.target.value) },
+            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
+          h('span', { className: 'dti-pill' }, '✦ ' + t('autoMode')))),
+      h('details', { className: 'dti-advanced' },
+        h('summary', { className: 'dti-field-label' }, t('advanced')),
+        h('p', { className: 'dti-empty-hint' }, t('tasksHint'))),
+      h('div', { className: 'dti-modal-section' },
+        h('span', { className: 'dti-field-label' }, t('notifySection')),
+        [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')], ['onSuccess', t('notifyOnSuccess')]].map(([key, label]) =>
+          h('button', {
+            key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
+            className: 'dti-notify-row', onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
+          }, h('span', { className: 'dti-notify-label' }, label),
+             h('span', { className: 'dti-switch-track' + (notify[key] ? ' dti-switch-on' : '') },
+               h('span', { className: 'dti-switch-knob' })))),
+        h('p', { className: 'dti-empty-hint' }, t('notifyHint'))),
+      error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
+      h('div', { className: 'dti-modal-actions' },
+        h('button', { className: 'dti-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
+        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: create, disabled: busy },
+          busy ? t('creating') : t('create')))));
+  }
+
+  /** Read-only template detail; add is the single explicit action. */
+  function TemplateDetail({ template, onBack, onAdded }) {
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const cats = COPY[locale()].categories || {};
+    const add = async () => {
+      setBusy(true); setError('');
+      try {
+        await postJson('/task/from-template', { templateId: template.id });
+        onAdded && onAdded();
+        onBack && onBack();
+      } catch (failure) { setError(failure.message || String(failure)); }
+      finally { setBusy(false); }
+    };
+    return h('div', { className: 'dti-detail' },
+      h('div', { className: 'dti-detail-head' },
+        h('div', { className: 'dti-detail-titlerow' },
+          h('div', { className: 'dti-detail-identity' },
+            h('div', { className: 'dti-detail-icon' }, '◷'),
+            h('div', { className: 'dti-detail-heading' },
+              h('div', { className: 'dti-detail-namerow' },
+                h('h2', { className: 'dti-detail-title' }, template.title || template.id),
+                h('span', { className: 'dti-pill' }, t('builtin'))),
+              template.summary ? h('div', { className: 'dti-detail-sub' }, template.summary) : null)),
+          h('div', { className: 'dti-row-gap' },
+            h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: busy, onClick: add },
+              busy ? '…' : '+ ' + t('addTemplate'))))),
+      h('div', { className: 'dti-stats' },
+        h(Stat, { label: t('status'), value: t('notAdded') }),
+        h(Stat, { label: t('schedule'), value: template.trigger || '—' }),
+        h(Stat, { label: t('categoryField'), value: (cats[template.category] || template.category || '—') })),
+      h('div', { className: 'dti-detail-pane' },
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('timeZone')), h('span', { className: 'dti-v' }, template.timeZone || 'Asia/Shanghai')),
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('categoryField')), h('span', { className: 'dti-v' }, (cats[template.category] || template.category || '—'))),
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('taskPrompt')), h('span', { className: 'dti-v', style: { whiteSpace: 'pre-wrap' } }, template.prompt || template.summary || '—'))),
+      error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
+      h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))));
+  }
+
+  function TemplatesSection({ version, onRefresh, onOpen }) {
     const state = useEndpoint('/templates', version);
     const [busyId, setBusyId] = React.useState('');
     const [error, setError] = React.useState('');
@@ -2081,23 +2269,22 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         // broken rather than finished.
         ? h('div', { className: 'dti-empty-hint' }, state.data?.total > 0 ? t('allTemplatesAdded') : t('noTemplatesHint'))
         : h('div', { className: 'dti-tpl-grid' }, templates.map(tpl => h('div', { key: tpl.id, className: 'dti-tpl-card' },
-            h('div', { className: 'dti-tpl-head' },
-              h('span', { className: 'dti-tpl-title' }, tpl.title),
-              tpl.category ? h('span', { className: 'dti-pill' }, tpl.category) : null),
-            h('div', { className: 'dti-tpl-summary' }, tpl.summary || '—'),
+            h('button', {
+              className: 'dti-tpl-main', type: 'button',
+              onClick: () => onOpen && onOpen(tpl),
+              'aria-label': tpl.title,
+            },
+              h('div', { className: 'dti-tpl-head' },
+                h('span', { className: 'dti-tpl-title' }, tpl.title),
+                tpl.category ? h('span', { className: 'dti-pill' }, tpl.category) : null),
+              h('div', { className: 'dti-tpl-summary' }, tpl.summary || '—')),
             h('div', { className: 'dti-tpl-foot' },
               h('span', { className: 'dti-card-meta' }, [tpl.builtin ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
-              h('div', { className: 'dti-row-gap' },
-                h('button', {
-                  className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
-                  disabled: !tpl.timing || busyId === tpl.id + '/task/from-template',
-                  onClick: () => act('/task/from-template', tpl.id),
-                }, busyId === tpl.id + '/task/from-template' ? '…' : '+ ' + t('addTemplate')),
-                h('button', {
-                  className: 'dti-btn dti-btn-sm', type: 'button',
-                  disabled: !tpl.builtin || busyId === tpl.id + '/task/copy',
-                  onClick: () => act('/task/copy-by-template', tpl.id),
-                }, busyId === tpl.id + '/task/copy' ? '…' : t('copyMine'))))))),
+              h('button', {
+                className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
+                disabled: !tpl.timing || busyId === tpl.id + '/task/from-template',
+                onClick: () => act('/task/from-template', tpl.id),
+              }, busyId === tpl.id + '/task/from-template' ? '…' : '+ ' + t('addTemplate')))))),
       error ? h('div', { className: 'dti-action-error' }, error) : null);
   }
 
@@ -2165,6 +2352,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [version, setVersion] = React.useState(0);
     const [openDate, setOpenDate] = React.useState('');
     const [pickedDay, setPickedDay] = React.useState('');
+    const [showNewTask, setShowNewTask] = React.useState(false);
 
     const options = [
       { value: 'board', label: t('viewBoard') },
@@ -2209,15 +2397,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             })))
       : body;
 
-    const openNewTask = () => {
-      setTab('tasks');
-      setOpenDate('');
-      setPickedDay('');
-      setTimeout(() => {
-        const node = document.getElementById('dti-anchor-templates');
-        if (node && node.scrollIntoView) node.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 0);
-    };
+    const openNewTask = () => setShowNewTask(true);
 
     return h('div', { className: 'dti-page dti-root' },
       h('div', { className: 'dti-page-head' },
@@ -2238,7 +2418,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
-      mainRow);
+      mainRow,
+      h(NewTaskModal, {
+        open: showNewTask,
+        onClose: () => setShowNewTask(false),
+        onCreated: () => { setShowNewTask(false); setTab('tasks'); setVersion(value => value + 1); },
+      }));
   }
 
   const PAGE_LOCALE_NS = 'dti.page';

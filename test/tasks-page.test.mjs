@@ -89,13 +89,12 @@ test('toTaskRowDetailed surfaces the host running flag', () => {
   assert.equal(idle.running, false)
 })
 
-test('the task page offers no from-scratch creation, only templates', async () => {
+test('the task page offers both template detail and the new-task modal', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  // Requirement: a task can only be added from the template list. A wizard that
-  // builds one from scratch is a second path and must not exist.
-  assert.equal(page.includes('NewTaskModal'), false, 'the from-scratch wizard must be gone')
-  assert.equal(page.includes("'/task/create'"), false, 'the create endpoint must not be called')
-  // The running banner is a separate feature and must survive the removal.
+  assert.ok(page.includes('NewTaskModal'), 'the new-task modal must be mounted')
+  assert.ok(page.includes("postJson('/task/create'"), 'the new-task modal must call the create route')
+  assert.ok(page.includes('TemplateDetail'), 'template cards must open a detail view')
+  assert.ok(page.includes("postJson('/task/from-template'"), 'template detail must call the add route')
   for (const marker of ['dti-running-bar', 'dti-live-dot']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
@@ -254,15 +253,12 @@ test('a task is created from a template and records its revision', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the task page offers template creation, not a from-scratch wizard', async () => {
+test('the header action opens the new-task modal', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  // A task can only come from a template. The header action says "new task";
-  // the old "+ from template" button was removed from the task body.
   assert.ok(page.includes("t('newTask')"), 'the header action should say new task')
   assert.equal(page.includes("'+ ' + t('newFromTemplate')"), false, 'the old template-create button must be gone')
-  assert.equal(page.includes('h(NewTaskModal'), false, 'the from-scratch wizard must not be mounted')
-  assert.ok(page.includes("id: 'dti-anchor-templates'"), 'the template list needs a scroll target')
-  assert.ok(page.includes('tasksFromTemplateOnly'), 'the empty state should say tasks come from templates')
+  assert.ok(page.includes('h(NewTaskModal'), 'the new-task modal must be mounted')
+  assert.ok(page.includes('h(TemplateDetail'), 'the template detail view must be mounted')
 })
 
 test('a template leaves the list once a task exists for it', async () => {
@@ -371,12 +367,10 @@ test('the endpoints that had no surface now have one', async () => {
   assert.ok(page.includes('testFeishu'), 'the test button needs a label')
 })
 
-test('no route exists for creating a task from scratch', async () => {
+test('the page exposes custom-task create and template-add routes', async () => {
   const server = await readFile(join(ROOT, 'plugin-page/index.js'), 'utf8')
-  // Requirement: tasks come from templates only. A second creation route would
-  // be a way around that, even if the UI never called it.
-  assert.equal(server.includes("'/task/create'"), false, 'the create route must be gone')
-  assert.ok(server.includes("'/task/from-template'"), 'the template route must remain')
+  assert.ok(server.includes("'/task/create'"), 'the new-task modal needs a create route')
+  assert.ok(server.includes("'/task/from-template'"), 'the template detail needs an add route')
 })
 
 test('the task row toggle shows the action, not the state label', async () => {
@@ -409,4 +403,23 @@ test('the page header centers navigation and has one new-task action', async () 
   assert.ok(page.includes("className: 'dti-page-nav'"), 'navigation must sit between title and action')
   assert.ok(page.includes("t('newTask')"), 'the header action must be new task')
   assert.equal(page.includes("t('refresh')"), false, 'the old page refresh button must be gone')
+})
+
+test('the new-task modal backend creates a custom task', async () => {
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/create', {
+      title: '我的投研任务',
+      description: '盘后复盘',
+      instruction: '读取自选股行情与公告，按结论、证据、风险整理。',
+      category: 'research',
+      trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+      notifications: { inApp: true, onFailure: true, onSuccess: false },
+    })
+    assert.equal(created.statusCode, 200)
+    assert.equal(created.body.task.origin, 'custom')
+    assert.equal(created.body.task.title, '我的投研任务')
+    const listed = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(listed.body.total, 1)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

@@ -622,6 +622,27 @@ export function createPageHandler(options) {
         }
         return
       }
+      if (sub === '/task/create' && isWrite) {
+        // Custom task creation from the "new task" modal. This is distinct from
+        // template activation: the user typed the title and instruction.
+        const body = await readJsonBody(req)
+        try {
+          const result = await (await getTaskService()).create({
+            title: String(body.title ?? '').trim(),
+            description: String(body.description ?? '').trim(),
+            instruction: String(body.instruction ?? '').trim(),
+            category: String(body.category ?? 'research'),
+            trigger: body.trigger,
+            notifications: body.notifications,
+            limits: body.limits,
+          })
+          sendJson(res, 200, { task: result })
+        } catch (error) {
+          const status = error?.code === 'INVALID_INPUT' ? 400 : 422
+          sendJson(res, status, { error: error?.code || 'create_failed', message: String(error?.message ?? error) })
+        }
+        return
+      }
       if (sub === '/task/copy-by-template' && isWrite) {
         // Copy a built-in template straight into an editable custom task without
         // first enabling it (CapGen's "copy as my task" from the template list).
