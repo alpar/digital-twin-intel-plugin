@@ -24,7 +24,7 @@ function postReq(body) {
 }
 
 /** A page handler on an isolated pipeline root; no host schedule is involved. */
-function handler() {
+function handler(overrides = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dti-create-'))
   return {
     dir,
@@ -35,6 +35,7 @@ function handler() {
       profileName: 'desktop',
       listWorkspaces: () => [{ id: 'ws-1', title: '投研区', path: '/tmp/dti-workspace' }],
       listModes: () => [{ id: 'digital-twin-intel', title: '自动模式' }],
+      ...overrides,
     }),
   }
 }
@@ -485,4 +486,28 @@ test('the page exposes DSH modes and persists the selected mode', async () => {
   })
   assert.equal(created.statusCode, 200)
   assert.equal(created.body.task.mode, 'digital-twin-intel')
+})
+
+
+test('task rows show the current registry title after a workspace rename', async () => {
+  const { h, dir } = handler({ getWorkspaceTitle: id => (id === 'ws-1' ? '改名后的投研区' : '') })
+  try {
+    seedTasks(dir, [{
+      id: 't-renamed', origin: 'custom', state: 'active', category: 'daily',
+      custom: {
+        title: '改名任务', description: '', instruction: 'x', category: 'daily',
+        workspace: 'ws-1', workspaceTitle: '旧投研区',
+        trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+        notifications: { inApp: true, onFailure: true, onSuccess: false },
+      },
+      trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+      createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+    }])
+    const listed = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(listed.statusCode, 200)
+    const task = listed.body.tasks.find(item => item.id === 't-renamed')
+    assert.ok(task)
+    assert.equal(task.workspace, 'ws-1')
+    assert.equal(task.workspaceTitle, '改名后的投研区')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

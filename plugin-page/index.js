@@ -140,6 +140,7 @@ export function createPageHandler(options) {
   const maxReports = Number(options.maxReports) || 60
   const runTask = typeof options.runTask === 'function' ? options.runTask : undefined
   const listWorkspaces = typeof options.listWorkspaces === 'function' ? options.listWorkspaces : () => []
+  const getWorkspaceTitle = typeof options.getWorkspaceTitle === 'function' ? options.getWorkspaceTitle : undefined
   const listModes = typeof options.listModes === 'function' ? options.listModes : async () => []
   const actorSessionId = options.actorSessionId
   const appendRun = options.appendRun || (() => {})
@@ -261,7 +262,7 @@ export function createPageHandler(options) {
   }
 
   /** Resolve one local task into the row shape the page has always rendered. */
-  function toPageTask(svc, model) {
+  function toPageTask(svc, model, workspaceTitle) {
     const next = nextFireAt(model.trigger, new Date())
     const status = model.state === 'active' ? 'active' : 'paused'
     return {
@@ -288,7 +289,7 @@ export function createPageHandler(options) {
       state: model.state,
       category: model.category,
       workspace: model.workspace || '',
-      workspaceTitle: model.workspaceTitle || '',
+      workspaceTitle: workspaceTitle || model.workspaceTitle || '',
       mode: model.mode || '',
       effectiveLimits: model.effectiveLimits,
       sourceBuiltinId: model.sourceBuiltinId,
@@ -308,7 +309,11 @@ export function createPageHandler(options) {
     // from the task list, not linger as a paused task. The template catalog is
     // the place it reappears.
     return models.filter(model => model.state !== 'dormant').map(model => ({
-      ...toPageTask(svc, model),
+      ...toPageTask(
+        svc,
+        model,
+        typeof getWorkspaceTitle === 'function' ? getWorkspaceTitle(model.workspace) : '',
+      ),
       running: activeTaskIds.has(String(model.id)),
     }))
   }
@@ -994,6 +999,13 @@ export function apply(ctx, config) {
                 ? registry.list().map(workspace => ({ id: String(workspace.id), title: String(workspace.title || workspace.path || ''), path: String(workspace.path || '') }))
                 : []
             } catch { return [] }
+          },
+          getWorkspaceTitle: id => {
+            try {
+              const registry = ctx.get('workspaceRegistry')
+              const workspace = registry && typeof registry.get === 'function' ? registry.get(id) : undefined
+              return workspace && workspace.title ? String(workspace.title) : ''
+            } catch { return '' }
           },
           appendRun: row => appendRunRecord(join(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), 'runs'), row),
           actorSessionId: readSetting(settings, 'actorSessionId', undefined),
