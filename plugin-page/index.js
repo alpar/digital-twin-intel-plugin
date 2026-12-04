@@ -20,6 +20,7 @@ import { createTaskService } from '../automation/lib/task-service.js'
 import { createLauncher } from '../automation/lib/subagent-orchestrator.js'
 import { createRunner } from '../automation/lib/runner.js'
 import { runTaskInNewSession } from '../automation/lib/session-runner.js'
+import { normalizeRunStatus } from '../automation/lib/run-status.js'
 import { notConfigured } from '../automation/lib/errors.js'
 import { getRuntimeConfig } from '../config/index.js'
 import { nextFireAt } from '../automation/lib/schedule-calc.js'
@@ -143,6 +144,9 @@ export function createPageHandler(options) {
   const actorSessionId = options.actorSessionId
   const appendRun = options.appendRun || (() => {})
   const authorize = options.authorize
+  const getSessionController = typeof options.getSessionController === 'function'
+    ? options.getSessionController
+    : () => undefined
   // Optional live scheduler snapshot (set by apply when the automation plugin's
   // scheduler is reachable on this ctx). Absent in tests and most headless
   // runs; /scheduler/status then reports the persisted file snapshot instead.
@@ -295,10 +299,18 @@ export function createPageHandler(options) {
   async function listPageTasks() {
     const svc = await getTaskService()
     const models = await svc.list()
+    const activeTaskIds = new Set(
+      readRunHistory(runRoot, 500)
+        .filter(run => normalizeRunStatus(run.status) === 'running')
+        .map(run => String(run.taskId || '')),
+    )
     // A hibernated builtin is back to its template definition: it must vanish
     // from the task list, not linger as a paused task. The template catalog is
     // the place it reappears.
-    return models.filter(model => model.state !== 'dormant').map(model => toPageTask(svc, model))
+    return models.filter(model => model.state !== 'dormant').map(model => ({
+      ...toPageTask(svc, model),
+      running: activeTaskIds.has(String(model.id)),
+    }))
   }
 
   return async function handler(req, res) {
@@ -415,7 +427,7 @@ export function createPageHandler(options) {
       }
       if (sub === '/run/cancel' && isWrite) {
         // Cancellation is a write to a live session, not a run-record edit.
-        const sessionController = (() => { try { return ctx.get('sessionController') } catch { return undefined } })()
+        const sessionController = (() => { try { return getSessionController() } catch { return undefined } })()
         if (!sessionController || typeof sessionController.cancel !== 'function') {
           sendJson(res, 503, { error: 'cancel_unavailable' })
           return
@@ -960,6 +972,9 @@ export function apply(ctx, config) {
           profileName: readSetting(settings, 'profileName', 'desktop'),
           authorize,
           runTask: buildPageRunTask(ctx, readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), readSetting(settings, 'subagentProvider', '')),
+          getSessionController: () => {
+            try { return ctx.get('sessionController') } catch { return undefined }
+          },
           listModes: async () => {
             try {
               const registry = ctx.get('agentPresets')

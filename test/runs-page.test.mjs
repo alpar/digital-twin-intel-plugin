@@ -182,6 +182,7 @@ test('/runs/:id/waves serves the wave layer as an array', async () => {
   try {
     mkdirSync(join(dir, 'runs', 'run-1'), { recursive: true })
     writeFileSync(join(dir, 'runs', 'run-1', 'waves.jsonl'),
+      JSON.stringify({ wave: 1, status: 'running', roles: ['writer'] }) + '\n' +
       JSON.stringify({ wave: 1, status: 'succeeded', roles: ['writer'] }) + '\n' +
       JSON.stringify({ wave: 2, status: 'succeeded', roles: ['verifier'] }) + '\n')
     const h = handlerFor(dir)
@@ -190,8 +191,9 @@ test('/runs/:id/waves serves the wave layer as an array', async () => {
     assert.equal(r.statusCode, 200)
     const data = JSON.parse(r.body)
     assert.ok(Array.isArray(data.waves), 'waves must be an array')
-    assert.equal(data.waves.length, 2)
+    assert.equal(data.waves.length, 2, 'one row per wave, newest status wins')
     assert.equal(data.waves[0].wave, 1)
+    assert.equal(data.waves[0].status, 'succeeded')
     assert.equal(data.total, 2)
     const miss = res()
     await h({ method: 'GET', url: '/dti-page/runs/nope/waves', headers: {} }, miss)
@@ -268,4 +270,25 @@ test('the runs page differentiates live, failed and succeeded actions', async ()
   for (const marker of ['isLive', 'isFailure', 'canRetry', "t('retry')", 'dti-run-actions']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
+})
+
+test('/run/cancel delegates through the injected sessionController accessor', async () => {
+  const dir = fixture()
+  try {
+    const cancelled = []
+    const h = handlerFor(dir, {
+      authorize: undefined,
+      getSessionController: () => ({ cancel: request => { cancelled.push(request); return { accepted: true } } }),
+    })
+    const r = res()
+    const body = JSON.stringify({ sessionId: 's1' })
+    const req = {
+      method: 'POST', url: '/dti-page/run/cancel',
+      headers: { 'content-length': String(body.length) },
+      on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn() },
+    }
+    await h(req, r)
+    assert.equal(r.statusCode, 200)
+    assert.deepEqual(cancelled, [{ sessionId: 's1' }])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

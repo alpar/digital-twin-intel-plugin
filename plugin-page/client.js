@@ -1445,6 +1445,14 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [maxToolCalls, setMaxToolCalls] = React.useState(limits.maxToolCalls ?? 1200);
     const [saveState, setSaveState] = React.useState('');
     const timer = React.useRef(null);
+    // The debounce timer survives across renders, so its closure must not read
+    // the state from the render that scheduled it. Keep the latest field values
+    // in a ref and build every autosave payload from that snapshot.
+    const latest = React.useRef({});
+    latest.current = {
+      title, description, prompt, category, freq, time, timeZone, workspace, workspaceTitle, mode,
+      weekdays, runTimeout, idleTimeout, maxSteps, maxToolCalls,
+    };
 
     const toggleDay = day => {
       setWeekdays(current => current.includes(day)
@@ -1452,7 +1460,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         : [...current, day].sort((a, b) => a - b));
     };
 
-    const buildTiming = () => {
+    const buildTiming = (state = latest.current) => {
+      const { freq, time, timeZone, weekdays } = state;
       const clock = time.length === 5 ? time + ':00' : time;
       if (freq === 'once') {
         // ScheduleTiming.at takes AtInput = string | {date,time,time_zone}.
@@ -1478,27 +1487,30 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       return { kind: 'daily', daily: { time: clock, time_zone: zone } };
     };
 
-    const payload = () => ({
-      id: task.id,
-      title: title.trim(),
-      prompt: prompt.trim(),
-      description: description.trim(),
-      kind: freq,
-      // The saved prompt carries the layered contract; the form sends the order.
-      category,
-      timeZone,
-      workspace,
-      workspaceTitle,
-      mode,
-      timing: buildTiming(),
-      limits: {
-        runTimeoutMinutes: Number(runTimeout), idleTimeoutMinutes: Number(idleTimeout),
-        maxSteps: Number(maxSteps), maxToolCalls: Number(maxToolCalls),
-      },
-      ...(task.updatedAt ? { expectedUpdatedAt: task.updatedAt } : {}),
-    });
+    const payload = () => {
+      const state = latest.current;
+      return {
+        id: task.id,
+        title: state.title.trim(),
+        prompt: state.prompt.trim(),
+        description: state.description.trim(),
+        kind: state.freq,
+        // The saved prompt carries the layered contract; the form sends the order.
+        category: state.category,
+        timeZone: state.timeZone,
+        workspace: state.workspace,
+        workspaceTitle: state.workspaceTitle,
+        mode: state.mode,
+        timing: buildTiming(state),
+        limits: {
+          runTimeoutMinutes: Number(state.runTimeout), idleTimeoutMinutes: Number(state.idleTimeout),
+          maxSteps: Number(state.maxSteps), maxToolCalls: Number(state.maxToolCalls),
+        },
+        ...(task.updatedAt ? { expectedUpdatedAt: task.updatedAt } : {}),
+      };
+    };
 
-    const valid = () => title.trim().length > 0 && prompt.trim().length > 0;
+    const valid = () => latest.current.title.trim().length > 0 && latest.current.prompt.trim().length > 0;
 
     const flush = () => {
       if (!valid()) { setSaveState('invalid'); return; }
@@ -1576,7 +1588,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('label', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('timeZone')),
         h('select', { className: 'dti-select', value: timeZone,
-          onChange: event => setTimeZone(event.target.value) },
+          onChange: event => { setTimeZone(event.target.value); schedule() } },
           TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone)))));
 
     const promptField = h('label', { className: 'dti-field dti-field-grow' },
@@ -1606,6 +1618,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
             setWorkspace(event.target.value);
             setWorkspaceTitle(selected?.title || '');
+            schedule();
           },
         },
           h('option', { value: '' }, t('followDefault')),
@@ -1613,7 +1626,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             row.title || row.path || String(row.id))))),
       h('label', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('mode')),
-        h('select', { className: 'dti-select', value: mode, onChange: event => setMode(event.target.value) },
+        h('select', { className: 'dti-select', value: mode, onChange: event => { setMode(event.target.value); schedule() } },
           modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
             row.title || String(row.id))))),
       h('div', { className: 'dti-form-note' }, t('followDefault')));

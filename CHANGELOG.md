@@ -25,6 +25,8 @@
 - 修复 `session-runner` 调用宿主 `sessionController.prompt` 未传第二个 `AbortSignal` 参数导致任务启动即报 `Cannot read properties of undefined (reading 'throwIfAborted')` 的问题，并补回归测试覆盖宿主 Remote 契约
 - 修复自建调度与页面手动运行重复建会话：运行级单飞锁阻止同任务并发，调度跳过手动占用，手动运行完成后回写 `scheduler.json` 的 `lastFiredAt`，重启后的补跑不会再生成第二条独立会话
 - 修复运行结果误报：从会话 `turn/end` 结算状态，用户取消记为 `canceled`、失败记为 `failed`，不再把已取消运行写成 `succeeded`；调度任务改用合并后的任务定义，标题、工作区与模式不再丢失
+- 修复自定义任务 `limits: null` 导致任务列表 `/tasks` 500 的问题；任务配置表单改为从最新 ref 生成自动保存载荷，工作区/模式/时区变更也会触发保存
+- 修复页面运行取消接口引用未定义 `ctx` 导致始终返回 `cancel_unavailable`；运行开始即写入 `running` 记录，运行页可实时显示并取消；波次详情按 wave 取最新状态；报告详情按 `YYYY-MM-DD-*.md` 实际文件解析；任务列表按 runs 状态显示 `running` 标志
 - 模板添加页与任务配置页增加模式下拉（DSH agent preset），模式随任务保存并用于新会话执行
 - 任务模板说明与任务指令统一为数字孪生领域表达，移除自选股/个股/标的等投研股票口吻，模板版本升至 v2
 - 删除 pipelineRoot 中错误的 JSON 模板 `daily.json` / `weekly.json`，模板列表恢复为三个内置模板

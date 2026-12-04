@@ -63,8 +63,9 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.match(calls.prompt[0].content[0].text, /工作区: "投研工作区"/)
     assert.match(calls.prompt[0].content[0].text, /任务指令（唯一可执行指令）:/)
     const runs = readFileSync(join(root, 'runs.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
-    assert.equal(runs[0].status, 'succeeded')
-    assert.equal(runs[0].workspace, 'ws-1')
+    assert.equal(runs[0].status, 'running', 'the live row is published before the prompt')
+    assert.equal(runs[runs.length - 1].status, 'succeeded')
+    assert.equal(runs[runs.length - 1].workspace, 'ws-1')
     const schedulerState = JSON.parse(readFileSync(join(root, 'scheduler.json'), 'utf8'))
     assert.ok(schedulerState.lastFiredAt.t1, 'a manual run must advance the scheduler occurrence clock')
   } finally { rmSync(root, { recursive: true, force: true }) }

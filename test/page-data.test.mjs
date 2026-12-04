@@ -8,6 +8,8 @@ import {
   describeTrigger,
   filterDtiTasksDetailed,
   readRunHistory,
+  readReport,
+  listReports,
   listTemplates,
   summarize,
   shortTime,
@@ -376,4 +378,17 @@ test('compareTemplates falls back to timing.kind for JSON templates', () => {
   const a = { id: 'a', title: 'A', timing: { kind: 'daily' } }
   const b = { id: 'b', title: 'B', timing: { kind: 'cron' } }
   assert.ok(compareTemplates(a, b) < 0, 'daily sorts before cron/monthly')
+})
+
+
+test('readReport resolves the same dated files listReports shows', () => {
+  const { root, done } = workspace()
+  try {
+    mkdirSync(join(root, 'reports'), { recursive: true })
+    writeFileSync(join(root, 'reports', '2026-12-04-custom.md'), '# Custom\n共 1 条\n', 'utf8')
+    const listed = listReports(join(root, 'reports'))
+    assert.equal(listed.length, 1)
+    assert.equal(listed[0].title, 'Custom')
+    assert.match(readReport(join(root, 'reports'), '2026-12-04'), /Custom/)
+  } finally { done() }
 })

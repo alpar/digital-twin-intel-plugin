@@ -147,6 +147,32 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       })
       sessionId = String(created.sessionId || '')
       if (!sessionId) throw upstream('sessionController.create returned no sessionId')
+      // Publish the live phase before the prompt. The page dedupes by runId and
+      // keeps the last row, so this enables live polling and the cancel action;
+      // the terminal record appended below replaces it in the view.
+      const liveRecord = {
+        runId,
+        taskId: String(task.id || ''),
+        title: String(task.title || task.id || ''),
+        status: 'running',
+        trigger: triggerLabel === 'manual' ? '手动运行' : '定时触发',
+        startedAt: startedAt.toISOString(),
+        finishedAt: '',
+        durationMs: 0,
+        errorCount: 0,
+        sessionId,
+        workspace: workspace.id,
+        workspaceTitle: workspace.title,
+        workspacePath: workspace.path,
+        roles: [{ id: 'main', wave: 1, status: 'running' }],
+        waves: [{ wave: 1, status: 'running', roles: ['main'] }],
+        runtime,
+      }
+      try {
+        writeRun(runRoot, liveRecord)
+        writeWave(runRoot, runId, { wave: 1, status: 'running', roles: ['main'] })
+        writeAgent(runRoot, runId, { wave: 1, role: 'main', status: 'running' })
+      } catch { /* live progress is best-effort; the terminal record still writes */ }
       try {
         await sessionController.rename({ sessionId, title: sessionTitle(task) })
       } catch { /* title is cosmetic; a missing rename must not fail the run */ }

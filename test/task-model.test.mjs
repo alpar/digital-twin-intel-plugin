@@ -30,8 +30,18 @@ test('normalizeLimits clamps each field and settings shift the inherited default
 
 test('limits equal to defaults are treated as inherit', () => {
   assert.equal(limitsAreDefault(undefined), true)
+  assert.equal(limitsAreDefault(null), true, 'a custom task stores null limits until it pins them')
   assert.equal(limitsAreDefault({ ...LIMIT_DEFAULTS }), true)
   assert.equal(limitsAreDefault({ ...LIMIT_DEFAULTS, runTimeoutMinutes: 90 }), false)
+})
+
+test('resolveTask accepts a custom task whose limits are null', () => {
+  const resolved = resolveTask({
+    id: 'custom-null-limits', origin: 'custom', state: 'active',
+    custom: { title: 'x', instruction: 'y', limits: null, trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' } },
+  }, null, {})
+  assert.equal(resolved.effectiveLimits.runTimeoutMinutes, LIMIT_DEFAULTS.runTimeoutMinutes)
+  assert.equal(resolved.limits, undefined)
 })
 
 test('normalizeTrigger keeps only cadence-relevant fields', () => {

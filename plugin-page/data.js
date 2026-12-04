@@ -94,9 +94,17 @@ export function listReports(reportRoot) {
 /** Full markdown for one dated report, or undefined when it does not exist. */
 export function readReport(reportRoot, date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return undefined
-  const full = join(reportRoot, date + '-digital-twin-intel.md')
-  if (!existsSync(full)) return undefined
-  return readFileSync(full, 'utf8')
+  const preferred = join(reportRoot, date + '-digital-twin-intel.md')
+  if (existsSync(preferred)) return readFileSync(preferred, 'utf8')
+  // listReports accepts every `YYYY-MM-DD-*.md`; the detail view must resolve
+  // the same set instead of showing a card that opens a misleading 404.
+  try {
+    const match = readdirSync(reportRoot)
+      .filter(name => name.startsWith(date + '-') && name.endsWith('.md'))
+      .sort()[0]
+    if (match) return readFileSync(join(reportRoot, match), 'utf8')
+  } catch { /* missing/unreadable directory reads as no report */ }
+  return undefined
 }
 
 /**
@@ -361,6 +369,7 @@ export function readWaveHistory(runRoot, runKey) {
       continue
     }
     const rows = []
+    const byWave = new Map()
     for (const line of text.split('\n')) {
       const trimmed = line.trim()
       if (!trimmed) continue
@@ -378,10 +387,11 @@ export function readWaveHistory(runRoot, runKey) {
         status: String(parsed.status ?? 'unknown'),
       }
       if (!Array.isArray(row.roles)) row.roles = []
-      rows.push(row)
+      // The wave store is append-only: running -> succeeded is two lines for
+      // one wave. The newest line is the state the page must show.
+      byWave.set(row.wave, row)
     }
-    rows.sort((a, b) => Number(a.wave) - Number(b.wave))
-    return rows
+    return [...byWave.values()].sort((a, b) => Number(a.wave) - Number(b.wave))
   }
   return []
 }

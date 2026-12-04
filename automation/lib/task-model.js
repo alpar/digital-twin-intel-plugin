@@ -78,7 +78,7 @@ export function normalizeLimits(input, settings = {}) {
 
 /** True when a limits block equals the inherited defaults -> do not persist. */
 export function limitsAreDefault(limits, settings = {}) {
-  if (limits === undefined) return true
+  if (limits === undefined || limits === null) return true
   const effective = normalizeLimits(settings, settings)
   return Object.keys(LIMIT_DEFAULTS).every(key => Number(limits[key]) === effective[key])
 }
