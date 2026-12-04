@@ -28,6 +28,7 @@
 - 修复自定义任务 `limits: null` 导致任务列表 `/tasks` 500 的问题；任务配置表单改为从最新 ref 生成自动保存载荷，工作区/模式/时区变更也会触发保存
 - 修复页面运行取消接口引用未定义 `ctx` 导致始终返回 `cancel_unavailable`；运行开始即写入 `running` 记录，运行页可实时显示并取消；波次详情按 wave 取最新状态；报告详情按 `YYYY-MM-DD-*.md` 实际文件解析；任务列表按 runs 状态显示 `running` 标志
 - 修复 DTI 任务在 workspace-write 会话中无法创建管线 `runs/<run_id>`、从而申请 danger-full-access 的问题：runner 先把管线根目录注册为 DSH workspace，再让运行会话落在该 workspace；prompt 的写文件限制改为“禁止在会话工作区之外写文件或提权”
+- 任务会话标题统一为 `MM-DD 任务名 8位哈希`，使用运行开始日期、任务名和 runId 的稳定 8 位哈希
 - 模板添加页与任务配置页增加模式下拉（DSH agent preset），模式随任务保存并用于新会话执行
 - 任务模板说明与任务指令统一为数字孪生领域表达，移除自选股/个股/标的等投研股票口吻，模板版本升至 v2
 - 删除 pipelineRoot 中错误的 JSON 模板 `daily.json` / `weekly.json`，模板列表恢复为三个内置模板

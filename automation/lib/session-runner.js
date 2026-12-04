@@ -7,7 +7,7 @@
  * become idle, and records the result in the same runs.jsonl shape the page
  * already reads.
  */
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
@@ -132,9 +132,23 @@ function sessionControllerOf(ctx) {
   return controller
 }
 
-/** Human-readable session title, kept under the host's 120-char convention. */
-function sessionTitle(task) {
-  return ('DTI · ' + String(task.title || task.id || '任务')).slice(0, 120)
+/** MM-DD + task name + a stable 8-hex run hash. */
+function sessionTitle(task, startedAt, runId) {
+  const timeZone = task?.trigger?.timeZone || task?.timeZone || 'Asia/Shanghai'
+  let stamp = ''
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone, month: '2-digit', day: '2-digit',
+    }).formatToParts(startedAt instanceof Date ? startedAt : new Date(startedAt))
+    const value = type => parts.find(part => part.type === type)?.value || ''
+    stamp = value('month') + '-' + value('day')
+  } catch {
+    const date = startedAt instanceof Date ? startedAt : new Date(startedAt)
+    stamp = String(date.getUTCMonth() + 1).padStart(2, '0') + '-' + String(date.getUTCDate()).padStart(2, '0')
+  }
+  const name = String(task?.title || task?.id || '任务').replace(/^\[DTI\]\s*/, '').replace(/\s+/g, ' ').trim() || '任务'
+  const hash = createHash('sha256').update(String(runId || '')).digest('hex').slice(0, 8)
+  return (stamp + ' ' + name + ' ' + hash).slice(0, 120)
 }
 
 /**
@@ -204,7 +218,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
         writeAgent(runRoot, runId, { wave: 1, role: 'main', status: 'running' })
       } catch { /* live progress is best-effort; the terminal record still writes */ }
       try {
-        await sessionController.rename({ sessionId, title: sessionTitle(task) })
+        await sessionController.rename({ sessionId, title: sessionTitle(task, startedAt, runId) })
       } catch { /* title is cosmetic; a missing rename must not fail the run */ }
 
       const resolved = await sessionController.resolveAgent(sessionId)

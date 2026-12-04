@@ -56,6 +56,7 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.equal(record.status, 'succeeded')
     assert.equal(record.sessionId, 'session-1')
     assert.equal(calls.create[0].workspaceId, 'ws-1')
+    assert.match(calls.rename[0].title, /^\d{2}-\d{2} 日报 [0-9a-f]{8}$/, 'session title is MM-DD task hash8')
     assert.equal(calls.prompt[0].sessionId, 'session-1')
     assert.ok(calls.promptSignals[0] instanceof AbortSignal, 'prompt must receive an AbortSignal as its second argument')
     assert.equal(typeof calls.promptSignals[0].throwIfAborted, 'function')
