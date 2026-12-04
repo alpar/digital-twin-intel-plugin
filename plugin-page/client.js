@@ -71,7 +71,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notRunYet: '尚未运行', openSession: '打开 session',
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
       followDefault: '跟随默认工作区', category: '任务分类',
-      techInfo: '技术信息', taskId: '任务 ID', taskPrompt: '任务指令',
+      techInfo: '技术信息', taskId: '任务 ID', runId: '运行 ID', sessionId: '会话 ID', startedAt: '开始时间', finishedAt: '结束时间', errorCount: '错误数', message: '消息', taskPrompt: '任务指令',
       runHistory: '运行历史', noRunRecord: '还没有运行记录',
       totalRuns: '次运行', success: '成功', failed: '失败',
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notRunYet: 'Not run yet', openSession: 'Open session',
       execEnv: 'Execution', runMode: 'Mode', workspace: 'Workspace',
       followDefault: 'Follow the default workspace', category: 'Category',
-      techInfo: 'Technical', taskId: 'Task ID', taskPrompt: 'Task prompt',
+      techInfo: 'Technical', taskId: 'Task ID', runId: 'Run ID', sessionId: 'Session ID', startedAt: 'Started at', finishedAt: 'Finished at', errorCount: 'Errors', message: 'Message', taskPrompt: 'Task prompt',
       runHistory: 'Run history', noRunRecord: 'No run recorded yet',
       totalRuns: 'runs', success: 'Succeeded', failed: 'Failed',
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
@@ -405,15 +405,35 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
        stack of separate cards, so a long history reads as a timeline. */
-    .dti-run-row { border-bottom: 0.5px solid var(--dti-line); transition: background .15s; }
+    .dti-run-row { display: flex; flex-direction: column; align-items: stretch; gap: 0;
+      padding: 0; border-bottom: 0.5px solid var(--dti-line); transition: background .15s; }
     .dti-run-row:last-child { border-bottom: 0; }
     .dti-run-row:hover { background: var(--dti-hover); }
+    .dti-run-summary { display: grid; grid-template-columns: minmax(0,1fr) auto;
+      align-items: start; gap: 14px; padding: 12px 14px; cursor: pointer; }
+    .dti-run-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
+    .dti-run-titleline { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+    .dti-run-id { font-size: 11px; color: var(--dti-caption); white-space: nowrap; }
+    .dti-run-sub { font-size: 11px; line-height: 17px; color: var(--dti-text-mute); }
+    .dti-run-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .dti-run-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: 999px; font-size: 10.5px;
+      color: var(--dti-text-dim); background: var(--dti-surface-alt); }
+    .dti-run-side { display: flex; align-items: center; gap: 8px; flex: none; justify-self: end; }
     .dti-run-meta { font-size: 11px; line-height: 17px; color: var(--dti-caption); }
     .dti-run-status { display: inline-flex; align-items: center; gap: 5px;
       font-size: 11.5px; font-weight: 500; line-height: 18px; color: var(--dti-text-dim); }
-    .dti-run-detail { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
+    .dti-run-detail { display: flex; flex-direction: column; gap: 12px; margin: 0 14px 12px;
+      padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
+      border-radius: var(--dti-radius-panel); background: var(--dti-card); }
+    .dti-run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px 16px; }
+    .dti-run-fact { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .dti-run-fact-label { font-size: 10.5px; color: var(--dti-caption); }
+    .dti-run-fact-value { font-size: 12px; line-height: 17px; color: var(--dti-text);
+      overflow-wrap: anywhere; }
+    .dti-run-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+      gap: 12px; align-items: start; }
     .dti-run-message { font-size: 12px; color: var(--dti-text-dim); padding: 8px 0; white-space: pre-wrap; }
     .dti-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
       border: 0.5px solid var(--dti-warn); border-radius: 8px;
@@ -571,7 +591,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-notify-label { font-size: 12.5px; color: var(--dti-text); }
     .dti-notify-row .dti-switch-on { background: var(--dti-business); box-shadow: none; }
     .dti-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
-    @media (max-width: 900px) { .dti-form-split, .dti-form-row2, .dti-schedule-row { grid-template-columns: minmax(0,1fr); } }
+    @media (max-width: 900px) { .dti-form-split, .dti-form-row2, .dti-schedule-row { grid-template-columns: minmax(0,1fr); }
+      .dti-run-summary { grid-template-columns: minmax(0,1fr); }
+      .dti-run-actions { grid-template-columns: minmax(0,1fr); } }
     .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
@@ -1946,6 +1968,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [open, setOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
+    const toggle = () => setOpen(value => !value);
     const cancel = async () => {
       setBusy(true); setError('');
       try {
@@ -1954,34 +1977,60 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       } catch (e) { setError(e.message || t('cancelFailed')); }
       finally { setBusy(false); }
     };
-    const meta = [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs),
+    const fact = (label, value) => h('div', { className: 'dti-run-fact' },
+      h('div', { className: 'dti-run-fact-label' }, label),
+      h('div', { className: 'dti-run-fact-value' }, value || '—'));
+    const summary = [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs),
       t('steps') + ' ' + (run.steps || 0), t('toolCalls') + ' ' + (run.toolCalls || 0)]
       .filter(Boolean).join(' · ');
-    const parts = [
-      h('div', { className: 'dti-card-main dti-task-main', onClick: () => setOpen(v => !v) },
-        h('div', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
-        h('div', { className: 'dti-run-meta' }, meta)),
-      h('div', { className: 'dti-task-cols' },
-        runStatePill(run),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
-          open ? '−' : t('runDetail'))),
-    ];
-    if (open) parts.push(h('div', { className: 'dti-run-detail' },
-      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, 'taskId'), h('span', { className: 'dti-v' }, run.taskId || '—')),
-      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, 'sessionId'), h('span', { className: 'dti-v' }, run.sessionId || '—')),
-      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('trigger')), h('span', { className: 'dti-v' }, run.trigger || '—')),
-      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('errors')), h('span', { className: 'dti-v' }, String(run.errorCount || 0))),
-      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('deliveryStarted')), h('span', { className: 'dti-v' }, formatTime(run.startedAt) || '—')),
-      h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('deliveryFinished')), h('span', { className: 'dti-v' }, formatTime(run.finishedAt) || '—')),
-      h(DeliveryHistory, { taskId: run.taskId }),
-      h(RunWaves, { runId: run.runId || run.taskId }),
-      run.message ? h('div', { className: 'dti-run-message' }, run.message) : null,
-      run.sessionId ? h('button', {
-        className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy,
-        onClick: () => { if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
-      }, busy ? '…' : t('runCancel')) : null,
-      error ? h('span', { className: 'dti-action-error' }, error) : null));
-    return h('div', { className: 'dti-card dti-run-row' }, parts);
+    const chips = [
+      run.trigger ? t('trigger') + ': ' + run.trigger : null,
+      run.sessionId ? t('sessionId') + ': ' + run.sessionId : null,
+      run.errorCount > 0 ? t('errors', { count: run.errorCount }) : null,
+    ].filter(Boolean);
+    return h('div', { className: 'dti-card dti-run-row' },
+      h('div', {
+        className: 'dti-run-summary', role: 'button', tabIndex: 0,
+        onClick: toggle,
+        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } },
+      },
+        h('div', { className: 'dti-run-main' },
+          h('div', { className: 'dti-run-titleline' },
+            h('div', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
+            run.taskId ? h('span', { className: 'dti-run-id' }, run.taskId) : null),
+          h('div', { className: 'dti-run-sub' }, summary),
+          chips.length > 0 ? h('div', { className: 'dti-run-chips' },
+            chips.map((chip, index) => h('span', { key: String(index), className: 'dti-run-chip' }, chip))) : null),
+        h('div', { className: 'dti-run-side' },
+          runStatePill(run),
+          h('button', {
+            className: 'dti-btn dti-btn-sm', type: 'button',
+            onClick: event => { event.stopPropagation(); toggle(); },
+          }, open ? '−' : '› ' + t('runDetail')))),
+      open ? h('div', { className: 'dti-run-detail' },
+        h('div', { className: 'dti-run-facts' },
+          fact(t('taskId'), run.taskId),
+          fact(t('runId'), run.runId),
+          fact(t('sessionId'), run.sessionId),
+          fact(t('trigger'), run.trigger),
+          fact(t('startedAt'), formatTime(run.startedAt)),
+          fact(t('finishedAt'), formatTime(run.finishedAt)),
+          fact(t('duration'), formatDuration(run.durationMs)),
+          fact(t('steps'), String(run.steps || 0)),
+          fact(t('toolCalls'), String(run.toolCalls || 0)),
+          fact(t('errorCount'), String(run.errorCount || 0))),
+        run.message ? h('div', { className: 'dti-run-message' },
+          h('div', { className: 'dti-run-fact-label' }, t('message')),
+          run.message) : null,
+        h('div', { className: 'dti-run-actions' },
+          h(DeliveryHistory, { taskId: run.taskId }),
+          h(RunWaves, { runId: run.runId || run.taskId })),
+        h('div', { className: 'dti-row-gap' },
+          run.sessionId ? h('button', {
+            className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy,
+            onClick: () => { if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
+          }, busy ? '…' : t('runCancel')) : null,
+          error ? h('span', { className: 'dti-action-error' }, error) : null)) : null);
   }
 
   /** Paged run list: the first page loads eagerly, later pages append. */

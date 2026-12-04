@@ -228,3 +228,12 @@ test('/scheduler/status reports the persisted scheduler snapshot', async () => {
     assert.equal(data.leases[0].taskId, 'a')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('the runs page exposes full run facts and a structured detail panel', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  for (const marker of ['dti-run-summary', 'dti-run-facts', 'dti-run-chip', 'dti-run-actions',
+    "fact(t('runId')", "fact(t('startedAt')", "fact(t('finishedAt')", "fact(t('errorCount')"]) {
+    assert.ok(client.includes(marker), 'client missing ' + marker)
+  }
+})
