@@ -469,6 +469,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
+    .dti-health-inrail { padding: 0; border: 0; background: transparent; }
     .dti-health-chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .dti-health-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px;
       border: 0.5px solid var(--dti-border); border-radius: 999px; font-size: 12px; }
@@ -1209,20 +1210,20 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
-  function RunHealthPanel({ health }) {
+  function RunHealthPanel({ health, inRail }) {
     if (!health || typeof health !== 'object') return null;
     const counts = health.counts && typeof health.counts === 'object' ? health.counts : {};
     const states = Object.keys(counts);
     const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
     const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
     const labels = COPY[locale()].state || {};
-    const parts = [
-      h('div', { className: 'dti-section-label' }, t('runHealth')),
-      h('div', { className: 'dti-health-chips' }, states.map(key =>
-        h('span', { key, className: 'dti-health-chip' },
-          h('span', { className: 'dti-health-num' }, String(counts[key])),
-          h('span', { className: 'dti-health-label' }, labels[key] || key)))),
-    ];
+    // Inside the right rail the section title lives in the rail head, so the
+    // panel drops its own title and card chrome to avoid a nested box.
+    const parts = inRail ? [] : [h('div', { className: 'dti-section-label' }, t('runHealth'))];
+    parts.push(h('div', { className: 'dti-health-chips' }, states.map(key =>
+      h('span', { key, className: 'dti-health-chip' },
+        h('span', { className: 'dti-health-num' }, String(counts[key])),
+        h('span', { className: 'dti-health-label' }, labels[key] || key)))));
     if (issues.length > 0) {
       parts.push(h('div', { className: 'dti-health-block' },
         h('div', { className: 'dti-health-title' }, t('recentIssues')),
@@ -1241,7 +1242,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     if (states.length === 0 && issues.length === 0) {
       parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
     }
-    return h('div', { className: 'dti-health' }, parts);
+    return h('div', { className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
   }
 
   /** Board: today's counters plus the newest reports and runs. */
@@ -1268,7 +1269,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             ? onGotoTasks
             : () => jumpTo(card.jump),
         }))),
-        h(RunHealthPanel, { health: data.health }),
         h('div', { id: 'dti-anchor-notices' }, h(NoticesSection, { version })),
         pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
         h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
@@ -2562,8 +2562,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       }, '‹');
     }
     const health = state.status === 'ready' ? state.data?.health : null;
-    const counts = health && health.counts ? health.counts : {};
-    const labels = COPY[locale()].state || {};
     const parts = [
       h('div', { className: 'dti-rail-head' },
         h('span', { className: 'dti-section-label' }, t('runHealth')),
@@ -2572,22 +2570,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     if (!health) {
       parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
     } else {
-      const keys = Object.keys(counts);
-      if (keys.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
-      else {
-        parts.push(h('div', { className: 'dti-rail-chips' }, keys.map(key =>
-          h('span', { key, className: 'dti-health-chip' },
-            h('span', { className: 'dti-health-num' }, String(counts[key])),
-            h('span', { className: 'dti-health-label' }, labels[key] || key)))));
-      }
-      const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns.slice(0, 3) : [];
-      if (nextRuns.length > 0) {
-        parts.push(h('div', { className: 'dti-rail-block' },
-          h('div', { className: 'dti-health-title' }, t('nextRuns')),
-          nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-rail-row' },
-            h('span', { className: 'dti-health-name' }, task.title || task.id),
-            h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
-      }
+      // The full health panel (counts, recent issues, next runs) lives here;
+      // the reading column stays focused on stats, notices and reports.
+      parts.push(h(RunHealthPanel, { health, inRail: true }));
     }
     parts.push(h('div', { className: 'dti-rail-block' },
       h('button', { className: 'dti-rail-link', type: 'button', onClick: onGotoTasks }, t('viewTasks') + ' →'),
