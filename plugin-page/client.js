@@ -506,10 +506,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-action-error { font-size: 11.5px; color: var(--dti-err); }
     /* The form reads in two columns: what the task is on the left, when it runs
        on the right. One long column buried the trigger settings. */
-    .dti-form-grid { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
-      gap: 18px; align-items: stretch; }
-    .dti-form-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; height: 100%; }
-    .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(120px,.8fr); gap: 12px; }
+    /* Rows, not columns: title/category, then the description across, then the
+       order beside the right panel. Each row aligns on its own top edge. */
+    .dti-form-grid { display: flex; flex-direction: column; gap: 14px; }
+    .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
+      gap: 12px; align-items: start; }
+    .dti-form-span { display: block; }
+    .dti-form-split { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
+      gap: 18px; align-items: start; }
+    .dti-form-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .dti-form-note { font-size: 11.5px; line-height: 17px; color: var(--dti-text-mute); margin-top: -6px; }
     .dti-form-section { display: flex; flex-direction: column; gap: 2px; padding-top: 6px;
       border-top: 0.5px solid var(--dti-line-soft); }
@@ -519,6 +524,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       background: var(--dti-surface-alt); }
     .dti-count { margin-left: auto; font-weight: 400; color: var(--dti-caption); }
     .dti-static { font-size: 12.5px; color: var(--dti-text-dim); }
+    .dti-static-control { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
+      border-radius: 6px; background: var(--dti-surface-alt);
+      box-shadow: inset 0 0 0 0.5px var(--dti-line-soft); white-space: nowrap; }
     .dti-static-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
       border-radius: 6px; background: var(--dti-surface-alt); width: 100%; }
     .dti-field-note { font-size: 11px; line-height: 16px; color: var(--dti-caption); }
@@ -533,8 +541,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-notify-row:first-of-type { border-top: 0; }
     .dti-notify-label { font-size: 12.5px; color: var(--dti-text); }
     .dti-notify-row .dti-switch-on { background: var(--dti-business); box-shadow: none; }
-    .dti-textarea-sm { min-height: 56px; }
-    @media (max-width: 900px) { .dti-form-grid { grid-template-columns: minmax(0,1fr); } }
+    .dti-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
+    @media (max-width: 900px) { .dti-form-split, .dti-form-row2 { grid-template-columns: minmax(0,1fr); } }
     .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
@@ -1446,7 +1454,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('span', { className: 'dti-field-label' },
         t('taskDescription'),
         h('span', { className: 'dti-count' }, String(description.length) + '/500')),
-      h('textarea', { className: 'dti-textarea dti-textarea-sm', rows: 2, value: description,
+      h('textarea', { className: 'dti-textarea dti-textarea-sm', rows: 1, value: description,
         placeholder: t('descriptionPlaceholder'), maxLength: 500,
         onChange: event => { setDescription(event.target.value); schedule(); } }));
 
@@ -1484,11 +1492,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('label', { className: 'dti-inline-field' },
             h('span', { className: 'dti-inline-label' }, t('timeLabel')),
             h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
-              onChange: event => { setTime(event.target.value); schedule(); } }))),
-      h('div', { className: 'dti-field' },
-        h('div', { className: 'dti-row-gap dti-row-between' },
-          h('span', { className: 'dti-field-label' }, t('timeZone')),
-          h('span', { className: 'dti-static' }, task.timeZone || 'Asia/Shanghai')))));
+              onChange: event => { setTime(event.target.value); schedule(); } })),
+          // Time zone belongs beside the clock: both answer "when does this run".
+          h('label', { className: 'dti-inline-field' },
+            h('span', { className: 'dti-inline-label' }, t('timeZone')),
+            h('span', { className: 'dti-static dti-static-control' }, task.timeZone || 'Asia/Shanghai')))));
 
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
@@ -1504,15 +1512,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       // The reference puts category at the top of the right column, level with the
       // title. Keeping it on the left left the right column two items short, so it
       // ended well above the left and the page read as unbalanced.
+      // Three rows, like the reference: title and category side by side, the
+      // description across the full width, then the order beside the right panel.
+      // A two-column split put the panel next to the title and left it short.
       h('div', { className: 'dti-form-grid' },
-        h('div', { className: 'dti-form-col' },
-          titleField,
-          descriptionField,
-          promptField),
-        h('div', { className: 'dti-form-col' },
-          categoryField,
-          triggerCard,
-          renderLimits())),
+        h('div', { className: 'dti-form-row2' }, titleField, categoryField),
+        h('div', { className: 'dti-form-span' }, descriptionField),
+        h('div', { className: 'dti-form-split' },
+          promptField,
+          h('div', { className: 'dti-form-side' }, triggerCard, renderLimits()))),
       h('div', { className: 'dti-form-section' },
         h('div', { className: 'dti-section-label' }, t('notifySection')),
         notifyRows,
