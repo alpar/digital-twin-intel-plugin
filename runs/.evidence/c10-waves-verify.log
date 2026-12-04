@@ -1,0 +1,7 @@
+[1] runId  status=200 body={"runId":"run-X","waves":[{"runId":"run-X","wave":1,"status":"succeeded","roles":["writer"]},{"runId":"run-X","wave":2,"status":"succeeded","roles":["verifier"]}],"total":2}
+    assert waves is array(2) => PASS
+[2] sessionId status=200 body={"runId":"sess-9","waves":[{"runId":"run-X","wave":1,"status":"succeeded","roles":["writer"]},{"runId":"run-X","wave":2,"status":"succeeded","roles":["verifier"]}],"total":2}
+    assert sessionId resolves to same waves => PASS
+[3] missing  status=200 body={"runId":"no-such-run","waves":[],"total":0}
+    assert missing => waves [] => PASS
+RESULT: PASS — /dti-page/runs/:id/waves returns waves array

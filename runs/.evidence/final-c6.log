@@ -1,0 +1,298 @@
+TAP version 13
+# Subtest: describeTrigger renders each schedule kind as one readable line
+ok 1 - describeTrigger renders each schedule kind as one readable line
+  ---
+  duration_ms: 1.533584
+  type: 'test'
+  ...
+# Subtest: toTaskRowDetailed surfaces the fields the detail panes read
+ok 2 - toTaskRowDetailed surfaces the fields the detail panes read
+  ---
+  duration_ms: 0.393541
+  type: 'test'
+  ...
+# Subtest: filterDtiTasksDetailed keeps the prefix rule and drops foreign tasks
+ok 3 - filterDtiTasksDetailed keeps the prefix rule and drops foreign tasks
+  ---
+  duration_ms: 0.471167
+  type: 'test'
+  ...
+# Subtest: readRunHistory skips malformed lines and returns newest first
+ok 4 - readRunHistory skips malformed lines and returns newest first
+  ---
+  duration_ms: 2.631583
+  type: 'test'
+  ...
+# Subtest: readRunHistory honours the limit and an absent file
+ok 5 - readRunHistory honours the limit and an absent file
+  ---
+  duration_ms: 2.095125
+  type: 'test'
+  ...
+# Subtest: listTemplates requires a title and a prompt
+ok 6 - listTemplates requires a title and a prompt
+  ---
+  duration_ms: 3.412375
+  type: 'test'
+  ...
+# Subtest: summarize derives every counter from the rows it is given
+ok 7 - summarize derives every counter from the rows it is given
+  ---
+  duration_ms: 1.306458
+  type: 'test'
+  ...
+# Subtest: readRunHistory sorts on the timestamp, not on file order
+ok 8 - readRunHistory sorts on the timestamp, not on file order
+  ---
+  duration_ms: 1.906375
+  type: 'test'
+  ...
+# Subtest: shortTime drops the fractional seconds the host stores
+ok 9 - shortTime drops the fractional seconds the host stores
+  ---
+  duration_ms: 0.29575
+  type: 'test'
+  ...
+# Subtest: describeTrigger never leaks milliseconds into the UI
+ok 10 - describeTrigger never leaks milliseconds into the UI
+  ---
+  duration_ms: 0.34925
+  type: 'test'
+  ...
+# Subtest: a task row never repeats the time zone
+ok 11 - a task row never repeats the time zone
+  ---
+  duration_ms: 0.172583
+  type: 'test'
+  ...
+# Subtest: templateTiming derives a host-valid timing from the trigger text
+ok 12 - templateTiming derives a host-valid timing from the trigger text
+  ---
+  duration_ms: 0.643083
+  type: 'test'
+  ...
+# Subtest: templateTiming falls back to 08:00 when no clock is written
+ok 13 - templateTiming falls back to 08:00 when no clock is written
+  ---
+  duration_ms: 0.186583
+  type: 'test'
+  ...
+# Subtest: templateTiming prefers explicit structured timing over the display string
+ok 14 - templateTiming prefers explicit structured timing over the display string
+  ---
+  duration_ms: 0.201458
+  type: 'test'
+  ...
+# Subtest: weekdaysFromTrigger reads only weekday phrases
+ok 15 - weekdaysFromTrigger reads only weekday phrases
+  ---
+  duration_ms: 0.264625
+  type: 'test'
+  ...
+# Subtest: normalizeClock always produces HH:mm:ss
+ok 16 - normalizeClock always produces HH:mm:ss
+  ---
+  duration_ms: 0.409625
+  type: 'test'
+  ...
+# Subtest: normalizeTiming demotes a weekly rule with no weekdays to daily
+ok 17 - normalizeTiming demotes a weekly rule with no weekdays to daily
+  ---
+  duration_ms: 0.568959
+  type: 'test'
+  ...
+# Subtest: buildHeatmap counts real runs per day and zero-fills gaps
+ok 18 - buildHeatmap counts real runs per day and zero-fills gaps
+  ---
+  duration_ms: 0.524958
+  type: 'test'
+  ...
+# Subtest: buildHeatmap ignores rows without a usable date
+ok 19 - buildHeatmap ignores rows without a usable date
+  ---
+  duration_ms: 0.175416
+  type: 'test'
+  ...
+# Subtest: templateTiming turns a monthly trigger into a cron rule
+ok 20 - templateTiming turns a monthly trigger into a cron rule
+  ---
+  duration_ms: 0.197167
+  type: 'test'
+  ...
+# Subtest: dayOfMonthFromTrigger reads only monthly phrases
+ok 21 - dayOfMonthFromTrigger reads only monthly phrases
+  ---
+  duration_ms: 0.160292
+  type: 'test'
+  ...
+# Subtest: buildHeatmap filters to one task without changing the window
+ok 22 - buildHeatmap filters to one task without changing the window
+  ---
+  duration_ms: 0.31575
+  type: 'test'
+  ...
+# Subtest: buildNotices reports a failed last run as an error
+ok 23 - buildNotices reports a failed last run as an error
+  ---
+  duration_ms: 0.350291
+  type: 'test'
+  ...
+# Subtest: buildNotices flags a task that stopped running
+ok 24 - buildNotices flags a task that stopped running
+  ---
+  duration_ms: 0.083291
+  type: 'test'
+  ...
+# Subtest: buildNotices separates never-run from stopped-running
+ok 25 - buildNotices separates never-run from stopped-running
+  ---
+  duration_ms: 0.048
+  type: 'test'
+  ...
+# Subtest: buildNotices is empty when everything is healthy
+ok 26 - buildNotices is empty when everything is healthy
+  ---
+  duration_ms: 0.044958
+  type: 'test'
+  ...
+# Subtest: templateTiming understands the frontmatter cadence shape
+ok 27 - templateTiming understands the frontmatter cadence shape
+  ---
+  duration_ms: 0.081667
+  type: 'test'
+  ...
+# Subtest: every bundled markdown template yields a usable timing
+ok 28 - every bundled markdown template yields a usable timing
+  ---
+  duration_ms: 3.2365
+  type: 'test'
+  ...
+# Subtest: a monthly cron expression uses minute hour day order
+ok 29 - a monthly cron expression uses minute hour day order
+  ---
+  duration_ms: 0.075792
+  type: 'test'
+  ...
+# Subtest: a monthly cron trigger reads back as 每月 N 日 HH:mm
+ok 30 - a monthly cron trigger reads back as 每月 N 日 HH:mm
+  ---
+  duration_ms: 0.115
+  type: 'test'
+  ...
+# Subtest: a non-monthly cron expression is left raw
+ok 31 - a non-monthly cron expression is left raw
+  ---
+  duration_ms: 0.030584
+  type: 'test'
+  ...
+# Subtest: templateTiming returns an already-resolved timing unchanged
+ok 32 - templateTiming returns an already-resolved timing unchanged
+  ---
+  duration_ms: 0.137583
+  type: 'test'
+  ...
+# Subtest: a listed monthly row keeps its cron timing
+ok 33 - a listed monthly row keeps its cron timing
+  ---
+  duration_ms: 1.516125
+  type: 'test'
+  ...
+# Subtest: compareTemplates orders daily before weekly before monthly, then title
+ok 34 - compareTemplates orders daily before weekly before monthly, then title
+  ---
+  duration_ms: 8.283125
+  type: 'test'
+  ...
+# Subtest: compareTemplates falls back to timing.kind for JSON templates
+ok 35 - compareTemplates falls back to timing.kind for JSON templates
+  ---
+  duration_ms: 0.118542
+  type: 'test'
+  ...
+# Subtest: writes the run, wave and agent layers to their own files
+ok 36 - writes the run, wave and agent layers to their own files
+  ---
+  duration_ms: 6.625833
+  type: 'test'
+  ...
+# Subtest: wave and agent layers are isolated per runId
+ok 37 - wave and agent layers are isolated per runId
+  ---
+  duration_ms: 2.752709
+  type: 'test'
+  ...
+# Subtest: records keep extra fields and normalize numbers
+ok 38 - records keep extra fields and normalize numbers
+  ---
+  duration_ms: 0.816584
+  type: 'test'
+  ...
+# Subtest: every writer requires its identifiers with a typed INVALID_INPUT
+ok 39 - every writer requires its identifiers with a typed INVALID_INPUT
+  ---
+  duration_ms: 0.865916
+  type: 'test'
+  ...
+# Subtest: same runId written many times: readRunHistory returns only the last line
+ok 40 - same runId written many times: readRunHistory returns only the last line
+  ---
+  duration_ms: 2.275459
+  type: 'test'
+  ...
+# Subtest: readRunHistory keeps legacy rows without a runId distinct
+ok 41 - readRunHistory keeps legacy rows without a runId distinct
+  ---
+  duration_ms: 1.801375
+  type: 'test'
+  ...
+# Subtest: readers return [] for a run that has no wave/agent files yet
+ok 42 - readers return [] for a run that has no wave/agent files yet
+  ---
+  duration_ms: 0.574417
+  type: 'test'
+  ...
+# Subtest: status sets are disjoint and complete
+ok 43 - status sets are disjoint and complete
+  ---
+  duration_ms: 1.426042
+  type: 'test'
+  ...
+# Subtest: outcomeOf maps every observed signal to a terminal status
+ok 44 - outcomeOf maps every observed signal to a terminal status
+  ---
+  duration_ms: 0.482792
+  type: 'test'
+  ...
+# Subtest: a missing turn boundary is unknown, never a guess
+ok 45 - a missing turn boundary is unknown, never a guess
+  ---
+  duration_ms: 0.168209
+  type: 'test'
+  ...
+# Subtest: occurrenceKey is stable and includes all four parts
+ok 46 - occurrenceKey is stable and includes all four parts
+  ---
+  duration_ms: 0.939042
+  type: 'test'
+  ...
+# Subtest: scheduleVersion ignores weekday order and object key order
+ok 47 - scheduleVersion ignores weekday order and object key order
+  ---
+  duration_ms: 0.486625
+  type: 'test'
+  ...
+# Subtest: settle keeps the first terminal status and is idempotent
+ok 48 - settle keeps the first terminal status and is idempotent
+  ---
+  duration_ms: 0.07625
+  type: 'test'
+  ...
+1..48
+# tests 48
+# suites 0
+# pass 48
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 105.469584

@@ -1,0 +1,4 @@
+
+> @dti/digital-twin-intel@0.23.0 check
+> node --check automation/index.js && node --check lib/index.js
+

@@ -1,0 +1,394 @@
+TAP version 13
+# Subtest: listReports reads dated reports newest first and skips other files
+ok 1 - listReports reads dated reports newest first and skips other files
+  ---
+  duration_ms: 5.823875
+  type: 'test'
+  ...
+# Subtest: reportItemCount returns 0 when the summary line is missing
+ok 2 - reportItemCount returns 0 when the summary line is missing
+  ---
+  duration_ms: 0.270042
+  type: 'test'
+  ...
+# Subtest: readReport rejects a path traversal attempt
+ok 3 - readReport rejects a path traversal attempt
+  ---
+  duration_ms: 3.397458
+  type: 'test'
+  ...
+# Subtest: parseOperationLog splits headings into entries, newest first
+ok 4 - parseOperationLog splits headings into entries, newest first
+  ---
+  duration_ms: 1.754875
+  type: 'test'
+  ...
+# Subtest: filterDtiTasks keeps only plugin-owned tasks
+ok 5 - filterDtiTasks keeps only plugin-owned tasks
+  ---
+  duration_ms: 0.431292
+  type: 'test'
+  ...
+# Subtest: the route serves reports, a single report and logs
+ok 6 - the route serves reports, a single report and logs
+  ---
+  duration_ms: 3.490167
+  type: 'test'
+  ...
+# Subtest: the route accepts GET and POST, and rejects everything else
+ok 7 - the route accepts GET and POST, and rejects everything else
+  ---
+  duration_ms: 1.921708
+  type: 'test'
+  ...
+# Subtest: a write endpoint reports 404 for an unknown local task
+ok 8 - a write endpoint reports 404 for an unknown local task
+  ---
+  duration_ms: 12.209333
+  type: 'test'
+  ...
+# Subtest: a write endpoint refuses an oversized body before buffering it
+ok 9 - a write endpoint refuses an oversized body before buffering it
+  ---
+  duration_ms: 2.498
+  type: 'test'
+  ...
+# Subtest: an authorizer that throws fails closed as 401
+ok 10 - an authorizer that throws fails closed as 401
+  ---
+  duration_ms: 1.979292
+  type: 'test'
+  ...
+# Subtest: client and host agree on the route prefix
+ok 11 - client and host agree on the route prefix
+  ---
+  duration_ms: 4.920459
+  type: 'test'
+  ...
+# Subtest: the page fetches every tab from the host route
+ok 12 - the page fetches every tab from the host route
+  ---
+  duration_ms: 2.701
+  type: 'test'
+  ...
+# Subtest: volatile settings are unwrapped before use
+ok 13 - volatile settings are unwrapped before use
+  ---
+  duration_ms: 0.343667
+  type: 'test'
+  ...
+# Subtest: the settings card injects one stylesheet built from host tokens
+ok 14 - the settings card injects one stylesheet built from host tokens
+  ---
+  duration_ms: 1.306792
+  type: 'test'
+  ...
+# Subtest: boolean settings use the host Switch, not a raw checkbox
+ok 15 - boolean settings use the host Switch, not a raw checkbox
+  ---
+  duration_ms: 0.821833
+  type: 'test'
+  ...
+# Subtest: short numeric fields sit in an auto-fit grid
+ok 16 - short numeric fields sit in an auto-fit grid
+  ---
+  duration_ms: 0.7865
+  type: 'test'
+  ...
+# Subtest: the page reuses the same design tokens as the settings card
+ok 17 - the page reuses the same design tokens as the settings card
+  ---
+  duration_ms: 0.834916
+  type: 'test'
+  ...
+# Subtest: a failed heatmap day renders the fail class ahead of the intensity ramp
+ok 18 - a failed heatmap day renders the fail class ahead of the intensity ramp
+  ---
+  duration_ms: 0.797542
+  type: 'test'
+  ...
+# Subtest: the settings card hides the host rows it replaces
+ok 19 - the settings card hides the host rows it replaces
+  ---
+  duration_ms: 0.654667
+  type: 'test'
+  ...
+# Subtest: markdown rendering cannot inject HTML
+ok 20 - markdown rendering cannot inject HTML
+  ---
+  duration_ms: 1.686958
+  type: 'test'
+  ...
+# Subtest: log timestamps are formatted, not raw ISO
+ok 21 - log timestamps are formatted, not raw ISO
+  ---
+  duration_ms: 1.130334
+  type: 'test'
+  ...
+# Subtest: locale files are exported so the host can read the display name
+ok 22 - locale files are exported so the host can read the display name
+  ---
+  duration_ms: 3.151875
+  type: 'test'
+  ...
+# Subtest: every t() key used in the client exists in both locales
+ok 23 - every t() key used in the client exists in both locales
+  ---
+  duration_ms: 2.250125
+  type: 'test'
+  ...
+# Subtest: the heatmap endpoint aggregates real runs per day
+ok 24 - the heatmap endpoint aggregates real runs per day
+  ---
+  duration_ms: 3.600791
+  type: 'test'
+  ...
+# Subtest: a template is turned into a local task with derived timing
+ok 25 - a template is turned into a local task with derived timing
+  ---
+  duration_ms: 24.310375
+  type: 'test'
+  ...
+# Subtest: creating from an unknown template is a 404, not a silent success
+ok 26 - creating from an unknown template is a 404, not a silent success
+  ---
+  duration_ms: 2.436542
+  type: 'test'
+  ...
+# Subtest: the templates endpoint carries a timing the host can accept
+ok 27 - the templates endpoint carries a timing the host can accept
+  ---
+  duration_ms: 4.564459
+  type: 'test'
+  ...
+# Subtest: the detail page exposes delete, and the endpoint supports it
+ok 28 - the detail page exposes delete, and the endpoint supports it
+  ---
+  duration_ms: 4.846667
+  type: 'test'
+  ...
+# Subtest: the notices endpoint returns alerts derived from real records
+ok 29 - the notices endpoint returns alerts derived from real records
+  ---
+  duration_ms: 5.627584
+  type: 'test'
+  ...
+# Subtest: the heatmap accepts a taskId filter
+ok 30 - the heatmap accepts a taskId filter
+  ---
+  duration_ms: 5.055416
+  type: 'test'
+  ...
+# Subtest: creating from a markdown template renders its variables
+ok 31 - creating from a markdown template renders its variables
+  ---
+  duration_ms: 6.231417
+  type: 'test'
+  ...
+# Subtest: a markdown template wins over a json one with the same id
+ok 32 - a markdown template wins over a json one with the same id
+  ---
+  duration_ms: 2.925333
+  type: 'test'
+  ...
+# Subtest: saving an order rebuilds the contract around it
+ok 33 - saving an order rebuilds the contract around it
+  ---
+  duration_ms: 5.246667
+  type: 'test'
+  ...
+# Subtest: a user edit cannot strip the contract
+ok 34 - a user edit cannot strip the contract
+  ---
+  duration_ms: 3.661333
+  type: 'test'
+  ...
+# Subtest: every component the page mounts is defined in the same file
+ok 35 - every component the page mounts is defined in the same file
+  ---
+  duration_ms: 0.977584
+  type: 'test'
+  ...
+# Subtest: the page surfaces host-wide problems in a banner
+ok 36 - the page surfaces host-wide problems in a banner
+  ---
+  duration_ms: 0.54925
+  type: 'test'
+  ...
+# Subtest: glyph-only controls carry an accessible name
+ok 37 - glyph-only controls carry an accessible name
+  ---
+  duration_ms: 0.51475
+  type: 'test'
+  ...
+# Subtest: every clickable row also answers Enter and Space
+ok 38 - every clickable row also answers Enter and Space
+  ---
+  duration_ms: 0.65675
+  type: 'test'
+  ...
+# Subtest: both dark tracks re-point the same token set
+ok 39 - both dark tracks re-point the same token set
+  ---
+  duration_ms: 0.493041
+  type: 'test'
+  ...
+# Subtest: narrow screens get layout rules, not just a narrower page
+ok 40 - narrow screens get layout rules, not just a narrower page
+  ---
+  duration_ms: 0.420125
+  type: 'test'
+  ...
+# Subtest: stat cards share the panel family rule, radius and padding
+ok 41 - stat cards share the panel family rule, radius and padding
+  ---
+  duration_ms: 1.663583
+  type: 'test'
+  ...
+# Subtest: the heatmap keeps small square cells inside the narrow rail
+ok 42 - the heatmap keeps small square cells inside the narrow rail
+  ---
+  duration_ms: 0.826167
+  type: 'test'
+  ...
+# Subtest: the heatmap is built in the page render, not handed up by the board
+ok 43 - the heatmap is built in the page render, not handed up by the board
+  ---
+  duration_ms: 0.849709
+  type: 'test'
+  ...
+# Subtest: no stylesheet selector is declared twice
+ok 44 - no stylesheet selector is declared twice
+  ---
+  duration_ms: 0.661791
+  type: 'test'
+  ...
+# Subtest: create writes a custom task to the local table with a scheduler trigger
+ok 45 - create writes a custom task to the local table with a scheduler trigger
+  ---
+  duration_ms: 22.831792
+  type: 'test'
+  ...
+# Subtest: enableTemplate activates a builtin once, without a custom copy
+ok 46 - enableTemplate activates a builtin once, without a custom copy
+  ---
+  duration_ms: 4.435291
+  type: 'test'
+  ...
+# Subtest: copy creates a paused custom task with its own trigger
+ok 47 - copy creates a paused custom task with its own trigger
+  ---
+  duration_ms: 7.032166
+  type: 'test'
+  ...
+# Subtest: copy rejects a custom task
+ok 48 - copy rejects a custom task
+  ---
+  duration_ms: 5.631917
+  type: 'test'
+  ...
+# Subtest: patch writes overrides for builtin and keeps the scheduler trigger in sync
+ok 49 - patch writes overrides for builtin and keeps the scheduler trigger in sync
+  ---
+  duration_ms: 3.79175
+  type: 'test'
+  ...
+# Subtest: patch rejects an empty instruction via validateWire
+ok 50 - patch rejects an empty instruction via validateWire
+  ---
+  duration_ms: 5.076417
+  type: 'test'
+  ...
+# Subtest: state transitions and hibernate clear overrides
+ok 51 - state transitions and hibernate clear overrides
+  ---
+  duration_ms: 7.43
+  type: 'test'
+  ...
+# Subtest: delete removes the custom row, but refuses builtin
+ok 52 - delete removes the custom row, but refuses builtin
+  ---
+  duration_ms: 4.41275
+  type: 'test'
+  ...
+# Subtest: list reads the local table without any host carrier
+ok 53 - list reads the local table without any host carrier
+  ---
+  duration_ms: 6.549667
+  type: 'test'
+  ...
+# Subtest: run delegates to the injected runner
+ok 54 - run delegates to the injected runner
+  ---
+  duration_ms: 3.815959
+  type: 'test'
+  ...
+# Subtest: run fails closed when no runner is bound
+ok 55 - run fails closed when no runner is bound
+  ---
+  duration_ms: 2.447125
+  type: 'test'
+  ...
+# Subtest: verify_candidates closes stats and filters duplicate/old items
+ok 56 - verify_candidates closes stats and filters duplicate/old items
+  ---
+  duration_ms: 132.536167
+  type: 'test'
+  ...
+# Subtest: lint accepts a valid daily report
+ok 57 - lint accepts a valid daily report
+  ---
+  duration_ms: 58.658875
+  type: 'test'
+  ...
+# Subtest: lint rejects tables and horizontal rules
+ok 58 - lint rejects tables and horizontal rules
+  ---
+  duration_ms: 51.531166
+  type: 'test'
+  ...
+# Subtest: render_report builds a daily report from analysis and verified items
+ok 59 - render_report builds a daily report from analysis and verified items
+  ---
+  duration_ms: 105.023875
+  type: 'test'
+  ...
+# Subtest: lint accepts a valid research report
+ok 60 - lint accepts a valid research report
+  ---
+  duration_ms: 43.924041
+  type: 'test'
+  ...
+# Subtest: render_report builds a research report from themes
+ok 61 - render_report builds a research report from themes
+  ---
+  duration_ms: 115.196834
+  type: 'test'
+  ...
+# Subtest: build_analysis produces themes from verified items
+ok 62 - build_analysis produces themes from verified items
+  ---
+  duration_ms: 98.047667
+  type: 'test'
+  ...
+# Subtest: run_pipeline completes verify-analyze-render-lint
+ok 63 - run_pipeline completes verify-analyze-render-lint
+  ---
+  duration_ms: 336.918917
+  type: 'test'
+  ...
+# Subtest: dti_task_create/list use the local task table, never the host schedule
+ok 64 - dti_task_create/list use the local task table, never the host schedule
+  ---
+  duration_ms: 22.097375
+  type: 'test'
+  ...
+1..64
+# tests 64
+# suites 0
+# pass 64
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1065.378125

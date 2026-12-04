@@ -1,0 +1,14 @@
+
+> @dti/digital-twin-intel@0.23.0 check:compat
+> node scripts/check-dsh-compat.mjs
+
+ok   Config is a schemastery schema (callable)
+ok   every editable Config field is .volatile()
+ok   Config rejects out-of-range values
+ok   settings entry id equals the cordis row id
+ok   card is registered into plugins.bundle.config
+ok   client injects the UI primitives it uses
+ok   secret is written through credentials, never returned
+ok   package declares the client bundle entry
+
+8/8 compat checks passed

@@ -1,0 +1,7 @@
+=== C11 rubric ===
+
+> @dti/digital-twin-intel@0.23.0 check:rubric
+> node scripts/score-rubric.mjs --check
+
+rubric summary matches the item rows: 100.0%
+rubric exit=0
