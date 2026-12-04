@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { apply, getRuntimeConfig } from '../config/index.js'
+import { runOnce } from '../automation/lib/runner.js'
+import { buildCard, send } from '../automation/lib/feishu.js'
+
+function tempRoot() {
+  return mkdtempSync(join(tmpdir(), 'dti-config-'))
+}
+
+test('config.apply publishes the settings snapshot for execution consumers', () => {
+  const provided = []
+  const ctx = { provide: (name, value) => provided.push({ name, value }) }
+  apply(ctx, { reportLimit: 23, dedupWindowDays: 6, pushEnabled: false })
+  const effective = getRuntimeConfig()
+  assert.equal(effective.reportLimit, 23)
+  assert.equal(effective.dedupWindowDays, 6)
+  assert.equal(effective.pushEnabled, false)
+  assert.equal(provided.length, 1)
+  assert.equal(provided[0].name, 'dtiConfig')
+  assert.equal(provided[0].value.reportLimit, 23)
+  // Reset the module snapshot so later tests start from the schema defaults.
+  apply(undefined, {})
+})
+
+test('the runner reads ctx.config and stamps the effective values on the run', async () => {
+  const root = tempRoot()
+  try {
+    const record = await runOnce(
+      { taskId: 'cfg-1', instruction: 'x', roles: [{ id: 'r', wave: 1 }] },
+      {
+        runsRoot: root,
+        launcher: async () => ({ status: 'succeeded' }),
+        ctx: { config: { reportLimit: 25, dedupWindowDays: 2, pushEnabled: false } },
+      },
+    )
+    assert.equal(record.status, 'succeeded')
+    assert.deepEqual(record.runtime, { reportLimit: 25, dedupWindowDays: 2, pushEnabled: false })
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('the runner clamps out-of-range config values instead of trusting the file', async () => {
+  const root = tempRoot()
+  try {
+    const record = await runOnce(
+      { taskId: 'cfg-2', instruction: 'x', roles: [{ id: 'r', wave: 1 }] },
+      {
+        runsRoot: root,
+        launcher: async () => ({ status: 'succeeded' }),
+        ctx: { config: { reportLimit: 999, dedupWindowDays: -3 } },
+      },
+    )
+    assert.equal(record.runtime.reportLimit, 20)
+    assert.equal(record.runtime.dedupWindowDays, 4)
+    assert.equal(record.runtime.pushEnabled, true)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('pushEnabled gates the post-run notifier', async () => {
+  const root = tempRoot()
+  try {
+    let calls = 0
+    const off = await runOnce(
+      { taskId: 'cfg-3', instruction: 'x', roles: [{ id: 'r', wave: 1 }] },
+      {
+        runsRoot: root,
+        launcher: async () => ({ status: 'succeeded' }),
+        ctx: { config: { pushEnabled: false } },
+        onComplete: () => { calls += 1; return { ok: true, code: 'sent' } },
+      },
+    )
+    assert.equal(calls, 0, 'a disabled push must not notify')
+    assert.equal(off.delivery, undefined)
+
+    const on = await runOnce(
+      { taskId: 'cfg-4', instruction: 'x', roles: [{ id: 'r', wave: 1 }] },
+      {
+        runsRoot: root,
+        launcher: async () => ({ status: 'succeeded' }),
+        ctx: { config: { pushEnabled: true } },
+        onComplete: () => { calls += 1; return { ok: true, code: 'sent' } },
+      },
+    )
+    assert.equal(calls, 1, 'an enabled push calls the notifier once')
+    assert.deepEqual(on.delivery, { ok: true, code: 'sent' })
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('feishu.send honours the config switch before touching the network', async () => {
+  let fetched = 0
+  const fakeFetch = async () => { fetched += 1; return { ok: true, status: 200, json: async () => ({ code: 0 }) } }
+  const off = await send('https://open.feishu.cn/open-apis/bot/v2/hook/abc', buildCard({ title: 't', body: 'b' }), {
+    fetch: fakeFetch, config: { pushEnabled: false },
+  })
+  assert.equal(off.ok, false)
+  assert.equal(off.code, 'push_disabled')
+  assert.equal(fetched, 0)
+
+  const noChannel = await send('https://open.feishu.cn/open-apis/bot/v2/hook/abc', buildCard({ title: 't', body: 'b' }), {
+    fetch: fakeFetch, config: { pushChannels: ['email'] },
+  })
+  assert.equal(noChannel.code, 'channel_disabled')
+  assert.equal(fetched, 0)
+
+  const on = await send('https://open.feishu.cn/open-apis/bot/v2/hook/abc', buildCard({ title: 't', body: 'b' }), {
+    fetch: fakeFetch, config: { pushEnabled: true, pushChannels: ['feishu'] },
+  })
+  assert.equal(on.ok, true)
+  assert.equal(fetched, 1)
+})

@@ -18,6 +18,7 @@ import { createRunner } from './lib/runner.js'
 import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { invalidInput, notConfigured, guardUpstream } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
+import { getRuntimeConfig } from '../config/index.js'
 
 export const name = 'dti-automation'
 
@@ -116,7 +117,7 @@ export function apply(ctx, config) {
       parent,
       cwd: resolved.defaultCwd,
     })
-    const runner = createRunner({ launcher, runsRoot: join(resolved.pipelineRoot, 'runs') })
+    const runner = createRunner({ launcher, runsRoot: join(resolved.pipelineRoot, 'runs'), ctx: { config: getRuntimeConfig() } })
     return runner({
       taskId: task.id,
       title: task.title,

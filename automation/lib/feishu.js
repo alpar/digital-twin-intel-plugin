@@ -44,6 +44,12 @@ export function buildCard({ title, body, date, url }) {
  * record a failed push on the run without losing the run itself.
  */
 export async function send(webhook, payload, options = {}) {
+  // S8: the settings card is the authority. An explicit config object can turn
+  // delivery off (or drop the feishu channel) without touching the webhook.
+  const config = options && typeof options.config === 'object' && options.config !== null ? options.config : {}
+  if (config.pushEnabled === false) return { ok: false, code: 'push_disabled', detail: '推送已关闭' }
+  const channels = Array.isArray(config.pushChannels) ? config.pushChannels.map(String) : ['feishu']
+  if (!channels.includes('feishu')) return { ok: false, code: 'channel_disabled', detail: '飞书通道未启用' }
   const url = String(webhook || '').trim()
   if (!url) return { ok: false, code: 'not_configured', detail: '未配置飞书 webhook' }
   if (!/^https:\/\/open\.(feishu\.cn|larksuite\.com)\/open-apis\/bot\/v2\/hook\//.test(url)) {

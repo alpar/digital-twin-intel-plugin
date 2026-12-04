@@ -34,4 +34,48 @@ export const Config = z.object({
   weeklySchedule: z.string().pattern(WEEKLY).default('MON 09:00').volatile().description('周报触发时间 WEEKDAY HH:mm'),
 })
 
-export function apply() {}
+/** Snapshot defaults, kept in sync with the schema above for headless callers. */
+const DEFAULTS = Object.freeze({
+  pushEnabled: true,
+  pushChannels: ['feishu'],
+  pushTimeoutMs: 10000,
+  pushRetryCount: 2,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '08:00',
+  feishuAppId: '',
+  feishuAppSecretRef: 'FEISHU_APP_SECRET',
+  feishuHomeChatId: '',
+  feishuDomain: 'feishu',
+  feishuAtAll: false,
+  reportLimit: 20,
+  dedupWindowDays: 4,
+  autoPublish: true,
+  notifyOnFailure: true,
+  dailySchedule: '08:00',
+  weeklySchedule: 'MON 09:00',
+})
+
+// Module-level snapshot: the config row and the automation/page plugins are
+// separate Cordis rows but run in the same process, so this is the bridge that
+// lets the execution layer consume values the settings card writes.
+let runtimeConfig = { ...DEFAULTS }
+
+/** Read the latest effective config (defensive copy). */
+export function getRuntimeConfig() {
+  return { ...runtimeConfig, pushChannels: [...runtimeConfig.pushChannels] }
+}
+
+/**
+ * Publish the settings for execution consumers. `ctx.provide` is the service
+ * lookup for hosts that support it; the module snapshot covers the preset-row
+ * case where the config row is mounted under a different plugin context.
+ */
+export function apply(ctx, config) {
+  const incoming = config && typeof config === 'object' ? config : {}
+  runtimeConfig = { ...DEFAULTS, ...incoming }
+  if (ctx && typeof ctx.provide === 'function') {
+    try { ctx.provide('dtiConfig', getRuntimeConfig()) } catch { /* service name already owned */ }
+  }
+  return runtimeConfig
+}
+

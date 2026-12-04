@@ -43,6 +43,23 @@ const ROLE_STATUSES = ['succeeded', 'failed', 'blocked_requires_user', 'timed_ou
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000
 const DEFAULT_RUNS_ROOT = join(homedir(), '.dsh', 'automation', 'digital-twin-intel-pipeline', 'runs')
 
+/**
+ * S8: read the effective settings from the injected execution context. The
+ * runner is the first real consumer of the 17-field config card; values are
+ * bounded here as a last line of defence for hand-edited profile files.
+ */
+function runtimeConfigOf(options) {
+  const ctx = options && typeof options === 'object' ? options.ctx : undefined
+  const config = ctx && ctx.config && typeof ctx.config === 'object' ? ctx.config : {}
+  const reportLimit = Number(config.reportLimit)
+  const dedupWindowDays = Number(config.dedupWindowDays)
+  return {
+    reportLimit: Number.isFinite(reportLimit) && reportLimit >= 15 && reportLimit <= 25 ? Math.floor(reportLimit) : 20,
+    dedupWindowDays: Number.isFinite(dedupWindowDays) && dedupWindowDays >= 1 && dedupWindowDays <= 7 ? Math.floor(dedupWindowDays) : 4,
+    pushEnabled: config.pushEnabled !== false,
+  }
+}
+
 const pad = (n) => String(n).padStart(2, '0')
 
 function stampOf(date) {
@@ -188,6 +205,7 @@ export async function runOnce(task, options = {}) {
   const t = normalizeTask(task)
   const launcher = options.launcher
   if (typeof launcher !== 'function') throw notConfigured('runner: no launcher configured (bind one via createRunner or options.launcher)')
+  const runtimeConfig = runtimeConfigOf(options)
   const runsRoot = options.runsRoot
     ?? (process.env.DTI_RUNS_ROOT && String(process.env.DTI_RUNS_ROOT))
     ?? DEFAULT_RUNS_ROOT
@@ -227,9 +245,23 @@ export async function runOnce(task, options = {}) {
     roles: roleRows,
     waves,
     errorCount: roleRows.filter((row) => row.status === 'failed' || row.status === 'timed_out').length,
+    // S8: the effective settings this run executed under, so the page and the
+    // post-run delivery step can prove which config produced the result.
+    runtime: runtimeConfig,
   }
   const message = roleRows.find((row) => row.status !== 'succeeded')?.message
   if (message !== undefined) record.message = message
+
+  // A push switch turned off must not emit a delivery; an optional notifier is
+  // called only when the config allows it.
+  if (runtimeConfig.pushEnabled && typeof options.onComplete === 'function') {
+    try {
+      const delivery = await options.onComplete(record, runtimeConfig)
+      if (delivery !== undefined) record.delivery = delivery
+    } catch (error) {
+      record.delivery = { ok: false, code: 'notify_failed', detail: String((error && error.message) || error) }
+    }
+  }
 
   appendFileSync(join(runsRoot, 'runs.jsonl'), JSON.stringify(record) + '\n')
   return record
