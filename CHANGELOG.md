@@ -17,6 +17,7 @@
 - 修复页面触发运行时 `getRuntimeConfig` 对 `pushChannels` 非数组的容错
 - 页面顶栏改为三段式：插件名左侧、导航居中、新建任务右侧；移除刷新与「+ 从模板创建」按钮
 - 任务列表菜单不再被表格裁切；新建任务弹窗支持自定义任务；模板卡点击进入可编辑配置页，右上角「添加」才正式创建任务
+- 任务与模板配置页统一四列布局：任务分类、频率、时间、时区同排显示
 - 任务服务排除 dormant 模板，`dti_task_list` 不再返回模板；工具描述改为本地任务表语义
 - `feishu.send` 消费 `pushTimeoutMs` / `pushRetryCount` / `quietHours*`；Runner 增加 `autoPublish` / `notifyOnFailure` 投递门控
 

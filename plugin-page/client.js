@@ -534,6 +534,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-form-grid { display: flex; flex-direction: column; gap: 14px; }
     .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
       gap: 12px; align-items: start; }
+    /* The four schedule controls read as one band: category, cadence, clock, zone. */
+    .dti-schedule-row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.9fr) minmax(100px,.7fr) minmax(0,1fr);
+      gap: 12px; align-items: start; }
+    .dti-schedule-row .dti-input-time { width: 100%; }
     .dti-form-span { display: block; }
     .dti-form-split { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
       gap: 18px; align-items: start; }
@@ -567,7 +571,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-notify-label { font-size: 12.5px; color: var(--dti-text); }
     .dti-notify-row .dti-switch-on { background: var(--dti-business); box-shadow: none; }
     .dti-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
-    @media (max-width: 900px) { .dti-form-split, .dti-form-row2 { grid-template-columns: minmax(0,1fr); } }
+    @media (max-width: 900px) { .dti-form-split, .dti-form-row2, .dti-schedule-row { grid-template-columns: minmax(0,1fr); } }
     .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
@@ -1517,45 +1521,36 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         placeholder: t('descriptionPlaceholder'), maxLength: 500,
         onChange: event => { setDescription(event.target.value); schedule(); } }));
 
+    const scheduleRow = h('div', { className: 'dti-schedule-row' },
+      categoryField,
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('freqLabel')),
+        h('select', { className: 'dti-select', value: freq,
+          onChange: event => { setFreq(event.target.value); schedule(); } },
+          h('option', { value: 'daily' }, t('freqDaily')),
+          h('option', { value: 'weekly' }, t('freqWeekly')),
+          h('option', { value: 'monthly' }, t('freqMonthly')),
+          h('option', { value: 'once' }, t('freqOnce')))),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('timeLabel')),
+        h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
+          onChange: event => { setTime(event.target.value); schedule(); } })),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('timeZone')),
+        h('span', { className: 'dti-static dti-static-control' }, task.timeZone || 'Asia/Shanghai')));
+
     const promptField = h('label', { className: 'dti-field dti-field-grow' },
       h('span', { className: 'dti-field-label' }, t('taskPrompt')),
       h('textarea', { className: 'dti-textarea', rows: 9, value: prompt,
         onChange: event => { setPrompt(event.target.value); schedule(); } }));
 
-    // Right column: the execution card. Grouping these together answers "when
-    // does it run" in one glance instead of three separate fields.
-    const triggerCard = h('div', { className: 'dti-form-card' },
+    // The schedule band below carries category/cadence/clock/zone. The side
+    // card keeps only execution environment and limits, so nothing is duplicated.
+    const workspaceCard = h('div', { className: 'dti-form-card' },
       h('div', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('workspace')),
         h('div', { className: 'dti-static' }, t('followDefault'))),
-      h('div', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('trigger')),
-        h('div', { className: 'dti-trigger-grid' },
-          h('label', { className: 'dti-inline-field' },
-            h('span', { className: 'dti-inline-label' }, t('freqLabel')),
-            h('select', { className: 'dti-select', value: freq,
-              onChange: event => { setFreq(event.target.value); schedule(); } },
-              h('option', { value: 'daily' }, t('freqDaily')),
-              h('option', { value: 'weekly' }, t('freqWeekly')),
-              h('option', { value: 'monthly' }, t('freqMonthly')),
-              h('option', { value: 'once' }, t('freqOnce')))),
-          freq === 'weekly'
-            ? h('label', { className: 'dti-inline-field' },
-                h('span', { className: 'dti-inline-label' }, t('weekdays')),
-                h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-                  key: day.value, type: 'button',
-                  className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-                  onClick: () => { toggleDay(day.value); schedule(); },
-                }, day.label))))
-            : null,
-          h('label', { className: 'dti-inline-field' },
-            h('span', { className: 'dti-inline-label' }, t('timeLabel')),
-            h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
-              onChange: event => { setTime(event.target.value); schedule(); } })),
-          // Time zone belongs beside the clock: both answer "when does this run".
-          h('label', { className: 'dti-inline-field' },
-            h('span', { className: 'dti-inline-label' }, t('timeZone')),
-            h('span', { className: 'dti-static dti-static-control' }, task.timeZone || 'Asia/Shanghai')))));
+      h('div', { className: 'dti-form-note' }, t('followDefault')));
 
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
@@ -1575,11 +1570,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       // description across the full width, then the order beside the right panel.
       // A two-column split put the panel next to the title and left it short.
       h('div', { className: 'dti-form-grid' },
-        h('div', { className: 'dti-form-row2' }, titleField, categoryField),
+        h('div', { className: 'dti-form-span' }, titleField),
+        scheduleRow,
         h('div', { className: 'dti-form-span' }, descriptionField),
         h('div', { className: 'dti-form-split' },
           promptField,
-          h('div', { className: 'dti-form-side' }, triggerCard, renderLimits()))),
+          h('div', { className: 'dti-form-side' }, workspaceCard, renderLimits()))),
       h('div', { className: 'dti-form-section' },
         h('div', { className: 'dti-section-label' }, t('notifySection')),
         notifyRows,
@@ -2292,7 +2288,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           placeholder: t('descriptionPlaceholder'),
           onChange: event => setDescription(event.target.value),
         })),
-        h('div', { className: 'dti-form-row2' },
+        h('div', { className: 'dti-schedule-row' },
           field(t('categoryField'), h('select', {
             className: 'dti-select', value: category,
             onChange: event => setCategory(event.target.value),
