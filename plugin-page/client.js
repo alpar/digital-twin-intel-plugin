@@ -405,10 +405,13 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
        stack of separate cards, so a long history reads as a timeline. */
-    .dti-run-row { display: flex; flex-direction: column; align-items: stretch; gap: 0;
-      padding: 0; border-bottom: 0.5px solid var(--dti-line); transition: background .15s; }
-    .dti-run-row:last-child { border-bottom: 0; }
-    .dti-run-row:hover { background: var(--dti-hover); }
+    /* Must outrank the base .dti-card rule; otherwise its align-items:center
+       collapses the detail panel into a narrow centered column. */
+    .dti-card.dti-run-row { display: flex; flex-direction: column; align-items: stretch;
+      justify-content: flex-start; gap: 0; width: 100%; padding: 0;
+      border-bottom: 0.5px solid var(--dti-line); transition: background .15s; }
+    .dti-card.dti-run-row:last-child { border-bottom: 0; }
+    .dti-card.dti-run-row:hover { background: var(--dti-hover); }
     .dti-run-summary { display: grid; grid-template-columns: minmax(0,1fr) auto;
       align-items: start; gap: 14px; padding: 12px 14px; cursor: pointer; }
     .dti-run-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
@@ -423,7 +426,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-run-meta { font-size: 11px; line-height: 17px; color: var(--dti-caption); }
     .dti-run-status { display: inline-flex; align-items: center; gap: 5px;
       font-size: 11.5px; font-weight: 500; line-height: 18px; color: var(--dti-text-dim); }
-    .dti-run-detail { display: flex; flex-direction: column; gap: 12px; margin: 0 14px 12px;
+    .dti-run-detail { display: flex; flex-direction: column; gap: 12px; margin: 0 14px 12px; width: auto; align-self: stretch; box-sizing: border-box;
       padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-panel); background: var(--dti-card); }
     .dti-run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
