@@ -667,6 +667,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-notices-inrail { padding: 0; border: 0; background: transparent; }
+    .dti-notices-inrail .dti-notice-title { max-width: none; }
     .dti-notice-list { display: flex; flex-direction: column; gap: 6px; }
     /* Severity ladder on the notice row: a neutral bar for info, then warn/err
        recolour the bar and tint the row. info stays neutral (not ok-green)
@@ -1124,15 +1126,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return t('status');
   }
 
-  function NoticesSection({ version }) {
+  function NoticesSection({ version, inRail }) {
     const state = useEndpoint('/notices', version);
     if (state.status !== 'ready') return null;
     const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
     const shown = notices.slice(0, 4);
     const rest = notices.length - shown.length;
     const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
-    return h('div', { className: 'dti-notices' },
-      h('div', { className: 'dti-section-label' }, t('notices')),
+    return h('div', { className: inRail ? 'dti-notices dti-notices-inrail' : 'dti-notices' },
+      inRail ? null : h('div', { className: 'dti-section-label' }, t('notices')),
       shown.length === 0
         ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
         : h('div', { className: 'dti-notice-list' }, shown.map((notice, index) => h('div', {
@@ -1269,7 +1271,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             ? onGotoTasks
             : () => jumpTo(card.jump),
         }))),
-        h('div', { id: 'dti-anchor-notices' }, h(NoticesSection, { version })),
         pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
         h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
     });
@@ -2571,9 +2572,14 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
     } else {
       // The full health panel (counts, recent issues, next runs) lives here;
-      // the reading column stays focused on stats, notices and reports.
+      // the reading column stays focused on stats and reports.
       parts.push(h(RunHealthPanel, { health, inRail: true }));
     }
+    // Notices move to the rail too. The anchor stays here so the "累计错误"
+    // stat card can still scroll to it.
+    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
+      h('div', { className: 'dti-section-label' }, t('notices')),
+      h(NoticesSection, { version, inRail: true })));
     parts.push(h('div', { className: 'dti-rail-block' },
       h('button', { className: 'dti-rail-link', type: 'button', onClick: onGotoTasks }, t('viewTasks') + ' →'),
       h('button', { className: 'dti-rail-link', type: 'button', onClick: onGotoRuns }, t('viewRuns') + ' →')));
