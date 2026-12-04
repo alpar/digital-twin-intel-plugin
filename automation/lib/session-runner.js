@@ -240,7 +240,9 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       agent = resolved.agent
 
       const outputRoot = workspace.path || pipelineRoot || options.fallbackCwd
-      const context = String(task.context || '').replaceAll(pipelineRoot, outputRoot)
+      const context = pipelineRoot
+        ? String(task.context || '').replaceAll(pipelineRoot, outputRoot)
+        : String(task.context || '')
       let prompt = buildRunPrompt({
         id: task.id,
         title: '[DTI] ' + String(task.title || task.id || ''),
