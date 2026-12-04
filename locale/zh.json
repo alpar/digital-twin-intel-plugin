@@ -109,8 +109,8 @@
   "tools": {
     "templateList": "列出插件内置的数字孪生自动化模板。",
     "templatePreview": "用给定变量渲染一个模板，返回最终任务提示词。",
-    "taskCreate": "基于模板创建定时任务，使用宿主 schedule 服务。",
-    "taskList": "列出本插件创建的定时任务（标题以 [DTI] 开头）。",
+    "taskCreate": "基于模板创建定时任务，写入本地任务表并由 DTI 调度器执行。",
+    "taskList": "列出本地任务表中的定时任务；休眠的模板不会出现在列表里。",
     "secretStatus": "查询飞书 App Secret 是否已配置，只返回配置状态、可写性和掩码。",
     "secretSet": "只写方式写入飞书 App Secret，绝不返回明文。",
     "secretClear": "删除已存储的飞书 App Secret。"

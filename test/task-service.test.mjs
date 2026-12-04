@@ -131,6 +131,7 @@ test('state transitions and hibernate clear overrides', async () => {
   const hibernated = await h.svc.hibernate(builtin.id)
   assert.equal(hibernated.state, 'dormant')
   assert.equal(hibernated.title, '数字孪生情报日报', 'hibernate restores the definition')
+  assert.equal((await h.svc.list()).length, 0, 'a hibernated builtin is not a task')
   await rm(h.dir, { recursive: true, force: true })
 })
 

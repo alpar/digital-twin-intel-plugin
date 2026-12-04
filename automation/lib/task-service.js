@@ -85,7 +85,10 @@ export function createTaskService(options) {
   /** Every stored task, resolved against its builtin definition when it has one. */
   async function list() {
     const rows = await store.list()
-    return rows.map(row => withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row))
+    // A dormant builtin is a template definition, not a task. Callers must see
+    // it in the template catalog, never in the task list.
+    return rows.filter(row => row.state !== 'dormant')
+      .map(row => withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row))
   }
 
   async function get(id) {
