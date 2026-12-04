@@ -2,6 +2,22 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.24.0] - 2026-12-04
+
+### 执行引擎重构 S0–S9
+
+- 自建调度：`schedule-calc` + `scheduler` + `runner`，36 处宿主 `schedule` 触点清零
+- 非预制子智能体：`subagent-orchestrator` 运行时调用 `startActivation`，不传 `agentPreset`
+- 四波编排：模板 `roles` 结构化解析，波间串行、波内并行
+- 三层运行记录：`runs.jsonl` / `runs/<runId>/waves.jsonl` / `agents.jsonl`
+- 配置消费：Runner 读取 `ctx.config` 的 `reportLimit` / `dedupWindowDays` / `pushEnabled`
+- 页面接入：新增 `/runs/:id/waves`、`/scheduler/status` 与波次视图
+- 清理模板 `agentPreset` 兼容字段：模板不再声明 preset，运行时不再依赖 preset 指针
+
+### 验证
+
+362/362 测试、`check` 通过、rubric 100%、compat 8/8、pack 61 文件 / 12 required / 0 forbidden。
+
 ## [0.23.0] - 2026-12-04
 
 ### 任务只能从模板创建，模板带版本号

@@ -166,7 +166,6 @@ export function toTaskRow(entry) {
     title: String(entry?.title ?? ''),
     status: String(entry?.status ?? ''),
     scheduledAt: String(entry?.scheduledAt ?? ''),
-    agentPreset: String(entry?.agentPreset ?? ''),
   }
 }
 
@@ -736,7 +735,7 @@ export function buildNotices(runs, tasks, options = {}) {
   return list.sort((a, b) => (order[a.level] ?? 9) - (order[b.level] ?? 9))
 }
 /**
- * Markdown templates carry frontmatter (cadence, agentPreset, output, variables)
+ * Markdown templates carry frontmatter (cadence, output, variables)
  * and a body with {{placeholders}}. They are the richer source, so they win over
  * a JSON template with the same id.
  */
@@ -764,7 +763,6 @@ export function listMarkdownTemplates(dir) {
       cadence: String(meta.cadence),
       time: String(meta.time || '08:00'),
       weekdays: Array.isArray(meta.weekdays) ? meta.weekdays.map(Number) : [],
-      agentPreset: String(meta.agentPreset || ''),
       output: String(meta.output || ''),
       variables: Array.isArray(meta.variables) ? meta.variables.map(String) : [],
       // The user-facing order: a short description of what the task does. The

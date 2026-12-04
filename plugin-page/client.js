@@ -998,7 +998,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       return h('div', { className: 'dti-page-body' }, tasks.map(task => h('div', { key: task.id || task.title, className: 'dti-card' },
         h('div', { className: 'dti-card-main' },
           h('div', { className: 'dti-card-title' }, task.title || task.id),
-          h('div', { className: 'dti-card-meta' }, [task.scheduledAt, task.agentPreset].filter(Boolean).join(' · '))),
+          h('div', { className: 'dti-card-meta' }, [task.scheduledAt, task.category].filter(Boolean).join(' · '))),
         task.status ? h('span', {
           className: 'dti-pill' + (task.status === 'active' ? ' dti-pill-ok' : ''),
         }, task.status) : null)));
@@ -1610,7 +1610,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h(Stat, { label: t('lastResult'), value: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('notRunYet') }),
           h(Stat, { label: t('schedule'), value: task.trigger || '—' })),
         h('div', { className: 'dti-section-label' }, t('execEnv')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('runMode')), h('span', { className: 'dti-v' }, task.agentPreset || '—')),
         h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('workspace')), h('span', { className: 'dti-v' }, t('followDefault'))),
         h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('origin')),
           h('span', { className: 'dti-v' }, task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—'))),

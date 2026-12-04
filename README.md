@@ -97,11 +97,11 @@ npm run check:pack     # 发布包完整性
 ~~~
 
 `check:compat` 覆盖配置 `.volatile()` 标记、卡片槽位名、包名对齐、密钥不回显等宿主契约。
-`check:pack` 断言发布包含 10 项必需文件、0 项违禁内容。
+`check:pack` 断言发布包含 12 项必需文件、0 项违禁内容。
 
 ## 版本
 
-当前 v0.3.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v0.24.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

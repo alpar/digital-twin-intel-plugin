@@ -104,8 +104,8 @@ export async function loadTemplates(dir) {
     const text = await readFile(join(dir, name), 'utf8')
     const parsed = parseFrontmatter(text)
     const meta = parsed.meta
-    if (!meta.id || !meta.title || !meta.cadence || !meta.agentPreset) {
-      throw invalidInput('template ' + name + ' is missing id/title/cadence/agentPreset', { file: name })
+    if (!meta.id || !meta.title || !meta.cadence) {
+      throw invalidInput('template ' + name + ' is missing id/title/cadence', { file: name })
     }
     templates.push({
       id: String(meta.id),
@@ -115,7 +115,6 @@ export async function loadTemplates(dir) {
       time: String(meta.time || '08:00'),
       timezone: String(meta.timezone || 'Asia/Shanghai'),
       weekdays: Array.isArray(meta.weekdays) ? meta.weekdays.map(Number) : [],
-      agentPreset: String(meta.agentPreset),
       // Explicit category selects output guidance. Falls back to cadence so an
       // older template without the field still gets the right class.
       category: String(meta.category || meta.cadence || 'daily'),

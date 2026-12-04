@@ -483,7 +483,6 @@ test('creating from a markdown template renders its variables', async () => {
       'cadence: daily',
       'time: "08:00"',
       'timezone: Asia/Shanghai',
-      'agentPreset: digital-twin-intel',
       'variables: [date, runId]',
       '---',
       '',

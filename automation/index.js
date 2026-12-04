@@ -160,13 +160,11 @@ export function apply(ctx, config) {
     return servicePromise
   }
 
-  // ── S6 own scheduler (dual-write by default) ──────────────────────────────
-  // The host schedule stays the source of truth until `useOwnScheduler` flips
-  // on. In the default dual-write mode tick() only observes: it recomputes each
-  // task's next fire from the DTI trigger and logs any divergence from the host
-  // carrier's scheduledAt as `trigger_mismatch`. Nothing here runs at apply()
-  // time — the task table and host carriers are read lazily on the first tick,
-  // and start() is only armed when the switch is explicitly enabled.
+  // ── S6 own scheduler (own mode; dual-write is the rollback seam) ───────────
+  // The local task table is the source of truth. `useOwnScheduler` defaults to
+  // true; false keeps the scheduler in observe-only dual-write mode, where
+  // tick() only recomputes next fire and logs divergence as `trigger_mismatch`.
+  // Nothing runs at apply() time — the task table is read lazily on first tick.
   const schedulerState = { lastFiredAt: {}, leases: {} }
   const schedulerFile = join(resolved.pipelineRoot, 'runs', 'scheduler.json')
   let schedulerHydrated = false
@@ -257,7 +255,7 @@ export function apply(ctx, config) {
       return {
         templates: list.map(t => ({
           id: t.id, title: t.title, description: t.description, cadence: t.cadence,
-          time: t.time, timezone: t.timezone, agentPreset: t.agentPreset,
+          time: t.time, timezone: t.timezone,
           output: t.output, variables: t.variables,
         })),
         total: list.length,

@@ -17,7 +17,7 @@ test('loads three templates with required fields', async () => {
   for (const t of list) {
     assert.ok(t.title)
     assert.ok(t.cadence)
-    assert.ok(t.agentPreset)
+    assert.equal('agentPreset' in t, false, 'templates must not carry a preset pointer')
     assert.ok(t.variables.length > 0)
   }
 })

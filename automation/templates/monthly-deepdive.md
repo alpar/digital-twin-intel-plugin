@@ -8,7 +8,6 @@ cadence: monthly
 time: "10:00"
 timezone: Asia/Shanghai
 weekdays: []
-agentPreset: digital-twin-intel
 output: reports/{{month}}-deepdive.md
 roles:
   - id: dti-collector-cn

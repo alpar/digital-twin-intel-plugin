@@ -8,7 +8,6 @@ cadence: daily
 time: "08:00"
 timezone: Asia/Shanghai
 weekdays: []
-agentPreset: digital-twin-intel
 output: reports/{{date}}-digital-twin-intel.md
 roles:
   - id: dti-collector-cn
