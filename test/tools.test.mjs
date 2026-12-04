@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, readFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, writeFile, readFile, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { apply } from '../automation/index.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -159,4 +160,41 @@ test('run_pipeline completes verify-analyze-render-lint', async () => {
   assert.equal(manifest.status, 'passed')
   assert.ok(await readFile(join(f.run, 'daily.md'), 'utf8'))
   assert.ok(await readFile(join(f.run, 'research.md'), 'utf8'))
+})
+
+test('dti_task_create/list use the local task table, never the host schedule', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-tools-task-'))
+  const tools = new Map()
+  const ctx = {
+    tools: { register: definition => tools.set(definition.name, definition) },
+    logger: { info() {}, warn() {}, error() {} },
+    // No `schedule` service at all: any host call would fail loudly.
+    get: () => undefined,
+  }
+  apply(ctx, {
+    templateDir: join(ROOT, 'automation/templates'),
+    pipelineRoot: dir,
+    defaultCwd: dir,
+    defaultPreset: 'digital-twin-intel',
+    timezone: 'Asia/Shanghai',
+    locale: 'zh',
+    useOwnScheduler: false,
+    schedulerIntervalMs: 60000,
+    schedulerLeaseMs: 1800000,
+    subagentProvider: '',
+  })
+  const exec = { agent: { id: 'agent-1', session: { id: 'session-1' } } }
+  const created = await tools.get('dti_task_create').execute({ id: 'daily-news', date: '2026-12-03' }, exec)
+  assert.equal(created.id, 'dti_builtin_daily-news')
+  assert.equal(created.title, '数字孪生情报日报')
+  assert.equal(created.status, 'active')
+  assert.ok(created.scheduledAt, 'next fire is computed from the local trigger')
+  assert.equal('agentPreset' in created, false, 'no preset pointer in the create result')
+  const listed = await tools.get('dti_task_list').execute({}, exec)
+  assert.equal(listed.total, 1)
+  assert.equal(listed.tasks[0].id, created.id)
+  assert.equal(listed.tasks[0].state, 'active')
+  const inactive = await tools.get('dti_task_list').execute({ active: false }, exec)
+  assert.equal(inactive.total, 0)
+  await rm(dir, { recursive: true, force: true })
 })

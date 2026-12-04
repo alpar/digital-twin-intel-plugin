@@ -36,7 +36,9 @@ function fakeCtx() {
 
 const config = {
   templateDir: join(ROOT, 'automation/templates'),
-  pipelineRoot: '/tmp/pipeline',
+  // Isolated per test process: the task table is a real file now, so sharing
+  // one root across parallel test files corrupts it via the atomic-write tmp.
+  pipelineRoot: join(tmpdir(), 'dti-automation-test-' + process.pid),
   defaultCwd: '/tmp/work',
   defaultPreset: 'digital-twin-intel',
   timezone: 'Asia/Shanghai',
@@ -61,19 +63,18 @@ test('lists and previews templates', async () => {
   assert.ok(preview.prompt.includes('2026-12-04'))
 })
 
-test('creates a schedule task bound to the plugin preset', async () => {
+test('creates a task in the local table without touching the host schedule', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
   const createTool = ctx.registered.find(t => t.name === 'dti_task_create')
   const result = await createTool.execute({ id: 'daily-news', date: '2026-12-04' }, {})
-  assert.equal(result.agentPreset, 'digital-twin-intel')
-  assert.equal(ctx.calls.create.length, 1)
-  const req = ctx.calls.create[0].request
-  assert.ok(req.title.startsWith('[DTI] '))
-  assert.equal(req.target.kind, 'new')
-  assert.equal(req.target.create.agentPreset, 'digital-twin-intel')
-  assert.equal(req.target.create.cwd, '/tmp/work')
-  assert.ok(req.timing.rrule.includes('RRULE:FREQ=DAILY'))
+  assert.equal(result.id, 'dti_builtin_daily-news')
+  assert.equal(result.title, '数字孪生情报日报')
+  assert.equal(result.status, 'active')
+  assert.ok(result.scheduledAt, 'next fire is derived from the local trigger')
+  assert.equal('agentPreset' in result, false, 'no preset pointer in the create result')
+  assert.equal(ctx.calls.create.length, 0, 'the host schedule must not be called')
+  assert.equal(ctx.calls.list, 0)
 })
 
 test('secret is write-only and masked', async () => {
@@ -105,13 +106,17 @@ test('secret is write-only and masked', async () => {
   await rm(file, { force: true })
 })
 
-test('lists only [DTI] tasks', async () => {
+test('lists tasks from the local table', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
+  const createTool = ctx.registered.find(t => t.name === 'dti_task_create')
+  await createTool.execute({ id: 'daily-news', date: '2026-12-04' }, {})
   const listTool = ctx.registered.find(t => t.name === 'dti_task_list')
   const result = await listTool.execute({}, {})
   assert.equal(result.total, 1)
-  assert.ok(result.tasks[0].title.startsWith('[DTI] '))
+  assert.equal(result.tasks[0].id, 'dti_builtin_daily-news')
+  assert.ok(result.tasks[0].title.startsWith('[DTI] ') || result.tasks[0].title === '数字孪生情报日报')
+  assert.equal(ctx.calls.list, 0, 'the host schedule must not be listed')
 })
 
 test('every automation tool has a render function', () => {

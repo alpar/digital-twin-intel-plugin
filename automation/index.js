@@ -8,11 +8,13 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
-import { loadTemplates, renderTemplate, unresolvedVars, buildRrule, defaultVars } from './lib/template-engine.js'
+import { loadTemplates, renderTemplate, unresolvedVars, defaultVars } from './lib/template-engine.js'
 import { buildRunPrompt } from './lib/prompt-builder.js'
 import { createTaskStore } from './lib/task-store.js'
-import { createTaskService, TASK_PREFIX } from './lib/task-service.js'
+import { createTaskService } from './lib/task-service.js'
 import { createScheduler } from './lib/scheduler.js'
+import { createLauncher } from './lib/subagent-orchestrator.js'
+import { createRunner } from './lib/runner.js'
 import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { invalidInput, notConfigured, guardUpstream } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
@@ -33,11 +35,14 @@ export const Config = z.object({
   defaultPreset: z.string().default('digital-twin-intel'),
   timezone: z.string().default('Asia/Shanghai'),
   locale: z.string().default('zh'),
-  // S6 own scheduler. False keeps the host schedule in charge (safe default and
-  // the R2 rollback switch); true hands tick/fire to createScheduler.
-  useOwnScheduler: z.boolean().default(false),
+  // S7 own scheduler: the local task table is now the only execution source.
+  // The switch stays as the rollback seam; false re-enters observe-only mode.
+  useOwnScheduler: z.boolean().default(true),
   schedulerIntervalMs: z.number().default(60000),
   schedulerLeaseMs: z.number().default(1800000),
+  // Optional explicit subagent provider for scheduled runs; empty = first
+  // provider registered in this host.
+  subagentProvider: z.string().default(''),
 })
 
 export function apply(ctx, config) {
@@ -56,9 +61,74 @@ export function apply(ctx, config) {
     return await loadTemplates(templateDir)
   }
 
-  // Sidecar store + service: the host schedule is the execution carrier, while
-  // DTI keeps the fuller task model (origin/state/category/limits) here. Built
-  // lazily so a host without `schedule` still registers the read-only tools.
+  // A scheduler tick runs outside any tool call, so remember the latest
+  // initiating Agent from DTI tool executions; the registry is the fallback.
+  let initiatingAgent
+  function captureAgent(exec) {
+    if (exec && exec.agent && typeof exec.agent === 'object') initiatingAgent = exec.agent
+  }
+  function resolveParentAgent() {
+    if (initiatingAgent !== undefined) return initiatingAgent
+    let agents
+    try { agents = ctx.get('agents') } catch { agents = undefined }
+    if (typeof agents?.currentInitiator === 'function') {
+      try {
+        const current = agents.currentInitiator()
+        if (current !== undefined) return current
+      } catch { /* outside an initiator boundary */ }
+    }
+    if (typeof agents?.list === 'function') {
+      try { return agents.list()[0] } catch { /* registry unavailable */ }
+    }
+    return undefined
+  }
+  function resolveSubagentProvider(subagents) {
+    if (resolved.subagentProvider) return resolved.subagentProvider
+    const providers = subagents?.providers
+    if (providers instanceof Map && providers.size > 0) return [...providers.keys()][0]
+    if (providers && typeof providers === 'object') {
+      const key = Object.keys(providers)[0]
+      if (key) return key
+    }
+    throw notConfigured('no subagent provider is registered')
+  }
+
+  /**
+   * S7 execution seam: one stored task -> one Runner run. The launcher is bound
+   * lazily from the live host services so `apply()` stays cheap and headless.
+   */
+  async function runScheduledTask(task) {
+    const list = await templates()
+    const template = list.find(item => item.id === (task.sourceBuiltinId || task.id))
+    const roles = Array.isArray(template?.roles) && template.roles.length > 0
+      ? template.roles
+      : [{ id: 'main', wave: 1 }]
+    let subagents
+    try { subagents = ctx.get('subagents') } catch { subagents = undefined }
+    if (!subagents || typeof subagents.startActivation !== 'function') {
+      throw notConfigured('ctx.subagents.startActivation is required for scheduled runs')
+    }
+    const parent = resolveParentAgent()
+    if (parent === undefined) throw notConfigured('no initiating agent is available for a scheduled run')
+    const launcher = createLauncher({
+      subagents,
+      provider: resolveSubagentProvider(subagents),
+      parent,
+      cwd: resolved.defaultCwd,
+    })
+    const runner = createRunner({ launcher, runsRoot: join(resolved.pipelineRoot, 'runs') })
+    return runner({
+      taskId: task.id,
+      title: task.title,
+      instruction: task.instruction,
+      trigger: task.trigger,
+      roles,
+    })
+  }
+
+  // Sidecar store + service: the local task table is the single source of
+  // truth since S7; the service owns CRUD and delegates execution to the
+  // Runner seam above.
   const store = createTaskStore({ root: resolved.pipelineRoot })
   let servicePromise
   async function service() {
@@ -72,17 +142,18 @@ export function apply(ctx, config) {
           description: template.description,
           instruction: (await renderTemplate(template, defaultVars(template, {}, resolved))).trim(),
           trigger: { cadence: template.cadence, time: template.time, timeZone: template.timezone, weekdays: template.weekdays },
+          roles: template.roles,
           limits: undefined,
           notifications: undefined,
         })
       }
       return createTaskService({
         store,
-        schedule: ctx.schedule,
         definitions,
         defaultCwd: resolved.defaultCwd,
         profileName: 'desktop',
         settings: {},
+        runTask: runScheduledTask,
       })
     })()
     return servicePromise
@@ -125,9 +196,16 @@ export function apply(ctx, config) {
     } catch { /* templates are optional for scheduling */ }
     const rows = await store.list()
     return rows.map((row) => {
+      // New rows mirror their effective trigger at the top level. Legacy rows
+      // created before S7 keep it inside `custom`/`overrides`; fall back so an
+      // upgrade never silently stops scheduling an old task.
       const trigger = row.trigger && typeof row.trigger === 'object'
         ? row.trigger
-        : (row.sourceBuiltinId && triggerByTemplate.get(row.sourceBuiltinId)) || undefined
+        : (row.custom && typeof row.custom.trigger === 'object'
+          ? row.custom.trigger
+          : (row.overrides && typeof row.overrides.trigger === 'object'
+            ? row.overrides.trigger
+            : (row.sourceBuiltinId && triggerByTemplate.get(row.sourceBuiltinId)) || undefined))
       return {
         id: row.id,
         carrierId: row.carrierId,
@@ -141,16 +219,17 @@ export function apply(ctx, config) {
   const scheduler = createScheduler({
     mode: resolved.useOwnScheduler === true ? 'own' : 'dual-write',
     listTasks: schedulerTasks,
-    listCarriers: async () => {
-      const page = await guardUpstream('schedule.list', () => ctx.schedule.list({}))
-      return Array.isArray(page && page.items) ? page.items : []
-    },
+    // S7 removed the host carriers from the execution path. The legacy
+    // dual-write observation therefore has nothing to compare against; own
+    // mode (the default) is the real path.
+    listCarriers: async () => [],
     nextFireAt,
     isDue,
     log,
     now: () => new Date(),
     state: schedulerState,
     onStateChange: persistSchedulerState,
+    runTask: runScheduledTask,
     intervalMs: resolved.schedulerIntervalMs,
     leaseMs: resolved.schedulerLeaseMs,
   })
@@ -259,11 +338,11 @@ export function apply(ctx, config) {
           title: { type: 'string', required: true },
           status: { type: 'string', required: true },
           scheduledAt: { type: 'string', required: true },
-          agentPreset: { type: 'string', required: true },
         },
       },
     },
     async execute(args, exec) {
+      captureAgent(exec)
       const list = await templates()
       const template = list.find(t => t.id === args.id)
       if (!template) throw invalidInput(t('errors.unknownTemplate', { id: args.id }), { id: args.id })
@@ -271,44 +350,20 @@ export function apply(ctx, config) {
       const instruction = renderTemplate(template, vars).trim()
       const unresolved = unresolvedVars(instruction)
       if (unresolved.length > 0) throw invalidInput(t('errors.unresolvedVars', { vars: unresolved.join(',') }), { unresolved })
-      const title = '[DTI] ' + template.title
-      // The stored prompt is the full runtime contract. The instruction is the
-      // only editable part; the builder supplies identity, background, category
-      // guidance and rules at creation time, exactly as the page path does.
-      const prompt = buildRunPrompt({
-        id: template.id,
-        title,
-        description: template.description,
-        instruction,
-        category: template.category || template.cadence,
-        runId: vars.runId,
-        occurrence: vars.runId,
-        trigger: 'scheduled',
-        profileName: 'desktop',
-        now: Date.now(),
-        timeZone: template.timezone || resolved.timezone,
-        timeoutMinutes: 60,
-        idleMinutes: 5,
-      })
-      const entry = await guardUpstream('schedule.create', () => ctx.schedule.create({
-        title,
-        prompt,
-        timing: { kind: 'rrule', rrule: buildRrule(template) },
-        target: { kind: 'new', create: { cwd: args.cwd || resolved.defaultCwd, agentPreset: template.agentPreset || resolved.defaultPreset } },
-      }, exec.agent && exec.agent.session ? exec.agent.session.id : undefined))
-      // Register the sidecar model so the page can recognize and edit this task
-      // as a builtin (origin/state/category/limits live here, not in the carrier).
-      await store.put({
-        id: `dti_builtin_${template.id}`,
-        origin: 'builtin',
-        sourceBuiltinId: template.id,
-        state: 'active',
-        category: template.category || template.cadence,
-        overrides: {},
-        carrierId: String(entry.id),
-      }).catch(error => log('warn', 'sidecar register failed', { message: String(error?.message ?? error) }))
-      log('info', t('logs.taskCreated'), { id: String(entry.id), template: template.id })
-      return { id: String(entry.id), title: entry.title, status: entry.status, scheduledAt: entry.scheduledAt, agentPreset: template.agentPreset }
+      // S7b: the local task table replaces the host carrier. `enableTemplate`
+      // creates (or reuses) the builtin row; the rendered instruction for this
+      // caller's date/runId is stored as a builtin override.
+      const svc = await service()
+      const created = await svc.enableTemplate(template.id)
+      const task = await svc.patch(created.id, { instruction })
+      const scheduledAt = nextFireAt(task.trigger, new Date())
+      log('info', t('logs.taskCreated'), { id: task.id, template: template.id })
+      return {
+        id: task.id,
+        title: task.title,
+        status: task.state,
+        scheduledAt: scheduledAt ? scheduledAt.toISOString() : '',
+      }
     },
   }))
 
@@ -330,8 +385,13 @@ export function apply(ctx, config) {
       },
     },
     async execute(args) {
-      const page = await guardUpstream('schedule.list', () => ctx.schedule.list(args.active === undefined ? {} : { active: args.active }))
-      const tasks = page.items.filter(item => String(item.title).startsWith('[DTI] '))
+      // S7b: list the local task table, never the host schedule. `active` keeps
+      // its old meaning: true = active only, false = everything not active.
+      const svc = await service()
+      const all = await svc.list()
+      const tasks = args.active === undefined
+        ? all
+        : all.filter(task => (task.state === 'active') === Boolean(args.active))
       log('info', t('logs.taskListed'), { total: tasks.length })
       return { tasks, total: tasks.length }
     },

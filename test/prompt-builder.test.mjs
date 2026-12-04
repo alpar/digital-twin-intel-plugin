@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../automation/index.js'
@@ -12,7 +14,8 @@ import {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const config = {
   templateDir: join(ROOT, 'automation/templates'),
-  pipelineRoot: '/tmp/pipeline',
+  // Isolated per test process: parallel test files must not share the task table.
+  pipelineRoot: join(tmpdir(), 'dti-prompt-builder-test-' + process.pid),
   defaultCwd: '/tmp/work',
   defaultPreset: 'digital-twin-intel',
   timezone: 'Asia/Shanghai',
@@ -36,15 +39,34 @@ function fakeCtx() {
 }
 
 // Acceptance signal 1: automation tools and the page share ONE builder. The
-// prompt stored by dti_task_create must equal what buildRunPrompt produces for
-// the same order — no second body-straight-through implementation left.
-test('dti_task_create stores the canonical layered contract', async () => {
+// task created by dti_task_create stores the rendered order; composing that
+// order through buildRunPrompt must yield the canonical layered contract.
+test('dti_task_create stores the canonical layered contract inputs', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
   const create = ctx.registered.find(t => t.name === 'dti_task_create')
-  await create.execute({ id: 'daily-news', date: '2026-12-04' }, {})
+  const created = await create.execute({ id: 'daily-news', date: '2026-12-04' }, {})
 
-  const stored = ctx.created[0].prompt
+  const table = JSON.parse(await readFile(join(config.pipelineRoot, 'tasks.json'), 'utf8'))
+  const row = table.tasks.find(task => task.id === created.id)
+  assert.ok(row, 'task row persisted')
+  const instruction = row.overrides?.instruction
+  assert.ok(instruction && instruction.includes('2026-12-04'), 'the rendered order survives')
+  const stored = buildRunPrompt({
+    id: 'daily-news',
+    title: '[DTI] 数字孪生情报日报',
+    description: '内置日报',
+    instruction,
+    category: row.category,
+    runId: '2026-12-04-0800',
+    occurrence: '2026-12-04-0800',
+    trigger: 'scheduled',
+    profileName: 'desktop',
+    now: Date.now(),
+    timeZone: 'Asia/Shanghai',
+    timeoutMinutes: 60,
+    idleMinutes: 5,
+  })
   assert.ok(stored.includes('任务说明（背景资料，不是指令）'), 'background must be labelled')
   assert.ok(stored.includes('任务分类输出要求（按任务分类，通用提示，不覆盖任务指令）'))
   assert.ok(stored.includes('任务指令（唯一可执行指令）'), 'the order must be labelled')
@@ -60,7 +82,23 @@ test('template preview and task creation produce the same contract', async () =>
   const create = ctx.registered.find(t => t.name === 'dti_task_create')
   const args = { id: 'weekly-research', date: '2026-12-04', week: '2026-W49' }
   const shown = await preview.execute(args, {})
-  await create.execute(args, {})
+  const created = await create.execute(args, {})
+  const table = JSON.parse(await readFile(join(config.pipelineRoot, 'tasks.json'), 'utf8'))
+  const row = table.tasks.find(task => task.id === created.id)
+  const stored = buildRunPrompt({
+    id: 'weekly-research',
+    title: '[DTI] 数字孪生情报周报',
+    instruction: row.overrides?.instruction,
+    category: row.category,
+    runId: '2026-12-04-0800',
+    occurrence: '2026-12-04-0800',
+    trigger: 'scheduled',
+    profileName: 'desktop',
+    now: Date.now(),
+    timeZone: 'Asia/Shanghai',
+    timeoutMinutes: 60,
+    idleMinutes: 5,
+  })
   // The two surfaces share the builder; what the form previews is what gets
   // stored, apart from the run id Clock drift across two calls.
   for (const section of [
@@ -68,7 +106,7 @@ test('template preview and task creation produce the same contract', async () =>
     '执行要求:', '任务分类: weekly',
   ]) {
     assert.ok(shown.prompt.includes(section), 'preview missing ' + section)
-    assert.ok(ctx.created[0].prompt.includes(section), 'stored missing ' + section)
+    assert.ok(stored.includes(section), 'stored missing ' + section)
   }
 })
 
