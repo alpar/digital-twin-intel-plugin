@@ -225,3 +225,33 @@ test('uses the current title when the selected workspace was renamed', async () 
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+
+test('delivers a completed task to Feishu when the task switch is on', async () => {
+  const { calls, ctx } = fakeContext()
+  const root = mkdtempSync(join(tmpdir(), 'dti-feishu-run-'))
+  let fetched = 0
+  const original = globalThis.fetch
+  globalThis.fetch = async () => { fetched += 1; return { ok: true, status: 200, json: async () => ({ code: 0 }) } }
+  try {
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-feishu', title: '飞书任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', workspaceTitle: '投研工作区',
+      notifications: { inApp: true, onFailure: true, onSuccess: true, feishu: true },
+      trigger: { timeZone: 'Asia/Shanghai' },
+    }, {
+      runRoot: root,
+      runtime: {
+        pushEnabled: true, autoPublish: true, notifyOnFailure: true,
+        feishuWebhook: 'https://open.feishu.cn/open-apis/bot/v2/hook/abc',
+      },
+      trigger: 'manual',
+    })
+    assert.equal(record.status, 'succeeded')
+    assert.equal(record.delivery.ok, true)
+    assert.equal(fetched, 1)
+    assert.equal(calls.prompt.length, 1)
+  } finally {
+    globalThis.fetch = original
+    rmSync(root, { recursive: true, force: true })
+  }
+})

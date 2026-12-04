@@ -33,6 +33,7 @@
 - 修复任务运行被强制放进管线 workspace 的问题：会话现在始终在任务设定的工作区启动，prompt 中的管线绝对路径改写为该工作区；运行结束由 runner 把 `runs/<run_id>` 与 `reports` 同步回标准管线，Agent 不再跨工作区 `cp`
 - 修复工作区改名后任务运行按旧名称新建 workspace 的问题：运行解析优先按 workspace id/路径/当前标题匹配，找不到时回退默认 cwd；任务列表回读 registry 当前标题
 - 首页数据接口容错：单个任务读取或标题解析失败不再让 `/summary` 返回 500；前端改为显示服务端 `reason`，便于定位残余脏数据
+- 修复飞书推送链路：设置卡新增并保存 `feishuWebhook`，测试推送使用 runtime webhook（未配置时返回 400 和明确文案）；任务完成按 `notifications.feishu` 发送卡片并把 `delivery` 写回运行记录
 - 模板添加页与任务配置页增加模式下拉（DSH agent preset），模式随任务保存并用于新会话执行
 - 任务模板说明与任务指令统一为数字孪生领域表达，移除自选股/个股/标的等投研股票口吻，模板版本升至 v2
 - 删除 pipelineRoot 中错误的 JSON 模板 `daily.json` / `weekly.json`，模板列表恢复为三个内置模板

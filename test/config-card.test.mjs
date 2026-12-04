@@ -21,7 +21,7 @@ test('config card entry, package key and slot stay aligned', async () => {
   const fields = (code.match(/^\s{2}\w+: z\./gm) || []).length
   const volatile = (code.match(/\.volatile\(\)/g) || []).length
   assert.equal(volatile, fields, 'every Config field needs .volatile()')
-  assert.equal(volatile, 17)
+  assert.equal(volatile, 18)
   assert.ok(patch.includes('id: dti-config'))
   assert.ok(patch.includes('id: dti-config-ui'))
 })

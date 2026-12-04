@@ -15,6 +15,7 @@ const DEFAULTS = {
   pushRetryCount: 2,
   quietHoursStart: '22:00',
   quietHoursEnd: '08:00',
+  feishuWebhook: '',
   feishuAppId: '',
   feishuAppSecretRef: 'FEISHU_APP_SECRET',
   feishuHomeChatId: '',
@@ -44,7 +45,7 @@ test('every documented default matches the schema default', () => {
     assert.deepEqual(readField(resolved, key), expected, 'default mismatch for ' + key)
   }
   // Guard against a field added to the schema but forgotten in this table.
-  assert.equal(Object.keys(DEFAULTS).length, 17)
+  assert.equal(Object.keys(DEFAULTS).length, 18)
 })
 
 test('volatile fields expose get() instead of a bare value', () => {
@@ -99,7 +100,7 @@ test('feishuDomain only accepts feishu or lark', () => {
   assert.throws(() => Config({ feishuDomain: 'wecom' }))
 })
 
-test('schema file documents the same 17 fields as the runtime schema', async () => {
+test('schema file documents the same 18 fields as the runtime schema', async () => {
   const schema = JSON.parse(await readFile(join(ROOT, 'config/plugin-config.schema.json'), 'utf8'))
   const props = schema.properties || {}
   const documented = Object.keys(props).filter(key => props[key] && props[key]['x-storage'] === 'plugin-config')

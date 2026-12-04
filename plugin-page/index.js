@@ -577,12 +577,19 @@ export function createPageHandler(options) {
       }
       if (sub === '/feishu/test' && isWrite) {
         // A configured webhook must be provable before a task relies on it.
+        const runtime = getRuntimeConfig()
+        const webhook = options.feishuWebhook || runtime.feishuWebhook
         const payload = buildCard({
-          title: String(options.feishuTitlePrefix || '数字孪生情报') + ' · 连通性测试',
+          title: String(options.feishuTitlePrefix || runtime.feishuTitlePrefix || '数字孪生情报') + ' · 连通性测试',
           body: '这是一条来自插件配置页的测试消息。收到即表示 webhook 可用。',
         })
-        const verdict = await sendFeishu(options.feishuWebhook, payload)
-        sendJson(res, verdict.ok ? 200 : 502, verdict)
+        const verdict = await sendFeishu(webhook, payload, { config: runtime })
+        if (verdict.ok) sendJson(res, 200, verdict)
+        else sendJson(res, 400, {
+          ...verdict,
+          error: verdict.code,
+          message: verdict.detail || '飞书测试推送失败',
+        })
         return
       }
       if (sub === '/templates' || sub === '/templates/') {

@@ -11,6 +11,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
+import { buildCard, send as sendFeishu } from './feishu.js'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { outcomeOf } from './run-status.js'
 import { notConfigured, upstream } from './errors.js'
@@ -135,6 +136,43 @@ async function syncRunArtifacts(workspacePath, pipelineRoot, runId, startedAt) {
       } catch { /* one report must not fail the run */ }
     }
   } catch { /* artifact sync is best-effort; the run record still writes */ }
+}
+
+async function newestReport(reportRoot, startedAt) {
+  let names = []
+  try { names = await readdir(reportRoot) } catch { return '' }
+  const cutoff = (startedAt instanceof Date ? startedAt.getTime() : Date.now()) - 60_000
+  let best = ''
+  let bestMtime = 0
+  for (const name of names) {
+    if (!name.endsWith('.md')) continue
+    try {
+      const info = await stat(join(reportRoot, name))
+      if (info.mtimeMs < cutoff || info.mtimeMs < bestMtime) continue
+      best = join(reportRoot, name)
+      bestMtime = info.mtimeMs
+    } catch { /* unreadable report */ }
+  }
+  return best
+}
+
+/** Deliver a finished run to Feishu when the task and runtime ask for it. */
+async function deliverRun(task, runtime, pipelineRoot, status, runId, startedAt) {
+  const notify = task.notifications && typeof task.notifications === 'object' ? task.notifications : {}
+  if (notify.feishu !== true) return undefined
+  if (runtime.pushEnabled === false || runtime.autoPublish === false) return undefined
+  if (status === 'succeeded' && notify.onSuccess === false) return undefined
+  if (status === 'failed' && notify.onFailure === false) return undefined
+  if (status !== 'succeeded' && status !== 'failed') return undefined
+  const report = pipelineRoot ? await newestReport(join(pipelineRoot, 'reports'), startedAt) : ''
+  const title = String(runtime.feishuTitlePrefix || '数字孪生情报') + ' · ' + String(task.title || task.id || '任务')
+  const body = [
+    '状态：' + (status === 'succeeded' ? '成功' : '失败'),
+    '任务：' + String(task.title || task.id || ''),
+    '运行：' + String(runId || ''),
+    report ? '报告：' + report : '报告：未生成',
+  ].join('\n')
+  return await sendFeishu(runtime.feishuWebhook, buildCard({ title, body }), { config: runtime })
 }
 
 function sessionControllerOf(ctx) {
@@ -312,6 +350,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       status = 'unknown_after_restart'
       message = 'no turn boundary was recorded'
     }
+    const delivery = await deliverRun(task, runtime, pipelineRoot, status, runId, startedAt)
     const record = {
       runId,
       taskId: String(task.id || ''),
@@ -329,6 +368,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       roles: [{ id: 'main', wave: 1, status }],
       waves: [{ wave: 1, status, roles: ['main'] }],
       runtime,
+      ...(delivery === undefined ? {} : { delivery }),
     }
     if (message) record.message = message
     try {

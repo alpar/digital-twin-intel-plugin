@@ -55,6 +55,13 @@
       "description": "安静时段结束 HH:mm",
       "x-storage": "plugin-config"
     },
+    "feishuWebhook": {
+      "type": "string",
+      "default": "",
+      "description": "飞书群机器人 Webhook",
+      "x-mask": "tail4",
+      "x-storage": "plugin-config"
+    },
     "feishuAppId": {
       "type": "string",
       "minLength": 6,
