@@ -910,6 +910,7 @@ function buildPageRunTask(ctx, pipelineRoot, explicitProvider) {
     if (sessionController && typeof sessionController.create === 'function' && typeof sessionController.prompt === 'function') {
       return runTaskInNewSession(ctx, task, {
         runRoot: join(pipelineRoot, 'runs'),
+        pipelineRoot,
         fallbackCwd: pipelineRoot,
         runtime: getRuntimeConfig(),
         trigger: 'manual',

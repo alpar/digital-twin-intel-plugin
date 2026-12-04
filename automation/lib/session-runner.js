@@ -9,7 +9,7 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { outcomeOf } from './run-status.js'
@@ -94,6 +94,35 @@ function workspaceFor(ctx, task, fallbackPath) {
   return { id: String(entity.id || ''), title: String(entity.title || ''), path: String(entity.path || fallbackPath) }
 }
 
+/** True when `child` is `root` itself or a descendant of it. */
+function withinPath(root, child) {
+  const rel = relative(String(root || ''), String(child || ''))
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
+/**
+ * Resolve the Session workspace for a run. When the configured pipeline root
+ * is outside the selected workspace, register that root as its own DSH
+ * workspace first: otherwise the agent's `workspace-write` sandbox cannot
+ * create `runs/<run_id>` and asks for danger-full-access.
+ */
+async function runWorkspaceFor(ctx, task, fallbackPath, pipelineRoot) {
+  const selected = workspaceFor(ctx, task, fallbackPath)
+  const root = String(pipelineRoot || '').trim()
+  if (!root || !selected.path || withinPath(selected.path, root)) return selected
+  let registry
+  try { registry = ctx.get('workspaceRegistry') } catch { registry = undefined }
+  if (!registry || typeof registry.create !== 'function') return selected
+  try {
+    await mkdir(root, { recursive: true })
+    const entity = await registry.create(root, '数字孪生情报管线')
+    if (entity && entity.path) {
+      return { id: String(entity.id || ''), title: String(entity.title || '数字孪生情报管线'), path: String(entity.path) }
+    }
+  } catch { /* fall back to the selected workspace when registration is unavailable */ }
+  return selected
+}
+
 function sessionControllerOf(ctx) {
   let controller
   try { controller = ctx.get('sessionController') } catch { controller = undefined }
@@ -121,8 +150,9 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
   if (taskRunState.active.has(taskKey)) throw upstream('task is already running: ' + taskKey)
   taskRunState.active.set(taskKey, runId)
   const startedAt = new Date()
-  const workspace = workspaceFor(ctx, task, options.fallbackCwd || process.cwd())
-  const runRoot = options.runRoot || join(workspace.path || options.fallbackCwd || process.cwd(), 'runs')
+  const pipelineRoot = String(options.pipelineRoot || (options.runRoot ? dirname(options.runRoot) : '') || '').trim()
+  const workspace = await runWorkspaceFor(ctx, task, options.fallbackCwd || process.cwd(), pipelineRoot)
+  const runRoot = options.runRoot || join(pipelineRoot || workspace.path || options.fallbackCwd || process.cwd(), 'runs')
   const runtime = options.runtime || {}
   const triggerLabel = options.trigger === 'manual' ? 'manual' : 'scheduled'
   // The host `sessionController.prompt(request, signal)` is a Remote method:

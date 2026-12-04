@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runTaskInNewSession } from '../automation/lib/session-runner.js'
@@ -155,5 +155,38 @@ test('runTaskInNewSession records a failed run when prompt admission fails', asy
     }, { runRoot: root })
     assert.equal(record.status, 'failed')
     assert.match(record.message, /prompt rejected/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+
+test('registers an outside pipeline root as the run workspace so no escalation is needed', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-root-'))
+  const pipelineRoot = join(root, 'pipeline')
+  mkdirSync(pipelineRoot, { recursive: true })
+  try {
+    const selected = { id: 'ws-user', title: '用户工作区', path: join(root, 'user-workspace') }
+    const pipeline = { id: 'ws-pipeline', title: '数字孪生情报管线', path: pipelineRoot }
+    const calls = { create: [] }
+    const agent = { id: 'session-p', session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] }, whenIdle: async () => {} }
+    const ctx = {
+      get: key => key === 'workspaceRegistry'
+        ? { list: () => [selected], get: () => selected, create: async (path, title) => ({ ...pipeline, path, title }) }
+        : key === 'sessionController'
+          ? {
+              create: async request => { calls.create.push(request); return { sessionId: 'session-p' } },
+              rename: async () => {},
+              resolveAgent: async () => ({ agent }),
+              prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+            }
+          : undefined,
+      on: () => () => {},
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-pipeline', title: '管线任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-user', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: join(pipelineRoot, 'runs'), pipelineRoot, trigger: 'manual' })
+    assert.equal(record.status, 'succeeded')
+    assert.equal(calls.create[0].workspaceId, 'ws-pipeline')
+    assert.equal(record.workspace, 'ws-pipeline')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

@@ -107,6 +107,7 @@ export function apply(ctx, config) {
     if (sessionController && typeof sessionController.create === 'function' && typeof sessionController.prompt === 'function') {
       return runTaskInNewSession(ctx, task, {
         runRoot: join(resolved.pipelineRoot, 'runs'),
+        pipelineRoot: resolved.pipelineRoot,
         fallbackCwd: resolved.defaultCwd,
         runtime: getRuntimeConfig(),
         trigger: 'scheduled',
