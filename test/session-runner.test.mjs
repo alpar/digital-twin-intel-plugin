@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runTaskInNewSession } from '../automation/lib/session-runner.js'
@@ -160,35 +160,40 @@ test('runTaskInNewSession records a failed run when prompt admission fails', asy
 })
 
 
-test('registers an outside pipeline root as the run workspace so no escalation is needed', async () => {
+test('runs in the task workspace and syncs artifacts to the pipeline root', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-session-root-'))
   const pipelineRoot = join(root, 'pipeline')
+  const userWorkspace = join(root, 'user-workspace')
+  mkdirSync(join(userWorkspace, 'reports'), { recursive: true })
   mkdirSync(pipelineRoot, { recursive: true })
+  writeFileSync(join(userWorkspace, 'reports', '2026-12-04-digital-twin-intel.md'), '# report\n', 'utf8')
   try {
-    const selected = { id: 'ws-user', title: '用户工作区', path: join(root, 'user-workspace') }
-    const pipeline = { id: 'ws-pipeline', title: '数字孪生情报管线', path: pipelineRoot }
-    const calls = { create: [] }
+    const selected = { id: 'ws-user', title: '用户工作区', path: userWorkspace }
+    const calls = { create: [], prompt: [] }
     const agent = { id: 'session-p', session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] }, whenIdle: async () => {} }
     const ctx = {
       get: key => key === 'workspaceRegistry'
-        ? { list: () => [selected], get: () => selected, create: async (path, title) => ({ ...pipeline, path, title }) }
+        ? { list: () => [selected], get: () => selected }
         : key === 'sessionController'
           ? {
               create: async request => { calls.create.push(request); return { sessionId: 'session-p' } },
               rename: async () => {},
               resolveAgent: async () => ({ agent }),
-              prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+              prompt: async (request, signal) => { signal.throwIfAborted(); calls.prompt.push(request); return { accepted: true } },
             }
           : undefined,
       on: () => () => {},
     }
     const record = await runTaskInNewSession(ctx, {
-      id: 't-pipeline', title: '管线任务', instruction: 'x', category: 'daily',
+      id: 't-workspace', title: '工作区任务', instruction: 'x', category: 'daily',
       workspace: 'ws-user', trigger: { timeZone: 'Asia/Shanghai' },
+      context: '流水线根目录：' + pipelineRoot,
     }, { runRoot: join(pipelineRoot, 'runs'), pipelineRoot, trigger: 'manual' })
     assert.equal(record.status, 'succeeded')
-    assert.equal(calls.create[0].workspaceId, 'ws-pipeline')
-    assert.equal(record.workspace, 'ws-pipeline')
+    assert.equal(calls.create[0].workspaceId, 'ws-user', 'the task workspace must own the session')
+    assert.equal(record.workspacePath, userWorkspace)
+    assert.ok(calls.prompt[0].content[0].text.includes(userWorkspace))
+    assert.equal(readFileSync(join(pipelineRoot, 'reports', '2026-12-04-digital-twin-intel.md'), 'utf8'), '# report\n')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -220,40 +225,3 @@ test('uses the current title when the selected workspace was renamed', async () 
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('reuses a renamed pipeline workspace by path instead of creating another', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-renamed-pipeline-'))
-  const pipelineRoot = join(root, 'pipeline')
-  mkdirSync(pipelineRoot, { recursive: true })
-  try {
-    const selected = { id: 'ws-user', title: '用户工作区', path: join(root, 'user-workspace') }
-    const pipeline = { id: 'ws-pipeline', title: '改名后的管线', path: pipelineRoot }
-    const calls = { create: [], resolve: [] }
-    const agent = { id: 'session-p', session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] }, whenIdle: async () => {} }
-    const ctx = {
-      get: key => key === 'workspaceRegistry'
-        ? {
-            list: () => [selected],
-            get: () => selected,
-            resolveByPath: async path => { calls.resolve.push(path); return path === pipelineRoot ? pipeline : undefined },
-            create: async () => { throw new Error('must not create a renamed pipeline workspace') },
-          }
-        : key === 'sessionController'
-          ? {
-              create: async request => { calls.create.push(request); return { sessionId: 'session-p' } },
-              rename: async () => {},
-              resolveAgent: async () => ({ agent }),
-              prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
-            }
-          : undefined,
-      on: () => () => {},
-    }
-    const record = await runTaskInNewSession(ctx, {
-      id: 't-renamed-pipeline', title: '管线任务', instruction: 'x', category: 'daily',
-      workspace: 'ws-user', trigger: { timeZone: 'Asia/Shanghai' },
-    }, { runRoot: join(pipelineRoot, 'runs'), pipelineRoot, trigger: 'manual' })
-    assert.equal(record.status, 'succeeded')
-    assert.deepEqual(calls.resolve, [pipelineRoot])
-    assert.equal(calls.create[0].workspaceId, 'ws-pipeline')
-    assert.equal(record.workspaceTitle, '改名后的管线')
-  } finally { rmSync(root, { recursive: true, force: true }) }
-})
