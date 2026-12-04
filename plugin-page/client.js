@@ -302,7 +302,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
        even on a large window: a fixed 5-up grid wrapped onto a second row. */
     /* 5 stats must stay on one row inside the ~700px main column, so the floor
        is what decides it: 130px x 5 + 4 gaps fits, 150px does not. */
-    .dti-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; }
+    /* Six cards now; 126px squeezed every label into two lines. */
+    .dti-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; }
     /* A five-column task row cannot fit a phone: drop the time and status
        columns, keeping the pick box, the title and the actions. */
     @media (max-width: 760px) {
