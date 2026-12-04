@@ -30,7 +30,6 @@ function res() {
 function handlerFor(dir, opts = {}) {
   return createPageHandler({
     pipelineRoot: dir,
-    schedule: () => ({ list: async () => ({ items: [] }) }),
     ...opts,
   })
 }
@@ -137,40 +136,37 @@ test('the runs page wires paging and the load-more control', async () => {
   }
 })
 
-test('/run/history proxies the host saved deliveries with the prompt', async () => {
-  const calls = []
-  const h = createPageHandler({
-    pipelineRoot: '/tmp/dti-history-test',
-    schedule: () => ({
-      list: async () => ({ items: [] }),
-      history: async request => {
-        calls.push(request)
-        return { id: request.id, records: [{ deliveredAt: '2026-12-03T08:00:00Z', prompt: '实际发出的指令' }], earlierRecordsUnavailable: false, earlierRecordsPruned: false, retention: {} }
-      },
-    }),
-  })
-  const r = res()
-  await h({ method: 'GET', url: '/dti-page/run/history?id=sch-1&limit=5', headers: {} }, r)
-  const data = JSON.parse(r.body)
-  assert.equal(r.statusCode, 200)
-  assert.deepEqual(calls[0], { id: 'sch-1', limit: 5 }, 'request shape matches ScheduleDeliveryHistoryRequest')
-  assert.equal(data.records[0].prompt, '实际发出的指令')
+test('/run/history reads the engine run log for one task', async () => {
+  const dir = fixture()
+  try {
+    const h = handlerFor(dir)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/run/history?id=a&limit=5', headers: {} }, r)
+    const data = JSON.parse(r.body)
+    assert.equal(r.statusCode, 200)
+    assert.equal(data.items.length, 2, 'only the two runs for task a')
+    assert.equal(data.total, 2)
+    assert.ok(data.items.every(run => run.taskId === 'a'))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('/run/history clamps the limit and reports an unavailable host', async () => {
-  const calls = []
-  const h = createPageHandler({
-    pipelineRoot: '/tmp/dti-history-test2',
-    schedule: () => ({ list: async () => ({ items: [] }), history: async req => { calls.push(req); return { id: req.id, records: [] } } }),
-  })
-  const r = res()
-  await h({ method: 'GET', url: '/dti-page/run/history?id=x&limit=999', headers: {} }, r)
-  assert.equal(calls[0].limit, 100, 'limit clamps to the host maximum')
+test('/run/history clamps the limit and rejects a missing id', async () => {
+  const dir = fixture()
+  try {
+    const many = []
+    for (let i = 0; i < 150; i += 1) {
+      many.push({ taskId: 'x', status: 'success', startedAt: '2026-12-03T08:' + String(i % 60).padStart(2, '0') + ':00Z' })
+    }
+    writeFileSync(join(dir, 'runs/runs.jsonl'), many.map(row => JSON.stringify(row)).join('\n') + '\n', 'utf8')
+    const h = handlerFor(dir)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/run/history?id=x&limit=999', headers: {} }, r)
+    assert.equal(JSON.parse(r.body).items.length, 100, 'limit clamps to the local maximum')
 
-  const noHost = createPageHandler({ pipelineRoot: '/tmp/dti-history-test3', schedule: () => ({ list: async () => ({ items: [] }) }) })
-  const r2 = res()
-  await noHost({ method: 'GET', url: '/dti-page/run/history?id=x', headers: {} }, r2)
-  assert.equal(r2.statusCode, 503)
+    const missing = res()
+    await h({ method: 'GET', url: '/dti-page/run/history', headers: {} }, missing)
+    assert.equal(missing.statusCode, 400)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('the runs page renders saved deliveries with their prompt', async () => {

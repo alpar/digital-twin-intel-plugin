@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createPageHandler } from '../plugin-page/index.js'
@@ -21,34 +23,63 @@ function postReq(body) {
   }
 }
 
-function handler(created) {
-  return createPageHandler({
-    pipelineRoot: '/tmp/dti-create-test',
-    // Template creation is the only path now, so the handler needs the root.
-    bundledTemplateRoot: join(ROOT, 'automation/templates'),
-    profileName: 'desktop',
-    schedule: () => ({
-      list: async () => ({ items: [] }),
-      create: async req => { created.push(req); return { id: 'sch-1', title: req.title, status: 'active', scheduledAt: '2026-12-04T00:00:00Z' } },
+/** A page handler on an isolated pipeline root; no host schedule is involved. */
+function handler() {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-create-'))
+  return {
+    dir,
+    h: createPageHandler({
+      pipelineRoot: dir,
+      // Template creation is the only path now, so the handler needs the root.
+      bundledTemplateRoot: join(ROOT, 'automation/templates'),
+      profileName: 'desktop',
     }),
-  })
+  }
+}
+
+function seedTasks(dir, rows) {
+  writeFileSync(join(dir, 'tasks.json'), JSON.stringify({ schemaVersion: 1, tasks: rows }))
+}
+
+function localTask(id, title, instruction, extra = {}) {
+  const trigger = extra.trigger || { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' }
+  return {
+    id, origin: extra.origin || 'custom', state: extra.state || 'active',
+    category: extra.category || 'daily',
+    ...(extra.sourceBuiltinId ? { sourceBuiltinId: extra.sourceBuiltinId } : {}),
+    custom: extra.origin === 'builtin' ? undefined : {
+      title, description: '', instruction, category: extra.category || 'daily',
+      trigger, notifications: { inApp: true, onFailure: true, onSuccess: false },
+    },
+    overrides: extra.origin === 'builtin' ? {} : undefined,
+    trigger,
+    createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+  }
+}
+
+async function call(handlerFn, method, url, body) {
+  const text = body === undefined ? undefined : JSON.stringify(body)
+  const req = {
+    method, url,
+    headers: text === undefined ? {} : { 'content-length': String(text.length) },
+    on(ev, fn) { if (text === undefined) return; if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
+  }
+  const r = res()
+  await handlerFn(req, r)
+  return { statusCode: r.statusCode, body: r.body ? JSON.parse(r.body) : null }
 }
 
 test('a template task carries the layered contract', async () => {
-  const created = []
-  const h = handler(created)
-  const text = JSON.stringify({ templateId: 'daily-news' })
-  const r = res()
-  await h({
-    method: 'POST', url: '/dti-page/task/from-template',
-    headers: { 'content-length': String(text.length) },
-    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
-  }, r)
-  assert.equal(r.statusCode, 200)
-  const req = created[0]
-  assert.ok(req.title.startsWith('[DTI] '), 'carrier title carries the DTI prefix')
-  assert.ok(req.prompt.includes('任务指令（唯一可执行指令）'), 'layered contract present')
-  assert.ok(req.prompt.includes('任务分类: daily'), 'category reaches the contract')
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    assert.equal(created.statusCode, 200)
+    const task = created.body.result
+    assert.equal(task.id, 'dti_builtin_daily-news')
+    const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(task.id))
+    assert.ok(prompt.body.assembled.includes('任务指令（唯一可执行指令）'), 'layered contract present')
+    assert.ok(prompt.body.assembled.includes('任务分类: daily'), 'category reaches the contract')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('toTaskRowDetailed surfaces the host running flag', () => {
@@ -105,40 +136,31 @@ function streamReq(url, payload) {
   }
 }
 
-test('duplicate copies the carrier prompt and cadence with a suffixed title', async () => {
-  const created = []
-  const h = createPageHandler({
-    pipelineRoot: '/tmp/dti-dup-test',
-    schedule: () => ({
-      list: async () => ({ items: [{ id: 'sch-1', title: '[DTI] 每日复盘', prompt: '原始指令', timing: { kind: 'daily', daily: { time: '09:00:00', time_zone: 'Asia/Shanghai' } } }] }),
-      create: async (request, actor) => { created.push({ request, actor }); return { id: 'sch-2' } },
-      edit: async () => ({ ok: true }),
-    }),
-  })
-  const r = res()
-  await h(streamReq('/dti-page/task/action', { id: 'sch-1', action: 'duplicate' }), r)
-  assert.equal(r.statusCode, 200)
-  assert.equal(created.length, 1)
-  assert.equal(created[0].request.prompt, '原始指令', 'the prompt must be copied verbatim')
-  assert.deepEqual(created[0].request.timing, { kind: 'daily', daily: { time: '09:00:00', time_zone: 'Asia/Shanghai' } })
-  assert.ok(created[0].request.title.includes('副本'), 'the copy must be distinguishable')
-  assert.equal(created[0].request.title.startsWith('[DTI] '), true, 'the prefix is not doubled')
+test('duplicate copies the local task with a suffixed paused title', async () => {
+  const { h, dir } = handler()
+  try {
+    seedTasks(dir, [localTask('dti_task_1', '每日复盘', '原始指令')])
+    const r = await call(h, 'POST', '/dti-page/task/action', { id: 'dti_task_1', action: 'duplicate' })
+    assert.equal(r.statusCode, 200)
+    const copy = r.body.result
+    assert.equal(copy.origin, 'custom')
+    assert.equal(copy.state, 'paused')
+    assert.equal(copy.instruction, '原始指令', 'the instruction must be copied verbatim')
+    assert.ok(copy.title.includes('副本'), 'the copy must be distinguishable')
+    const listed = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(listed.body.total, 2)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('duplicate reports a missing source instead of creating an empty task', async () => {
-  const created = []
-  const h = createPageHandler({
-    pipelineRoot: '/tmp/dti-dup-test2',
-    schedule: () => ({
-      list: async () => ({ items: [] }),
-      create: async req => { created.push(req); return { id: 'x' } },
-      edit: async () => ({ ok: true }),
-    }),
-  })
-  const r = res()
-  await h(streamReq('/dti-page/task/action', { id: 'missing', action: 'duplicate' }), r)
-  assert.equal(r.statusCode, 404)
-  assert.equal(created.length, 0, 'nothing may be created for a missing source')
+  const { h, dir } = handler()
+  try {
+    const r = await call(h, 'POST', '/dti-page/task/action', { id: 'missing', action: 'duplicate' })
+    assert.equal(r.statusCode, 404)
+    assert.equal(r.body.error, 'task_not_found')
+    const listed = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(listed.body.total, 0, 'nothing may be created for a missing source')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('the task row menu offers duplicate', async () => {
@@ -221,26 +243,15 @@ test('the table headers double as the sort control', async () => {
 })
 
 test('a task is created from a template and records its revision', async () => {
-  const created = []
-  const handler = createPageHandler({
-    // The bundled markdown templates are read from this root; without it the
-    // handler has nothing to create from and answers 404.
-    bundledTemplateRoot: join(ROOT, 'automation/templates'),
-    schedule: () => ({ create: async req => { created.push(req); return { id: 'schedule-v' } } }),
-  })
-  // postReq targets /task/create; this route needs its own URL.
-  const text = JSON.stringify({ templateId: 'daily-news' })
-  const req = {
-    method: 'POST', url: '/dti-page/task/from-template',
-    headers: { 'content-length': String(text.length) },
-    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
-  }
-  const r = res()
-  await handler(req, r)
-  assert.equal(r.statusCode, 200)
-  // The revision travels in the contract so a run can be traced to the exact
-  // template text it followed.
-  assert.ok(created[0].prompt.includes('模板 v'), 'the prompt must record the template revision')
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    assert.equal(created.statusCode, 200)
+    // The revision travels in the background so a run can be traced to the
+    // exact template text it followed.
+    const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    assert.ok(prompt.body.assembled.includes('模板 v'), 'the prompt must record the template revision')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('the task page offers template creation, not a from-scratch wizard', async () => {
@@ -254,45 +265,38 @@ test('the task page offers template creation, not a from-scratch wizard', async 
 })
 
 test('a template leaves the list once a task exists for it', async () => {
-  const handler = createPageHandler({
-    bundledTemplateRoot: join(ROOT, 'automation/templates'),
-    schedule: () => ({ list: async () => ({ items: [{ id: 'a', title: '[DTI] 数字孪生情报日报' }] }) }),
-  })
-  const r = res()
-  await handler({ method: 'GET', url: '/dti-page/templates' }, r)
-  const body = JSON.parse(r.body)
-  // CapGen hides a template the moment it has been added; deleting that task
-  // brings it back, so the list only ever offers what is not yet in use.
-  assert.equal(body.total, 3, 'three templates ship with the plugin')
-  assert.equal(body.templates.length, 2, 'the added one must be hidden')
-  assert.equal(body.templates.some(t => t.id === 'daily-news'), false, 'daily-news is in use')
+  const { h, dir } = handler()
+  try {
+    seedTasks(dir, [localTask('dti_builtin_daily-news', '数字孪生情报日报', '', {
+      origin: 'builtin', sourceBuiltinId: 'daily-news',
+    })])
+    const r = await call(h, 'GET', '/dti-page/templates')
+    assert.equal(r.statusCode, 200)
+    // CapGen hides a template the moment it has been added; deleting that task
+    // brings it back, so the list only ever offers what is not yet in use.
+    assert.equal(r.body.total, 3, 'three templates ship with the plugin')
+    assert.equal(r.body.templates.length, 2, 'the added one must be hidden')
+    assert.equal(r.body.templates.some(t => t.id === 'daily-news'), false, 'daily-news is in use')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('the template carries a substantive order and keeps the logic separate', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/data.js'), 'utf8')
   assert.ok(page.includes('instruction: String(meta.instruction'), 'the parser must read the order')
-  const created = []
-  const handler = createPageHandler({
-    bundledTemplateRoot: join(ROOT, 'automation/templates'),
-    schedule: () => ({ list: async () => ({ items: [] }), create: async r => { created.push(r); return { id: 's' } } }),
-  })
-  const text = JSON.stringify({ templateId: 'daily-news' })
-  const req = {
-    method: 'POST', url: '/dti-page/task/from-template',
-    headers: { 'content-length': String(text.length) },
-    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
-  }
-  const r = res()
-  await handler(req, r)
-  assert.equal(r.statusCode, 200)
-  const prompt = created[0].prompt
-  // The order stays short, and the procedure rides as background material so
-  // editing the order can never destroy it.
-  const order = prompt.split('可执行指令）:')[1].split('核验上下文')[0].trim()
-  assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
-  assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
-  assert.ok(prompt.includes('collector-cn'), 'the execution logic must travel with the prompt')
-  assert.ok(prompt.includes('核验上下文'), 'the logic belongs in the background section')
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    assert.equal(created.statusCode, 200)
+    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const prompt = promptRes.body.assembled
+    // The order stays short, and the procedure rides as background material so
+    // editing the order can never destroy it.
+    const order = prompt.split('可执行指令）:')[1].split('核验上下文')[0].trim()
+    assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
+    assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
+    assert.ok(prompt.includes('collector-cn'), 'the execution logic must travel with the prompt')
+    assert.ok(prompt.includes('核验上下文'), 'the logic belongs in the background section')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('the order extractor stops at the background section, on both sides', async () => {
@@ -318,28 +322,20 @@ test('the order extractor stops at the background section, on both sides', async
 })
 
 test('a task created from the real template has a substantive editable order', async () => {
-  const created = []
-  const handler = createPageHandler({
-    bundledTemplateRoot: join(ROOT, 'automation/templates'),
-    schedule: () => ({ list: async () => ({ items: [] }), create: async r => { created.push(r); return { id: 's' } } }),
-  })
-  const text = JSON.stringify({ templateId: 'daily-news' })
-  const req = {
-    method: 'POST', url: '/dti-page/task/from-template',
-    headers: { 'content-length': String(text.length) },
-    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
-  }
-  const r = res()
-  await handler(req, r)
-  assert.equal(r.statusCode, 200)
-  const { extractInstruction } = await import('../plugin-page/prompt.js')
-  const order = extractInstruction(created[0].prompt)
-  // This is what the form shows and what the user may edit.
-  assert.ok(order.length > 0, 'the order must not be empty')
-  assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
-  assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
-  assert.equal(order.includes('run_id'), false, 'runtime variables must not leak into the order')
-  assert.equal(order.includes('流水线根目录'), false, 'the pipeline root must not leak into the order')
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    assert.equal(created.statusCode, 200)
+    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const { extractInstruction } = await import('../plugin-page/prompt.js')
+    const order = extractInstruction(promptRes.body.assembled)
+    // This is what the form shows and what the user may edit.
+    assert.ok(order.length > 0, 'the order must not be empty')
+    assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
+    assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
+    assert.equal(order.includes('run_id'), false, 'runtime variables must not leak into the order')
+    assert.equal(order.includes('流水线根目录'), false, 'the pipeline root must not leak into the order')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('every rubric row uses a numeric id the scorer can count', async () => {

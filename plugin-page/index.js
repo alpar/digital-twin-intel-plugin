@@ -11,12 +11,16 @@
  * reference fails the whole row with "window is not defined".
  */
 import z from '@deepseek-ai/schemastery'
-import { buildRunPrompt, extractInstruction } from './prompt.js'
+import { extractInstruction } from './prompt.js'
 import { checkDailyReport } from '../automation/lib/report-gate.js'
 import { stats as dedupStats } from '../automation/lib/dedup.js'
 import { buildCard, send as sendFeishu } from '../automation/lib/feishu.js'
 import { createTaskStore } from '../automation/lib/task-store.js'
 import { createTaskService } from '../automation/lib/task-service.js'
+import { createLauncher } from '../automation/lib/subagent-orchestrator.js'
+import { createRunner } from '../automation/lib/runner.js'
+import { notConfigured } from '../automation/lib/errors.js'
+import { nextFireAt } from '../automation/lib/schedule-calc.js'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,8 +29,6 @@ import {
   readReport,
   readOperationLog,
   listLogFiles,
-  filterDtiTasks,
-  filterDtiTasksDetailed,
   readRunHistory,
   filterRuns,
   runDetail,
@@ -40,7 +42,7 @@ import {
   compareTemplates,
   renderTemplateBody,
   unresolvedPlaceholders,
-  TASK_PREFIX,
+  describeTrigger,
   appendRun as appendRunRecord,
 } from './data.js'
 
@@ -131,10 +133,7 @@ function makeAuthorize(ctx) {
 export function createPageHandler(options) {
   const pipelineRoot = String(options.pipelineRoot || '')
   const maxReports = Number(options.maxReports) || 60
-  const scheduleSource = options.schedule
-  // Resolve per request: the schedule service mounts after this plugin, so a
-  // value captured at apply() time is permanently undefined.
-  const resolveSchedule = () => (typeof scheduleSource === 'function' ? scheduleSource() : scheduleSource)
+  const runTask = typeof options.runTask === 'function' ? options.runTask : undefined
   const actorSessionId = options.actorSessionId
   const appendRun = options.appendRun || (() => {})
   const authorize = options.authorize
@@ -171,14 +170,12 @@ export function createPageHandler(options) {
     return [...seen.values()].sort(compareTemplates)
   }
 
-  // CapGen-style task service: sidecar model joined with the host carrier.
-  // Built lazily because the schedule service mounts after this plugin.
+  // The local task table is the single source of truth (S7). The host schedule
+  // no longer gates service construction: a headless start still has tasks.
   let taskServicePromise
   const pageStore = createTaskStore({ root: pipelineRoot })
   const getTaskService = () => {
     if (taskServicePromise !== undefined) return taskServicePromise
-    const schedule = resolveSchedule()
-    if (!schedule || typeof schedule.list !== 'function') return Promise.resolve(undefined)
     taskServicePromise = (async () => {
       const definitions = new Map()
       for (const row of listAllTemplates()) {
@@ -191,15 +188,101 @@ export function createPageHandler(options) {
             cadence: row.cadence || 'daily', time: row.time || '08:00',
             timeZone: row.timeZone || 'Asia/Shanghai', weekdays: row.weekdays || [],
           },
+          roles: row.roles,
           limits: undefined, notifications: undefined,
         })
       }
       return createTaskService({
-        store: pageStore, schedule, definitions,
+        store: pageStore, definitions,
         defaultCwd: pipelineRoot, profileName: 'desktop', settings: {},
+        runTask,
       })
     })()
     return taskServicePromise
+  }
+
+  /** Human-readable trigger, reusing the page's one formatter. */
+  function triggerText(trigger) {
+    const t = trigger && typeof trigger === 'object' ? trigger : {}
+    const monthlyExpression = t.cadence === 'monthly'
+      ? (String(t.time || '08:00').split(':').reverse().join(' ') + ' '
+        + (t.dayOfMonth === 'last' ? '28' : String(t.dayOfMonth || 1)) + ' * *')
+      : undefined
+    return describeTrigger({
+      kind: t.cadence === 'monthly' ? 'cron' : t.cadence,
+      time: t.time,
+      timeZone: t.timeZone,
+      weekdays: t.weekdays,
+      expression: monthlyExpression,
+    }) || '—'
+  }
+
+  /** Convert the page's host timing union back into a DTI trigger. */
+  function triggerFromTiming(timing, fallbackZone) {
+    const t = timing && typeof timing === 'object' ? timing : undefined
+    if (t === undefined) return undefined
+    const zoneOf = block => String(block?.time_zone || fallbackZone || 'Asia/Shanghai')
+    const hhmm = value => String(value || '').slice(0, 5)
+    if (t.kind === 'weekly' && t.weekly) {
+      return {
+        cadence: 'weekly', time: hhmm(t.weekly.time), timeZone: zoneOf(t.weekly),
+        weekdays: Array.isArray(t.weekly.weekdays) ? t.weekly.weekdays : [],
+      }
+    }
+    if (t.kind === 'cron' && t.cron) {
+      const parts = String(t.cron.expression || '').trim().split(/\s+/)
+      const minute = Number(parts[0])
+      const hour = Number(parts[1])
+      const dom = parts[2]
+      return {
+        cadence: 'monthly',
+        time: String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0'),
+        timeZone: zoneOf(t.cron),
+        dayOfMonth: dom === '28' ? 'last' : Number(dom) || 1,
+      }
+    }
+    if (t.kind === 'daily' && t.daily) return { cadence: 'daily', time: hhmm(t.daily.time), timeZone: zoneOf(t.daily) }
+    if (t.kind === 'at' && t.at) return { cadence: 'daily', time: hhmm(t.at.time), timeZone: zoneOf(t.at) }
+    return undefined
+  }
+
+  /** Resolve one local task into the row shape the page has always rendered. */
+  function toPageTask(svc, model) {
+    const next = nextFireAt(model.trigger, new Date())
+    const status = model.state === 'active' ? 'active' : 'paused'
+    return {
+      id: model.id,
+      title: model.title,
+      status,
+      enabled: status === 'active',
+      running: false,
+      lastDeliveryStatus: '',
+      kind: model.trigger?.cadence || 'daily',
+      trigger: triggerText(model.trigger),
+      scheduledAt: next ? next.toISOString() : '',
+      nextRunAt: next ? next.toISOString() : '',
+      time: model.trigger?.time || '',
+      weekdays: model.trigger?.weekdays || [],
+      timeZone: model.trigger?.timeZone || '',
+      lastDelivery: null,
+      createdAt: model.createdAt,
+      updatedAt: model.updatedAt,
+      prompt: svc.promptFor(model),
+      description: model.description,
+      instruction: model.instruction,
+      origin: model.origin,
+      state: model.state,
+      category: model.category,
+      effectiveLimits: model.effectiveLimits,
+      sourceBuiltinId: model.sourceBuiltinId,
+      notifications: model.notifications,
+    }
+  }
+
+  async function listPageTasks() {
+    const svc = await getTaskService()
+    const models = await svc.list()
+    return models.map(model => toPageTask(svc, model))
   }
 
   return async function handler(req, res) {
@@ -260,31 +343,9 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/tasks' || sub === '/tasks/') {
-        const schedule = resolveSchedule()
-        if (!schedule || typeof schedule.list !== 'function') {
-          sendJson(res, 200, { tasks: [], unavailable: 'schedule service not mounted' })
-          return
-        }
-        const page = await schedule.list({})
-        const rows = filterDtiTasksDetailed(page?.items)
-        // Overlay the CapGen-style model fields (origin/state/category/limits)
-        // when the sidecar knows the task; legacy carriers keep the plain row.
-        const svc = await getTaskService().catch(() => undefined)
-        if (svc !== undefined) {
-          const models = await svc.list().catch(() => [])
-          const byCarrier = new Map(models.map(model => [String(model.carrierId), model]))
-          for (const row of rows) {
-            const model = byCarrier.get(String(row.id))
-            if (model === undefined) continue
-            row.origin = model.origin
-            row.state = model.state
-            row.category = model.category
-            row.effectiveLimits = model.effectiveLimits
-            row.modelId = model.id
-            row.instruction = extractInstruction(row.prompt || '')
-          }
-        }
-        sendJson(res, 200, { tasks: rows, total: page?.total ?? rows.length })
+        // S7: the local task table is the list. No host carrier join remains.
+        const tasks = await listPageTasks()
+        sendJson(res, 200, { tasks, total: tasks.length })
         return
       }
       if (sub === '/runs' || sub === '/runs/') {
@@ -313,23 +374,15 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/run/history' || sub === '/run/history/') {
-        // Saved deliveries carry the prompt that was actually sent, which the
-        // run log cannot reconstruct. The host owns this page; we only proxy it.
-        const schedule = resolveSchedule()
-        if (!schedule || typeof schedule.history !== 'function') {
-          sendJson(res, 503, { error: 'history_unavailable' })
-          return
-        }
+        // Run history now comes from the engine's own runs.jsonl: the host
+        // delivery log is not part of the execution path anymore.
         const id = url.searchParams.get('id') || ''
         if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
         const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 20))
-        const before = url.searchParams.get('before') || undefined
-        try {
-          const page = await schedule.history(before ? { id, limit, before } : { id, limit })
-          sendJson(res, 200, page)
-        } catch (error) {
-          sendJson(res, 422, { error: 'history_failed', message: String(error?.message ?? error) })
-        }
+        const items = readRunHistory(runRoot, 500)
+          .filter(run => String(run.taskId || '') === id)
+          .slice(0, limit)
+        sendJson(res, 200, { items, total: items.length })
         return
       }
       if (sub === '/run/cancel' && isWrite) {
@@ -362,38 +415,15 @@ export function createPageHandler(options) {
         // runtime contract. Read-only, so the form can show both without the
         // contract ever being saved.
         const id = url.searchParams.get('id') || ''
-        const schedule = resolveSchedule()
-        if (!schedule || typeof schedule.list !== 'function') {
-          sendJson(res, 503, { error: 'schedule_unavailable' })
-          return
-        }
-        const page = await schedule.list({})
-        const task = filterDtiTasksDetailed(page?.items).find(row => row.id === id)
+        const svc = await getTaskService()
+        const task = await svc.get(id)
         if (!task) { sendJson(res, 404, { error: 'task_not_found', id }); return }
-        const instruction = extractInstruction(task.prompt)
-        const assembled = buildRunPrompt({
-          id: task.id,
-          title: task.title,
-          instruction,
-          category: task.kind || 'daily',
-          timeZone: task.timeZone,
-          timeoutMinutes: 60,
-        })
-        sendJson(res, 200, { id, instruction, assembled })
+        sendJson(res, 200, { id, instruction: task.instruction, assembled: svc.promptFor(task) })
         return
       }
       if (sub === '/notices' || sub === '/notices/') {
         const runs = readRunHistory(runRoot, 500)
-        let tasks = []
-        const schedule = resolveSchedule()
-        if (schedule && typeof schedule.list === 'function') {
-          try {
-            const page = await schedule.list({})
-            tasks = filterDtiTasksDetailed(page?.items)
-          } catch {
-            tasks = []
-          }
-        }
+        const tasks = await listPageTasks()
         sendJson(res, 200, { notices: buildNotices(runs, tasks) })
         return
       }
@@ -467,24 +497,16 @@ export function createPageHandler(options) {
         // template leaves the list, and deleting that task puts it back. This is
         // what keeps the list from offering something the user already has.
         const all = listAllTemplates()
-        let taken = new Set()
-        const schedule = resolveSchedule()
-        if (schedule && typeof schedule.list === 'function') {
-          try {
-            const page = await schedule.list({})
-            for (const item of (page?.items || [])) {
-              const marker = String(item?.sourceBuiltinId || '')
-              if (marker) taken.add(marker)
-              // Titles carry the template id for tasks created before the
-              // marker existed, so fall back to the title prefix.
-              const title = String(item?.title || '')
-              const match = title.match(/^\[DTI\]\s*(.+?)(?:（副本）)?$/)
-              if (match) {
-                const hit = all.find(row => row.title === match[1])
-                if (hit) taken.add(hit.id)
-              }
-            }
-          } catch {}
+        const tasks = await listPageTasks()
+        const taken = new Set()
+        for (const item of tasks) {
+          const marker = String(item.sourceBuiltinId || '')
+          if (marker) taken.add(marker)
+          // Titles carry the template name; tolerate the copy suffix and the
+          // legacy [DTI] prefix from rows created before S7.
+          const title = String(item.title || '').replace(/^\[DTI\]\s*/, '').replace(/（副本）$/, '')
+          const hit = all.find(row => row.title === title)
+          if (hit) taken.add(hit.id)
         }
         sendJson(res, 200, {
           templates: all.filter(row => !taken.has(row.id)),
@@ -496,16 +518,7 @@ export function createPageHandler(options) {
       if (sub === '/summary' || sub === '/summary/') {
         const reports = listReports(reportRoot).slice(0, maxReports)
         const runs = readRunHistory(runRoot, maxRuns)
-        let tasks = []
-        const schedule = resolveSchedule()
-        if (schedule && typeof schedule.list === 'function') {
-          try {
-            const page = await schedule.list({})
-            tasks = filterDtiTasksDetailed(page?.items)
-          } catch {
-            tasks = []
-          }
-        }
+        const tasks = await listPageTasks()
         sendJson(res, 200, {
           ...summarize(reports, runs, tasks),
           // One aggregate so the board does not fan out to four endpoints.
@@ -525,37 +538,28 @@ export function createPageHandler(options) {
       // ── writes ──────────────────────────────────────────────────────────────
       // Every write re-resolves the schedule service: it mounts after this plugin.
       if (sub === '/task/save' && isWrite) {
-        const schedule = resolveSchedule()
-        if (!schedule || typeof schedule.edit !== 'function') {
-          sendJson(res, 503, { error: 'schedule_unavailable' })
-          return
-        }
         const body = await readJsonBody(req)
         const id = String(body.id ?? '')
         if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
-        const patch = {}
-        if (typeof body.title === 'string') patch.title = body.title
-        // The form only edits the order. The contract is rebuilt here so a user
-        // edit can never strip or corrupt it.
-        if (typeof body.prompt === 'string') {
-          const instruction = extractInstruction(body.prompt)
-          patch.prompt = buildRunPrompt({
-            id: String(body.id || ''),
-            title: typeof body.title === 'string' ? body.title : '',
-            instruction,
-            category: String(body.category || body.kind || 'daily'),
-            timeZone: String(body.timeZone || ''),
-            timeoutMinutes: 60,
-          })
+        const wire = {}
+        if (typeof body.title === 'string') wire.title = body.title.trim()
+        // The form only edits the order. The contract is rebuilt from the
+        // stored fields on every read/run, so an edit cannot strip it.
+        if (typeof body.prompt === 'string') wire.instruction = extractInstruction(body.prompt).trim()
+        if (typeof body.description === 'string') wire.description = body.description
+        if (typeof body.category === 'string') wire.category = body.category
+        const trigger = triggerFromTiming(body.timing, body.timeZone)
+          || (body.trigger && typeof body.trigger === 'object' ? body.trigger : undefined)
+        if (trigger !== undefined) wire.trigger = trigger
+        if (body.notifications && typeof body.notifications === 'object') wire.notifications = body.notifications
+        if (body.limits && typeof body.limits === 'object') wire.limits = body.limits
+        try {
+          const result = await (await getTaskService()).patch(id, wire)
+          sendJson(res, 200, { result })
+        } catch (error) {
+          const status = error?.code === 'NOT_FOUND' ? 404 : (error?.code === 'INVALID_INPUT' ? 400 : 422)
+          sendJson(res, status, { error: error?.code || 'save_failed', message: String(error?.message ?? error) })
         }
-        if (body.timing && typeof body.timing === 'object') patch.timing = body.timing
-        const result = await schedule.edit({
-          id,
-          action: 'update',
-          patch,
-          ...(body.expectedUpdatedAt ? { expectedUpdatedAt: body.expectedUpdatedAt } : {}),
-        }, actorSessionId)
-        sendJson(res, 200, { result })
         return
       }
       if (sub === '/task/copy-by-template' && isWrite) {
@@ -626,59 +630,54 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/task/action' && isWrite) {
-        const schedule = resolveSchedule()
-        if (!schedule || typeof schedule.edit !== 'function') {
-          sendJson(res, 503, { error: 'schedule_unavailable' })
-          return
-        }
         const body = await readJsonBody(req)
         const id = String(body.id ?? '')
         const action = String(body.action ?? '')
         if (!id || !action) { sendJson(res, 400, { error: 'invalid_request', reason: 'id and action are required' }); return }
-        if (action === 'run') {
-          if (typeof schedule.run !== 'function') { sendJson(res, 503, { error: 'run_unavailable' }); return }
-          const result = await schedule.run({ id }, actorSessionId)
-          sendJson(res, 200, { result })
-          return
-        }
-        if (action === 'duplicate') {
-          // Copy the carrier prompt and cadence verbatim; only the title gets a
-          // suffix so the copy is distinguishable in the list.
-          if (typeof schedule.list !== 'function' || typeof schedule.create !== 'function') {
-            sendJson(res, 503, { error: 'schedule_unavailable' })
+        const svc = await getTaskService()
+        try {
+          if (action === 'run') {
+            const result = await svc.run(id)
+            sendJson(res, 200, { result })
             return
           }
-          const listed = await schedule.list({})
-          const items = Array.isArray(listed?.items) ? listed.items : []
-          const source = items.find(item => String(item?.id ?? '') === id)
-          if (!source) { sendJson(res, 404, { error: 'schedule_not_found', id }); return }
-          const baseTitle = String(source.title ?? '').replace(/^\[DTI\]\s*/, '').replace(/\s*（副本）$/, '')
-          const result = await schedule.create({
-            title: TASK_PREFIX + baseTitle + '（副本）',
-            prompt: String(source.prompt ?? ''),
-            timing: source.timing,
-            target: { kind: 'new_once' },
-          }, actorSessionId)
-          sendJson(res, 200, { result })
-          return
+          if (action === 'duplicate') {
+            // Copy the stored task fields; only the title gets a suffix so the
+            // copy is distinguishable. The duplicate starts paused.
+            const source = await svc.get(id)
+            if (!source) { sendJson(res, 404, { error: 'task_not_found', id }); return }
+            const result = await svc.create({
+              title: String(source.title || '').replace(/（副本）$/, '') + '（副本）',
+              description: source.description,
+              instruction: source.instruction,
+              category: source.category,
+              trigger: source.trigger,
+              notifications: source.notifications,
+              limits: source.limits,
+            })
+            const paused = await svc.setState(result.id, 'paused')
+            sendJson(res, 200, { result: paused })
+            return
+          }
+          if (action === 'pause' || action === 'resume') {
+            const result = await svc.setState(id, action === 'resume' ? 'active' : 'paused')
+            sendJson(res, 200, { result })
+            return
+          }
+          if (action === 'delete') {
+            const result = await svc.remove(id)
+            sendJson(res, 200, { result })
+            return
+          }
+          sendJson(res, 400, { error: 'unknown_action', action })
+        } catch (error) {
+          const status = error?.code === 'NOT_FOUND' ? 404
+            : (error?.code === 'UPSTREAM' ? 503 : 422)
+          sendJson(res, status, { error: error?.code || 'action_failed', message: String(error?.message ?? error) })
         }
-        if (action === 'pause' || action === 'resume' || action === 'delete') {
-          const edit = action === 'delete'
-            ? { id, action: 'delete' }
-            : { id, action: 'update', patch: { active: action === 'resume' } }
-          const result = await schedule.edit(edit, actorSessionId)
-          sendJson(res, 200, { result })
-          return
-        }
-        sendJson(res, 400, { error: 'unknown_action', action })
         return
       }
       if (sub === '/task/from-template' && isWrite) {
-        const schedule = resolveSchedule()
-        if (!schedule || typeof schedule.create !== 'function') {
-          sendJson(res, 503, { error: 'schedule_unavailable' })
-          return
-        }
         const body = await readJsonBody(req)
         const templateId = String(body.templateId ?? '')
         if (!templateId || !/^[\w.-]+$/.test(templateId)) {
@@ -700,42 +699,44 @@ export function createPageHandler(options) {
         const now = Date.now()
         const vars = buildTemplateVars(template, now)
         // Two layers: the short order the user may edit, and the execution logic
-        // the template owns. The logic goes into the contract's background
-        // section, so editing the order never loses the procedure.
+        // the template owns. The logic rides as the background section, so
+        // editing the order never destroys the procedure.
         const executionLogic = template.body
           ? renderTemplateBody(template.body, vars)
           : (template.prompt || '')
         const instruction = template.instruction
           || String(template.summary || template.title || '').trim()
-
-        // The host delivers the prompt verbatim and offers no hook, so the
-        // plugin assembles the contract here. The UI only ever shows the order.
-        const prompt = buildRunPrompt({
-          id: templateId,
-          templateVersion: template.version,
-          title: rawTitle,
-          description: template.summary,
-          instruction,
-          context: executionLogic,
-          // JSON templates carry no cadence, so derive the class from the rule
-          // that was actually built; otherwise a weekly task gets daily guidance.
-          category: template.cadence || timing.kind || 'daily',
-          runId: vars.runId,
-          occurrence: vars.runId,
-          trigger: 'scheduled',
-          profileName: String(options.profileName || 'desktop'),
-          now,
-          timeZone: template.timeZone,
-          timeoutMinutes: 60,
-          idleMinutes: 5,
-        })
-        const result = await schedule.create({
-          title: rawTitle.startsWith(TASK_PREFIX) ? rawTitle : TASK_PREFIX + rawTitle,
-          prompt,
-          timing,
-          target: { kind: 'new_once' },
-        }, actorSessionId)
-        sendJson(res, 200, { result, templateId, unresolved: unresolvedPlaceholders(prompt) })
+        // The class follows the rule actually derived: a JSON weekly template
+        // must not fall back to the daily guidance just because it has no
+        // `cadence` field.
+        const timingKind = timing.kind === 'cron' ? 'monthly' : timing.kind
+        // `template.category` is a display label in markdown frontmatter, not
+        // the DTI category code; the cadence is the only safe code source here.
+        const category = template.cadence || timingKind || 'daily'
+        try {
+          const svc = await getTaskService()
+          const created = await svc.enableTemplate(templateId)
+          const trigger = triggerFromTiming(timing, template.timeZone)
+          const patched = await svc.patch(created.id, {
+            title: rawTitle,
+            instruction,
+            category,
+            ...(template.summary ? { description: String(template.summary).slice(0, 500) } : {}),
+            ...(trigger ? { trigger } : {}),
+          })
+          // Template body and revision are prompt context, not editable order:
+          // they live outside the 500-char description and outside the order.
+          await pageStore.patch(patched.id, row => ({
+            ...row,
+            context: executionLogic || undefined,
+            templateVersion: Number(template.version) || 1,
+          }))
+          const result = await svc.get(patched.id)
+          sendJson(res, 200, { result, templateId, unresolved: unresolvedPlaceholders(executionLogic || '') })
+        } catch (error) {
+          const status = error?.code === 'NOT_FOUND' ? 404 : 422
+          sendJson(res, status, { error: error?.code || 'template_create_failed', message: String(error?.message ?? error) })
+        }
         return
       }
       if (sub === '/runs/append' && isWrite) {
@@ -767,6 +768,54 @@ export function readSetting(settings, key, fallback) {
   return plain === undefined || plain === null || plain === '' ? fallback : plain
 }
 
+/**
+ * Execution seam for the page's "run now" action. Binds the live subagent
+ * services lazily; when the host cannot supply them the action reports 503
+ * rather than pretending a run started.
+ */
+function buildPageRunTask(ctx, pipelineRoot, explicitProvider) {
+  return async task => {
+    const templates = []
+    for (const row of listTemplates(join(pipelineRoot, 'templates'))) templates.push(row)
+    for (const row of listMarkdownTemplates(BUNDLED_TEMPLATE_DIR)) {
+      if (!templates.some(existing => existing.id === row.id)) templates.push(row)
+    }
+    const template = templates.find(item => item.id === (task.sourceBuiltinId || task.id))
+    const roles = Array.isArray(template?.roles) && template.roles.length > 0
+      ? template.roles
+      : [{ id: 'main', wave: 1 }]
+    let subagents
+    try { subagents = ctx.get('subagents') } catch { subagents = undefined }
+    if (!subagents || typeof subagents.startActivation !== 'function') {
+      throw notConfigured('ctx.subagents.startActivation is required for page-triggered runs')
+    }
+    let provider = explicitProvider
+    const providers = subagents.providers
+    if (!provider && providers instanceof Map && providers.size > 0) provider = [...providers.keys()][0]
+    if (!provider && providers && typeof providers === 'object') provider = Object.keys(providers)[0]
+    if (!provider) throw notConfigured('no subagent provider is registered')
+    let agents
+    try { agents = ctx.get('agents') } catch { agents = undefined }
+    let parent
+    if (typeof agents?.currentInitiator === 'function') {
+      try { parent = agents.currentInitiator() } catch { parent = undefined }
+    }
+    if (parent === undefined && typeof agents?.list === 'function') {
+      try { parent = agents.list()[0] } catch { parent = undefined }
+    }
+    if (parent === undefined) throw notConfigured('no initiating agent is available for a page-triggered run')
+    const launcher = createLauncher({ subagents, provider, parent, cwd: pipelineRoot })
+    const runner = createRunner({ launcher, runsRoot: join(pipelineRoot, 'runs') })
+    return runner({
+      taskId: task.id,
+      title: task.title,
+      instruction: task.instruction,
+      trigger: task.trigger,
+      roles,
+    })
+  }
+}
+
 export function apply(ctx, config) {
   const settings = config || {}
   const authorize = makeAuthorize(ctx)
@@ -781,7 +830,7 @@ export function apply(ctx, config) {
           bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
           profileName: readSetting(settings, 'profileName', 'desktop'),
           authorize,
-          schedule: () => { try { return ctx.get('schedule') } catch { return undefined } },
+          runTask: buildPageRunTask(ctx, readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), readSetting(settings, 'subagentProvider', '')),
           appendRun: row => appendRunRecord(join(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), 'runs'), row),
           actorSessionId: readSetting(settings, 'actorSessionId', undefined),
         }),

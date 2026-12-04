@@ -54,6 +54,13 @@ export function createTaskService(options) {
     return definitions.get(String(id))
   }
 
+  /** Attach pass-through row extras that the prompt builder understands. */
+  function withRowExtras(resolved, row) {
+    if (row?.context !== undefined) resolved.context = String(row.context)
+    if (row?.templateVersion !== undefined) resolved.templateVersion = Number(row.templateVersion)
+    return resolved
+  }
+
   /** Compose the layered prompt from a resolved task; one builder, every surface. */
   function promptFor(resolved, runId) {
     return buildRunPrompt({
@@ -62,6 +69,8 @@ export function createTaskService(options) {
       description: resolved.description,
       instruction: resolved.instruction,
       category: resolved.category,
+      context: resolved.context,
+      templateVersion: resolved.templateVersion,
       runId: runId || resolved.id,
       occurrence: runId || resolved.id,
       trigger: 'scheduled',
@@ -76,13 +85,13 @@ export function createTaskService(options) {
   /** Every stored task, resolved against its builtin definition when it has one. */
   async function list() {
     const rows = await store.list()
-    return rows.map(row => store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings))
+    return rows.map(row => withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row))
   }
 
   async function get(id) {
     const row = await store.get(String(id))
     if (row === undefined) return undefined
-    return store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
+    return withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row)
   }
 
   /** Create a task in the local table. `wire` is the user-editable wire shape. */
