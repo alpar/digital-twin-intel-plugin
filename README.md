@@ -84,8 +84,8 @@ dsh plugin --profile dti remove @dti/digital-twin-intel
 
 ## 插件详情页配置
 
-推送通道配置规格见 docs/plugin-detail-page-config-spec.md。
-机器可读 schema 见 config/plugin-config.schema.json。
+中文详情页见 `plugin-page/README.zh.md`，英文见 `plugin-page/README.en.md`，由 locale 的 `meta.detail` 按宿主语言选择。
+机器可读 schema 见 `config/plugin-config.schema.json`。
 当前仅支持飞书通道；钉钉、企业微信、Slack、自定义 webhook、邮件未接入。
 
 ## 质量检查

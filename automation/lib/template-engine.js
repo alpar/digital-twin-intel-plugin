@@ -53,6 +53,9 @@ export async function loadTemplates(dir) {
       timezone: String(meta.timezone || 'Asia/Shanghai'),
       weekdays: Array.isArray(meta.weekdays) ? meta.weekdays.map(Number) : [],
       agentPreset: String(meta.agentPreset),
+      // Explicit category selects output guidance. Falls back to cadence so an
+      // older template without the field still gets the right class.
+      category: String(meta.category || meta.cadence || 'daily'),
       output: String(meta.output || ''),
       variables: Array.isArray(meta.variables) ? meta.variables.map(String) : [],
       body: parsed.body,

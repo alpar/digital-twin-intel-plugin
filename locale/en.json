@@ -4,7 +4,7 @@
     "name": "English",
     "title": "Digital Twin Intelligence (DTI)",
     "description": "Digital twin / physical AI / world model intelligence plugin: multi-role orchestration for daily and periodic research.",
-    "detail": "README.md"
+    "detail": "plugin-page/README.en.md"
   },
   "card": {
     "title": "Digital Twin Intelligence",

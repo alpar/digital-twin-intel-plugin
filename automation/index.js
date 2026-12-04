@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
 import { loadTemplates, renderTemplate, unresolvedVars, buildRrule, defaultVars } from './lib/template-engine.js'
+import { buildRunPrompt } from './lib/prompt-builder.js'
+import { createTaskStore } from './lib/task-store.js'
+import { createTaskService, TASK_PREFIX } from './lib/task-service.js'
 import { invalidInput, notConfigured, guardUpstream } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
 
@@ -43,6 +46,38 @@ export function apply(ctx, config) {
 
   async function templates() {
     return await loadTemplates(templateDir)
+  }
+
+  // Sidecar store + service: the host schedule is the execution carrier, while
+  // DTI keeps the fuller task model (origin/state/category/limits) here. Built
+  // lazily so a host without `schedule` still registers the read-only tools.
+  const store = createTaskStore({ root: resolved.pipelineRoot })
+  let servicePromise
+  async function service() {
+    if (servicePromise !== undefined) return servicePromise
+    servicePromise = (async () => {
+      const definitions = new Map()
+      for (const template of await templates()) {
+        definitions.set(template.id, {
+          category: template.category || template.cadence,
+          title: template.title,
+          description: template.description,
+          instruction: (await renderTemplate(template, defaultVars(template, {}, resolved))).trim(),
+          trigger: { cadence: template.cadence, time: template.time, timeZone: template.timezone, weekdays: template.weekdays },
+          limits: undefined,
+          notifications: undefined,
+        })
+      }
+      return createTaskService({
+        store,
+        schedule: ctx.schedule,
+        definitions,
+        defaultCwd: resolved.defaultCwd,
+        profileName: 'desktop',
+        settings: {},
+      })
+    })()
+    return servicePromise
   }
 
   ctx.tools.register(defineTool({
@@ -102,8 +137,25 @@ export function apply(ctx, config) {
       const template = list.find(t => t.id === args.id)
       if (!template) throw invalidInput(t('errors.unknownTemplate', { id: args.id }), { id: args.id })
       const vars = defaultVars(template, args, resolved)
-      const prompt = renderTemplate(template, vars)
-      const unresolvedList = unresolvedVars(prompt)
+      const instruction = renderTemplate(template, vars).trim()
+      const unresolvedList = unresolvedVars(instruction)
+      // Preview must match what a scheduled run actually receives: the layered
+      // contract, not the bare template body. One builder for every surface.
+      const prompt = buildRunPrompt({
+        id: template.id,
+        title: '[' + 'DTI] ' + template.title,
+        description: template.description,
+        instruction,
+        category: template.category || template.cadence,
+        runId: vars.runId,
+        occurrence: vars.runId,
+        trigger: 'scheduled',
+        profileName: 'desktop',
+        now: Date.now(),
+        timeZone: template.timezone || resolved.timezone,
+        timeoutMinutes: 60,
+        idleMinutes: 5,
+      })
       log('info', t('logs.templateRendered'), { id: template.id, unresolved: unresolvedList.length })
       return { id: template.id, title: template.title, prompt, unresolved: unresolvedList }
     },
@@ -139,16 +191,45 @@ export function apply(ctx, config) {
       const template = list.find(t => t.id === args.id)
       if (!template) throw invalidInput(t('errors.unknownTemplate', { id: args.id }), { id: args.id })
       const vars = defaultVars(template, args, resolved)
-      const prompt = renderTemplate(template, vars)
-      const unresolved = unresolvedVars(prompt)
+      const instruction = renderTemplate(template, vars).trim()
+      const unresolved = unresolvedVars(instruction)
       if (unresolved.length > 0) throw invalidInput(t('errors.unresolvedVars', { vars: unresolved.join(',') }), { unresolved })
       const title = '[DTI] ' + template.title
+      // The stored prompt is the full runtime contract. The instruction is the
+      // only editable part; the builder supplies identity, background, category
+      // guidance and rules at creation time, exactly as the page path does.
+      const prompt = buildRunPrompt({
+        id: template.id,
+        title,
+        description: template.description,
+        instruction,
+        category: template.category || template.cadence,
+        runId: vars.runId,
+        occurrence: vars.runId,
+        trigger: 'scheduled',
+        profileName: 'desktop',
+        now: Date.now(),
+        timeZone: template.timezone || resolved.timezone,
+        timeoutMinutes: 60,
+        idleMinutes: 5,
+      })
       const entry = await guardUpstream('schedule.create', () => ctx.schedule.create({
         title,
         prompt,
         timing: { kind: 'rrule', rrule: buildRrule(template) },
         target: { kind: 'new', create: { cwd: args.cwd || resolved.defaultCwd, agentPreset: template.agentPreset || resolved.defaultPreset } },
       }, exec.agent && exec.agent.session ? exec.agent.session.id : undefined))
+      // Register the sidecar model so the page can recognize and edit this task
+      // as a builtin (origin/state/category/limits live here, not in the carrier).
+      await store.put({
+        id: `dti_builtin_${template.id}`,
+        origin: 'builtin',
+        sourceBuiltinId: template.id,
+        state: 'active',
+        category: template.category || template.cadence,
+        overrides: {},
+        carrierId: String(entry.id),
+      }).catch(error => log('warn', 'sidecar register failed', { message: String(error?.message ?? error) }))
       log('info', t('logs.taskCreated'), { id: String(entry.id), template: template.id })
       return { id: String(entry.id), title: entry.title, status: entry.status, scheduledAt: entry.scheduledAt, agentPreset: template.agentPreset }
     },

@@ -24,6 +24,8 @@ const REQUIRED = [
   'scripts/check-dsh-compat.mjs',
   'README.md',
   'CHANGELOG.md',
+  'plugin-page/README.zh.md',
+  'plugin-page/README.en.md',
 ]
 
 const FORBIDDEN = [
