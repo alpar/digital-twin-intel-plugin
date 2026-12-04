@@ -86,13 +86,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       save: '保存', saving: '保存中…', saved: '已保存',
       taskTitle: '任务标题', taskPrompt: '任务指令',
       taskDescription: '任务说明', descriptionPlaceholder: '一句话说明任务目标（可选）',
-      categoryField: '任务分类', categoryFixed: '内置模板的分类固定，复制为我的任务后可调整。',
+      categoryField: '任务分类', categoryFixed: '内置模板不可改分类',
       copyMine: '复制为我的任务', copyFailed: '复制失败', copied: '已复制为我的任务',
       hibernate: '恢复默认', hibernated: '已恢复默认', hibernateFailed: '恢复失败',
       origin: '来源', originBuiltin: '内置模板', originCustom: '我的任务',
       advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
       maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
-      notifySection: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
+      notifySection: '通知', freqLabel: '频率', timeLabel: '时间',
+      timeZone: '时区', workspace: '工作区', followDefault: '跟随默认工作区',
+      notifySectionOld: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
       notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
       notifyFeishuHint: '飞书 webhook 在插件设置里配置；未配置时此处开关不生效。',
       autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存',
@@ -160,13 +162,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       save: 'Save', saving: 'Saving…', saved: 'Saved',
       taskTitle: 'Task title', taskPrompt: 'Task prompt',
       taskDescription: 'Description', descriptionPlaceholder: 'One line describing the goal (optional)',
-      categoryField: 'Category', categoryFixed: 'Built-in category is fixed; copy it to edit.',
+      categoryField: 'Category', categoryFixed: 'Fixed for built-ins',
       copyMine: 'Copy as my task', copyFailed: 'Copy failed', copied: 'Copied as my task',
       hibernate: 'Restore default', hibernated: 'Restored', hibernateFailed: 'Restore failed',
       origin: 'Origin', originBuiltin: 'Built-in', originCustom: 'My task',
       advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
       maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
-      notifySection: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
+      notifySection: 'Notifications', freqLabel: 'Frequency', timeLabel: 'Time',
+      timeZone: 'Time zone', workspace: 'Workspace', followDefault: 'Follow the default workspace',
+      notifySectionOld: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
       notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
       notifyFeishuHint: 'The Feishu webhook is set in the plugin settings; this switch does nothing until it is.',
       autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved',
@@ -500,11 +504,42 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-detail-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .dti-action { display: inline-flex; align-items: center; gap: 8px; }
     .dti-action-error { font-size: 11.5px; color: var(--dti-err); }
+    /* The form reads in two columns: what the task is on the left, when it runs
+       on the right. One long column buried the trigger settings. */
+    .dti-form-grid { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
+      gap: 18px; align-items: start; }
+    .dti-form-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; height: 100%; }
+    .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(120px,.8fr); gap: 12px; }
+    .dti-form-note { font-size: 11.5px; line-height: 17px; color: var(--dti-text-mute); margin-top: -6px; }
+    .dti-form-section { display: flex; flex-direction: column; gap: 2px; padding-top: 6px;
+      border-top: 0.5px solid var(--dti-line-soft); }
+    .dti-form-card { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-surface-alt); }
+    .dti-count { margin-left: auto; font-weight: 400; color: var(--dti-caption); }
+    .dti-static { font-size: 12.5px; color: var(--dti-text-dim); }
+    .dti-static-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
+      border-radius: 6px; background: var(--dti-surface-alt); width: 100%; }
+    .dti-field-note { font-size: 11px; line-height: 16px; color: var(--dti-caption); }
+    .dti-trigger-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .dti-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .dti-inline-label { font-size: 11px; color: var(--dti-caption); }
+    .dti-row-between { justify-content: space-between; width: 100%; }
+    /* One row per notification: label left, switch right, like a settings list. */
+    .dti-notify-row { display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 0.5px solid var(--dti-line-soft);
+      background: transparent; font: inherit; cursor: pointer; text-align: left; }
+    .dti-notify-row:first-of-type { border-top: 0; }
+    .dti-notify-label { font-size: 12.5px; color: var(--dti-text); }
+    .dti-notify-row .dti-switch-on { background: var(--dti-business); box-shadow: none; }
+    .dti-textarea-sm { min-height: 56px; }
+    @media (max-width: 900px) { .dti-form-grid { grid-template-columns: minmax(0,1fr); } }
     .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
     .dti-field { display: flex; flex-direction: column; gap: 6px; }
-    .dti-field-label { font-size: 12px; color: var(--dti-text-mute); }
+    .dti-field-label { display: flex; align-items: baseline; justify-content: space-between;
+      gap: 6px; font-size: 12px; line-height: 18px; color: var(--dti-text-dim); font-weight: 500; }
     .dti-input, .dti-select, .dti-textarea { font-size: 13px; color: var(--dti-text);
       background: var(--dti-surface); border: 0.5px solid var(--dti-border);
       border-radius: 6px; font-family: inherit; box-sizing: border-box;
@@ -1385,61 +1420,95 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('div', { className: 'dti-limit-grid' }, inputs));
     };
 
-    return h('div', { className: 'dti-form' },
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('taskTitle')),
-        h('input', { className: 'dti-input', value: title, maxLength: 120,
-          onChange: event => { setTitle(event.target.value); schedule(); } })),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('taskDescription')),
-        h('input', { className: 'dti-input', value: description, placeholder: t('descriptionPlaceholder'),
-          onChange: event => { setDescription(event.target.value); schedule(); } })),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('categoryField')),
-        builtin
-          ? h('div', { className: 'dti-row-gap' },
-              h('span', { className: 'dti-pill' }, cats[category] || category),
-              h('span', { className: 'dti-card-meta' }, t('categoryFixed')))
-          : h('select', { className: 'dti-select', value: category,
-              onChange: event => { setCategory(event.target.value); schedule(); } },
-              Object.keys(cats).map(key => h('option', { key, value: key }, cats[key])))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('taskPrompt')),
-        h('textarea', { className: 'dti-textarea', rows: 8, value: prompt,
-          onChange: event => { setPrompt(event.target.value); schedule(); } })),
+    // Two columns, like the reference: the fields that describe the task read on
+    // the left, the ones that decide when and where it runs sit in a card on the
+    // right. Stacking all of it made the form a long undifferentiated list.
+    const titleField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' },
+        t('taskTitle'),
+        h('span', { className: 'dti-count' }, String(title.length) + '/120')),
+      h('input', { className: 'dti-input', value: title, maxLength: 120,
+        onChange: event => { setTitle(event.target.value); schedule(); } }));
+
+    const categoryField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' }, t('categoryField')),
+      builtin
+        ? h('div', { className: 'dti-static dti-static-pill' }, cats[category] || category)
+        : h('select', { className: 'dti-select', value: category,
+            onChange: event => { setCategory(event.target.value); schedule(); } },
+            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
+      // One note, under the field it explains, instead of beside the title.
+      builtin ? h('span', { className: 'dti-field-note' }, t('categoryFixed')) : null);
+
+    const descriptionField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' },
+        t('taskDescription'),
+        h('span', { className: 'dti-count' }, String(description.length) + '/500')),
+      h('textarea', { className: 'dti-textarea dti-textarea-sm', rows: 2, value: description,
+        placeholder: t('descriptionPlaceholder'), maxLength: 500,
+        onChange: event => { setDescription(event.target.value); schedule(); } }));
+
+    const promptField = h('label', { className: 'dti-field dti-field-grow' },
+      h('span', { className: 'dti-field-label' }, t('taskPrompt')),
+      h('textarea', { className: 'dti-textarea', rows: 9, value: prompt,
+        onChange: event => { setPrompt(event.target.value); schedule(); } }));
+
+    // Right column: the execution card. Grouping these together answers "when
+    // does it run" in one glance instead of three separate fields.
+    const triggerCard = h('div', { className: 'dti-form-card' },
+      h('div', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('workspace')),
+        h('div', { className: 'dti-static' }, t('followDefault'))),
       h('div', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('trigger')),
-        h('div', { className: 'dti-row-gap' },
-          h('select', { className: 'dti-select', value: freq,
-            onChange: event => { setFreq(event.target.value); schedule(); } },
-            h('option', { value: 'daily' }, t('freqDaily')),
-            h('option', { value: 'weekly' }, t('freqWeekly')),
-            h('option', { value: 'monthly' }, t('freqMonthly')),
-            h('option', { value: 'once' }, t('freqOnce'))),
-          h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
-            onChange: event => { setTime(event.target.value); schedule(); } }))),
-      freq === 'weekly'
-        ? h('div', { className: 'dti-field' },
-            h('span', { className: 'dti-field-label' }, t('weekdays')),
-            h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-              key: day.value, type: 'button',
-              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-              onClick: () => { toggleDay(day.value); schedule(); },
-            }, day.label))))
-        : null,
-      renderLimits(),
+        h('div', { className: 'dti-trigger-grid' },
+          h('label', { className: 'dti-inline-field' },
+            h('span', { className: 'dti-inline-label' }, t('freqLabel')),
+            h('select', { className: 'dti-select', value: freq,
+              onChange: event => { setFreq(event.target.value); schedule(); } },
+              h('option', { value: 'daily' }, t('freqDaily')),
+              h('option', { value: 'weekly' }, t('freqWeekly')),
+              h('option', { value: 'monthly' }, t('freqMonthly')),
+              h('option', { value: 'once' }, t('freqOnce')))),
+          freq === 'weekly'
+            ? h('label', { className: 'dti-inline-field' },
+                h('span', { className: 'dti-inline-label' }, t('weekdays')),
+                h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
+                  key: day.value, type: 'button',
+                  className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
+                  onClick: () => { toggleDay(day.value); schedule(); },
+                }, day.label))))
+            : null,
+          h('label', { className: 'dti-inline-field' },
+            h('span', { className: 'dti-inline-label' }, t('timeLabel')),
+            h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
+              onChange: event => { setTime(event.target.value); schedule(); } }))),
       h('div', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('notifySection')),
-        h('div', { className: 'dti-notify' },
-          [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
-           ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-            h('button', {
-              key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-              className: 'dti-switch' + (notify[key] ? ' dti-switch-on' : ''),
-              onClick: () => toggleNotify(key),
-            }, h('span', { className: 'dti-switch-track' }, h('span', { className: 'dti-switch-knob' })),
-               h('span', { className: 'dti-switch-label' }, label)))),
-        notify.feishu ? h('span', { className: 'dti-card-meta' }, t('notifyFeishuHint')) : null,
+        h('div', { className: 'dti-row-gap dti-row-between' },
+          h('span', { className: 'dti-field-label' }, t('timeZone')),
+          h('span', { className: 'dti-static' }, task.timeZone || 'Asia/Shanghai')))));
+
+    // Notification rows read as label-left, switch-right, one per line.
+    const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
+      ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
+      h('button', {
+        key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
+        className: 'dti-notify-row', onClick: () => toggleNotify(key),
+      }, h('span', { className: 'dti-notify-label' }, label),
+         h('span', { className: 'dti-switch-track' + (notify[key] ? ' dti-switch-on' : '') },
+           h('span', { className: 'dti-switch-knob' }))));
+
+    return h('div', { className: 'dti-form' },
+      h('div', { className: 'dti-form-grid' },
+        h('div', { className: 'dti-form-col' },
+          h('div', { className: 'dti-form-row2' }, titleField, categoryField),
+          descriptionField,
+          promptField),
+        h('div', { className: 'dti-form-col' }, triggerCard, renderLimits())),
+      h('div', { className: 'dti-form-section' },
+        h('div', { className: 'dti-section-label' }, t('notifySection')),
+        notifyRows,
+        notify.feishu ? h('div', { className: 'dti-form-note' }, t('notifyFeishuHint')) : null,
         notifyError ? h('span', { className: 'dti-action-error' }, notifyError) : null),
       h('div', { className: 'dti-form-foot' },
         h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
