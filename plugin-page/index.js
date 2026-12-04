@@ -673,48 +673,6 @@ export function createPageHandler(options) {
         sendJson(res, 400, { error: 'unknown_action', action })
         return
       }
-      if (sub === '/task/create' && isWrite) {
-        const schedule = resolveSchedule()
-        if (!schedule || typeof schedule.create !== 'function') {
-          sendJson(res, 503, { error: 'schedule_unavailable' })
-          return
-        }
-        const body = await readJsonBody(req)
-        const title = String(body.title ?? '').trim()
-        const timing = body.timing
-        if (!title || !timing) {
-          sendJson(res, 400, { error: 'invalid_request', reason: 'title and timing are required' })
-          return
-        }
-        const instruction = String(body.instruction ?? '').trim()
-        const legacyPrompt = String(body.prompt ?? '').trim()
-        if (!instruction && !legacyPrompt) {
-          sendJson(res, 400, { error: 'invalid_request', reason: 'instruction is required' })
-          return
-        }
-        // A custom task stores the same layered contract as a template task:
-        // the instruction is the only executable order, everything else is
-        // plugin-owned. Legacy callers that already send a full prompt pass through.
-        const prompt = legacyPrompt && !body.instruction
-          ? legacyPrompt
-          : buildRunPrompt({
-              title: title.startsWith(TASK_PREFIX) ? title : TASK_PREFIX + title,
-              description: String(body.description ?? ''),
-              instruction,
-              category: String(body.category || 'research'),
-              runId: String(Date.now()),
-              trigger: 'scheduled',
-              profileName: String(options.profileName || 'desktop'),
-              now: Date.now(),
-              timeZone: String(body.timeZone || 'Asia/Shanghai'),
-              timeoutMinutes: 60,
-              idleMinutes: 5,
-            })
-        const carrierTitle = title.startsWith(TASK_PREFIX) ? title : TASK_PREFIX + title
-        const result = await schedule.create({ title: carrierTitle, prompt, timing, target: { kind: 'new_once' } }, actorSessionId)
-        sendJson(res, 200, { result })
-        return
-      }
       if (sub === '/task/from-template' && isWrite) {
         const schedule = resolveSchedule()
         if (!schedule || typeof schedule.create !== 'function') {

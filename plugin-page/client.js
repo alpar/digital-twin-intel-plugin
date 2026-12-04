@@ -93,6 +93,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
       maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
       notifySection: '通知', freqLabel: '频率', timeLabel: '时间',
+      testFeishu: '测试推送', testing: '测试中…', feishuOk: '已送达',
+      dedupTotal: '去重库', dedupLast: '最近', dedupEmpty: '尚无记录',
       timeZone: '时区', workspace: '工作区', followDefault: '跟随默认工作区',
       notifySectionOld: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
       notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
@@ -169,6 +171,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
       maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
       notifySection: 'Notifications', freqLabel: 'Frequency', timeLabel: 'Time',
+      testFeishu: 'Send test', testing: 'Testing…', feishuOk: 'Delivered',
+      dedupTotal: 'Dedup store', dedupLast: 'Latest', dedupEmpty: 'Empty',
       timeZone: 'Time zone', workspace: 'Workspace', followDefault: 'Follow the default workspace',
       notifySectionOld: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
       notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
@@ -516,6 +520,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       gap: 18px; align-items: start; }
     .dti-form-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .dti-form-note { font-size: 11.5px; line-height: 17px; color: var(--dti-text-mute); margin-top: -6px; }
+    .dti-form-actions { display: flex; align-items: center; gap: 10px;
+      padding-top: 10px; margin-top: 4px; border-top: 0.5px solid var(--dti-line-soft); }
     .dti-form-section { display: flex; flex-direction: column; gap: 2px; padding-top: 6px;
       border-top: 0.5px solid var(--dti-line-soft); }
     .dti-form-card > .dti-field + .dti-field { padding-top: 10px; border-top: 0.5px solid var(--dti-line-soft); }
@@ -1185,13 +1191,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   /** Board: today's counters plus the newest reports and runs. */
   function BoardView({ version, onOpenReport, onOpenTask, onGotoTasks, pickedDay }) {
     const state = useEndpoint('/summary', version);
+    // Cross-run dedup is the one number that says whether the pipeline is still
+    // seeing new material; without a surface it accumulates invisibly.
+    const dedup = useEndpoint('/dedup/stats', version);
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
+      const dedupData = dedup.data || {};
       const cards = [
         { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—', jump: 'reports' },
         { label: t('latestItems'), value: data.latestReportItems, hint: t('items', { count: data.latestReportItems }), jump: 'reports' },
         { label: t('taskTotal'), value: data.taskCount, hint: t('enabledTasks') + ' ' + data.enabledTasks, jump: 'tasks' },
         { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount, jump: 'heatmap' },
         { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
+        { label: t('dedupTotal'), value: dedupData.total ?? '—', hint: dedupData.lastRunId ? t('dedupLast') + ' ' + dedupData.lastRunId : t('dedupEmpty') },
       ];
       return h('div', { className: 'dti-page-body' },
         h('div', { className: 'dti-stats' }, cards.map(card => h(Stat, {
@@ -1328,6 +1339,19 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       feishu: task.notifications?.feishu === true,
     }));
     const [notifyError, setNotifyError] = React.useState('');
+    // A configured webhook is only worth trusting once it has answered.
+    const [feishuState, setFeishuState] = React.useState('');
+    const [feishuMessage, setFeishuMessage] = React.useState('');
+    const testFeishu = async () => {
+      setFeishuState('testing'); setFeishuMessage('');
+      try {
+        await postJson('/feishu/test', {});
+        setFeishuState('ok');
+      } catch (error) {
+        setFeishuState('fail');
+        setFeishuMessage(error?.message || String(error));
+      }
+    };
     const toggleNotify = async (key) => {
       const next = { ...notify, [key]: !notify[key] };
       setNotify(next);
@@ -1525,6 +1549,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('div', { className: 'dti-section-label' }, t('notifySection')),
         notifyRows,
         notify.feishu ? h('div', { className: 'dti-form-note' }, t('notifyFeishuHint')) : null,
+        h('div', { className: 'dti-form-actions' },
+          h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
+            disabled: feishuState === 'testing',
+            onClick: testFeishu }, feishuState === 'testing' ? t('testing') : t('testFeishu')),
+          feishuState === 'ok' ? h('span', { className: 'dti-form-ok' }, t('feishuOk')) : null,
+          feishuState === 'fail' ? h('span', { className: 'dti-action-error' }, feishuMessage) : null),
         notifyError ? h('span', { className: 'dti-action-error' }, notifyError) : null),
       h('div', { className: 'dti-form-foot' },
         h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
@@ -1532,100 +1562,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         saveState === 'saved' ? h('span', { className: 'dti-form-ok' }, t('autosaveSaved')) : null,
         saveState === 'invalid' ? h('span', { className: 'dti-action-error' }, t('autosaveInvalid')) : null)
     );
-  }
-
-  /** New-task wizard (CapGen NewTaskModal parity): build a custom task from scratch. */
-  function NewTaskModal({ onClose, onCreated }) {
-    const cats = COPY[locale()].categories || {};
-    const [title, setTitle] = React.useState('');
-    const [description, setDescription] = React.useState('');
-    const [instruction, setInstruction] = React.useState('');
-    const [category, setCategory] = React.useState('research');
-    const [freq, setFreq] = React.useState('daily');
-    const [time, setTime] = React.useState('09:00');
-    const [weekdays, setWeekdays] = React.useState([1]);
-    const [busy, setBusy] = React.useState(false);
-    const [error, setError] = React.useState('');
-    const toggleDay = day => setWeekdays(cur => cur.includes(day)
-      ? (cur.length === 1 ? cur : cur.filter(d => d !== day)) : [...cur, day].sort((a, b) => a - b));
-    const buildTiming = () => {
-      const clock = time.length === 5 ? time + ':00' : time;
-      if (freq === 'once') {
-        // One-shot: the host accepts an absolute timestamp, so build it from
-        // the chosen clock time on the next occurrence of that time today.
-        const [hh, mm] = time.split(':');
-        const at = new Date();
-        at.setHours(Number(hh) || 9, Number(mm) || 0, 0, 0);
-        if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
-        const pad2 = n => String(n).padStart(2, '0');
-        return {
-          kind: 'at',
-          at: {
-            date: at.getFullYear() + '-' + pad2(at.getMonth() + 1) + '-' + pad2(at.getDate()),
-            time: pad2(at.getHours()) + ':' + pad2(at.getMinutes()) + ':00',
-            time_zone: 'Asia/Shanghai',
-          },
-        };
-      }
-      if (freq === 'weekly') return { kind: 'weekly', weekly: { time: clock, time_zone: 'Asia/Shanghai', weekdays } };
-      if (freq === 'monthly') {
-        const [hh, mm] = time.split(':');
-        return { kind: 'cron', cron: { expression: Number(mm) + ' ' + Number(hh) + ' 1 * *', time_zone: 'Asia/Shanghai' } };
-      }
-      return { kind: 'daily', daily: { time: clock, time_zone: 'Asia/Shanghai' } };
-    };
-    const create = async () => {
-      if (!title.trim() || !instruction.trim()) { setError(t('autosaveInvalid')); return; }
-      setBusy(true); setError('');
-      try {
-        await postJson('/task/create', {
-          title: title.trim(), description: description.trim(), instruction: instruction.trim(),
-          category, timing: buildTiming(), timeZone: 'Asia/Shanghai',
-        });
-        onCreated && onCreated();
-        onClose && onClose();
-      } catch (e) { setError(e.message || t('createFailed')); }
-      finally { setBusy(false); }
-    };
-    const parts = [
-      h('div', { className: 'dti-modal-head' },
-        h('h3', { className: 'dti-detail-title' }, t('newTask')),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onClose }, t('cancel'))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('taskTitle')),
-        h('input', { className: 'dti-input', value: title, maxLength: 120, onChange: e => setTitle(e.target.value) })),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('descriptionField')),
-        h('input', { className: 'dti-input', value: description, onChange: e => setDescription(e.target.value) })),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('categoryField')),
-        h('select', { className: 'dti-select', value: category, onChange: e => setCategory(e.target.value) },
-          Object.keys(cats).map(k => h('option', { key: k, value: k }, cats[k])))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('instructionField')),
-        h('textarea', { className: 'dti-textarea', rows: 7, value: instruction, onChange: e => setInstruction(e.target.value) })),
-      h('div', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('trigger')),
-        h('div', { className: 'dti-row-gap' },
-          h('select', { className: 'dti-select', value: freq, onChange: e => setFreq(e.target.value) },
-            h('option', { value: 'daily' }, t('freqDaily')),
-            h('option', { value: 'weekly' }, t('freqWeekly')),
-            h('option', { value: 'monthly' }, t('freqMonthly')),
-            h('option', { value: 'once' }, t('freqOnce'))),
-          h('input', { className: 'dti-input dti-input-time', type: 'time', value: time, onChange: e => setTime(e.target.value) }))),
-    ];
-    if (freq === 'weekly') parts.push(h('div', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, t('weekdays')),
-      h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-        key: day.value, type: 'button',
-        className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-        onClick: () => toggleDay(day.value),
-      }, day.label)))));
-    parts.push(h('div', { className: 'dti-form-foot' },
-      h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: busy, onClick: create },
-        busy ? '…' : t('create')),
-      error ? h('span', { className: 'dti-action-error' }, error) : null));
-    return h('div', { className: 'dti-modal-backdrop' }, h('div', { className: 'dti-modal' }, parts));
   }
 
   function TaskDetail({ task, onBack, version, onChanged }) {

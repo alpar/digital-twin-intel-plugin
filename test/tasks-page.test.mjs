@@ -24,6 +24,8 @@ function postReq(body) {
 function handler(created) {
   return createPageHandler({
     pipelineRoot: '/tmp/dti-create-test',
+    // Template creation is the only path now, so the handler needs the root.
+    bundledTemplateRoot: join(ROOT, 'automation/templates'),
     profileName: 'desktop',
     schedule: () => ({
       list: async () => ({ items: [] }),
@@ -32,40 +34,21 @@ function handler(created) {
   })
 }
 
-test('a custom task is created from wire fields with the layered contract', async () => {
+test('a template task carries the layered contract', async () => {
   const created = []
   const h = handler(created)
+  const text = JSON.stringify({ templateId: 'daily-news' })
   const r = res()
-  await h(postReq({
-    title: '我的数字孪生周报', description: '背景说明', instruction: '只做这件事',
-    category: 'weekly', timing: { kind: 'weekly', weekly: { time: '09:00:00', time_zone: 'Asia/Shanghai', weekdays: [1] } },
-  }), r)
+  await h({
+    method: 'POST', url: '/dti-page/task/from-template',
+    headers: { 'content-length': String(text.length) },
+    on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
+  }, r)
   assert.equal(r.statusCode, 200)
-  assert.equal(created.length, 1)
   const req = created[0]
   assert.ok(req.title.startsWith('[DTI] '), 'carrier title carries the DTI prefix')
   assert.ok(req.prompt.includes('任务指令（唯一可执行指令）'), 'layered contract present')
-  assert.ok(req.prompt.includes('只做这件事'), 'instruction survives')
-  assert.ok(req.prompt.includes('任务分类: weekly'), 'category reaches the contract')
-  assert.equal(req.target.kind, 'new_once')
-})
-
-test('creating without an instruction is rejected', async () => {
-  const created = []
-  const h = handler(created)
-  const r = res()
-  await h(postReq({ title: 'x', timing: { kind: 'daily', daily: { time: '08:00:00' } } }), r)
-  assert.equal(r.statusCode, 400)
-  assert.equal(created.length, 0)
-})
-
-test('a legacy full prompt still passes through unchanged', async () => {
-  const created = []
-  const h = handler(created)
-  const r = res()
-  await h(postReq({ title: 'legacy', prompt: 'raw prompt text', timing: { kind: 'daily', daily: { time: '08:00:00' } } }), r)
-  assert.equal(r.statusCode, 200)
-  assert.equal(created[0].prompt, 'raw prompt text')
+  assert.ok(req.prompt.includes('任务分类: daily'), 'category reaches the contract')
 })
 
 test('toTaskRowDetailed surfaces the host running flag', () => {
@@ -75,10 +58,14 @@ test('toTaskRowDetailed surfaces the host running flag', () => {
   assert.equal(idle.running, false)
 })
 
-test('the task page wires the new-task wizard and running bar', async () => {
+test('the task page offers no from-scratch creation, only templates', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  for (const marker of ['NewTaskModal', 'dti-modal-backdrop', 'dti-running-bar', 'dti-live-dot',
-    "postJson('/task/create'", 'newTask', 'instructionField']) {
+  // Requirement: a task can only be added from the template list. A wizard that
+  // builds one from scratch is a second path and must not exist.
+  assert.equal(page.includes('NewTaskModal'), false, 'the from-scratch wizard must be gone')
+  assert.equal(page.includes("'/task/create'"), false, 'the create endpoint must not be called')
+  // The running banner is a separate feature and must survive the removal.
+  for (const marker of ['dti-running-bar', 'dti-live-dot']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })
@@ -375,4 +362,22 @@ test('the template order states coverage, tie-breaking and failure handling', as
     assert.ok(/条|主题|主线/.test(row.instruction), row.id + ' must state what to produce')
     assert.ok(/不足|超出|超过|落空|错|缺失/.test(row.instruction), row.id + ' must say what to do when it goes wrong')
   }
+})
+
+test('the endpoints that had no surface now have one', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // /dedup/stats and /feishu/test existed but nothing called them, so the user
+  // could not tell whether dedup was filling or the bot was reachable.
+  assert.ok(page.includes("useEndpoint('/dedup/stats'"), 'the board must read dedup stats')
+  assert.ok(page.includes("postJson('/feishu/test'"), 'the form must offer a test push')
+  assert.ok(page.includes('dedupTotal'), 'the dedup card needs a label')
+  assert.ok(page.includes('testFeishu'), 'the test button needs a label')
+})
+
+test('no route exists for creating a task from scratch', async () => {
+  const server = await readFile(join(ROOT, 'plugin-page/index.js'), 'utf8')
+  // Requirement: tasks come from templates only. A second creation route would
+  // be a way around that, even if the UI never called it.
+  assert.equal(server.includes("'/task/create'"), false, 'the create route must be gone')
+  assert.ok(server.includes("'/task/from-template'"), 'the template route must remain')
 })
