@@ -308,14 +308,21 @@ export function createPageHandler(options) {
     // A hibernated builtin is back to its template definition: it must vanish
     // from the task list, not linger as a paused task. The template catalog is
     // the place it reappears.
-    return models.filter(model => model.state !== 'dormant').map(model => ({
-      ...toPageTask(
-        svc,
-        model,
-        typeof getWorkspaceTitle === 'function' ? getWorkspaceTitle(model.workspace) : '',
-      ),
-      running: activeTaskIds.has(String(model.id)),
-    }))
+    const rows = []
+    for (const model of models) {
+      if (model.state === 'dormant') continue
+      try {
+        rows.push({
+          ...toPageTask(
+            svc,
+            model,
+            typeof getWorkspaceTitle === 'function' ? getWorkspaceTitle(model.workspace) : '',
+          ),
+          running: activeTaskIds.has(String(model.id)),
+        })
+      } catch { /* one malformed task must not take down the whole home page */ }
+    }
+    return rows
   }
 
   return async function handler(req, res) {
@@ -377,8 +384,11 @@ export function createPageHandler(options) {
       }
       if (sub === '/tasks' || sub === '/tasks/') {
         // S7: the local task table is the list. No host carrier join remains.
-        const tasks = await listPageTasks()
-        sendJson(res, 200, { tasks, total: tasks.length })
+        // A single unreadable row should degrade this tab, not the home page.
+        let tasks = []
+        let taskError = false
+        try { tasks = await listPageTasks() } catch { taskError = true }
+        sendJson(res, 200, { tasks, total: tasks.length, unavailable: taskError })
         return
       }
       if (sub === '/runs' || sub === '/runs/') {
@@ -613,7 +623,8 @@ export function createPageHandler(options) {
       if (sub === '/summary' || sub === '/summary/') {
         const reports = listReports(reportRoot).slice(0, maxReports)
         const runs = readRunHistory(runRoot, maxRuns)
-        const tasks = await listPageTasks()
+        let tasks = []
+        try { tasks = await listPageTasks() } catch { tasks = [] }
         sendJson(res, 200, {
           ...summarize(reports, runs, tasks),
           // One aggregate so the board does not fan out to four endpoints.

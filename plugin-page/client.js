@@ -903,7 +903,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             throw error;
           }
           const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
+          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
           return body;
         })
         .then(body => { if (alive) setState({ status: 'ready', data: body, error: '', code: '' }); })
@@ -1944,7 +1944,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       fetch(PAGE_ROUTE + '/run/history?id=' + encodeURIComponent(taskId) + '&limit=10', { headers: { accept: 'application/json' } })
         .then(async response => {
           const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
+          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
           return body;
         })
         .then(body => {
@@ -1991,7 +1991,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       fetch(PAGE_ROUTE + '/runs/' + encodeURIComponent(runId) + '/waves', { headers: { accept: 'application/json' } })
         .then(async response => {
           const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
+          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
           return body;
         })
         .then(body => {
@@ -2130,7 +2130,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       fetch(url, { headers: { accept: 'application/json' } })
         .then(async response => {
           const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
+          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
           return body;
         })
         .then(body => {
