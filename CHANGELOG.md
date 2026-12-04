@@ -23,6 +23,8 @@
 - 运行详情按状态区分操作：运行中可取消，失败/超时/取消可重试，成功不显示取消；补充波次/角色/交付字段
 - 任务配置页新增可编辑工作区（DSH 工作区列表）与时区下拉；任务运行改为在任务工作区创建新会话，运行提示词补齐工作区、预算、无人值守与角色约束；任务行菜单刷新不再触发页面重载；新增 `session-runner` 在工作区新会话执行并记录单波运行
 - 修复 `session-runner` 调用宿主 `sessionController.prompt` 未传第二个 `AbortSignal` 参数导致任务启动即报 `Cannot read properties of undefined (reading 'throwIfAborted')` 的问题，并补回归测试覆盖宿主 Remote 契约
+- 修复自建调度与页面手动运行重复建会话：运行级单飞锁阻止同任务并发，调度跳过手动占用，手动运行完成后回写 `scheduler.json` 的 `lastFiredAt`，重启后的补跑不会再生成第二条独立会话
+- 修复运行结果误报：从会话 `turn/end` 结算状态，用户取消记为 `canceled`、失败记为 `failed`，不再把已取消运行写成 `succeeded`；调度任务改用合并后的任务定义，标题、工作区与模式不再丢失
 - 模板添加页与任务配置页增加模式下拉（DSH agent preset），模式随任务保存并用于新会话执行
 - 任务模板说明与任务指令统一为数字孪生领域表达，移除自选股/个股/标的等投研股票口吻，模板版本升至 v2
 - 删除 pipelineRoot 中错误的 JSON 模板 `daily.json` / `weekly.json`，模板列表恢复为三个内置模板

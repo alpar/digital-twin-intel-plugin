@@ -15,7 +15,7 @@ import { createTaskService } from './lib/task-service.js'
 import { createScheduler } from './lib/scheduler.js'
 import { createLauncher } from './lib/subagent-orchestrator.js'
 import { createRunner } from './lib/runner.js'
-import { runTaskInNewSession } from './lib/session-runner.js'
+import { runTaskInNewSession, isTaskRunning, taskRunState, bindSchedulerState } from './lib/session-runner.js'
 import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { invalidInput, notConfigured, guardUpstream } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
@@ -182,6 +182,7 @@ export function apply(ctx, config) {
   // tick() only recomputes next fire and logs divergence as `trigger_mismatch`.
   // Nothing runs at apply() time — the task table is read lazily on first tick.
   const schedulerState = { lastFiredAt: {}, leases: {} }
+  bindSchedulerState(schedulerState)
   const schedulerFile = join(resolved.pipelineRoot, 'runs', 'scheduler.json')
   let schedulerHydrated = false
   async function hydrateSchedulerState() {
@@ -203,31 +204,33 @@ export function apply(ctx, config) {
   }
   async function schedulerTasks() {
     await hydrateSchedulerState()
-    const triggerByTemplate = new Map()
-    try {
-      for (const template of await templates()) {
-        triggerByTemplate.set(template.id, { cadence: template.cadence, time: template.time, timeZone: template.timezone, weekdays: template.weekdays })
-      }
-    } catch { /* templates are optional for scheduling */ }
-    const rows = await store.list()
-    return rows.map((row) => {
-      // New rows mirror their effective trigger at the top level. Legacy rows
-      // created before S7 keep it inside `custom`/`overrides`; fall back so an
-      // upgrade never silently stops scheduling an old task.
-      const trigger = row.trigger && typeof row.trigger === 'object'
-        ? row.trigger
-        : (row.custom && typeof row.custom.trigger === 'object'
-          ? row.custom.trigger
-          : (row.overrides && typeof row.overrides.trigger === 'object'
-            ? row.overrides.trigger
-            : (row.sourceBuiltinId && triggerByTemplate.get(row.sourceBuiltinId)) || undefined))
+    const tasks = await (await service()).list()
+    return tasks.map((task) => {
+      const id = String(task.id)
+      // A manual run advances the same occurrence clock. Merge both sources so
+      // a page-triggered run cannot be "caught up" by the scheduler after it.
+      const lastFiredAt = [schedulerState.lastFiredAt[id], taskRunState.lastFinishedAt.get(id)]
+        .filter(Boolean)
+        .sort()
+        .pop()
       return {
-        id: row.id,
-        carrierId: row.carrierId,
-        state: row.state,
-        createdAt: row.createdAt,
-        trigger,
-        lastFiredAt: schedulerState.lastFiredAt[row.id],
+        id,
+        carrierId: task.carrierId,
+        state: task.state,
+        createdAt: task.createdAt,
+        trigger: task.trigger,
+        lastFiredAt,
+        title: task.title,
+        description: task.description,
+        instruction: task.instruction,
+        category: task.category,
+        workspace: task.workspace,
+        workspaceTitle: task.workspaceTitle,
+        mode: task.mode,
+        context: task.context,
+        templateVersion: task.templateVersion,
+        effectiveLimits: task.effectiveLimits,
+        limits: task.limits,
       }
     })
   }
@@ -245,6 +248,7 @@ export function apply(ctx, config) {
     state: schedulerState,
     onStateChange: persistSchedulerState,
     runTask: runScheduledTask,
+    isTaskBlocked: task => isTaskRunning(task.id),
     intervalMs: resolved.schedulerIntervalMs,
     leaseMs: resolved.schedulerLeaseMs,
   })

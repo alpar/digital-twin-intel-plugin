@@ -8,12 +8,70 @@
  * already reads.
  */
 import { randomBytes, randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
+import { outcomeOf } from './run-status.js'
 import { notConfigured, upstream } from './errors.js'
 
 const pad = value => String(value).padStart(2, '0')
+
+/**
+ * Process-wide run state shared by every execution surface (the page's manual
+ * run and the task scheduler) because both import this module once per host.
+ * `active` is the single-flight guard: one task can never be started twice in
+ * the same process, even if a scheduled catch-up fires while a manual run is
+ * still alive. `lastFinishedAt` lets the scheduler treat a manual run as the
+ * day's fire so it does not catch up behind it.
+ */
+export const taskRunState = {
+  active: new Map(),
+  lastFinishedAt: new Map(),
+  schedulerState: undefined,
+}
+
+/** Share the scheduler's in-memory state so a manual run advances it too. */
+export function bindSchedulerState(state) {
+  if (state && typeof state === 'object') taskRunState.schedulerState = state
+}
+
+/** Whether a task currently owns a live run in this process. */
+export function isTaskRunning(taskId) {
+  return taskRunState.active.has(String(taskId ?? ''))
+}
+
+/** Last durable turn outcome, used to settle the run from reality. */
+function lastTurnEnd(session) {
+  try {
+    if (typeof session?.snapshotEvents !== 'function') return undefined
+    const events = session.snapshotEvents(0)
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      if (events[index]?.type === 'turn/end') return events[index]
+    }
+  } catch { /* a missing session log cannot rewrite the run result */ }
+  return undefined
+}
+
+/**
+ * Record the fire in the scheduler's persisted state. A manual run is a real
+ * occurrence: without this, the next scheduler tick still sees the task as due
+ * and starts a duplicate independent Session after a restart.
+ */
+async function markSchedulerFired(runRoot, taskId, finishedAt) {
+  if (!runRoot) return
+  const file = join(runRoot, 'scheduler.json')
+  try {
+    let state = {}
+    try { state = JSON.parse(await readFile(file, 'utf8')) || {} } catch { /* first run */ }
+    if (!state.lastFiredAt || typeof state.lastFiredAt !== 'object') state.lastFiredAt = {}
+    if (!state.leases || typeof state.leases !== 'object') state.leases = {}
+    state.lastFiredAt[String(taskId)] = finishedAt
+    delete state.leases[String(taskId)]
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, JSON.stringify(state, null, 2), 'utf8')
+  } catch { /* persistence is best-effort; the in-memory merge still holds */ }
+}
 
 function makeRunId(taskId) {
   const now = new Date()
@@ -57,6 +115,11 @@ function sessionTitle(task) {
 export async function runTaskInNewSession(ctx, task, options = {}) {
   const sessionController = sessionControllerOf(ctx)
   const runId = makeRunId(task.id)
+  const taskKey = String(task.id || '')
+  // Single-flight: the scheduler's own lease cannot see a manual run, so the
+  // shared guard lives here, on the one seam every execution path uses.
+  if (taskRunState.active.has(taskKey)) throw upstream('task is already running: ' + taskKey)
+  taskRunState.active.set(taskKey, runId)
   const startedAt = new Date()
   const workspace = workspaceFor(ctx, task, options.fallbackCwd || process.cwd())
   const runRoot = options.runRoot || join(workspace.path || options.fallbackCwd || process.cwd(), 'runs')
@@ -64,106 +127,132 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
   const triggerLabel = options.trigger === 'manual' ? 'manual' : 'scheduled'
   // The host `sessionController.prompt(request, signal)` is a Remote method:
   // its second argument is a required AbortSignal, and the implementation
-  // calls `signal.throwIfAborted()` before admitting the prompt. Calling it
-  // with a request object only throws "Cannot read properties of undefined
-  // (reading 'throwIfAborted')" before the Session ever runs. Own a run-level
-  // controller so a cancelled/aborted run can also stop prompt admission.
+  // calls `signal.throwIfAborted()` before admitting the prompt. Own a
+  // run-level controller so a cancelled/aborted run also stops admission.
   const lifetime = new AbortController()
   if (options.signal) {
     if (options.signal.aborted) lifetime.abort(options.signal.reason)
     else options.signal.addEventListener('abort', () => lifetime.abort(options.signal.reason), { once: true })
   }
-  let sessionId = ''
-  let failure = ''
-  let agent
 
   try {
-    const created = await sessionController.create({
-      ...(workspace.id ? { workspaceId: workspace.id } : { cwd: workspace.path }),
-      agentPreset: task.mode || options.agentPreset || 'digital-twin-intel',
-    })
-    sessionId = String(created.sessionId || '')
-    if (!sessionId) throw upstream('sessionController.create returned no sessionId')
+    let sessionId = ''
+    let failure = ''
+    let agent
+
     try {
-      await sessionController.rename({ sessionId, title: sessionTitle(task) })
-    } catch { /* title is cosmetic; a missing rename must not fail the run */ }
-
-    const resolved = await sessionController.resolveAgent(sessionId)
-    if (!resolved || !resolved.agent) throw upstream('sessionController.resolveAgent returned no agent')
-    agent = resolved.agent
-
-    const prompt = buildRunPrompt({
-      id: task.id,
-      title: '[DTI] ' + String(task.title || task.id || ''),
-      description: task.description,
-      instruction: task.instruction,
-      category: task.category,
-      context: task.context,
-      templateVersion: task.templateVersion,
-      runId,
-      occurrence: runId,
-      trigger: triggerLabel,
-      profileName: options.profileName || 'desktop',
-      mode: task.mode || 'digital-twin-intel',
-      workspaceTitle: workspace.title,
-      workspace: workspace.path,
-      now: Date.now(),
-      timeZone: task.trigger?.timeZone || task.timeZone || 'Asia/Shanghai',
-      timeoutMinutes: task.effectiveLimits?.runTimeoutMinutes || task.limits?.runTimeoutMinutes || 60,
-      idleMinutes: task.effectiveLimits?.idleTimeoutMinutes || task.limits?.idleTimeoutMinutes || 5,
-    })
-
-    const stopError = typeof ctx.on === 'function'
-      ? ctx.on('agent/error', ({ agent: subject, error }) => {
-        if (subject === agent || subject?.id === agent?.id) failure = String(error?.message || error)
+      const created = await sessionController.create({
+        ...(workspace.id ? { workspaceId: workspace.id } : { cwd: workspace.path }),
+        agentPreset: task.mode || options.agentPreset || 'digital-twin-intel',
       })
-      : undefined
-    try {
-      await sessionController.prompt({
-        requestId: 'dti-' + randomUUID(),
-        sessionId,
-        mode: 'queue',
-        content: [{ type: 'text', text: prompt }],
-        clientTimeZone: task.trigger?.timeZone || task.timeZone || 'Asia/Shanghai',
-      }, lifetime.signal)
-      await agent.whenIdle()
-      const subagents = (() => { try { return ctx.get('subagents') } catch { return undefined } })()
-      if (subagents && typeof subagents.waitForTreeWork === 'function') {
-        while (await subagents.waitForTreeWork(agent)) await agent.whenIdle()
-      }
-      try { await ctx.get('sessions')?.flush?.(agent.session) } catch { /* optional persistence flush */ }
-    } finally {
-      if (typeof stopError === 'function') stopError()
-    }
-  } catch (error) {
-    failure = String(error?.message || error)
-  }
+      sessionId = String(created.sessionId || '')
+      if (!sessionId) throw upstream('sessionController.create returned no sessionId')
+      try {
+        await sessionController.rename({ sessionId, title: sessionTitle(task) })
+      } catch { /* title is cosmetic; a missing rename must not fail the run */ }
 
-  const finishedAt = new Date()
-  const status = failure ? 'failed' : 'succeeded'
-  const record = {
-    runId,
-    taskId: String(task.id || ''),
-    title: String(task.title || task.id || ''),
-    status,
-    trigger: triggerLabel === 'manual' ? '手动运行' : '定时触发',
-    startedAt: startedAt.toISOString(),
-    finishedAt: finishedAt.toISOString(),
-    durationMs: finishedAt.getTime() - startedAt.getTime(),
-    errorCount: failure ? 1 : 0,
-    sessionId,
-    workspace: workspace.id,
-    workspaceTitle: workspace.title,
-    workspacePath: workspace.path,
-    roles: [{ id: 'main', wave: 1, status }],
-    waves: [{ wave: 1, status, roles: ['main'] }],
-    runtime,
+      const resolved = await sessionController.resolveAgent(sessionId)
+      if (!resolved || !resolved.agent) throw upstream('sessionController.resolveAgent returned no agent')
+      agent = resolved.agent
+
+      const prompt = buildRunPrompt({
+        id: task.id,
+        title: '[DTI] ' + String(task.title || task.id || ''),
+        description: task.description,
+        instruction: task.instruction,
+        category: task.category,
+        context: task.context,
+        templateVersion: task.templateVersion,
+        runId,
+        occurrence: runId,
+        trigger: triggerLabel,
+        profileName: options.profileName || 'desktop',
+        mode: task.mode || 'digital-twin-intel',
+        workspaceTitle: workspace.title,
+        workspace: workspace.path,
+        now: Date.now(),
+        timeZone: task.trigger?.timeZone || task.timeZone || 'Asia/Shanghai',
+        timeoutMinutes: task.effectiveLimits?.runTimeoutMinutes || task.limits?.runTimeoutMinutes || 60,
+        idleMinutes: task.effectiveLimits?.idleTimeoutMinutes || task.limits?.idleTimeoutMinutes || 5,
+      })
+
+      const stopError = typeof ctx.on === 'function'
+        ? ctx.on('agent/error', ({ agent: subject, error }) => {
+          if (subject === agent || subject?.id === agent?.id) failure = String(error?.message || error)
+        })
+        : undefined
+      try {
+        await sessionController.prompt({
+          requestId: 'dti-' + randomUUID(),
+          sessionId,
+          mode: 'queue',
+          content: [{ type: 'text', text: prompt }],
+          clientTimeZone: task.trigger?.timeZone || task.timeZone || 'Asia/Shanghai',
+        }, lifetime.signal)
+        await agent.whenIdle()
+        const subagents = (() => { try { return ctx.get('subagents') } catch { return undefined } })()
+        if (subagents && typeof subagents.waitForTreeWork === 'function') {
+          while (await subagents.waitForTreeWork(agent)) await agent.whenIdle()
+        }
+        try { await ctx.get('sessions')?.flush?.(agent.session) } catch { /* optional persistence flush */ }
+      } finally {
+        if (typeof stopError === 'function') stopError()
+      }
+    } catch (error) {
+      failure = String(error?.message || error)
+    }
+
+    const finishedAt = new Date()
+    // The host settles a turn with a durable `turn/end` event. Read it after
+    // the Agent goes idle: a user cancel or a turn error must not be recorded
+    // as a green "succeeded" run just because the Session stopped cleanly.
+    const turnEnd = lastTurnEnd(agent?.session)
+    const turnReason = turnEnd?.data?.reason
+    let status = 'failed'
+    let message = failure
+    if (failure) {
+      status = 'failed'
+    } else if (turnEnd) {
+      status = outcomeOf({ kind: turnReason?.kind, hasTurnBoundary: true, timeout: turnReason?.timeout === true })
+      if (status === 'canceled') message = '运行已取消（' + String(turnReason?.reason?.kind || 'user') + '）'
+      else if (status === 'failed') message = String(turnReason?.error?.message || 'agent turn failed')
+    } else {
+      status = 'unknown_after_restart'
+      message = 'no turn boundary was recorded'
+    }
+    const record = {
+      runId,
+      taskId: String(task.id || ''),
+      title: String(task.title || task.id || ''),
+      status,
+      trigger: triggerLabel === 'manual' ? '手动运行' : '定时触发',
+      startedAt: startedAt.toISOString(),
+      finishedAt: finishedAt.toISOString(),
+      durationMs: finishedAt.getTime() - startedAt.getTime(),
+      errorCount: status === 'failed' ? 1 : 0,
+      sessionId,
+      workspace: workspace.id,
+      workspaceTitle: workspace.title,
+      workspacePath: workspace.path,
+      roles: [{ id: 'main', wave: 1, status }],
+      waves: [{ wave: 1, status, roles: ['main'] }],
+      runtime,
+    }
+    if (message) record.message = message
+    try {
+      writeRun(runRoot, record)
+      writeWave(runRoot, runId, { wave: 1, status, roles: ['main'] })
+      writeAgent(runRoot, runId, { wave: 1, role: 'main', status })
+    } catch { /* a recording failure must not erase the task result */ }
+    // A manual run is the day's fire. Advance both the live scheduler state
+    // and scheduler.json, otherwise the next tick catches up behind it and
+    // creates a duplicate independent Session.
+    const finishedIso = finishedAt.toISOString()
+    taskRunState.lastFinishedAt.set(taskKey, finishedIso)
+    if (taskRunState.schedulerState?.lastFiredAt) taskRunState.schedulerState.lastFiredAt[taskKey] = finishedIso
+    await markSchedulerFired(runRoot, taskKey, finishedIso)
+    return record
+  } finally {
+    taskRunState.active.delete(taskKey)
   }
-  if (failure) record.message = failure
-  try {
-    writeRun(runRoot, record)
-    writeWave(runRoot, runId, { wave: 1, status, roles: ['main'] })
-    writeAgent(runRoot, runId, { wave: 1, role: 'main', status })
-  } catch { /* a recording failure must not erase the task result */ }
-  return record
 }

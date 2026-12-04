@@ -333,3 +333,25 @@ test('start is idempotent and stop clears the timer', () => {
   const stopped = scheduler.stop()
   assert.equal(stopped.ticking, false)
 })
+
+test('own mode skips a due task already owned by another execution surface', async () => {
+  const { entries, log } = captureLog()
+  let runCalls = 0
+  const scheduler = createScheduler({
+    mode: MODE_OWN,
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    isTaskBlocked: task => task.id === 't1',
+    runTask: async () => { runCalls += 1; return { runId: 'run-1' } },
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.due, 1)
+  assert.equal(summary.fired, 0)
+  assert.equal(summary.skippedRunning, 1)
+  assert.equal(runCalls, 0, 'a task busy in the page runner must not be fired twice')
+  assert.equal(entries.filter((e) => e.message === 'task_skipped_external').length, 1)
+})

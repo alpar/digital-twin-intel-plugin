@@ -80,6 +80,7 @@ export function createScheduler(options = {}) {
     log = () => {},
     now = () => new Date(),
     runTask,
+    isTaskBlocked,
     mode = MODE_DUAL_WRITE,
     state = { lastFiredAt: {}, leases: {} },
     onStateChange,
@@ -215,6 +216,19 @@ export function createScheduler(options = {}) {
           // Dual-write: observe the due edge, but the host still owns the fire.
           log('info', 'trigger_due_observed', { taskId: String(task.id) })
           continue
+        }
+
+        // Another execution surface may own a live run for this task. The
+        // page's manual run is outside this scheduler's lease map, so consult
+        // the shared run registry before claiming a fire.
+        if (typeof isTaskBlocked === 'function') {
+          let blockedExternal = false
+          try { blockedExternal = Boolean(isTaskBlocked(task)) } catch { blockedExternal = false }
+          if (blockedExternal) {
+            summary.skippedRunning += 1
+            log('info', 'task_skipped_external', { taskId: String(task.id) })
+            continue
+          }
         }
 
         const key = String(task.id)

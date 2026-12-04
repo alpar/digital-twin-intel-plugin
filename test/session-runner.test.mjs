@@ -8,7 +8,12 @@ import { runTaskInNewSession } from '../automation/lib/session-runner.js'
 function fakeContext(overrides = {}) {
   const calls = { create: [], prompt: [], promptSignals: [], rename: [] }
   const workspace = { id: 'ws-1', title: '投研工作区', path: '/tmp/dti-workspace' }
-  const agent = { id: 'session-1', session: { seq: 1 }, whenIdle: async () => {} }
+  const completed = [{ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } }]
+  const agent = {
+    id: 'session-1',
+    session: { seq: 1, snapshotEvents: () => completed },
+    whenIdle: async () => {},
+  }
   const services = {
     workspaceRegistry: { list: () => [workspace], get: id => (id === 'ws-1' ? workspace : undefined) },
     sessionController: {
@@ -60,6 +65,66 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     const runs = readFileSync(join(root, 'runs.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     assert.equal(runs[0].status, 'succeeded')
     assert.equal(runs[0].workspace, 'ws-1')
+    const schedulerState = JSON.parse(readFileSync(join(root, 'scheduler.json'), 'utf8'))
+    assert.ok(schedulerState.lastFiredAt.t1, 'a manual run must advance the scheduler occurrence clock')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('runTaskInNewSession settles a user-cancelled turn as canceled, never succeeded', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-cancel-'))
+  try {
+    const { ctx } = fakeContext()
+    const aborted = [{ type: 'turn/end', data: { turn: 1, reason: { kind: 'aborted', reason: { kind: 'user' } } } }]
+    ctx.get = key => key === 'sessionController'
+      ? {
+          create: async () => ({ sessionId: 'session-cancel' }),
+          rename: async () => {},
+          resolveAgent: async () => ({ agent: {
+            id: 'session-cancel',
+            session: { seq: 1, snapshotEvents: () => aborted },
+            whenIdle: async () => {},
+          } }),
+          prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+        }
+      : key === 'workspaceRegistry' ? { list: () => [{ id: 'ws-1', title: 'W', path: '/tmp/w' }] } : undefined
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-cancel', title: '取消任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.status, 'canceled')
+    assert.match(record.message, /运行已取消/)
+    assert.equal(record.errorCount, 0)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('runTaskInNewSession rejects a second run of the same task while one is live', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-singleflight-'))
+  try {
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    const { ctx } = fakeContext()
+    ctx.get = key => key === 'sessionController'
+      ? {
+          create: async () => ({ sessionId: 'session-busy' }),
+          rename: async () => {},
+          resolveAgent: async () => ({ agent: {
+            id: 'session-busy',
+            session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] },
+            whenIdle: async () => { await gate },
+          } }),
+          prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+        }
+      : key === 'workspaceRegistry' ? { list: () => [{ id: 'ws-1', title: 'W', path: '/tmp/w' }] } : undefined
+    const task = { id: 't-busy', title: '占用任务', instruction: 'x', category: 'daily', workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' } }
+    const first = runTaskInNewSession(ctx, task, { runRoot: root, trigger: 'manual' })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    await assert.rejects(
+      () => runTaskInNewSession(ctx, task, { runRoot: root, trigger: 'scheduled' }),
+      /task is already running: t-busy/,
+    )
+    release()
+    const record = await first
+    assert.equal(record.status, 'succeeded')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -71,7 +136,11 @@ test('runTaskInNewSession records a failed run when prompt admission fails', asy
       ? {
           create: async () => ({ sessionId: 'session-2' }),
           rename: async () => {},
-          resolveAgent: async () => ({ agent: { id: 'session-2', session: { seq: 1 }, whenIdle: async () => {} } }),
+          resolveAgent: async () => ({ agent: {
+            id: 'session-2',
+            session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] },
+            whenIdle: async () => {},
+          } }),
           prompt: async (request, signal) => {
             assert.ok(signal instanceof AbortSignal, 'the Remote prompt contract requires an AbortSignal')
             assert.equal(typeof signal.throwIfAborted, 'function')
