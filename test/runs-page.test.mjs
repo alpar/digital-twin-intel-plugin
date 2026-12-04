@@ -176,3 +176,55 @@ test('the runs page renders saved deliveries with their prompt', async () => {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
 })
+
+test('/runs/:id/waves serves the wave layer as an array', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'runs', 'run-1'), { recursive: true })
+    writeFileSync(join(dir, 'runs', 'run-1', 'waves.jsonl'),
+      JSON.stringify({ wave: 1, status: 'succeeded', roles: ['writer'] }) + '\n' +
+      JSON.stringify({ wave: 2, status: 'succeeded', roles: ['verifier'] }) + '\n')
+    const h = handlerFor(dir)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs/run-1/waves', headers: {} }, r)
+    assert.equal(r.statusCode, 200)
+    const data = JSON.parse(r.body)
+    assert.ok(Array.isArray(data.waves), 'waves must be an array')
+    assert.equal(data.waves.length, 2)
+    assert.equal(data.waves[0].wave, 1)
+    assert.equal(data.total, 2)
+    const miss = res()
+    await h({ method: 'GET', url: '/dti-page/runs/nope/waves', headers: {} }, miss)
+    assert.equal(miss.statusCode, 200)
+    assert.deepEqual(JSON.parse(miss.body).waves, [], 'an unknown run still yields an array')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the run detail renders a wave view backed by the waves endpoint', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  for (const marker of ['function RunWaves', 'RunWaves', "'/runs/' + encodeURIComponent", '/waves', 'dti-wave', 'runWaves']) {
+    assert.ok(client.includes(marker), 'client missing ' + marker)
+  }
+})
+
+test('/scheduler/status reports the persisted scheduler snapshot', async () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'runs', 'scheduler.json'), JSON.stringify({
+      lastFiredAt: { a: '2026-12-03T08:00:00Z' },
+      leases: { a: { runId: 'r1', startedAt: '2026-12-03T08:00:00Z' } },
+    }))
+    const h = handlerFor(dir)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/scheduler/status', headers: {} }, r)
+    assert.equal(r.statusCode, 200)
+    const data = JSON.parse(r.body)
+    for (const field of ['mode', 'running', 'ticking', 'intervalMs', 'leaseMs', 'taskCount', 'activeCount', 'pausedCount', 'nextRunAt', 'lastFiredAt', 'leases', 'generatedAt']) {
+      assert.ok(field in data, 'missing scheduler status field: ' + field)
+    }
+    assert.equal(data.lastFiredAt.a, '2026-12-03T08:00:00Z')
+    assert.ok(Array.isArray(data.leases))
+    assert.equal(data.leases[0].taskId, 'a')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

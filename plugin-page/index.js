@@ -20,6 +20,7 @@ import { createTaskService } from '../automation/lib/task-service.js'
 import { createLauncher } from '../automation/lib/subagent-orchestrator.js'
 import { createRunner } from '../automation/lib/runner.js'
 import { notConfigured } from '../automation/lib/errors.js'
+import { getRuntimeConfig } from '../config/index.js'
 import { nextFireAt } from '../automation/lib/schedule-calc.js'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -30,6 +31,8 @@ import {
   readOperationLog,
   listLogFiles,
   readRunHistory,
+  readWaveHistory,
+  readSchedulerState,
   filterRuns,
   runDetail,
   listTemplates,
@@ -137,6 +140,10 @@ export function createPageHandler(options) {
   const actorSessionId = options.actorSessionId
   const appendRun = options.appendRun || (() => {})
   const authorize = options.authorize
+  // Optional live scheduler snapshot (set by apply when the automation plugin's
+  // scheduler is reachable on this ctx). Absent in tests and most headless
+  // runs; /scheduler/status then reports the persisted file snapshot instead.
+  const getSchedulerStatus = typeof options.getSchedulerStatus === 'function' ? options.getSchedulerStatus : undefined
   const reportRoot = join(pipelineRoot, 'reports')
   const logRoot = join(pipelineRoot, 'logs')
   const runRoot = join(pipelineRoot, 'runs')
@@ -365,6 +372,18 @@ export function createPageHandler(options) {
         })
         return
       }
+      // Wave detail for one run: `:id` is a runId, or a sessionId/taskId the run
+      // log can resolve back to a runId. Always answers with a `waves` array
+      // (empty when the run has no wave layer yet) so the page needs no null
+      // check. Reads are GET; a POST here falls through to 404 like other reads.
+      const wavesMatch = sub.match(/^\/runs\/([^/]+)\/waves\/?$/)
+      if (wavesMatch && !isWrite) {
+        let runKey = wavesMatch[1]
+        try { runKey = decodeURIComponent(runKey) } catch { /* keep the raw segment on a bad escape */ }
+        const waves = readWaveHistory(runRoot, runKey)
+        sendJson(res, 200, { runId: runKey, waves, total: waves.length })
+        return
+      }
       if (sub === '/run/detail' || sub === '/run/detail/') {
         const key = url.searchParams.get('key') || ''
         if (!key) { sendJson(res, 400, { error: 'invalid_request', reason: 'key is required' }); return }
@@ -408,6 +427,44 @@ export function createPageHandler(options) {
         const taskId = url.searchParams.get('taskId') || ''
         const runs = readRunHistory(runRoot, 500)
         sendJson(res, 200, { cells: buildHeatmap(runs, { days, taskId }), days, taskId })
+        return
+      }
+      if (sub === '/scheduler/status' || sub === '/scheduler/status/') {
+        // Read-only scheduler snapshot. Prefer a live scheduler.status() when one
+        // is wired on this ctx; otherwise fall back to what the automation layer
+        // persisted (runs/scheduler.json) plus the local task table. Either way
+        // every field below is present so the page can render without null checks.
+        const tasks = await listPageTasks()
+        const persisted = readSchedulerState(runRoot)
+        let live
+        if (getSchedulerStatus) {
+          try { live = getSchedulerStatus() } catch { live = undefined }
+        }
+        if (live && typeof live !== 'object') live = undefined
+        const leases = Object.entries(persisted.leases).map(([taskId, lease]) => ({
+          taskId,
+          runId: String(lease?.runId ?? ''),
+          startedAt: String(lease?.startedAt ?? ''),
+        }))
+        const activeTasks = tasks.filter(row => row.status === 'active')
+        const upcoming = activeTasks.map(row => row.nextRunAt).filter(Boolean).sort()
+        const finiteOr = value => (Number.isFinite(Number(value)) ? Number(value) : null)
+        sendJson(res, 200, {
+          ok: true,
+          mode: live && typeof live.mode === 'string' ? live.mode : 'unknown',
+          source: live ? 'live' : 'file',
+          running: live && typeof live.running === 'boolean' ? live.running : null,
+          ticking: live ? Boolean(live.ticking) : false,
+          intervalMs: live ? finiteOr(live.intervalMs) : null,
+          leaseMs: live ? finiteOr(live.leaseMs) : null,
+          taskCount: tasks.length,
+          activeCount: activeTasks.length,
+          pausedCount: tasks.length - activeTasks.length,
+          nextRunAt: upcoming[0] || '',
+          lastFiredAt: persisted.lastFiredAt,
+          leases,
+          generatedAt: new Date().toISOString(),
+        })
         return
       }
       if (sub === '/task/prompt' || sub === '/task/prompt/') {
@@ -805,7 +862,7 @@ function buildPageRunTask(ctx, pipelineRoot, explicitProvider) {
     }
     if (parent === undefined) throw notConfigured('no initiating agent is available for a page-triggered run')
     const launcher = createLauncher({ subagents, provider, parent, cwd: pipelineRoot })
-    const runner = createRunner({ launcher, runsRoot: join(pipelineRoot, 'runs') })
+    const runner = createRunner({ launcher, runsRoot: join(pipelineRoot, 'runs'), ctx: { config: getRuntimeConfig() } })
     return runner({
       taskId: task.id,
       title: task.title,
@@ -833,6 +890,12 @@ export function apply(ctx, config) {
           runTask: buildPageRunTask(ctx, readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), readSetting(settings, 'subagentProvider', '')),
           appendRun: row => appendRunRecord(join(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), 'runs'), row),
           actorSessionId: readSetting(settings, 'actorSessionId', undefined),
+          getSchedulerStatus: () => {
+            try {
+              const scheduler = ctx.dtiScheduler
+              return scheduler && typeof scheduler.status === 'function' ? scheduler.status() : undefined
+            } catch { return undefined }
+          },
         }),
       }),
       'dti-daily-page: report data route',

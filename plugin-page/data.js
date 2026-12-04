@@ -325,6 +325,82 @@ function normalizeRun(row) {
 }
 
 /**
+ * Wave-level history for one run. The engine records each wave as a line in
+ * <runRoot>/<runId>/waves.jsonl (append-only). The page only needs a read path
+ * here; the runner owns the writes (see automation/lib/run-record.js).
+ *
+ * `runKey` may be a runId (the directory name), or a sessionId/taskId that
+ * runs.jsonl can resolve back to a runId — the route does not force the caller
+ * to know which. Missing, torn or traversal-shaped inputs read as an empty list
+ * so the page degrades instead of throwing. Rows come back in wave order, which
+ * is the order the runner executes them in.
+ */
+export function readWaveHistory(runRoot, runKey) {
+  const key = String(runKey ?? '').trim()
+  // A path segment, never a path: reject separators and dot segments outright.
+  if (!key || key === '.' || key === '..' || key.includes('/') || key.includes('\\')) return []
+  const candidates = [key]
+  if (!existsSync(join(runRoot, key, 'waves.jsonl'))) {
+    // Directory is keyed by runId; a sessionId/taskId needs one lookup hop.
+    const hit = readRunHistory(runRoot, 500).find(run =>
+      run.runId === key || run.sessionId === key || run.taskId === key)
+    if (hit && hit.runId && hit.runId !== key) candidates.push(hit.runId)
+  }
+  for (const id of candidates) {
+    const full = join(runRoot, id, 'waves.jsonl')
+    if (!existsSync(full)) continue
+    let text = ''
+    try {
+      text = readFileSync(full, 'utf8')
+    } catch {
+      continue
+    }
+    const rows = []
+    for (const line of text.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      let parsed
+      try {
+        parsed = JSON.parse(trimmed)
+      } catch {
+        continue
+      }
+      if (!parsed || typeof parsed !== 'object') continue
+      const row = {
+        ...parsed,
+        runId: String(parsed.runId ?? id),
+        wave: Number(parsed.wave ?? 1),
+        status: String(parsed.status ?? 'unknown'),
+      }
+      if (!Array.isArray(row.roles)) row.roles = []
+      rows.push(row)
+    }
+    rows.sort((a, b) => Number(a.wave) - Number(b.wave))
+    return rows
+  }
+  return []
+}
+
+/**
+ * Scheduler state the automation plugin persists to <runRoot>/scheduler.json
+ * ({ lastFiredAt: {taskId: iso}, leases: {taskId: {runId, startedAt}} }). The
+ * page shows this snapshot; it never drives the scheduler. Missing or torn
+ * files read as empty maps so the status endpoint is always answerable.
+ */
+export function readSchedulerState(runRoot) {
+  const full = join(runRoot, 'scheduler.json')
+  if (!existsSync(full)) return { lastFiredAt: {}, leases: {} }
+  let parsed
+  try {
+    parsed = JSON.parse(readFileSync(full, 'utf8'))
+  } catch {
+    return { lastFiredAt: {}, leases: {} }
+  }
+  const asMap = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
+  return { lastFiredAt: asMap(parsed?.lastFiredAt), leases: asMap(parsed?.leases) }
+}
+
+/**
  * CapGen template order: daily -> weekly -> monthly -> once, then title.
  * Used by both the JSON and markdown template lists so the UI order is stable.
  */

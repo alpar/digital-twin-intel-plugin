@@ -110,7 +110,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
-      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt',
+      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt', runWaves: '波次详情', runWavesEmpty: '暂无波次记录', waveLabel: '波次', waveRoles: '角色',
     },
     en: {
       panel: 'Digital Twin Daily',
@@ -188,7 +188,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
-      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt',
+      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt', runWaves: 'Wave detail', runWavesEmpty: 'No wave records', waveLabel: 'Wave', waveRoles: 'Roles',
     },
   };
 
@@ -1877,6 +1877,51 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-delivery-block' }, parts);
   }
 
+  /**
+   * Wave detail for one run: lazy, fetched from `/runs/:id/waves` only when the
+   * user opens it. The endpoint always answers with a `waves` array, so an
+   * unknown or wave-less run degrades to an empty hint rather than an error.
+   */
+  function RunWaves({ runId }) {
+    const [state, setState] = React.useState({ status: 'idle', waves: [], error: '' });
+    const [open, setOpen] = React.useState(false);
+    React.useEffect(() => {
+      if (!open || !runId) return undefined;
+      let alive = true;
+      setState({ status: 'loading', waves: [], error: '' });
+      fetch(PAGE_ROUTE + '/runs/' + encodeURIComponent(runId) + '/waves', { headers: { accept: 'application/json' } })
+        .then(async response => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.error || ('HTTP ' + response.status));
+          return body;
+        })
+        .then(body => {
+          if (!alive) return;
+          const waves = Array.isArray(body.waves) ? body.waves : [];
+          setState({ status: 'ready', waves, error: '' });
+        })
+        .catch(error => { if (alive) setState({ status: 'error', waves: [], error: error.message || String(error) }); });
+      return () => { alive = false; };
+    }, [open, runId]);
+    const parts = [
+      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
+        (open ? '− ' : '+ ') + t('runWaves')),
+    ];
+    if (open) {
+      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
+      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
+      else if (state.waves.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('runWavesEmpty')));
+      else {
+        parts.push(h('div', { className: 'dti-waves' }, state.waves.map((wave, index) =>
+          h('div', { key: String(index), className: 'dti-wave' },
+            h('span', { className: 'dti-wave-no' }, t('waveLabel') + ' ' + String(wave.wave ?? (index + 1))),
+            h('span', { className: 'dti-pill' }, wave.status || '—'),
+            h('span', { className: 'dti-card-meta' }, (Array.isArray(wave.roles) && wave.roles.length ? wave.roles.join(', ') : t('waveRoles') + ': —'))))));
+      }
+    }
+    return h('div', { className: 'dti-wave-block' }, parts);
+  }
+
   function RunRow({ run, onCancel }) {
     const [open, setOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
@@ -1909,6 +1954,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('deliveryStarted')), h('span', { className: 'dti-v' }, formatTime(run.startedAt) || '—')),
       h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('deliveryFinished')), h('span', { className: 'dti-v' }, formatTime(run.finishedAt) || '—')),
       h(DeliveryHistory, { taskId: run.taskId }),
+      h(RunWaves, { runId: run.runId || run.taskId }),
       run.message ? h('div', { className: 'dti-run-message' }, run.message) : null,
       run.sessionId ? h('button', {
         className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy,
