@@ -274,17 +274,29 @@ export function readRunHistory(runRoot, limit = 40) {
   } catch {
     return []
   }
-  const rows = []
+  // Same runId may appear several times: the store is append-only, so status
+  // transitions (queued -> running -> terminal) each add a line for one run.
+  // Keep only the LAST line per runId — that is the newest state — while rows
+  // without a runId (legacy/manual) each keep their own slot and are never
+  // collapsed together.
+  const byRun = new Map()
+  let lineNo = 0
   for (const line of text.split('\n')) {
     const trimmed = line.trim()
     if (!trimmed) continue
+    lineNo += 1
+    let parsed
     try {
-      const parsed = JSON.parse(trimmed)
-      if (parsed && typeof parsed === 'object') rows.push(normalizeRun(parsed))
+      parsed = JSON.parse(trimmed)
     } catch {
       continue
     }
+    if (!parsed || typeof parsed !== 'object') continue
+    const row = normalizeRun(parsed)
+    const key = row.runId ? 'run:' + row.runId : 'line:' + lineNo
+    byRun.set(key, row)
   }
+  const rows = [...byRun.values()]
   // Sort on the timestamp, not on file order: the writer is append-only today,
   // but a backfill or a manual edit would silently invert the list.
   rows.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0))
@@ -293,6 +305,7 @@ export function readRunHistory(runRoot, limit = 40) {
 
 function normalizeRun(row) {
   return {
+    runId: String(row.runId ?? ''),
     taskId: String(row.taskId ?? ''),
     title: String(row.title ?? ''),
     // Keep the raw status here — callers may rely on the original value. The
