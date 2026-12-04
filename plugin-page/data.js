@@ -658,7 +658,11 @@ export function buildRunHealth(runs, tasks, options = {}) {
     counts[status] = (counts[status] || 0) + 1
   }
   const failedStates = ['failed', 'timed_out', 'blocked_requires_user', 'unknown_after_restart']
+  // Runs outlive the task table. A stale demo/deleted task must not keep the
+  // board banner red forever; only failures belonging to a current task count.
+  const taskIds = new Set(taskRows.map(task => String(task.id || '')))
   const recentIssues = rows
+    .filter(run => taskIds.has(String(run.taskId || '')))
     .filter(run => failedStates.includes(runStateOf(run).status))
     .slice(0, 5)
     .map(run => ({

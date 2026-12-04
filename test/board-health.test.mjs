@@ -30,7 +30,7 @@ test('buildRunHealth counts every canonical state', () => {
 
 test('buildRunHealth lists recent issues and next runs', () => {
   const health = buildRunHealth(
-    [{ taskId: 'b', title: '周报', status: 'failed', startedAt: '2026-12-03T10:00:00Z', errorCount: 3 }],
+    [{ taskId: 't2', title: '周报', status: 'failed', startedAt: '2026-12-03T10:00:00Z', errorCount: 3 }],
     [
       { id: 't1', title: '日报', status: 'active', nextRunAt: '2026-12-04T08:00:00Z' },
       { id: 't2', title: '周报', status: 'active', nextRunAt: '2026-12-05T09:00:00Z' },
@@ -41,6 +41,14 @@ test('buildRunHealth lists recent issues and next runs', () => {
   assert.equal(health.recentIssues[0].title, '周报')
   assert.equal(health.nextRuns.length, 2, 'paused tasks are excluded')
   assert.equal(health.nextRuns[0].id, 't1', 'soonest first')
+})
+
+test('buildRunHealth ignores failures from tasks that no longer exist', () => {
+  const health = buildRunHealth(
+    [{ taskId: 'schedule-demo-1', title: '旧演示任务', status: 'failed', startedAt: '2026-12-03T10:00:00Z', errorCount: 3 }],
+    [{ id: 'dti_builtin_daily-news', title: '数字孪生情报日报', status: 'paused' }],
+  )
+  assert.deepEqual(health.recentIssues, [], 'orphan run must not keep the banner alive')
 })
 
 test('buildRunHealth is empty-safe', () => {
