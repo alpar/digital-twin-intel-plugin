@@ -34,6 +34,7 @@
 - 修复工作区改名后任务运行按旧名称新建 workspace 的问题：运行解析优先按 workspace id/路径/当前标题匹配，找不到时回退默认 cwd；任务列表回读 registry 当前标题
 - 首页数据接口容错：单个任务读取或标题解析失败不再让 `/summary` 返回 500；前端改为显示服务端 `reason`，便于定位残余脏数据
 - 修复飞书推送链路：设置卡新增并保存 `feishuWebhook`，测试推送使用 runtime webhook（未配置时返回 400 和明确文案）；任务完成按 `notifications.feishu` 发送卡片并把 `delivery` 写回运行记录
+- 修复任务列表「最近运行」一直显示 `—`：从 `runs.jsonl` 按 taskId 取最近一次运行填充 `lastDelivery` / `lastDeliveryStatus`，「最近运行」排序与详情「最近结果」同步生效
 - 模板添加页与任务配置页增加模式下拉（DSH agent preset），模式随任务保存并用于新会话执行
 - 任务模板说明与任务指令统一为数字孪生领域表达，移除自选股/个股/标的等投研股票口吻，模板版本升至 v2
 - 删除 pipelineRoot 中错误的 JSON 模板 `daily.json` / `weekly.json`，模板列表恢复为三个内置模板

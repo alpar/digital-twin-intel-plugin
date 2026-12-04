@@ -511,3 +511,40 @@ test('task rows show the current registry title after a workspace rename', async
     assert.equal(task.workspaceTitle, '改名后的投研区')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('task rows show the most recent run time from run history', async () => {
+  const { h, dir } = handler()
+  try {
+    seedTasks(dir, [localTask('t-last-run', '日报', 'x', {
+      notifications: { inApp: true, onFailure: true, onSuccess: false },
+    })])
+    const { mkdirSync } = await import('node:fs')
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    writeFileSync(join(dir, 'runs', 'runs.jsonl'), [
+      JSON.stringify({ runId: 'old', taskId: 't-last-run', status: 'succeeded', startedAt: '2026-12-01T01:00:00.000Z', finishedAt: '2026-12-01T01:01:00.000Z' }),
+      JSON.stringify({ runId: 'new', taskId: 't-last-run', status: 'failed', startedAt: '2026-12-04T09:30:00.000Z', finishedAt: '2026-12-04T09:31:00.000Z' }),
+      JSON.stringify({ runId: 'other', taskId: 'another', status: 'succeeded', startedAt: '2026-12-04T10:00:00.000Z' }),
+    ].join('\n') + '\n')
+    const listed = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(listed.statusCode, 200)
+    const task = listed.body.tasks.find(item => item.id === 't-last-run')
+    assert.ok(task)
+    assert.equal(task.lastDelivery.deliveredAt, '2026-12-04T09:30:00.000Z', 'newest run wins')
+    assert.equal(task.lastDeliveryStatus, 'failed')
+    const other = listed.body.tasks.find(item => item.id === 'another')
+    assert.equal(other, undefined, 'only seeded tasks appear')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a task with no runs leaves lastDelivery empty', async () => {
+  const { h, dir } = handler()
+  try {
+    seedTasks(dir, [localTask('t-never', '从未运行', 'x', {
+      notifications: { inApp: true, onFailure: true, onSuccess: false },
+    })])
+    const listed = await call(h, 'GET', '/dti-page/tasks')
+    const task = listed.body.tasks.find(item => item.id === 't-never')
+    assert.equal(task.lastDelivery, null)
+    assert.equal(task.lastDeliveryStatus, '')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

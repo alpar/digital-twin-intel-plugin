@@ -300,11 +300,20 @@ export function createPageHandler(options) {
   async function listPageTasks() {
     const svc = await getTaskService()
     const models = await svc.list()
+    const runs = readRunHistory(runRoot, 500)
     const activeTaskIds = new Set(
-      readRunHistory(runRoot, 500)
+      runs
         .filter(run => normalizeRunStatus(run.status) === 'running')
         .map(run => String(run.taskId || '')),
     )
+    // Most recent run per task, used by the task list's "最近运行" column and
+    // the detail "最近结果". readRunHistory is already sorted by startedAt desc
+    // and deduped to the last line per runId, so the first hit wins.
+    const lastRunByTask = new Map()
+    for (const run of runs) {
+      const id = String(run.taskId || '')
+      if (id && !lastRunByTask.has(id)) lastRunByTask.set(id, run)
+    }
     // A hibernated builtin is back to its template definition: it must vanish
     // from the task list, not linger as a paused task. The template catalog is
     // the place it reappears.
@@ -312,12 +321,17 @@ export function createPageHandler(options) {
     for (const model of models) {
       if (model.state === 'dormant') continue
       try {
+        const lastRun = lastRunByTask.get(String(model.id))
         rows.push({
           ...toPageTask(
             svc,
             model,
             typeof getWorkspaceTitle === 'function' ? getWorkspaceTitle(model.workspace) : '',
           ),
+          lastDelivery: lastRun
+            ? { deliveredAt: lastRun.startedAt, status: String(lastRun.status) }
+            : null,
+          lastDeliveryStatus: lastRun ? String(lastRun.status) : '',
           running: activeTaskIds.has(String(model.id)),
         })
       } catch { /* one malformed task must not take down the whole home page */ }
