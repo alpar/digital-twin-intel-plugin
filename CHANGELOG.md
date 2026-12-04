@@ -22,6 +22,7 @@
 - 运行记录列表重构：摘要信息条、展开事实网格、交付历史/波次详情并列，窄屏自动堆叠
 - 运行详情按状态区分操作：运行中可取消，失败/超时/取消可重试，成功不显示取消；补充波次/角色/交付字段
 - 任务模板说明与任务指令统一为数字孪生领域表达，移除自选股/个股/标的等投研股票口吻，模板版本升至 v2
+- 删除 pipelineRoot 中错误的 JSON 模板 `daily.json` / `weekly.json`，模板列表恢复为三个内置模板
 - 任务服务排除 dormant 模板，`dti_task_list` 不再返回模板；工具描述改为本地任务表语义
 - `feishu.send` 消费 `pushTimeoutMs` / `pushRetryCount` / `quietHours*`；Runner 增加 `autoPublish` / `notifyOnFailure` 投递门控
 
