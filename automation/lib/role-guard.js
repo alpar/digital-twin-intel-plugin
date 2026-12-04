@@ -8,9 +8,15 @@
  * writing" but that is a soft constraint. This guard makes the two dangerous
  * capabilities a hard boundary, matching CapGen's `roleSiblingGuardReasonFor`.
  *
- * Identity comes from `agentPresets.composedPreset(agent.ctx)`, the same source
- * CapGen uses. If the registry is missing or the claim cannot be read, the
- * guard returns undefined (allow) so it never breaks an unrecognized session.
+ * Identity has two sources, resolved in order:
+ *   1. `agentPresets.composedPreset(agent.ctx)` — the composed preset name. This
+ *      is the legacy path for a leaf spawned with its own preset.
+ *   2. the runtime activation name from `ctx.subagents.namesOf(agent).self` —
+ *      S3 spawns leaves WITHOUT a per-role preset (they inherit the parent's),
+ *      so the activation name (`lead/<roleId>`, matched by its last segment) is
+ *      the only leaf-specific identity left.
+ * If neither source can be read, the guard returns undefined (allow) so it never
+ * breaks an unrecognized session.
  */
 /**
  * DTI leaf role preset ids. Kept in sync with `lib/index.js#INTERNAL_ROLE_PRESET_IDS`
@@ -48,13 +54,52 @@ function presetClaim(ctx, agent) {
   }
 }
 
+/** Last path segment of a model-facing agent address (`lead/<role>` -> `<role>`). */
+function leafSegment(address) {
+  if (typeof address !== 'string' || address.length === 0) return undefined
+  const slash = address.lastIndexOf('/')
+  return slash === -1 ? address : address.slice(slash + 1)
+}
+
+/**
+ * Runtime activation name of a leaf, from `ctx.subagents.namesOf(agent).self`.
+ * Guarded: a missing service, a non-agent, or a throwing lookup yields undefined
+ * so the guard fails open rather than crashing a session.
+ */
+function activationClaim(ctx, agent) {
+  let subagents
+  try {
+    subagents = ctx?.get?.('subagents')
+  } catch {
+    return undefined
+  }
+  if (subagents === undefined || typeof subagents?.namesOf !== 'function') return undefined
+  let names
+  try {
+    names = subagents.namesOf(agent)
+  } catch {
+    return undefined
+  }
+  const self = names && typeof names === 'object' ? names.self : names
+  return leafSegment(self)
+}
+
+/** Resolve the leaf role claim from either identity source; only a known role wins. */
+function roleClaimOf(ctx, agent) {
+  const viaPreset = presetClaim(ctx, agent)
+  if (viaPreset !== undefined && ROLE_SET.has(viaPreset)) return viaPreset
+  const viaActivation = activationClaim(ctx, agent)
+  if (viaActivation !== undefined && ROLE_SET.has(viaActivation)) return viaActivation
+  return undefined
+}
+
 /** Pure decision function, exported for tests. Returns a denial string or undefined. */
 export function roleGuardReasonFor(ctx) {
   return execution => {
     const name = execution?.name
     if (typeof name !== 'string') return undefined
-    const claim = presetClaim(ctx, execution?.agent)
-    if (claim === undefined || !ROLE_SET.has(claim)) return undefined
+    const claim = roleClaimOf(ctx, execution?.agent)
+    if (claim === undefined) return undefined
     if (SIBLING_DENIED_TOOLS.includes(name)) {
       return `${name} 不对人设 ${claim} 开放：子 Agent 名单与打断兄弟会话归主 Agent；`
         + '按邻接表直接 send_message 回告主 Agent，不要自己换工具硬做。'
