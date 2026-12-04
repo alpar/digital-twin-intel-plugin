@@ -188,6 +188,20 @@ export function createTaskService(options) {
     return store.resolvedFor(next, definitionFor(next.sourceBuiltinId), settings)
   }
 
+  /**
+   * Re-apply the current template definition to a builtin task without changing
+   * its active/dormant state. Clearing overrides makes resolveTask fall back to
+   * the definition again, so a renamed or edited template flows into the task.
+   */
+  async function syncTemplate(id) {
+    const row = await store.get(String(id))
+    if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
+    if (resolved.origin !== 'builtin') fail('INVALID_ORIGIN', 'only builtin tasks can sync a template')
+    const next = await store.patch(String(id), current => ({ ...current, overrides: {} }))
+    return store.resolvedFor(next, definitionFor(next.sourceBuiltinId), settings)
+  }
+
   async function hibernate(id) {
     const row = await store.get(String(id))
     if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
@@ -214,7 +228,7 @@ export function createTaskService(options) {
   }
 
   return {
-    list, get, create, enableTemplate, copy, patch, setState, hibernate, remove, run,
+    list, get, create, enableTemplate, copy, patch, setState, syncTemplate, hibernate, remove, run,
     promptFor, carrierPrefix: TASK_PREFIX,
   }
 }

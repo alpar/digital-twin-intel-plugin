@@ -783,6 +783,21 @@ export function createPageHandler(options) {
         }
         return
       }
+      if (sub === '/task/sync' && isWrite) {
+        // Re-apply the current template to a builtin task, keeping its state.
+        const svc = await getTaskService()
+        if (svc === undefined) { sendJson(res, 503, { error: 'schedule_unavailable' }); return }
+        const body = await readJsonBody(req)
+        const id = String(body.id ?? '')
+        if (!id) { sendJson(res, 400, { error: 'invalid_request', reason: 'id is required' }); return }
+        try {
+          const task = await svc.syncTemplate(id)
+          sendJson(res, 200, { id: task.id, title: task.title, state: task.state })
+        } catch (error) {
+          sendJson(res, error?.code === 'NOT_FOUND' ? 404 : 422, { error: error?.code || 'sync_failed', message: String(error?.message ?? error) })
+        }
+        return
+      }
       if (sub === '/task/action' && isWrite) {
         const body = await readJsonBody(req)
         const id = String(body.id ?? '')

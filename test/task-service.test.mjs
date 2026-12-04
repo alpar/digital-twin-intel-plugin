@@ -179,3 +179,29 @@ test('run fails closed when no runner is bound', async () => {
   await assert.rejects(() => h.svc.run(builtin.id), err => err.code === 'UPSTREAM')
   await rm(h.dir, { recursive: true, force: true })
 })
+
+test('syncTemplate re-applies the template while keeping the task state', async () => {
+  const h = await harness()
+  const builtin = await h.svc.enableTemplate('daily-news')
+  await h.svc.patch(builtin.id, { title: '改过的标题', instruction: '改过的指令' })
+  await h.svc.setState(builtin.id, 'paused')
+  const changed = await h.svc.get(builtin.id)
+  assert.equal(changed.title, '改过的标题')
+  const synced = await h.svc.syncTemplate(builtin.id)
+  assert.equal(synced.title, '数字孪生情报日报', 'title comes from the template again')
+  assert.equal(synced.instruction, '生成当日日报')
+  assert.equal(synced.state, 'paused', 'sync does not change active/dormant state')
+  assert.deepEqual((await h.store.get(builtin.id)).overrides, {})
+  assert.equal((await h.svc.list()).length, 1, 'synced task stays in the task list')
+  await rm(h.dir, { recursive: true, force: true })
+})
+
+test('syncTemplate refuses custom tasks', async () => {
+  const h = await harness()
+  const custom = await h.svc.create({
+    title: 'x', instruction: 'y', category: 'daily',
+    trigger: { cadence: 'daily', time: '08:00' },
+  })
+  await assert.rejects(() => h.svc.syncTemplate(custom.id), err => err.code === 'INVALID_ORIGIN')
+  await rm(h.dir, { recursive: true, force: true })
+})

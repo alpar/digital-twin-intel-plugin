@@ -90,6 +90,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       categoryField: '任务分类', categoryFixed: '内置模板不可改分类',
       copyMine: '复制为我的任务', copyFailed: '复制失败', copied: '已复制为我的任务',
       hibernate: '恢复默认', hibernated: '已恢复默认', hibernateFailed: '恢复失败',
+      syncTemplate: '同步模板',
       origin: '来源', originBuiltin: '内置模板', originCustom: '我的任务',
       advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
       maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
@@ -169,6 +170,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       categoryField: 'Category', categoryFixed: 'Fixed for built-ins',
       copyMine: 'Copy as my task', copyFailed: 'Copy failed', copied: 'Copied as my task',
       hibernate: 'Restore default', hibernated: 'Restored', hibernateFailed: 'Restore failed',
+      syncTemplate: 'Sync template',
       origin: 'Origin', originBuiltin: 'Built-in', originCustom: 'My task',
       advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
       maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
@@ -1290,6 +1292,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           onRefresh && onRefresh();
           return;
         }
+        if (action === 'sync') {
+          await postJson('/task/sync', { id: task.id });
+          onRefresh && onRefresh();
+          return;
+        }
         await postJson('/task/action', { id: task.id, action });
         onRefresh && onRefresh();
       } catch (e) {
@@ -1313,11 +1320,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           task.status === 'active' ? t('pause') : t('resume')),
         h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('duplicate', '…') },
           t('duplicate')),
-        // Builtins have no row to delete: hibernate returns them to the
-        // template catalog. Custom tasks are the only deletable origin.
+        // Builtins can re-apply the current template without changing state,
+        // or hibernate back into the template catalog. Custom tasks are the
+        // only deletable origin.
         task.origin === 'builtin'
-          ? h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('hibernate', '…') },
-            t('hibernate'))
+          ? h('div', null,
+              h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('sync', '…') },
+                t('syncTemplate')),
+              h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('hibernate', '…') },
+                t('hibernate')))
           : h('button', {
             className: 'dti-menu-item dti-menu-danger', type: 'button',
             onClick: () => {

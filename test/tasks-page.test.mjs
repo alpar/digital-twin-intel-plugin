@@ -401,6 +401,33 @@ test('hibernating a builtin removes it from the task list', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('syncing a builtin re-applies the template and keeps it in the list', async () => {
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    assert.equal(created.statusCode, 200)
+    const id = created.body.result.id
+    await call(h, 'POST', '/dti-page/task/save', { id, title: '改过的标题' })
+    const renamed = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(renamed.body.tasks[0].title, '改过的标题')
+    const synced = await call(h, 'POST', '/dti-page/task/sync', { id })
+    assert.equal(synced.statusCode, 200)
+    const after = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(after.body.tasks[0].title, '数字孪生日报', 'template title flows back')
+    assert.equal(after.body.tasks[0].state, 'active', 'sync keeps the task active')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the builtin row menu offers sync and restore-default', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const start = page.indexOf('function TaskRowMenu')
+  const end = page.indexOf('function TaskRow({', start)
+  const menu = page.slice(start, end)
+  assert.ok(menu.includes("act('sync'"), 'menu must offer template sync')
+  assert.ok(menu.includes("t('syncTemplate')"), 'sync label must be localized')
+  assert.ok(menu.includes("postJson('/task/sync'"), 'sync must call the sync route')
+})
+
 test('the page header centers navigation and has one new-task action', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   assert.ok(page.includes("className: 'dti-page-nav'"), 'navigation must sit between title and action')
