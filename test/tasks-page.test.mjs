@@ -377,3 +377,28 @@ test('no route exists for creating a task from scratch', async () => {
   assert.equal(server.includes("'/task/create'"), false, 'the create route must be gone')
   assert.ok(server.includes("'/task/from-template'"), 'the template route must remain')
 })
+
+test('the task row toggle shows the action, not the state label', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // A row that is active must offer "暂停"; a paused row must offer "启用".
+  // The old code rendered the state label "已暂停" on an active row, which
+  // reads as if the task were already paused.
+  assert.ok(page.includes("task.status === 'active' ? t('pause') : t('resume')"),
+    'active rows must show the pause action; paused rows must show resume')
+  assert.equal(page.includes("task.status === 'active' ? t('paused') : t('enabled')"), false,
+    'state labels must not be used as toggle actions')
+})
+
+test('hibernating a builtin removes it from the task list', async () => {
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    assert.equal(created.statusCode, 200)
+    const before = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(before.body.total, 1)
+    const hibernated = await call(h, 'POST', '/dti-page/task/hibernate', { id: created.body.result.id })
+    assert.equal(hibernated.statusCode, 200)
+    const after = await call(h, 'GET', '/dti-page/tasks')
+    assert.equal(after.body.total, 0, 'dormant builtins belong to templates, not tasks')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

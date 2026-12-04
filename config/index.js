@@ -62,7 +62,10 @@ let runtimeConfig = { ...DEFAULTS }
 
 /** Read the latest effective config (defensive copy). */
 export function getRuntimeConfig() {
-  return { ...runtimeConfig, pushChannels: [...runtimeConfig.pushChannels] }
+  // A profile file edited by hand can carry an empty/undefined channel field;
+  // spreading it must never break the first page-triggered run.
+  const channels = Array.isArray(runtimeConfig.pushChannels) ? runtimeConfig.pushChannels : DEFAULTS.pushChannels
+  return { ...runtimeConfig, pushChannels: [...channels] }
 }
 
 /**

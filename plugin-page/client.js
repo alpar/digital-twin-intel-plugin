@@ -70,7 +70,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notRunYet: '尚未运行', openSession: '打开 session',
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
       followDefault: '跟随默认工作区', category: '任务分类',
-      techInfo: '技术信息', presetKey: '预设标识', taskPrompt: '任务指令',
+      techInfo: '技术信息', taskId: '任务 ID', taskPrompt: '任务指令',
       runHistory: '运行历史', noRunRecord: '还没有运行记录',
       totalRuns: '次运行', success: '成功', failed: '失败',
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
@@ -143,7 +143,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notRunYet: 'Not run yet', openSession: 'Open session',
       execEnv: 'Execution', runMode: 'Mode', workspace: 'Workspace',
       followDefault: 'Follow the default workspace', category: 'Category',
-      techInfo: 'Technical', presetKey: 'Preset key', taskPrompt: 'Task prompt',
+      techInfo: 'Technical', taskId: 'Task ID', taskPrompt: 'Task prompt',
       runHistory: 'Run history', noRunRecord: 'No run recorded yet',
       totalRuns: 'runs', success: 'Succeeded', failed: 'Failed',
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
@@ -865,7 +865,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       body: JSON.stringify(body || {}),
     }).then(async response => {
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.reason || payload.error || ('HTTP ' + response.status));
+      if (!response.ok) throw new Error(payload.message || payload.reason || payload.error || ('HTTP ' + response.status));
       return payload;
     });
   }
@@ -1229,6 +1229,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       setBusy(label); setOpen(false); setError('');
       try {
         if (action === 'open') { onOpen(task); setBusy(''); return; }
+        if (action === 'hibernate') {
+          await postJson('/task/hibernate', { id: task.id });
+          location.reload();
+          return;
+        }
         await postJson('/task/action', { id: task.id, action });
         location.reload();
       } catch (e) {
@@ -1252,15 +1257,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           task.status === 'active' ? t('pause') : t('resume')),
         h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('duplicate', '…') },
           t('duplicate')),
-        // Deleting is irreversible, so it asks first and is styled apart from
-        // the routine entries above it.
-        h('button', {
-          className: 'dti-menu-item dti-menu-danger', type: 'button',
-          onClick: () => {
-            if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
-            act('delete', '…');
-          },
-        }, t('deleteTask'))));
+        // Builtins have no row to delete: hibernate returns them to the
+        // template catalog. Custom tasks are the only deletable origin.
+        task.origin === 'builtin'
+          ? h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('hibernate', '…') },
+            t('hibernate'))
+          : h('button', {
+            className: 'dti-menu-item dti-menu-danger', type: 'button',
+            onClick: () => {
+              if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
+              act('delete', '…');
+            },
+          }, t('deleteTask'))));
     }
     if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
     return h('div', { className: 'dti-menu-wrap' }, parts);
@@ -1299,7 +1307,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('div', { className: 'dti-task-actions' },
         h(TaskRowMenu, { task, onOpen }),
         h('button', { className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy, onClick: toggle },
-          busy ? '…' : (task.status === 'active' ? t('paused') : t('enabled'))),
+          busy ? '…' : (task.status === 'active' ? t('pause') : t('resume'))),
         error ? h('span', { className: 'dti-action-error' }, error) : null) );
   }
 
@@ -1615,7 +1623,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('span', { className: 'dti-v' }, task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—'))),
         h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('categoryField')),
           h('span', { className: 'dti-v' }, (COPY[locale()].categories || {})[task.category] || task.category || '—')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('presetKey')), h('span', { className: 'dti-v' }, task.id)));
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('taskId')), h('span', { className: 'dti-v' }, task.id)));
     }
     return h('div', { className: 'dti-detail' },
       h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
@@ -1640,10 +1648,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
               : null,
             task.origin === 'builtin'
               ? h(ActionButton, { label: t('hibernate'),
-                  onClick: async () => { await postJson('/task/hibernate', { id: task.id }); onChanged && onChanged(); } })
+                  onClick: async () => { await postJson('/task/hibernate', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
               : null,
-            // Deleting is the only destructive action here, so it asks first.
-            h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
+            // Deleting is the only destructive action here, and builtins are
+            // not deletable: they hibernate back into the template catalog.
+            task.origin === 'builtin' ? null : h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
               onClick: async () => {
                 if (typeof window !== 'undefined' && !window.confirm(t('deleteConfirm', { title: task.title || task.id }))) return;
                 await postJson('/task/action', { id: task.id, action: 'delete' });

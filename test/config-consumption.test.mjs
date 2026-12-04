@@ -111,3 +111,13 @@ test('feishu.send honours the config switch before touching the network', async 
   assert.equal(on.ok, true)
   assert.equal(fetched, 1)
 })
+
+test('getRuntimeConfig tolerates a missing or malformed pushChannels field', () => {
+  // A hand-edited profile can omit this field; the page's run button must still
+  // be able to read the effective config and hand it to the runner.
+  apply(undefined, { pushChannels: undefined })
+  assert.deepEqual(getRuntimeConfig().pushChannels, ['feishu'])
+  apply(undefined, { pushChannels: 'feishu' })
+  assert.deepEqual(getRuntimeConfig().pushChannels, ['feishu'])
+  apply(undefined, {})
+})

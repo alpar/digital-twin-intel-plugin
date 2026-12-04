@@ -289,7 +289,10 @@ export function createPageHandler(options) {
   async function listPageTasks() {
     const svc = await getTaskService()
     const models = await svc.list()
-    return models.map(model => toPageTask(svc, model))
+    // A hibernated builtin is back to its template definition: it must vanish
+    // from the task list, not linger as a paused task. The template catalog is
+    // the place it reappears.
+    return models.filter(model => model.state !== 'dormant').map(model => toPageTask(svc, model))
   }
 
   return async function handler(req, res) {
