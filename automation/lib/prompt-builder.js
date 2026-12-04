@@ -109,6 +109,7 @@ export function buildRunPrompt(input) {
   lines.push('当前时间: ' + local + '（' + timeZone + '）')
   lines.push('最晚结束: ' + deadline + '（' + timeZone + '）')
   if (task.profileName) lines.push('profile: ' + promptData(task.profileName))
+  if (task.workspaceTitle || task.workspace) lines.push('工作区: ' + promptData(task.workspaceTitle || task.workspace))
   lines.push('任务分类: ' + category)
   lines.push('无人值守策略: ' + POLICY_ID)
   lines.push('运行预算: wall-clock ' + minutes + ' 分钟（含子 Agent 与 PTC 子树），idle ' + idle + ' 分钟')

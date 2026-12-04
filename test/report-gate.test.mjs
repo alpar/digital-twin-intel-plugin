@@ -54,3 +54,18 @@ test('the gate only counts entries that carry a dated source', () => {
   const text = '- 这是一句说明\n- 另一句\n' + goodReport()
   assert.equal(countEntries(text), 19)
 })
+
+test('the gate understands numbered entries with separate source and link bullets', () => {
+  const lines = ['## 行业情报']
+  const add = (emoji, i) => lines.push(
+    `### ${i}. 条目${i} ${emoji}`,
+    `- **来源：** 来源 ${i}`,
+    `- **链接：** [阅读原文](https://example.com/${i})`,
+  )
+  for (let i = 1; i <= 16; i += 1) add('🏭', i)
+  add('🤖', 17); add('🌍', 18); add('🔗', 19)
+  const verdict = checkDailyReport(lines.join('\n'))
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.failures))
+  assert.equal(verdict.entries, 19)
+  assert.deepEqual(verdict.categories.sort(), ['cross', 'digital-twin', 'physical-ai', 'world-model'])
+})

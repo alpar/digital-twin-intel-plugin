@@ -122,3 +122,15 @@ test('copyAsMine produces a paused custom task with a suffixed title', () => {
   assert.ok(copy.custom.title.endsWith('（副本）'))
   assert.equal(copy.custom.instruction, '指令')
 })
+
+test('workspace and workspaceTitle round-trip through resolve and stored patch', () => {
+  const resolved = resolveTask({
+    id: 't', origin: 'custom', state: 'active', category: 'daily',
+    custom: { title: '日报', instruction: 'x', category: 'daily', workspace: 'ws-1', workspaceTitle: '投研区', trigger: {} },
+  }, null, {})
+  assert.equal(resolved.workspace, 'ws-1')
+  assert.equal(resolved.workspaceTitle, '投研区')
+  const patch = buildStoredPatch({ workspace: 'ws-2', workspaceTitle: '研究区' }, 'custom', {})
+  assert.equal(patch.custom.workspace, 'ws-2')
+  assert.equal(patch.custom.workspaceTitle, '研究区')
+})

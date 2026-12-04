@@ -33,6 +33,7 @@ function handler() {
       // Template creation is the only path now, so the handler needs the root.
       bundledTemplateRoot: join(ROOT, 'automation/templates'),
       profileName: 'desktop',
+      listWorkspaces: () => [{ id: 'ws-1', title: '投研区', path: '/tmp/dti-workspace' }],
     }),
   }
 }
@@ -105,7 +106,7 @@ test('the once trigger uses the host LocalAtInput shape, not a nested object', a
   // ScheduleTiming.at accepts AtInput = string | {date, time, time_zone}.
   // A nested {at: {at: ...}} would be silently rejected by the host.
   assert.ok(page.includes("kind: 'at'"), 'once must use the at timing kind')
-  assert.ok(page.includes('time_zone: \'Asia/Shanghai\''), 'LocalAtInput carries a zone')
+  assert.ok(page.includes('time_zone: timeZone'), 'LocalAtInput carries the selected zone')
   assert.equal(page.includes("at: { at:"), false, 'must not nest an at object inside at')
   assert.ok(page.includes('freqOnce'), 'the wizard offers the once cadence')
 })
@@ -444,4 +445,19 @@ test('template detail edits are applied by /task/from-template', async () => {
     assert.equal(task.trigger.cadence, 'weekly')
     assert.equal(task.trigger.time, '10:30')
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the page exposes host workspaces and persists workspace fields', async () => {
+  const { h } = handler()
+  const workspaces = await call(h, 'GET', '/dti-page/workspaces')
+  assert.equal(workspaces.statusCode, 200)
+  assert.ok(Array.isArray(workspaces.body.workspaces))
+  const created = await call(h, 'POST', '/dti-page/task/create', {
+    title: '工作区任务', instruction: 'x', category: 'daily',
+    workspace: 'ws-1', workspaceTitle: '投研区',
+    trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+  })
+  assert.equal(created.statusCode, 200)
+  assert.equal(created.body.task.workspace, 'ws-1')
+  assert.equal(created.body.task.workspaceTitle, '投研区')
 })

@@ -19,6 +19,7 @@ import { createTaskStore } from '../automation/lib/task-store.js'
 import { createTaskService } from '../automation/lib/task-service.js'
 import { createLauncher } from '../automation/lib/subagent-orchestrator.js'
 import { createRunner } from '../automation/lib/runner.js'
+import { runTaskInNewSession } from '../automation/lib/session-runner.js'
 import { notConfigured } from '../automation/lib/errors.js'
 import { getRuntimeConfig } from '../config/index.js'
 import { nextFireAt } from '../automation/lib/schedule-calc.js'
@@ -137,6 +138,7 @@ export function createPageHandler(options) {
   const pipelineRoot = String(options.pipelineRoot || '')
   const maxReports = Number(options.maxReports) || 60
   const runTask = typeof options.runTask === 'function' ? options.runTask : undefined
+  const listWorkspaces = typeof options.listWorkspaces === 'function' ? options.listWorkspaces : () => []
   const actorSessionId = options.actorSessionId
   const appendRun = options.appendRun || (() => {})
   const authorize = options.authorize
@@ -280,6 +282,8 @@ export function createPageHandler(options) {
       origin: model.origin,
       state: model.state,
       category: model.category,
+      workspace: model.workspace || '',
+      workspaceTitle: model.workspaceTitle || '',
       effectiveLimits: model.effectiveLimits,
       sourceBuiltinId: model.sourceBuiltinId,
       notifications: model.notifications,
@@ -575,6 +579,12 @@ export function createPageHandler(options) {
         })
         return
       }
+      if (sub === '/workspaces' || sub === '/workspaces/') {
+        let workspaces = []
+        try { workspaces = listWorkspaces() } catch { workspaces = [] }
+        sendJson(res, 200, { workspaces: Array.isArray(workspaces) ? workspaces : [] })
+        return
+      }
       if (sub === '/summary' || sub === '/summary/') {
         const reports = listReports(reportRoot).slice(0, maxReports)
         const runs = readRunHistory(runRoot, maxRuns)
@@ -608,6 +618,8 @@ export function createPageHandler(options) {
         if (typeof body.prompt === 'string') wire.instruction = extractInstruction(body.prompt).trim()
         if (typeof body.description === 'string') wire.description = body.description
         if (typeof body.category === 'string') wire.category = body.category
+        if (typeof body.workspace === 'string') wire.workspace = body.workspace.trim()
+        if (typeof body.workspaceTitle === 'string') wire.workspaceTitle = body.workspaceTitle.trim()
         const trigger = triggerFromTiming(body.timing, body.timeZone)
           || (body.trigger && typeof body.trigger === 'object' ? body.trigger : undefined)
         if (trigger !== undefined) wire.trigger = trigger
@@ -632,6 +644,8 @@ export function createPageHandler(options) {
             description: String(body.description ?? '').trim(),
             instruction: String(body.instruction ?? '').trim(),
             category: String(body.category ?? 'research'),
+            workspace: String(body.workspace ?? '').trim(),
+            workspaceTitle: String(body.workspaceTitle ?? '').trim(),
             trigger: body.trigger,
             notifications: body.notifications,
             limits: body.limits,
@@ -732,6 +746,8 @@ export function createPageHandler(options) {
               description: source.description,
               instruction: source.instruction,
               category: source.category,
+              workspace: source.workspace,
+              workspaceTitle: source.workspaceTitle,
               trigger: source.trigger,
               notifications: source.notifications,
               limits: source.limits,
@@ -810,6 +826,8 @@ export function createPageHandler(options) {
             title: rawTitle,
             instruction,
             category,
+            ...(body.workspace !== undefined ? { workspace: String(body.workspace).trim() } : {}),
+            ...(body.workspaceTitle !== undefined ? { workspaceTitle: String(body.workspaceTitle).trim() } : {}),
             ...(description ? { description } : {}),
             ...(trigger ? { trigger } : {}),
           })
@@ -864,6 +882,17 @@ export function readSetting(settings, key, fallback) {
  */
 function buildPageRunTask(ctx, pipelineRoot, explicitProvider) {
   return async task => {
+    let sessionController
+    try { sessionController = ctx.get('sessionController') } catch { sessionController = undefined }
+    if (sessionController && typeof sessionController.create === 'function' && typeof sessionController.prompt === 'function') {
+      return runTaskInNewSession(ctx, task, {
+        runRoot: join(pipelineRoot, 'runs'),
+        fallbackCwd: pipelineRoot,
+        runtime: getRuntimeConfig(),
+        trigger: 'manual',
+        profileName: 'desktop',
+      })
+    }
     const templates = []
     for (const row of listTemplates(join(pipelineRoot, 'templates'))) templates.push(row)
     for (const row of listMarkdownTemplates(BUNDLED_TEMPLATE_DIR)) {
@@ -920,6 +949,14 @@ export function apply(ctx, config) {
           profileName: readSetting(settings, 'profileName', 'desktop'),
           authorize,
           runTask: buildPageRunTask(ctx, readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), readSetting(settings, 'subagentProvider', '')),
+          listWorkspaces: () => {
+            try {
+              const registry = ctx.get('workspaceRegistry')
+              return registry && typeof registry.list === 'function'
+                ? registry.list().map(workspace => ({ id: String(workspace.id), title: String(workspace.title || workspace.path || ''), path: String(workspace.path || '') }))
+                : []
+            } catch { return [] }
+          },
           appendRun: row => appendRunRecord(join(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT), 'runs'), row),
           actorSessionId: readSetting(settings, 'actorSessionId', undefined),
           getSchedulerStatus: () => {

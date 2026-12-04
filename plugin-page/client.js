@@ -1276,7 +1276,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** Compact per-row menu: the frequent actions without opening the detail page. */
-  function TaskRowMenu({ task, onOpen }) {
+  function TaskRowMenu({ task, onOpen, onRefresh }) {
     const [open, setOpen] = React.useState(false);
     const [busy, setBusy] = React.useState('');
     const [error, setError] = React.useState('');
@@ -1286,11 +1286,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         if (action === 'open') { onOpen(task); setBusy(''); return; }
         if (action === 'hibernate') {
           await postJson('/task/hibernate', { id: task.id });
-          location.reload();
+          onRefresh && onRefresh();
           return;
         }
         await postJson('/task/action', { id: task.id, action });
-        location.reload();
+        onRefresh && onRefresh();
       } catch (e) {
         // A silent catch here would look like a dead button: the row must say
         // why the action did not take effect.
@@ -1330,7 +1330,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** One task row: the six columns the list needs, plus an inline action menu. */
-  function TaskRow({ task, onOpen, onToggle, picked, onPick }) {
+  function TaskRow({ task, onOpen, onToggle, picked, onPick, onRefresh }) {
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
@@ -1360,7 +1360,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
       h('span', { className: 'dti-pill' + pillClass }, statusLabel),
       h('div', { className: 'dti-task-actions' },
-        h(TaskRowMenu, { task, onOpen }),
+        h(TaskRowMenu, { task, onOpen, onRefresh }),
         h('button', { className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy, onClick: toggle },
           busy ? '…' : (task.status === 'active' ? t('pause') : t('resume'))),
         error ? h('span', { className: 'dti-action-error' }, error) : null) );
@@ -1371,6 +1371,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     { value: 1, label: '一' }, { value: 2, label: '二' }, { value: 3, label: '三' },
     { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
     { value: 7, label: '日' },
+  ];
+  const TIMEZONES = [
+    'Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Singapore',
+    'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'UTC',
   ];
 
   /**
@@ -1391,6 +1395,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [freq, setFreq] = React.useState(task.kind === 'weekly' || task.category === 'weekly' ? 'weekly'
       : (task.kind === 'monthly' || task.category === 'monthly' ? 'monthly' : 'daily'));
     const [time, setTime] = React.useState(task.time || '08:00');
+    const [timeZone, setTimeZone] = React.useState(task.timeZone || 'Asia/Shanghai');
+    const [workspace, setWorkspace] = React.useState(task.workspace || '');
+    const [workspaceTitle, setWorkspaceTitle] = React.useState(task.workspaceTitle || '');
+    const workspacesState = useEndpoint('/workspaces', 0);
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
     const [limitsOpen, setLimitsOpen] = React.useState(false);
@@ -1458,11 +1466,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           at: {
             date: at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate()),
             time: pad(at.getHours()) + ':' + pad(at.getMinutes()) + ':00',
-            time_zone: 'Asia/Shanghai',
+            time_zone: timeZone,
           },
         };
       }
-      const zone = task.timeZone || 'Asia/Shanghai';
+      const zone = timeZone || 'Asia/Shanghai';
       if (freq === 'weekly') return { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } };
       if (freq === 'monthly') return { kind: 'cron', cron: { expression: clock.split(':')[1] + ' ' + clock.split(':')[0] + ' 1 * *', time_zone: zone } };
       return { kind: 'daily', daily: { time: clock, time_zone: zone } };
@@ -1476,7 +1484,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       kind: freq,
       // The saved prompt carries the layered contract; the form sends the order.
       category,
-      timeZone: task.timeZone || 'Asia/Shanghai',
+      timeZone,
+      workspace,
+      workspaceTitle,
       timing: buildTiming(),
       limits: {
         runTimeoutMinutes: Number(runTimeout), idleTimeoutMinutes: Number(idleTimeout),
@@ -1562,7 +1572,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           onChange: event => { setTime(event.target.value); schedule(); } })),
       h('label', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('timeZone')),
-        h('span', { className: 'dti-static dti-static-control' }, task.timeZone || 'Asia/Shanghai')));
+        h('select', { className: 'dti-select', value: timeZone,
+          onChange: event => setTimeZone(event.target.value) },
+          TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone)))));
 
     const promptField = h('label', { className: 'dti-field dti-field-grow' },
       h('span', { className: 'dti-field-label' }, t('taskPrompt')),
@@ -1571,10 +1583,26 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
     // The schedule band below carries category/cadence/clock/zone. The side
     // card keeps only execution environment and limits, so nothing is duplicated.
+    const workspaceRows = workspacesState.status === 'ready' && Array.isArray(workspacesState.data?.workspaces)
+      ? workspacesState.data.workspaces : [];
+    const workspaceOptions = workspaceRows.slice();
+    if (workspace && !workspaceOptions.some(row => String(row.id) === String(workspace))) {
+      workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
+    }
     const workspaceCard = h('div', { className: 'dti-form-card' },
-      h('div', { className: 'dti-field' },
+      h('label', { className: 'dti-field' },
         h('span', { className: 'dti-field-label' }, t('workspace')),
-        h('div', { className: 'dti-static' }, t('followDefault'))),
+        h('select', {
+          className: 'dti-select', value: workspace,
+          onChange: event => {
+            const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
+            setWorkspace(event.target.value);
+            setWorkspaceTitle(selected?.title || '');
+          },
+        },
+          h('option', { value: '' }, t('followDefault')),
+          workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
+            row.title || row.path || String(row.id))))),
       h('div', { className: 'dti-form-note' }, t('followDefault')));
 
     // Notification rows read as label-left, switch-right, one per line.
@@ -1665,7 +1693,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h(Stat, { label: t('lastResult'), value: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('notRunYet') }),
           h(Stat, { label: t('schedule'), value: task.trigger || '—' })),
         h('div', { className: 'dti-section-label' }, t('execEnv')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('workspace')), h('span', { className: 'dti-v' }, t('followDefault'))),
+        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('workspace')), h('span', { className: 'dti-v' }, task.workspaceTitle || task.workspace || t('followDefault'))),
         h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('origin')),
           h('span', { className: 'dti-v' }, task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—'))),
         h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('categoryField')),
@@ -1855,7 +1883,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             h('span', null, ''))];
           for (const task of tasks) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
-              picked: picked.has(task.id), onPick: () => togglePick(task.id) }));
+              picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
           }
           bodyParts.push(h('div', { className: 'dti-table' }, tableParts));
         }

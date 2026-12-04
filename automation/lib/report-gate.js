@@ -25,13 +25,35 @@ const FORBIDDEN_MARKUP = [
   { name: 'rule', test: text => /^\s*---+\s*$/m.test(text.replace(/^---[\s\S]*?---/, '')), reason: '报告不得使用 --- 分隔线' },
 ]
 
-/** Count list items that open a news entry: they carry a source link. */
+/**
+ * Numbered headings are the structured report shape used by the DTI templates:
+ * `### 12. title` followed by source and link bullets. Return each entry block
+ * so the gate can validate the block as a unit instead of mistaking every
+ * `- **来源：**` line for an unsourced bullet.
+ */
+function numberedEntryBlocks(markdown) {
+  const lines = String(markdown || '').split('\n')
+  const entries = []
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/^#{2,4}\s+\d+[.、]\s+/.test(lines[index])) continue
+    let end = lines.length
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      if (/^#{2,4}\s+\d+[.、]\s+/.test(lines[cursor])) { end = cursor; break }
+      if (/^##\s+/.test(lines[cursor])) { end = cursor; break }
+    }
+    entries.push({ heading: lines[index].replace(/^#+\s*/, '').slice(0, 80), text: lines.slice(index, end).join('\n') })
+    index = end - 1
+  }
+  return entries
+}
+
+/** Count entries: numbered headings first, then inline-linked bullets. */
 export function countEntries(markdown) {
   const text = String(markdown || '')
-  const lines = text.split('\n')
+  const structured = numberedEntryBlocks(text)
+  if (structured.length > 0) return structured.length
   let count = 0
-  for (const line of lines) {
-    // An entry is a list item or heading that links a source.
+  for (const line of text.split('\n')) {
     if (/^\s*(?:[-*+]|\d+\.)\s+/.test(line) && /\[[^\]]+\]\(https?:\/\/[^)]+\)/.test(line)) count += 1
   }
   return count
@@ -40,6 +62,12 @@ export function countEntries(markdown) {
 /** Entries that carry no dated source link cannot be verified later. */
 export function entriesMissingSource(markdown) {
   const text = String(markdown || '')
+  const structured = numberedEntryBlocks(text)
+  if (structured.length > 0) {
+    return structured
+      .filter(entry => !/\[[^\]]+\]\(https?:\/\/[^)]+\)/.test(entry.text))
+      .map(entry => entry.heading)
+  }
   const missing = []
   for (const line of text.split('\n')) {
     if (!/^\s*(?:[-*+]|\d+\.)\s+/.test(line)) continue

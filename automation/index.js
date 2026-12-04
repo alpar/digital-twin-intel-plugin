@@ -15,6 +15,7 @@ import { createTaskService } from './lib/task-service.js'
 import { createScheduler } from './lib/scheduler.js'
 import { createLauncher } from './lib/subagent-orchestrator.js'
 import { createRunner } from './lib/runner.js'
+import { runTaskInNewSession } from './lib/session-runner.js'
 import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { invalidInput, notConfigured, guardUpstream } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
@@ -99,6 +100,21 @@ export function apply(ctx, config) {
    * lazily from the live host services so `apply()` stays cheap and headless.
    */
   async function runScheduledTask(task) {
+    // Production path: a fresh Session in the task's Workspace, never a child
+    // subagent of whatever session happened to trigger the scheduler.
+    let sessionController
+    try { sessionController = ctx.get('sessionController') } catch { sessionController = undefined }
+    if (sessionController && typeof sessionController.create === 'function' && typeof sessionController.prompt === 'function') {
+      return runTaskInNewSession(ctx, task, {
+        runRoot: join(resolved.pipelineRoot, 'runs'),
+        fallbackCwd: resolved.defaultCwd,
+        runtime: getRuntimeConfig(),
+        trigger: 'scheduled',
+        profileName: 'desktop',
+      })
+    }
+    // Headless/test fallback: keep the old subagent seam when no session
+    // controller is mounted. Real desktop hosts always take the branch above.
     const list = await templates()
     const template = list.find(item => item.id === (task.sourceBuiltinId || task.id))
     const roles = Array.isArray(template?.roles) && template.roles.length > 0
@@ -107,7 +123,7 @@ export function apply(ctx, config) {
     let subagents
     try { subagents = ctx.get('subagents') } catch { subagents = undefined }
     if (!subagents || typeof subagents.startActivation !== 'function') {
-      throw notConfigured('ctx.subagents.startActivation is required for scheduled runs')
+      throw notConfigured('sessionController or ctx.subagents is required for scheduled runs')
     }
     const parent = resolveParentAgent()
     if (parent === undefined) throw notConfigured('no initiating agent is available for a scheduled run')

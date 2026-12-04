@@ -68,6 +68,8 @@ export function createTaskService(options) {
       title: TASK_PREFIX + resolved.title,
       description: resolved.description,
       instruction: resolved.instruction,
+      workspace: resolved.workspace || '',
+      workspaceTitle: resolved.workspaceTitle || '',
       category: resolved.category,
       context: resolved.context,
       templateVersion: resolved.templateVersion,
