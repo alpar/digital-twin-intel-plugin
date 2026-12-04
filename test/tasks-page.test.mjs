@@ -411,7 +411,7 @@ test('the new-task modal backend creates a custom task', async () => {
     const created = await call(h, 'POST', '/dti-page/task/create', {
       title: '我的投研任务',
       description: '盘后复盘',
-      instruction: '读取自选股行情与公告，按结论、证据、风险整理。',
+      instruction: '读取数字孪生与物理 AI 技术动态，按结论、证据、风险整理。',
       category: 'research',
       trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
       notifications: { inApp: true, onFailure: true, onSuccess: false },

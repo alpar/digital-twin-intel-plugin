@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadTemplates, renderTemplate, unresolvedVars, buildRrule } from '../automation/lib/template-engine.js'
@@ -29,6 +29,15 @@ test('renders daily template without unresolved variables', async () => {
   assert.ok(prompt.includes('2026-12-03'))
   assert.ok(prompt.includes('2026-12-03-0800'))
   assert.deepEqual(unresolvedVars(prompt), [])
+})
+
+test('template copy stays in the digital-twin domain', async () => {
+  const list = await loadTemplates(TEMPLATES)
+  const copy = list.map(t => readFileSync(join(TEMPLATES, t.id + '.md'), 'utf8')).join('\n')
+  for (const term of ['自选股', '个股', '标的', '指数与板块', '外盘与汇率', '公告原文', '行情']) {
+    assert.equal(copy.includes(term), false, 'stock-research term leaked into template copy: ' + term)
+  }
+  assert.ok(copy.includes('数字孪生'), 'template copy must keep the DTI domain')
 })
 
 test('builds valid rrule per cadence', async () => {
