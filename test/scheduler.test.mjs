@@ -1,0 +1,335 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createScheduler, MODE_DUAL_WRITE, MODE_OWN } from '../automation/lib/scheduler.js'
+import { nextFireAt, isDue } from '../automation/lib/schedule-calc.js'
+
+/**
+ * C7: the S6 scheduler. The suite exercises the behaviours the dev plan §6-C7
+ * and risk register name — tick, re-entrancy guard, dual-write comparison, and
+ * a trigger_mismatch that can actually be triggered — against the REAL
+ * schedule-calc functions, so the expected instants are not hand-faked.
+ *
+ * Timeline anchors used throughout (Asia/Shanghai is a fixed +08:00, no DST):
+ *   lastFired 2026-12-04T00:00:00Z = 2026-12-04 08:00 local (a daily 08:00 fire)
+ *   its next fire                 = 2026-12-05T00:00:00Z (computed, not typed)
+ *   now       2026-12-04T09:00:00Z = 2026-12-04 17:00 local (after today's fire)
+ */
+
+const trigger = { cadence: 'daily', time: '08:00', timeZone: 'Asia/Shanghai' }
+const LAST_FIRED = '2026-12-04T00:00:00.000Z'
+const NOW = '2026-12-04T09:00:00.000Z'
+const NOW_MS = Date.parse(NOW)
+const EXPECTED_NEXT = nextFireAt(trigger, new Date(LAST_FIRED)).toISOString()
+
+function fixedNow() {
+  return new Date(NOW_MS)
+}
+
+function captureLog() {
+  const entries = []
+  const log = (level, message, detail) => entries.push({ level, message, detail })
+  return { entries, log }
+}
+
+function deferred() {
+  let resolve
+  const promise = new Promise((res) => { resolve = res })
+  return { promise, resolve }
+}
+
+const baseCarrier = (scheduledAt) => [{ id: 'car1', scheduledAt }]
+
+/* ── tick surface + defaults ─────────────────────────────────────────────── */
+
+test('defaults to dual-write and exposes { tick, status, start, stop }', () => {
+  const scheduler = createScheduler({
+    listTasks: async () => [],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+  })
+  assert.equal(scheduler.mode, MODE_DUAL_WRITE)
+  assert.equal(typeof scheduler.tick, 'function')
+  assert.equal(typeof scheduler.status, 'function')
+  assert.equal(typeof scheduler.start, 'function')
+  assert.equal(typeof scheduler.stop, 'function')
+  assert.equal(MODE_OWN, 'own')
+})
+
+test('tick scans the task table and reports a summary', async () => {
+  const { log } = captureLog()
+  const scheduler = createScheduler({
+    listTasks: async () => [
+      { id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED },
+      { id: 't2', trigger, carrierId: 'car2', lastFiredAt: LAST_FIRED },
+    ],
+    listCarriers: async () => [
+      { id: 'car1', scheduledAt: EXPECTED_NEXT },
+      { id: 'car2', scheduledAt: EXPECTED_NEXT },
+    ],
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.skipped, false)
+  assert.equal(summary.scanned, 2)
+  assert.equal(summary.compared, 2)
+  assert.equal(summary.matched, 2)
+  assert.equal(summary.mismatched, 0)
+  assert.equal(typeof summary.durationMs, 'number')
+})
+
+/* ── dual-write comparison ───────────────────────────────────────────────── */
+
+test('dual-write: an identical next-fire produces no trigger_mismatch', async () => {
+  const { entries, log } = captureLog()
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.matched, 1)
+  assert.equal(summary.mismatched, 0)
+  assert.equal(entries.filter((e) => e.message === 'trigger_mismatch').length, 0)
+  assert.equal(scheduler.status().counters.mismatches, 0)
+})
+
+test('dual-write: a diverging scheduledAt is logged as trigger_mismatch', async () => {
+  const { entries, log } = captureLog()
+  const wrongNext = '2026-12-06T00:00:00.000Z' // one day off the true next fire
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED }],
+    listCarriers: async () => baseCarrier(wrongNext),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.mismatched, 1)
+  assert.equal(summary.matched, 0)
+  const mismatch = entries.find((e) => e.message === 'trigger_mismatch')
+  assert.ok(mismatch, 'expected a trigger_mismatch log line')
+  assert.equal(mismatch.level, 'warn')
+  assert.equal(mismatch.detail.taskId, 't1')
+  assert.equal(mismatch.detail.carrierId, 'car1')
+  assert.equal(mismatch.detail.mine, EXPECTED_NEXT)
+  assert.equal(mismatch.detail.theirs, wrongNext)
+  assert.equal(scheduler.status().counters.mismatches, 1)
+})
+
+test('dual-write never fires, even when a task is due', async () => {
+  const { entries, log } = captureLog()
+  let runCalls = 0
+  const scheduler = createScheduler({
+    mode: MODE_DUAL_WRITE,
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    runTask: async () => { runCalls += 1; return { runId: 'r' } },
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.due, 1)
+  assert.equal(summary.fired, 0)
+  assert.equal(runCalls, 0, 'dual-write must not run the task itself')
+  assert.equal(entries.filter((e) => e.message === 'trigger_due_observed').length, 1)
+})
+
+/* ── re-entrancy guard 1: a concurrent tick is skipped ───────────────────── */
+
+test('tick is not re-entrant: a second tick while one is running is skipped', async () => {
+  const { log } = captureLog()
+  const gate = deferred()
+  let listCalls = 0
+  const scheduler = createScheduler({
+    listTasks: async () => { listCalls += 1; await gate.promise; return [] },
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+
+  const first = scheduler.tick()          // enters, blocks on the gate
+  const second = await scheduler.tick()   // must be rejected by the guard
+  assert.equal(second.skipped, true)
+  assert.equal(second.reason, 'tick_in_progress')
+
+  gate.resolve()
+  const firstResult = await first
+  assert.equal(firstResult.skipped, false)
+  assert.equal(listCalls, 1, 'the guarded tick must not have scanned again')
+  assert.equal(scheduler.status().counters.skipped, 1)
+  assert.equal(scheduler.status().ticking, false)
+})
+
+/* ── own mode firing + re-entrancy guard 2: the run lease ────────────────── */
+
+test('own mode fires a due task, advances lastFiredAt and persists state', async () => {
+  const { log } = captureLog()
+  const snapshots = []
+  let runCalls = 0
+  const scheduler = createScheduler({
+    mode: MODE_OWN,
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    runTask: async () => { runCalls += 1; return { runId: 'run-1' } },
+    onStateChange: async (state) => snapshots.push(JSON.parse(JSON.stringify(state))),
+  })
+  const first = await scheduler.tick()
+  assert.equal(first.fired, 1)
+  assert.equal(runCalls, 1)
+  const after = scheduler.status()
+  assert.equal(after.counters.fired, 1)
+  assert.equal(after.runningTaskIds.length, 0, 'lease cleared after the run settles')
+  assert.ok(snapshots.length >= 1, 'state must be persisted')
+
+  // The very next tick must NOT re-fire the same occurrence (lastFiredAt moved).
+  const second = await scheduler.tick()
+  assert.equal(second.fired, 0)
+  assert.equal(runCalls, 1)
+})
+
+test('own mode will not fire a task that already holds a live run lease', async () => {
+  const { log } = captureLog()
+  let runCalls = 0
+  const scheduler = createScheduler({
+    mode: MODE_OWN,
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    runTask: async () => { runCalls += 1; return { runId: 'run-x' } },
+    state: {
+      lastFiredAt: {},
+      leases: { t1: { runId: 'run-inflight', startedAt: '2026-12-04T08:59:00.000Z' } },
+    },
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.due, 1)
+  assert.equal(summary.skippedRunning, 1)
+  assert.equal(summary.fired, 0)
+  assert.equal(runCalls, 0, 'a live lease must block a duplicate fire')
+  assert.deepEqual(scheduler.status().runningTaskIds, ['t1'])
+})
+
+test('own mode reclaims a stale lease and fires the task', async () => {
+  const { entries, log } = captureLog()
+  let runCalls = 0
+  const scheduler = createScheduler({
+    mode: MODE_OWN,
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    runTask: async () => { runCalls += 1; return { runId: 'run-2' } },
+    state: {
+      lastFiredAt: {},
+      leases: { t1: { runId: 'run-dead', startedAt: '2026-11-01T00:00:00.000Z' } },
+    },
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.fired, 1)
+  assert.equal(runCalls, 1)
+  assert.equal(entries.filter((e) => e.message === 'stale_lease_reclaimed').length, 1)
+})
+
+/* ── isolation / robustness ──────────────────────────────────────────────── */
+
+test('paused tasks and tasks without a trigger are not compared', async () => {
+  const { log } = captureLog()
+  const scheduler = createScheduler({
+    listTasks: async () => [
+      { id: 'paused', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED, state: 'paused' },
+      { id: 'no-trigger', carrierId: 'car1', lastFiredAt: LAST_FIRED },
+    ],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.scanned, 2)
+  assert.equal(summary.compared, 0)
+  assert.equal(summary.uncomparable, 1)
+})
+
+test('a bad trigger is isolated: tick records the error and keeps going', async () => {
+  const { entries, log } = captureLog()
+  const scheduler = createScheduler({
+    listTasks: async () => [
+      { id: 'bad', trigger: { cadence: 'bogus', time: '99:99' }, carrierId: 'car1', lastFiredAt: LAST_FIRED },
+      { id: 'good', trigger, carrierId: 'car2', lastFiredAt: LAST_FIRED },
+    ],
+    listCarriers: async () => [
+      { id: 'car1', scheduledAt: EXPECTED_NEXT },
+      { id: 'car2', scheduledAt: EXPECTED_NEXT },
+    ],
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.scanned, 2)
+  assert.equal(summary.errors, 1)
+  assert.equal(summary.matched, 1, 'the healthy task is still compared')
+  assert.equal(entries.filter((e) => e.message === 'trigger_calc_failed').length, 1)
+})
+
+test('status reflects mode, counters and the last tick', async () => {
+  const { log } = captureLog()
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+  await scheduler.tick()
+  const status = scheduler.status()
+  assert.equal(status.mode, MODE_DUAL_WRITE)
+  assert.equal(status.ticking, false)
+  assert.equal(status.counters.ticks, 1)
+  assert.ok(status.lastTick && status.lastTick.scanned === 1)
+})
+
+/* ── timer lifecycle ─────────────────────────────────────────────────────── */
+
+test('start is idempotent and stop clears the timer', () => {
+  const { log } = captureLog()
+  const scheduler = createScheduler({
+    listTasks: async () => [],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+  })
+  const firstStart = scheduler.start({ intervalMs: 1_000_000 })
+  const secondStart = scheduler.start({ intervalMs: 10 })
+  assert.equal(firstStart.intervalMs, 1_000_000)
+  assert.equal(secondStart.intervalMs, 1_000_000, 'a second start must not re-arm the timer')
+  scheduler.stop()
+  const stopped = scheduler.stop()
+  assert.equal(stopped.ticking, false)
+})

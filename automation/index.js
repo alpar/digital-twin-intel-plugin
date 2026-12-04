@@ -2,6 +2,7 @@
  * Digital Twin Intel automation plane.
  * Registers template discovery, rendering and schedule creation tools.
  */
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,8 @@ import { loadTemplates, renderTemplate, unresolvedVars, buildRrule, defaultVars 
 import { buildRunPrompt } from './lib/prompt-builder.js'
 import { createTaskStore } from './lib/task-store.js'
 import { createTaskService, TASK_PREFIX } from './lib/task-service.js'
+import { createScheduler } from './lib/scheduler.js'
+import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { invalidInput, notConfigured, guardUpstream } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
 
@@ -30,6 +33,11 @@ export const Config = z.object({
   defaultPreset: z.string().default('digital-twin-intel'),
   timezone: z.string().default('Asia/Shanghai'),
   locale: z.string().default('zh'),
+  // S6 own scheduler. False keeps the host schedule in charge (safe default and
+  // the R2 rollback switch); true hands tick/fire to createScheduler.
+  useOwnScheduler: z.boolean().default(false),
+  schedulerIntervalMs: z.number().default(60000),
+  schedulerLeaseMs: z.number().default(1800000),
 })
 
 export function apply(ctx, config) {
@@ -79,6 +87,75 @@ export function apply(ctx, config) {
     })()
     return servicePromise
   }
+
+  // ── S6 own scheduler (dual-write by default) ──────────────────────────────
+  // The host schedule stays the source of truth until `useOwnScheduler` flips
+  // on. In the default dual-write mode tick() only observes: it recomputes each
+  // task's next fire from the DTI trigger and logs any divergence from the host
+  // carrier's scheduledAt as `trigger_mismatch`. Nothing here runs at apply()
+  // time — the task table and host carriers are read lazily on the first tick,
+  // and start() is only armed when the switch is explicitly enabled.
+  const schedulerState = { lastFiredAt: {}, leases: {} }
+  const schedulerFile = join(resolved.pipelineRoot, 'runs', 'scheduler.json')
+  let schedulerHydrated = false
+  async function hydrateSchedulerState() {
+    if (schedulerHydrated) return
+    schedulerHydrated = true
+    try {
+      const parsed = JSON.parse(await readFile(schedulerFile, 'utf8'))
+      if (parsed && parsed.lastFiredAt && typeof parsed.lastFiredAt === 'object') Object.assign(schedulerState.lastFiredAt, parsed.lastFiredAt)
+      if (parsed && parsed.leases && typeof parsed.leases === 'object') Object.assign(schedulerState.leases, parsed.leases)
+    } catch { /* first run: no state file yet */ }
+  }
+  async function persistSchedulerState() {
+    try {
+      await mkdir(dirname(schedulerFile), { recursive: true })
+      await writeFile(schedulerFile, JSON.stringify({ lastFiredAt: schedulerState.lastFiredAt, leases: schedulerState.leases }, null, 2), 'utf8')
+    } catch (error) {
+      log('warn', 'scheduler_state_persist_failed', { message: String((error && error.message) || error) })
+    }
+  }
+  async function schedulerTasks() {
+    await hydrateSchedulerState()
+    const triggerByTemplate = new Map()
+    try {
+      for (const template of await templates()) {
+        triggerByTemplate.set(template.id, { cadence: template.cadence, time: template.time, timeZone: template.timezone, weekdays: template.weekdays })
+      }
+    } catch { /* templates are optional for scheduling */ }
+    const rows = await store.list()
+    return rows.map((row) => {
+      const trigger = row.trigger && typeof row.trigger === 'object'
+        ? row.trigger
+        : (row.sourceBuiltinId && triggerByTemplate.get(row.sourceBuiltinId)) || undefined
+      return {
+        id: row.id,
+        carrierId: row.carrierId,
+        state: row.state,
+        createdAt: row.createdAt,
+        trigger,
+        lastFiredAt: schedulerState.lastFiredAt[row.id],
+      }
+    })
+  }
+  const scheduler = createScheduler({
+    mode: resolved.useOwnScheduler === true ? 'own' : 'dual-write',
+    listTasks: schedulerTasks,
+    listCarriers: async () => {
+      const page = await guardUpstream('schedule.list', () => ctx.schedule.list({}))
+      return Array.isArray(page && page.items) ? page.items : []
+    },
+    nextFireAt,
+    isDue,
+    log,
+    now: () => new Date(),
+    state: schedulerState,
+    onStateChange: persistSchedulerState,
+    intervalMs: resolved.schedulerIntervalMs,
+    leaseMs: resolved.schedulerLeaseMs,
+  })
+  try { ctx.dtiScheduler = scheduler } catch { /* host ctx may be read-only */ }
+  if (resolved.useOwnScheduler === true) scheduler.start({ intervalMs: resolved.schedulerIntervalMs })
 
   ctx.tools.register(defineTool({
     name: 'dti_template_list',

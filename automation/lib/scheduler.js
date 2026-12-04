@@ -1,0 +1,331 @@
+/**
+ * DTI own-scheduler core (refactor S6).
+ *
+ * `tick()` is one pass over the injected DTI task table. It exists to let DTI
+ * own scheduling WITHOUT cutting over from the host in one step: during the
+ * dual-write phase (default, `useOwnScheduler:false`) the host schedule service
+ * keeps firing runs, and this module only *observes*. For every task it
+ * recomputes the next fire instant from the DTI trigger (schedule-calc.js) and
+ * compares it against the host carrier's `scheduledAt`. Divergence is logged as
+ * `trigger_mismatch`, which is exactly the signal the 7-day dual-write window
+ * (refactor-plan §5.1) needs before S7 flips scheduling over to DTI.
+ *
+ * The E0 probe (docs/dti-probe.md) proved the host entry carries no
+ * `nextFireAt`/`carrierNextFireAt`; the only comparable truth is `scheduledAt`
+ * (the host's next fire) plus `lastDelivery`. So the comparison here is
+ * DTI-computed next-fire vs host `scheduledAt`, never a fiction field.
+ *
+ * In own mode (`useOwnScheduler:true`) a due task is handed to `runTask`. Two
+ * re-entrancy guards keep the risk-register promise ("自建调度漏跑/重复跑"):
+ *   1. `state.ticking` — a second `tick()` while one is mid-flight is skipped,
+ *      so overlapping timer ticks can never double-scan or double-fire.
+ *   2. `state.leases` (a persisted `runningRunId` lease per task) — a task that
+ *      already has a live run lease is not fired again until the run settles or
+ *      the lease goes stale after `leaseMs` (crash recovery). The lease is
+ *      written before `runTask` and cleared after, so a process restart cannot
+ *      silently re-run an in-flight task.
+ *
+ * Everything is injected, so the module stays free of DSH imports and is
+ * testable with plain functions:
+ *   listTasks()    -> Promise<Task[]>      each { id, trigger?, carrierId?, state?, createdAt?, lastFiredAt? }
+ *   listCarriers() -> Promise<Carrier[]>   host schedule list items { id, scheduledAt?, ... }
+ *   nextFireAt(trigger, from) -> Date|null (schedule-calc)
+ *   isDue(trigger, lastFiredAt, now) -> boolean (schedule-calc)
+ *   log(level, message, detail) -> void
+ *   now() -> Date
+ *   runTask?(task, ctx) -> Promise<record>  only used in own mode
+ *   mode         'dual-write' | 'own'
+ *   state        { lastFiredAt:{[id]:iso}, leases:{[id]:{runId,startedAt}} } — mutable, reused
+ *   onStateChange?(state) -> Promise        persist scheduler.json
+ *   intervalMs / leaseMs                    timer cadence / stale-lease TTL
+ */
+import { invalidInput } from './errors.js'
+
+export const MODE_DUAL_WRITE = 'dual-write'
+export const MODE_OWN = 'own'
+
+const DEFAULT_INTERVAL_MS = 60_000
+const DEFAULT_LEASE_MS = 30 * 60 * 1000
+
+const asMs = (value) => {
+  if (value == null) return null
+  if (value instanceof Date) return value.getTime()
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  const parsed = Date.parse(String(value))
+  return Number.isNaN(parsed) ? null : parsed
+}
+
+const isoOf = (value) => {
+  const ms = asMs(value)
+  return ms == null ? null : new Date(ms).toISOString()
+}
+
+function firstDefined(...values) {
+  for (const value of values) {
+    if (value !== undefined && value !== null) return value
+  }
+  return undefined
+}
+
+/**
+ * Build a scheduler bound to the injected task/carrier/clock surface.
+ * Returns { tick, status, start, stop, mode }.
+ */
+export function createScheduler(options = {}) {
+  const {
+    listTasks,
+    listCarriers,
+    nextFireAt,
+    isDue,
+    log = () => {},
+    now = () => new Date(),
+    runTask,
+    mode = MODE_DUAL_WRITE,
+    state = { lastFiredAt: {}, leases: {} },
+    onStateChange,
+    intervalMs = DEFAULT_INTERVAL_MS,
+    leaseMs = DEFAULT_LEASE_MS,
+  } = options
+
+  if (typeof listTasks !== 'function') throw invalidInput('scheduler: listTasks() is required')
+  if (typeof listCarriers !== 'function') throw invalidInput('scheduler: listCarriers() is required')
+  if (typeof nextFireAt !== 'function') throw invalidInput('scheduler: nextFireAt() is required')
+  if (typeof isDue !== 'function') throw invalidInput('scheduler: isDue() is required')
+
+  const normalizedMode = mode === MODE_OWN ? MODE_OWN : MODE_DUAL_WRITE
+  if (!state.lastFiredAt || typeof state.lastFiredAt !== 'object') state.lastFiredAt = {}
+  if (!state.leases || typeof state.leases !== 'object') state.leases = {}
+  if (typeof state.ticking !== 'boolean') state.ticking = false
+  if (!state.counters || typeof state.counters !== 'object') {
+    state.counters = { ticks: 0, skipped: 0, mismatches: 0, fired: 0, due: 0, errors: 0 }
+  }
+  const leaseTtl = Number(leaseMs) > 0 ? Number(leaseMs) : DEFAULT_LEASE_MS
+  const tickInterval = Number(intervalMs) > 0 ? Number(intervalMs) : DEFAULT_INTERVAL_MS
+
+  let lastTick = null
+  let timer = null
+  let activeIntervalMs = null
+
+  const referenceOf = (task) =>
+    asMs(firstDefined(state.lastFiredAt[task.id], task.lastFiredAt, task.createdAt))
+
+  function carrierOf(task, carrierMap) {
+    if (task.carrierId != null && carrierMap.has(String(task.carrierId))) return carrierMap.get(String(task.carrierId))
+    return undefined
+  }
+
+  async function tick() {
+    if (state.ticking) {
+      state.counters.skipped += 1
+      log('warn', 'tick_skipped', { reason: 'tick_in_progress' })
+      return { tickId: null, skipped: true, reason: 'tick_in_progress' }
+    }
+    state.ticking = true
+    const startedAt = now()
+    const summary = {
+      tickId: 'tick-' + startedAt.getTime(),
+      mode: normalizedMode,
+      skipped: false,
+      scanned: 0,
+      compared: 0,
+      matched: 0,
+      mismatched: 0,
+      due: 0,
+      fired: 0,
+      skippedRunning: 0,
+      uncomparable: 0,
+      errors: 0,
+    }
+    try {
+      const tasks = await listTasks()
+      const carriers = await listCarriers()
+      const carrierMap = new Map()
+      for (const carrier of Array.isArray(carriers) ? carriers : []) {
+        if (carrier && carrier.id != null) carrierMap.set(String(carrier.id), carrier)
+      }
+      const nowDate = now()
+
+      for (const task of Array.isArray(tasks) ? tasks : []) {
+        if (!task || task.id == null) continue
+        summary.scanned += 1
+        if (task.state === 'paused' || task.state === 'dormant') continue
+        if (!task.trigger || typeof task.trigger !== 'object') {
+          summary.uncomparable += 1
+          continue
+        }
+        const reference = referenceOf(task)
+        if (reference == null) {
+          summary.uncomparable += 1
+          continue
+        }
+
+        /* ── dual-write comparison: DTI next fire vs host scheduledAt ── */
+        let mine
+        try {
+          mine = nextFireAt(task.trigger, new Date(reference))
+        } catch (error) {
+          summary.errors += 1
+          log('warn', 'trigger_calc_failed', { taskId: String(task.id), message: String((error && error.message) || error) })
+          continue
+        }
+        const carrier = carrierOf(task, carrierMap)
+        const theirsRaw = carrier && carrier.scheduledAt != null ? carrier.scheduledAt : null
+        if (theirsRaw == null) {
+          // No host row to compare against (removed/paused carrier): not a
+          // mismatch, just not comparable this pass.
+          summary.uncomparable += 1
+        } else {
+          summary.compared += 1
+          const mineMs = asMs(mine)
+          const theirsMs = asMs(theirsRaw)
+          if (mineMs == null && theirsMs == null) {
+            summary.matched += 1
+          } else if (mineMs != null && mineMs === theirsMs) {
+            summary.matched += 1
+          } else {
+            summary.mismatched += 1
+            state.counters.mismatches += 1
+            log('warn', 'trigger_mismatch', {
+              taskId: String(task.id),
+              carrierId: task.carrierId == null ? null : String(task.carrierId),
+              mine: isoOf(mineMs),
+              theirs: isoOf(theirsRaw),
+              mode: normalizedMode,
+            })
+          }
+        }
+
+        /* ── due evaluation + (own mode only) firing ── */
+        const lastFiredRaw = firstDefined(state.lastFiredAt[task.id], task.lastFiredAt, null)
+        let due = false
+        try {
+          const lastFiredDate = lastFiredRaw == null ? null : new Date(asMs(lastFiredRaw) ?? NaN)
+          due = Boolean(isDue(task.trigger, lastFiredDate, nowDate))
+        } catch (error) {
+          summary.errors += 1
+          log('warn', 'due_calc_failed', { taskId: String(task.id), message: String((error && error.message) || error) })
+          due = false
+        }
+
+        if (!due) continue
+        summary.due += 1
+        state.counters.due += 1
+
+        if (normalizedMode !== MODE_OWN) {
+          // Dual-write: observe the due edge, but the host still owns the fire.
+          log('info', 'trigger_due_observed', { taskId: String(task.id) })
+          continue
+        }
+
+        const key = String(task.id)
+        const lease = state.leases[key]
+        let blocked = false
+        if (lease) {
+          const leaseStarted = asMs(lease.startedAt)
+          if (leaseStarted != null && nowDate.getTime() - leaseStarted < leaseTtl) {
+            blocked = true
+            summary.skippedRunning += 1
+            log('info', 'task_skipped_lease', { taskId: key, runId: lease.runId == null ? null : String(lease.runId) })
+          } else {
+            delete state.leases[key]
+            log('info', 'stale_lease_reclaimed', { taskId: key })
+          }
+        }
+        if (blocked) continue
+
+        if (typeof runTask !== 'function') {
+          summary.errors += 1
+          log('warn', 'run_task_missing', { taskId: key })
+          continue
+        }
+
+        const runId = 'lease-' + key + '-' + nowDate.getTime()
+        state.leases[key] = { runId, startedAt: nowDate.toISOString() }
+        if (typeof onStateChange === 'function') {
+          try { await onStateChange(state) } catch { /* persistence is best-effort */ }
+        }
+        try {
+          const record = await runTask(task, { tickId: summary.tickId, runId, now: nowDate })
+          summary.fired += 1
+          state.counters.fired += 1
+          state.lastFiredAt[key] = now().toISOString()
+          delete state.leases[key]
+          if (typeof onStateChange === 'function') {
+            try { await onStateChange(state) } catch { /* persistence is best-effort */ }
+          }
+          log('info', 'task_fired', { taskId: key, runId: record && record.runId ? String(record.runId) : runId })
+        } catch (error) {
+          summary.errors += 1
+          state.counters.errors += 1
+          delete state.leases[key]
+          if (typeof onStateChange === 'function') {
+            try { await onStateChange(state) } catch { /* persistence is best-effort */ }
+          }
+          log('warn', 'task_fire_failed', { taskId: key, message: String((error && error.message) || error) })
+        }
+      }
+
+      state.counters.ticks += 1
+      const finishedAt = now()
+      summary.startedAt = startedAt.toISOString()
+      summary.finishedAt = finishedAt.toISOString()
+      summary.durationMs = finishedAt.getTime() - startedAt.getTime()
+      lastTick = summary
+      return summary
+    } catch (error) {
+      summary.errors += 1
+      state.counters.errors += 1
+      log('warn', 'tick_failed', { message: String((error && error.message) || error) })
+      const finishedAt = now()
+      summary.startedAt = startedAt.toISOString()
+      summary.finishedAt = finishedAt.toISOString()
+      summary.durationMs = finishedAt.getTime() - startedAt.getTime()
+      lastTick = summary
+      return summary
+    } finally {
+      state.ticking = false
+    }
+  }
+
+  function status() {
+    return {
+      mode: normalizedMode,
+      ticking: Boolean(state.ticking),
+      intervalMs: activeIntervalMs ?? tickInterval,
+      leaseMs: leaseTtl,
+      runningTaskIds: Object.keys(state.leases),
+      counters: { ...state.counters },
+      lastTick: lastTick ? { ...lastTick } : null,
+    }
+  }
+
+  function start(startOptions = {}) {
+    if (timer) return status()
+    const ms = Number(startOptions.intervalMs) > 0 ? Number(startOptions.intervalMs) : tickInterval
+    timer = setInterval(() => {
+      tick().catch((error) => log('warn', 'tick_crashed', { message: String((error && error.message) || error) }))
+    }, ms)
+    if (typeof timer.unref === 'function') timer.unref()
+    activeIntervalMs = ms
+    log('info', 'scheduler_started', { mode: normalizedMode, intervalMs: ms })
+    return status()
+  }
+
+  function stop() {
+    if (timer) {
+      clearInterval(timer)
+      timer = null
+      activeIntervalMs = null
+      log('info', 'scheduler_stopped', { mode: normalizedMode })
+    }
+    return status()
+  }
+
+  return {
+    tick,
+    status,
+    start,
+    stop,
+    get mode() { return normalizedMode },
+  }
+}
