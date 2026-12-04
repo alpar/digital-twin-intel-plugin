@@ -15,41 +15,26 @@ const BUILTIN = {
   },
 }
 
-async function harness() {
+async function harness(options = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'dti-service-'))
   const store = createTaskStore({ file: join(dir, 'tasks.json') })
-  const carriers = new Map()
-  let seq = 0
-  const calls = []
-  const schedule = {
-    create: async req => {
-      const id = `sch-${++seq}`
-      carriers.set(id, { ...req, id, status: 'active' })
-      calls.push(['create', req])
-      return carriers.get(id)
-    },
-    list: async () => ({ items: [...carriers.values()].map(c => ({
-      id: c.id, title: c.title, status: c.status, trigger: c.timing?.kind,
-    })) }),
-    edit: async req => {
-      calls.push(['edit', req])
-      const c = carriers.get(req.id)
-      if (!c) return {}
-      if (req.action === 'delete') { carriers.delete(req.id); return {} }
-      Object.assign(c, req.patch)
-      if (req.patch.active !== undefined) c.status = req.patch.active ? 'active' : 'paused'
-      return c
-    },
-    run: async req => { calls.push(['run', req]); return { ok: true } },
-  }
+  const runCalls = []
   const svc = createTaskService({
-    store, schedule, definitions: new Map(Object.entries(BUILTIN)),
-    defaultCwd: '/tmp/work', profileName: 'desktop',
+    store,
+    definitions: new Map(Object.entries(BUILTIN)),
+    defaultCwd: '/tmp/work',
+    profileName: 'desktop',
+    ...(options.withRunner === false ? {} : {
+      runTask: async task => {
+        runCalls.push(task)
+        return { runId: 'run-1', taskId: task.id, status: 'succeeded' }
+      },
+    }),
   })
-  return { svc, store, carriers, calls, dir }
+  return { svc, store, runCalls, dir }
 }
 
-test('create writes a custom task and a layered carrier prompt', async () => {
+test('create writes a custom task to the local table with a scheduler trigger', async () => {
   const h = await harness()
   const task = await h.svc.create({
     title: '我的任务', instruction: '只做这件事', category: 'research',
@@ -58,13 +43,16 @@ test('create writes a custom task and a layered carrier prompt', async () => {
   assert.equal(task.origin, 'custom')
   assert.equal(task.state, 'active')
   assert.equal(task.category, 'research')
-  const carrier = [...h.carriers.values()][0]
-  assert.ok(carrier.title.startsWith(TASK_PREFIX))
-  assert.equal(displayTitle(carrier), '我的任务')
-  assert.ok(carrier.prompt.includes('任务指令（唯一可执行指令）'))
-  assert.ok(carrier.prompt.includes('只做这件事'))
-  assert.ok(carrier.prompt.includes('任务分类输出要求'))
-  assert.equal(carrier.timing.kind, 'daily')
+  assert.ok(task.id.startsWith('dti_'))
+  const row = await h.store.get(task.id)
+  assert.equal(row.carrierId, undefined, 'no host carrier id is written anymore')
+  assert.equal(row.ownSchedule, true)
+  assert.deepEqual(row.trigger, { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' })
+  assert.equal(displayTitle(task), '我的任务')
+  const prompt = h.svc.promptFor(task)
+  assert.ok(prompt.includes('任务指令（唯一可执行指令）'))
+  assert.ok(prompt.includes('只做这件事'))
+  assert.ok(prompt.includes('任务分类输出要求'))
   await rm(h.dir, { recursive: true, force: true })
 })
 
@@ -76,12 +64,13 @@ test('enableTemplate activates a builtin once, without a custom copy', async () 
   assert.equal(first.title, '数字孪生情报日报')
   const second = await h.svc.enableTemplate('daily-news')
   assert.equal(second.id, first.id, 're-enable reuses the same record')
-  assert.equal(h.carriers.size, 1, 'no second carrier created')
-  assert.equal((await h.store.list()).length, 1)
+  const rows = await h.store.list()
+  assert.equal(rows.length, 1)
+  assert.deepEqual(rows[0].trigger, { cadence: 'daily', time: '08:00', timeZone: 'Asia/Shanghai' })
   await rm(h.dir, { recursive: true, force: true })
 })
 
-test('copy creates a paused custom task with a distinct carrier', async () => {
+test('copy creates a paused custom task with its own trigger', async () => {
   const h = await harness()
   const builtin = await h.svc.enableTemplate('daily-news')
   const copy = await h.svc.copy(builtin.id)
@@ -89,7 +78,10 @@ test('copy creates a paused custom task with a distinct carrier', async () => {
   assert.equal(copy.state, 'paused')
   assert.ok(copy.title.endsWith('（副本）'))
   assert.equal(copy.instruction, '生成当日日报')
-  assert.equal(h.carriers.size, 2)
+  const row = await h.store.get(copy.id)
+  assert.ok(!row.carrierId, 'copy owns no host carrier')
+  assert.deepEqual(row.trigger, { cadence: 'daily', time: '08:00', timeZone: 'Asia/Shanghai' })
+  assert.equal((await h.store.list()).length, 2)
   await rm(h.dir, { recursive: true, force: true })
 })
 
@@ -103,17 +95,20 @@ test('copy rejects a custom task', async () => {
   await rm(h.dir, { recursive: true, force: true })
 })
 
-test('patch writes overrides for builtin and rebuilds the carrier prompt', async () => {
+test('patch writes overrides for builtin and keeps the scheduler trigger in sync', async () => {
   const h = await harness()
   const builtin = await h.svc.enableTemplate('daily-news')
-  const patched = await h.svc.patch(builtin.id, { instruction: '新指令', title: '改名' })
+  const patched = await h.svc.patch(builtin.id, {
+    instruction: '新指令', title: '改名',
+    trigger: { cadence: 'weekly', time: '09:30', timeZone: 'Asia/Shanghai', weekdays: [2, 4] },
+  })
   assert.equal(patched.instruction, '新指令')
   assert.equal(patched.title, '改名')
-  const carrier = h.carriers.get(builtin.carrierId)
-  assert.ok(carrier.prompt.includes('新指令'))
-  assert.ok(carrier.title.includes('改名'))
+  assert.equal(patched.trigger.cadence, 'weekly')
   const stored = await h.store.get(builtin.id)
   assert.equal(stored.overrides.instruction, '新指令')
+  assert.equal(stored.trigger.cadence, 'weekly', 'top-level trigger mirrors the edit for the scheduler')
+  assert.deepEqual(stored.trigger.weekdays, [2, 4])
   await rm(h.dir, { recursive: true, force: true })
 })
 
@@ -130,7 +125,7 @@ test('state transitions and hibernate clear overrides', async () => {
   await h.svc.patch(builtin.id, { title: '改过的标题' })
   const paused = await h.svc.setState(builtin.id, 'paused')
   assert.equal(paused.state, 'paused')
-  assert.equal(h.carriers.get(builtin.carrierId).status, 'paused')
+  assert.equal((await h.store.get(builtin.id)).state, 'paused')
   const active = await h.svc.setState(builtin.id, 'active')
   assert.equal(active.state, 'active')
   const hibernated = await h.svc.hibernate(builtin.id)
@@ -139,7 +134,7 @@ test('state transitions and hibernate clear overrides', async () => {
   await rm(h.dir, { recursive: true, force: true })
 })
 
-test('delete removes custom task and carrier, but refuses builtin', async () => {
+test('delete removes the custom row, but refuses builtin', async () => {
   const h = await harness()
   const builtin = await h.svc.enableTemplate('daily-news')
   await assert.rejects(() => h.svc.remove(builtin.id), err => err.code === 'INVALID_ORIGIN')
@@ -152,7 +147,7 @@ test('delete removes custom task and carrier, but refuses builtin', async () => 
   await rm(h.dir, { recursive: true, force: true })
 })
 
-test('list joins carrier status with sidecar state', async () => {
+test('list reads the local table without any host carrier', async () => {
   const h = await harness()
   await h.svc.enableTemplate('daily-news')
   await h.svc.create({
@@ -161,17 +156,25 @@ test('list joins carrier status with sidecar state', async () => {
   })
   const rows = await h.svc.list()
   assert.equal(rows.length, 2)
-  assert.ok(rows.every(r => r.carrierId && r.prompt !== undefined || r.carrierId))
+  assert.ok(rows.every(r => r.id && r.createdAt !== undefined))
   assert.ok(rows.some(r => r.category === 'market'))
+  assert.ok(rows.some(r => r.origin === 'builtin'))
   await rm(h.dir, { recursive: true, force: true })
 })
 
-test('run delegates to the host schedule with the carrier id', async () => {
+test('run delegates to the injected runner', async () => {
   const h = await harness()
   const builtin = await h.svc.enableTemplate('daily-news')
-  await h.svc.run(builtin.id)
-  const runCall = h.calls.find(c => c[0] === 'run')
-  assert.ok(runCall)
-  assert.equal(runCall[1].id, builtin.carrierId)
+  const result = await h.svc.run(builtin.id)
+  assert.equal(result.status, 'succeeded')
+  assert.equal(h.runCalls.length, 1)
+  assert.equal(h.runCalls[0].id, builtin.id)
+  await rm(h.dir, { recursive: true, force: true })
+})
+
+test('run fails closed when no runner is bound', async () => {
+  const h = await harness({ withRunner: false })
+  const builtin = await h.svc.enableTemplate('daily-news')
+  await assert.rejects(() => h.svc.run(builtin.id), err => err.code === 'UPSTREAM')
   await rm(h.dir, { recursive: true, force: true })
 })
