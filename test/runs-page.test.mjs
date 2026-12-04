@@ -237,3 +237,35 @@ test('the runs page exposes full run facts and a structured detail panel', async
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
 })
+
+test('/runs preserves runner execution fields for the expanded view', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-rich-'))
+  try {
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    writeFileSync(join(dir, 'runs/runs.jsonl'), JSON.stringify({
+      runId: 'run-1', taskId: 't1', title: '日报', status: 'failed',
+      startedAt: '2026-12-03T08:00:00Z', finishedAt: '2026-12-03T08:12:00Z',
+      waves: [{ wave: 1, status: 'succeeded' }, { wave: 2, status: 'failed' }],
+      roles: [{ id: 'writer', status: 'failed' }],
+      runtime: { reportLimit: 20, autoPublish: true },
+      delivery: { ok: false, code: 'quiet_hours' },
+      errorCount: 1,
+    }) + '\n', 'utf8')
+    const h = handlerFor(dir)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs', headers: {} }, r)
+    const run = JSON.parse(r.body).runs[0]
+    assert.equal(run.waves.length, 2)
+    assert.equal(run.roles.length, 1)
+    assert.equal(run.runtime.reportLimit, 20)
+    assert.equal(run.delivery.code, 'quiet_hours')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the runs page differentiates live, failed and succeeded actions', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  for (const marker of ['isLive', 'isFailure', 'canRetry', "t('retry')", 'dti-run-actions']) {
+    assert.ok(client.includes(marker), 'client missing ' + marker)
+  }
+})

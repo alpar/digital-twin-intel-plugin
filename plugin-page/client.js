@@ -71,7 +71,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notRunYet: '尚未运行', openSession: '打开 session',
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
       followDefault: '跟随默认工作区', category: '任务分类',
-      techInfo: '技术信息', taskId: '任务 ID', runId: '运行 ID', sessionId: '会话 ID', startedAt: '开始时间', finishedAt: '结束时间', errorCount: '错误数', message: '消息', taskPrompt: '任务指令',
+      techInfo: '技术信息', taskId: '任务 ID', runId: '运行 ID', sessionId: '会话 ID', startedAt: '开始时间', finishedAt: '结束时间', errorCount: '错误数', roleCount: '角色数', waveCount: '波次数', delivery: '交付', deliverySent: '成功', deliveryFailed: '失败', message: '消息', taskPrompt: '任务指令',
       runHistory: '运行历史', noRunRecord: '还没有运行记录',
       totalRuns: '次运行', success: '成功', failed: '失败',
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notRunYet: 'Not run yet', openSession: 'Open session',
       execEnv: 'Execution', runMode: 'Mode', workspace: 'Workspace',
       followDefault: 'Follow the default workspace', category: 'Category',
-      techInfo: 'Technical', taskId: 'Task ID', runId: 'Run ID', sessionId: 'Session ID', startedAt: 'Started at', finishedAt: 'Finished at', errorCount: 'Errors', message: 'Message', taskPrompt: 'Task prompt',
+      techInfo: 'Technical', taskId: 'Task ID', runId: 'Run ID', sessionId: 'Session ID', startedAt: 'Started at', finishedAt: 'Finished at', errorCount: 'Errors', roleCount: 'Roles', waveCount: 'Waves', delivery: 'Delivery', deliverySent: 'sent', deliveryFailed: 'failed', message: 'Message', taskPrompt: 'Task prompt',
       runHistory: 'Run history', noRunRecord: 'No run recorded yet',
       totalRuns: 'runs', success: 'Succeeded', failed: 'Failed',
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
@@ -1967,10 +1967,17 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-wave-block' }, parts);
   }
 
-  function RunRow({ run, onCancel }) {
+  function RunRow({ run, onCancel, onRetry, canRetry }) {
     const [open, setOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
+    const rawStatus = String(run.status || '').toLowerCase();
+    const status = ['success', 'passed', 'ok', 'done'].includes(rawStatus) ? 'succeeded'
+      : ['error', 'errored'].includes(rawStatus) ? 'failed'
+        : ['timeout'].includes(rawStatus) ? 'timed_out'
+          : ['cancelled'].includes(rawStatus) ? 'canceled' : rawStatus;
+    const isLive = ['running', 'starting', 'queued'].includes(status);
+    const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
     const toggle = () => setOpen(value => !value);
     const cancel = async () => {
       setBusy(true); setError('');
@@ -1980,15 +1987,29 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       } catch (e) { setError(e.message || t('cancelFailed')); }
       finally { setBusy(false); }
     };
+    const retry = async () => {
+      setBusy(true); setError('');
+      try {
+        await postJson('/task/action', { id: run.taskId, action: 'run' });
+        onRetry && onRetry();
+      } catch (e) { setError(e.message || t('actionFailed')); }
+      finally { setBusy(false); }
+    };
     const fact = (label, value) => h('div', { className: 'dti-run-fact' },
       h('div', { className: 'dti-run-fact-label' }, label),
       h('div', { className: 'dti-run-fact-value' }, value || '—'));
     const summary = [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs),
       t('steps') + ' ' + (run.steps || 0), t('toolCalls') + ' ' + (run.toolCalls || 0)]
       .filter(Boolean).join(' · ');
+    const waves = Array.isArray(run.waves) ? run.waves : [];
+    const roles = Array.isArray(run.roles) ? run.roles : [];
+    const delivery = run.delivery && typeof run.delivery === 'object' ? run.delivery : undefined;
     const chips = [
       run.trigger ? t('trigger') + ': ' + run.trigger : null,
       run.sessionId ? t('sessionId') + ': ' + run.sessionId : null,
+      waves.length ? t('waveCount') + ': ' + waves.length : null,
+      roles.length ? t('roleCount') + ': ' + roles.length : null,
+      delivery ? t('delivery') + ': ' + (delivery.ok ? t('deliverySent') : t('deliveryFailed')) : null,
       run.errorCount > 0 ? t('errors', { count: run.errorCount }) : null,
     ].filter(Boolean);
     return h('div', { className: 'dti-card dti-run-row' },
@@ -2021,18 +2042,24 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           fact(t('duration'), formatDuration(run.durationMs)),
           fact(t('steps'), String(run.steps || 0)),
           fact(t('toolCalls'), String(run.toolCalls || 0)),
-          fact(t('errorCount'), String(run.errorCount || 0))),
+          fact(t('errorCount'), String(run.errorCount || 0)),
+          waves.length ? fact(t('waveCount'), String(waves.length)) : null,
+          roles.length ? fact(t('roleCount'), String(roles.length)) : null,
+          delivery ? fact(t('delivery'), delivery.ok ? t('deliverySent') : t('deliveryFailed')) : null),
         run.message ? h('div', { className: 'dti-run-message' },
           h('div', { className: 'dti-run-fact-label' }, t('message')),
           run.message) : null,
         h('div', { className: 'dti-run-actions' },
-          h(DeliveryHistory, { taskId: run.taskId }),
+          isLive ? null : h(DeliveryHistory, { taskId: run.taskId }),
           h(RunWaves, { runId: run.runId || run.taskId })),
         h('div', { className: 'dti-row-gap' },
-          run.sessionId ? h('button', {
+          isLive && run.sessionId ? h('button', {
             className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy,
             onClick: () => { if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
           }, busy ? '…' : t('runCancel')) : null,
+          isFailure && canRetry ? h('button', {
+            className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy, onClick: retry,
+          }, busy ? '…' : t('retry')) : null,
           error ? h('span', { className: 'dti-action-error' }, error) : null)) : null);
   }
 
@@ -2109,7 +2136,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       parts.push(h(Empty, { title: t('noRunRecord'), hint: t('logsHint') }));
     } else {
       const rows = state.items.map((run, index) => h(RunRow, {
-        key: String(run.sessionId || index), run, onCancel: () => loadMore(),
+        key: String(run.sessionId || index), run,
+        onCancel: reload, onRetry: reload,
+        canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
       }));
       parts.push(h('div', { className: 'dti-page-body' }, rows));
       parts.push(h('div', { className: 'dti-pager' },

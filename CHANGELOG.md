@@ -20,12 +20,13 @@
 - 任务与模板配置页统一四列布局：任务分类、频率、时间、时区同排显示
 - 运行健康异常提示只统计当前任务表中的运行，孤儿/已删除任务的失败记录不再常驻 banner
 - 运行记录列表重构：摘要信息条、展开事实网格、交付历史/波次详情并列，窄屏自动堆叠
+- 运行详情按状态区分操作：运行中可取消，失败/超时/取消可重试，成功不显示取消；补充波次/角色/交付字段
 - 任务服务排除 dormant 模板，`dti_task_list` 不再返回模板；工具描述改为本地任务表语义
 - `feishu.send` 消费 `pushTimeoutMs` / `pushRetryCount` / `quietHours*`；Runner 增加 `autoPublish` / `notifyOnFailure` 投递门控
 
 ### 验证
 
-372/372 测试、`check` 通过、rubric 100%、compat 8/8、pack 61 文件 / 12 required / 0 forbidden。
+374/374 测试、`check` 通过、rubric 100%、compat 8/8、pack 61 文件 / 12 required / 0 forbidden。
 
 ## [0.23.0] - 2026-12-04
 

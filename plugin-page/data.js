@@ -320,6 +320,12 @@ function normalizeRun(row) {
     trigger: String(row.trigger ?? ''),
     sessionId: String(row.sessionId ?? ''),
     message: String(row.message ?? ''),
+    // The runner records these richer fields; keep them for the expanded view
+    // instead of throwing away useful execution facts in normalization.
+    waves: Array.isArray(row.waves) ? row.waves : [],
+    roles: Array.isArray(row.roles) ? row.roles : [],
+    runtime: row.runtime && typeof row.runtime === 'object' ? row.runtime : {},
+    delivery: row.delivery && typeof row.delivery === 'object' ? row.delivery : undefined,
   }
 }
 
