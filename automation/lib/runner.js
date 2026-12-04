@@ -1,0 +1,216 @@
+/**
+ * Runner skeleton for one DTI run (refactor S2).
+ *
+ * `runOnce(task, options)` executes ONE wave of roles in parallel, verifies
+ * each declared output artifact, and appends one run-level line to
+ * `runs.jsonl` (the store the plugin page already reads via
+ * plugin-page/data.js readRunHistory). Wave-level `waves.jsonl` and the
+ * three-layer records arrive in S5 (run-record.js); S4 (O2) extends this
+ * skeleton to multi-wave orchestration on the same seams.
+ *
+ * Launcher contract (implemented against ctx.subagents by S3/O1):
+ *   launcher({ role, runId, taskId, instruction, cwd, outputPath, signal })
+ *     => Promise<{ status: 'succeeded' | 'failed' | 'blocked_requires_user',
+ *                  message?: string }>
+ * The runner owns the timeout: it aborts `signal` (an AbortSignal) when
+ * `timeoutMs` elapses and marks unsettled roles `timed_out`. A launcher
+ * result with an unknown status is coerced to `failed`.
+ *
+ * Task shape (matches the end-to-end contract in the dev plan §6-C12):
+ *   { taskId, instruction, title?, trigger?,
+ *     roles: [{ id, wave?, output?, prompt? }] }
+ * `wave` is accepted and recorded, but the skeleton runs every role as one
+ * wave (S4 adds serial waves).
+ *
+ * runs.jsonl line (one per finished run, append-only, runner is the single
+ * writer): keeps the legacy fields the page reads (taskId, title, status,
+ * startedAt, finishedAt, durationMs, message) and adds the engine fields
+ * (runId — R1's dedup key —, trigger, roles, waves, errorCount). Status
+ * vocabulary follows run-status.js nine states, not the legacy 'success'.
+ *
+ * Options: { launcher, runsRoot, runId, timeoutMs }. Production wiring goes
+ * through `createRunner(options)` (S3/I2 bind the real launcher from ctx);
+ * without a launcher the runner refuses to start with NOT_CONFIGURED and
+ * writes nothing.
+ */
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { invalidInput, notConfigured } from './errors.js'
+
+const ROLE_STATUSES = ['succeeded', 'failed', 'blocked_requires_user', 'timed_out']
+const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000
+const DEFAULT_RUNS_ROOT = join(homedir(), '.dsh', 'automation', 'digital-twin-intel-pipeline', 'runs')
+
+const pad = (n) => String(n).padStart(2, '0')
+
+function stampOf(date) {
+  return date.getUTCFullYear() + pad(date.getUTCMonth() + 1) + pad(date.getUTCDate())
+    + '-' + pad(date.getUTCHours()) + pad(date.getUTCMinutes()) + pad(date.getUTCSeconds())
+}
+
+const sanitizeId = (value) => String(value).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 64)
+
+function newRunId(taskId) {
+  return 'run-' + sanitizeId(taskId) + '-' + stampOf(new Date()) + '-' + randomBytes(2).toString('hex')
+}
+
+function normalizeTask(task) {
+  const t = typeof task === 'object' && task !== null ? task : {}
+  const taskId = String(t.taskId ?? '').trim()
+  const instruction = String(t.instruction ?? '').trim()
+  if (!taskId) throw invalidInput('runner: task.taskId is required')
+  if (!instruction) throw invalidInput('runner: task.instruction is required')
+  const roles = Array.isArray(t.roles) ? t.roles : []
+  if (roles.length === 0) throw invalidInput('runner: task.roles must be a non-empty array')
+  const seen = new Set()
+  const normalized = roles.map((role, index) => {
+    const r = typeof role === 'object' && role !== null ? role : {}
+    const id = String(r.id ?? '').trim()
+    if (!id) throw invalidInput('runner: role[' + index + '].id is required')
+    if (seen.has(id)) throw invalidInput('runner: duplicate role id ' + id)
+    seen.add(id)
+    return {
+      id,
+      wave: 1, // skeleton: one wave; S4 reads the declared wave here
+      output: r.output === undefined || r.output === null ? undefined : String(r.output),
+      prompt: r.prompt === undefined || r.prompt === null ? undefined : String(r.prompt),
+    }
+  })
+  return {
+    taskId,
+    instruction,
+    title: String(t.title ?? taskId),
+    trigger: String(t.trigger ?? 'manual'),
+    roles: normalized,
+  }
+}
+
+function coerceRoleResult(result, timedOut) {
+  if (result && typeof result === 'object' && ROLE_STATUSES.includes(result.status) && result.status !== 'timed_out') {
+    return { status: result.status, message: result.message === undefined ? undefined : String(result.message) }
+  }
+  if (timedOut) return { status: 'timed_out', message: 'runner: timed out' }
+  const raw = result && typeof result === 'object' ? String(result.status) : String(result)
+  return { status: 'failed', message: 'runner: launcher returned an invalid result: ' + raw }
+}
+
+const roleFailure = (error, timedOut) => ({
+  status: timedOut ? 'timed_out' : 'failed',
+  message: String((error && error.message) || error),
+})
+
+/** Run status from role statuses: timed_out > blocked_requires_user > failed. */
+function runStatusOf(roleStatuses) {
+  if (roleStatuses.includes('timed_out')) return 'timed_out'
+  if (roleStatuses.includes('blocked_requires_user')) return 'blocked_requires_user'
+  if (roleStatuses.includes('failed')) return 'failed'
+  return 'succeeded'
+}
+
+/**
+ * Execute one wave of roles and append the run record.
+ * Returns the record object (also the value persisted to runs.jsonl).
+ */
+export async function runOnce(task, options = {}) {
+  const t = normalizeTask(task)
+  const launcher = options.launcher
+  if (typeof launcher !== 'function') throw notConfigured('runner: no launcher configured (bind one via createRunner or options.launcher)')
+  const runsRoot = options.runsRoot
+    ?? (process.env.DTI_RUNS_ROOT && String(process.env.DTI_RUNS_ROOT))
+    ?? DEFAULT_RUNS_ROOT
+  const runId = options.runId ? sanitizeId(options.runId) || 'run' : newRunId(t.taskId)
+  const timeoutMs = Number.isFinite(Number(options.timeoutMs)) && Number(options.timeoutMs) > 0
+    ? Number(options.timeoutMs)
+    : DEFAULT_TIMEOUT_MS
+
+  const runDir = join(runsRoot, runId)
+  mkdirSync(runDir, { recursive: true })
+  const startedAt = new Date()
+
+  let timedOut = false
+  const controller = new AbortController()
+  const results = new Map()
+  const rolePromises = t.roles.map((role) => {
+    const outputPath = role.output === undefined ? undefined : join(runDir, role.output)
+    return Promise.resolve()
+      .then(() => launcher({
+        role,
+        runId,
+        taskId: t.taskId,
+        instruction: role.prompt ?? t.instruction,
+        cwd: runDir,
+        outputPath,
+        signal: controller.signal,
+      }))
+      .then((result) => { results.set(role.id, coerceRoleResult(result, timedOut)) })
+      .catch((error) => { results.set(role.id, roleFailure(error, timedOut)) })
+  })
+
+  const aborted = new Promise((resolve) => {
+    controller.signal.addEventListener('abort', () => resolve('aborted'), { once: true })
+  })
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
+  try {
+    const race = await Promise.race([Promise.all(rolePromises).then(() => 'settled'), aborted])
+    if (race === 'aborted' && timedOut) {
+      // The wave hit the timeout: unsettled roles (and ones that error out
+      // from here on, via the aborted signal) become timed_out.
+      for (const role of t.roles) {
+        if (!results.has(role.id)) results.set(role.id, { status: 'timed_out', message: 'runner: timed out after ' + timeoutMs + 'ms' })
+      }
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+  // Late settlements after a timeout may still land in `results`; the record
+  // below already reflects the timed-out view, and the promise objects hold
+  // no handles once the timer is cleared.
+
+  const roleRows = t.roles.map((role) => {
+    const result = results.get(role.id) ?? { status: 'failed', message: 'runner: role never settled' }
+    const row = { id: role.id, wave: 1, status: result.status }
+    if (role.output !== undefined) row.output = role.output
+    if (result.message !== undefined) row.message = result.message
+    // Silent-failure guard (plan §7): a role that claims success must have
+    // produced its declared artifact, or the run is marked failed.
+    if (role.output !== undefined && result.status === 'succeeded') {
+      row.outputOk = existsSync(join(runDir, role.output))
+      if (!row.outputOk) {
+        row.status = 'failed'
+        row.message = 'runner: declared output missing: ' + role.output
+      }
+    }
+    return row
+  })
+
+  const status = runStatusOf(roleRows.map((row) => row.status))
+  const finishedAt = new Date()
+  const record = {
+    runId,
+    taskId: t.taskId,
+    title: t.title,
+    status,
+    trigger: t.trigger,
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt.toISOString(),
+    durationMs: finishedAt.getTime() - startedAt.getTime(),
+    roles: roleRows,
+    waves: [{ wave: 1, status, roles: roleRows.map((row) => row.id) }],
+    errorCount: roleRows.filter((row) => row.status === 'failed' || row.status === 'timed_out').length,
+  }
+  const message = roleRows.find((row) => row.status !== 'succeeded')?.message
+  if (message !== undefined) record.message = message
+
+  appendFileSync(join(runsRoot, 'runs.jsonl'), JSON.stringify(record) + '\n')
+  return record
+}
+
+/**
+ * Bind runner options once (launcher, runsRoot, timeoutMs) for production
+ * wiring: the returned function merges per-call options over the bound ones.
+ */
+export function createRunner(options = {}) {
+  return (task, runOptions = {}) => runOnce(task, { ...options, ...runOptions })
+}
