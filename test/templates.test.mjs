@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadTemplates, renderTemplate, unresolvedVars, buildRrule } from '../automation/lib/template-engine.js'
+import { runOnce } from '../automation/lib/runner.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TEMPLATES = join(ROOT, 'automation/templates')
@@ -36,4 +38,44 @@ test('builds valid rrule per cadence', async () => {
     assert.ok(rule.startsWith('DTSTART;TZID=Asia/Shanghai:'))
     assert.ok(rule.includes('RRULE:FREQ='))
   }
+})
+
+test('every template declares a structured, multi-wave roles plan', async () => {
+  const list = await loadTemplates(TEMPLATES)
+  for (const t of list) {
+    assert.ok(Array.isArray(t.roles), t.id + ' must parse a roles array')
+    assert.ok(t.roles.length >= 2, t.id + ' must declare at least two roles')
+    for (const role of t.roles) {
+      assert.ok(typeof role.id === 'string' && role.id.length > 0, t.id + ' role needs an id')
+      assert.ok(Number.isInteger(role.wave) && role.wave >= 1, t.id + '/' + role.id + ' needs a positive integer wave')
+    }
+    const waves = [...new Set(t.roles.map((role) => role.wave))].sort((a, b) => a - b)
+    assert.ok(waves.length >= 2, t.id + ' must span at least two waves')
+  }
+})
+
+test('a template roles plan drives runner waves serially, parallel within a wave', async () => {
+  const list = await loadTemplates(TEMPLATES)
+  const daily = list.find((t) => t.id === 'daily-news')
+  // Drop output paths so this test isolates wave orchestration from artifacts.
+  const roles = daily.roles.map((role) => ({ id: role.id, wave: role.wave }))
+  const root = join(process.cwd(), '.tmp', 'templates-wave-test')
+  rmSync(root, { force: true, recursive: true })
+  mkdirSync(root, { recursive: true })
+
+  const seen = []
+  const record = await runOnce(
+    { taskId: 'tpl-daily', instruction: 'wave test', roles },
+    { runsRoot: root, launcher: async ({ role }) => { seen.push(role.id); return { status: 'succeeded' } } },
+  )
+
+  assert.equal(record.status, 'succeeded')
+  const waveNumbers = record.waves.map((w) => w.wave)
+  assert.deepEqual(waveNumbers, [...waveNumbers].sort((a, b) => a - b), 'waves must run in ascending order')
+  assert.ok(record.waves.length >= 2, 'daily template must produce at least two waves')
+  // The two wave-1 collectors both start before the wave-2 verifier (serial waves).
+  const verifierAt = seen.indexOf('dti-verifier')
+  assert.ok(verifierAt > seen.indexOf('dti-collector-cn'))
+  assert.ok(verifierAt > seen.indexOf('dti-collector-en'))
+  assert.equal(record.roles.length, roles.length)
 })

@@ -10,6 +10,22 @@ timezone: Asia/Shanghai
 weekdays: []
 agentPreset: digital-twin-intel
 output: reports/{{date}}-digital-twin-intel.md
+roles:
+  - id: dti-collector-cn
+    wave: 1
+    output: candidates_zh.json
+  - id: dti-collector-en
+    wave: 1
+    output: candidates_en.json
+  - id: dti-verifier
+    wave: 2
+    output: verified_items.json
+  - id: dti-analyst
+    wave: 3
+    output: analysis.json
+  - id: dti-daily-writer
+    wave: 4
+    output: reports/{{date}}-digital-twin-intel.md
 instruction: 只做当日情报日报，产出 15 到 25 条中文条目，按重要性排序。覆盖数字孪生、物理 AI、世界模型与跨主题交叉信号四类。优先隔夜新增：外盘与汇率、政策监管、自选股与产业链；旧闻只在解释今日变化时引用。每条写清发生了什么、为什么重要、影响哪类标的、来源与首发日期，来源给可点击链接，转载稿回溯到首发，多家转载合并为一条并标最早来源。候选不足 15 条时说明缺哪块，不用旧闻凑数；超过 25 条按影响面裁剪。指数与板块只用来解释个股，不单独成节，不写套话开场，不复述公告原文。结尾落到具体标的或事件，说明接下来看什么。
 variables: [date, runId, pipelineRoot]
 ---

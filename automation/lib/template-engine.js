@@ -16,6 +16,43 @@ export function parseScalar(value) {
   return trimmed.replace(/^["']|["']$/g, '')
 }
 
+/** Assign one `key: value` pair into a target object (used inside a roles item). */
+function assignRoleProp(target, text) {
+  const at = text.indexOf(':')
+  if (at <= 0) return
+  target[text.slice(0, at).trim()] = parseScalar(text.slice(at + 1))
+}
+
+/**
+ * Parse an indented `roles:` list block: a sequence of `- id: ...` items with
+ * further `key: value` lines belonging to the same item. Stops at the next
+ * unindented top-level key or the frontmatter end.
+ *
+ * @returns {{ roles: object[], next: number }} the parsed items and the index
+ *          of the first line after the block.
+ */
+function parseRolesBlock(lines, start, end) {
+  const roles = []
+  let current = null
+  let i = start
+  for (; i < end; i++) {
+    const raw = lines[i]
+    if (raw.trim() === '') continue
+    if (!/^\s/.test(raw)) break // next top-level key
+    const item = /^\s*-\s+(.*)$/.exec(raw)
+    if (item) {
+      if (current) roles.push(current)
+      current = {}
+      assignRoleProp(current, item[1])
+      continue
+    }
+    const prop = /^\s+([A-Za-z0-9_-]+):\s*(.*)$/.exec(raw)
+    if (prop && current) current[prop[1]] = parseScalar(prop[2])
+  }
+  if (current) roles.push(current)
+  return { roles, next: i }
+}
+
 export function parseFrontmatter(text) {
   const lines = text.split(/\r?\n/)
   if (lines[0] !== '---') return { meta: {}, body: text }
@@ -25,13 +62,39 @@ export function parseFrontmatter(text) {
   }
   if (end < 0) return { meta: {}, body: text }
   const meta = {}
-  for (const line of lines.slice(1, end)) {
+  let i = 1
+  while (i < end) {
+    const line = lines[i]
     const at = line.indexOf(':')
-    if (at <= 0) continue
+    if (at <= 0) { i++; continue }
     const key = line.slice(0, at).trim()
-    meta[key] = parseScalar(line.slice(at + 1))
+    const rest = line.slice(at + 1)
+    // A bare `roles:` opens an indented list block; everything else is scalar.
+    if (key === 'roles' && rest.trim() === '') {
+      const block = parseRolesBlock(lines, i + 1, end)
+      meta.roles = block.roles
+      i = block.next
+      continue
+    }
+    meta[key] = parseScalar(rest)
+    i++
   }
   return { meta, body: lines.slice(end + 1).join('\n').trim() }
+}
+
+/** Normalize a raw parsed roles list into `{ id, wave, output?, prompt? }`. */
+function normalizeRoles(rawRoles, file) {
+  return rawRoles.map((role, index) => {
+    const r = typeof role === 'object' && role !== null ? role : {}
+    const id = String(r.id ?? '').trim()
+    if (!id) throw invalidInput('template ' + file + ' roles[' + index + '] is missing id', { file })
+    const waveNum = Number(r.wave)
+    const wave = Number.isFinite(waveNum) && waveNum >= 1 ? Math.floor(waveNum) : 1
+    const out = { id, wave }
+    if (r.output !== undefined && r.output !== null && String(r.output) !== '') out.output = String(r.output)
+    if (r.prompt !== undefined && r.prompt !== null && String(r.prompt) !== '') out.prompt = String(r.prompt)
+    return out
+  })
 }
 
 export async function loadTemplates(dir) {
@@ -57,6 +120,9 @@ export async function loadTemplates(dir) {
       // older template without the field still gets the right class.
       category: String(meta.category || meta.cadence || 'daily'),
       output: String(meta.output || ''),
+      // Structured wave plan (S4). Absent -> empty list; a template without an
+      // explicit roles block keeps running as a single implicit wave.
+      roles: Array.isArray(meta.roles) ? normalizeRoles(meta.roles, name) : [],
       variables: Array.isArray(meta.variables) ? meta.variables.map(String) : [],
       body: parsed.body,
     })

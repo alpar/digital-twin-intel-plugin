@@ -52,6 +52,12 @@ function stampOf(date) {
 
 const sanitizeId = (value) => String(value).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 64)
 
+/** Wave number: a positive integer, defaulting to 1 for anything unset/invalid. */
+const normalizeWave = (value) => {
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1
+}
+
 function newRunId(taskId) {
   return 'run-' + sanitizeId(taskId) + '-' + stampOf(new Date()) + '-' + randomBytes(2).toString('hex')
 }
@@ -73,7 +79,7 @@ function normalizeTask(task) {
     seen.add(id)
     return {
       id,
-      wave: 1, // skeleton: one wave; S4 reads the declared wave here
+      wave: normalizeWave(r.wave),
       output: r.output === undefined || r.output === null ? undefined : String(r.output),
       prompt: r.prompt === undefined || r.prompt === null ? undefined : String(r.prompt),
     }
@@ -110,8 +116,73 @@ function runStatusOf(roleStatuses) {
 }
 
 /**
- * Execute one wave of roles and append the run record.
- * Returns the record object (also the value persisted to runs.jsonl).
+ * Execute ONE wave: every role in it runs in parallel; the wave owns its own
+ * timeout, aborting that wave's shared signal when `timeoutMs` elapses. Returns
+ * the per-role rows (with the silent-failure output check already applied) in
+ * the wave's declared order.
+ */
+async function runWave(waveRoles, { launcher, runDir, runId, taskId, instruction, timeoutMs }) {
+  let timedOut = false
+  const controller = new AbortController()
+  const results = new Map()
+  const rolePromises = waveRoles.map((role) => {
+    const outputPath = role.output === undefined ? undefined : join(runDir, role.output)
+    return Promise.resolve()
+      .then(() => launcher({
+        role,
+        runId,
+        taskId,
+        instruction: role.prompt ?? instruction,
+        cwd: runDir,
+        outputPath,
+        signal: controller.signal,
+      }))
+      .then((result) => { results.set(role.id, coerceRoleResult(result, timedOut)) })
+      .catch((error) => { results.set(role.id, roleFailure(error, timedOut)) })
+  })
+
+  const aborted = new Promise((resolve) => {
+    controller.signal.addEventListener('abort', () => resolve('aborted'), { once: true })
+  })
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
+  try {
+    const race = await Promise.race([Promise.all(rolePromises).then(() => 'settled'), aborted])
+    if (race === 'aborted' && timedOut) {
+      // The wave hit the timeout: unsettled roles become timed_out.
+      for (const role of waveRoles) {
+        if (!results.has(role.id)) results.set(role.id, { status: 'timed_out', message: 'runner: timed out after ' + timeoutMs + 'ms' })
+      }
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+
+  return {
+    rows: waveRoles.map((role) => {
+      const result = results.get(role.id) ?? { status: 'failed', message: 'runner: role never settled' }
+      const row = { id: role.id, wave: role.wave, status: result.status }
+      if (role.output !== undefined) row.output = role.output
+      if (result.message !== undefined) row.message = result.message
+      // Silent-failure guard (plan §7): a role that claims success must have
+      // produced its declared artifact, or the role is marked failed.
+      if (role.output !== undefined && result.status === 'succeeded') {
+        row.outputOk = existsSync(join(runDir, role.output))
+        if (!row.outputOk) {
+          row.status = 'failed'
+          row.message = 'runner: declared output missing: ' + role.output
+        }
+      }
+      return row
+    }),
+  }
+}
+
+/**
+ * Execute a task's roles as ordered waves (S4). Roles are grouped by their
+ * declared `wave` and run in ascending wave order; within a wave every role
+ * runs in parallel. Appends one run-level line to runs.jsonl and returns the
+ * record (also the persisted value). A task whose roles all share wave 1 keeps
+ * the S2 single-wave behaviour and record shape.
  */
 export async function runOnce(task, options = {}) {
   const t = normalizeTask(task)
@@ -129,62 +200,19 @@ export async function runOnce(task, options = {}) {
   mkdirSync(runDir, { recursive: true })
   const startedAt = new Date()
 
-  let timedOut = false
-  const controller = new AbortController()
-  const results = new Map()
-  const rolePromises = t.roles.map((role) => {
-    const outputPath = role.output === undefined ? undefined : join(runDir, role.output)
-    return Promise.resolve()
-      .then(() => launcher({
-        role,
-        runId,
-        taskId: t.taskId,
-        instruction: role.prompt ?? t.instruction,
-        cwd: runDir,
-        outputPath,
-        signal: controller.signal,
-      }))
-      .then((result) => { results.set(role.id, coerceRoleResult(result, timedOut)) })
-      .catch((error) => { results.set(role.id, roleFailure(error, timedOut)) })
-  })
-
-  const aborted = new Promise((resolve) => {
-    controller.signal.addEventListener('abort', () => resolve('aborted'), { once: true })
-  })
-  const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
-  try {
-    const race = await Promise.race([Promise.all(rolePromises).then(() => 'settled'), aborted])
-    if (race === 'aborted' && timedOut) {
-      // The wave hit the timeout: unsettled roles (and ones that error out
-      // from here on, via the aborted signal) become timed_out.
-      for (const role of t.roles) {
-        if (!results.has(role.id)) results.set(role.id, { status: 'timed_out', message: 'runner: timed out after ' + timeoutMs + 'ms' })
-      }
-    }
-  } finally {
-    clearTimeout(timer)
+  const waves = []
+  const rowsById = new Map()
+  const waveOrder = [...new Set(t.roles.map((role) => role.wave))].sort((a, b) => a - b)
+  for (const waveNo of waveOrder) {
+    const waveRoles = t.roles.filter((role) => role.wave === waveNo)
+    const { rows } = await runWave(waveRoles, {
+      launcher, runDir, runId, taskId: t.taskId, instruction: t.instruction, timeoutMs,
+    })
+    for (const row of rows) rowsById.set(row.id, row)
+    waves.push({ wave: waveNo, status: runStatusOf(rows.map((row) => row.status)), roles: rows.map((row) => row.id) })
   }
-  // Late settlements after a timeout may still land in `results`; the record
-  // below already reflects the timed-out view, and the promise objects hold
-  // no handles once the timer is cleared.
 
-  const roleRows = t.roles.map((role) => {
-    const result = results.get(role.id) ?? { status: 'failed', message: 'runner: role never settled' }
-    const row = { id: role.id, wave: 1, status: result.status }
-    if (role.output !== undefined) row.output = role.output
-    if (result.message !== undefined) row.message = result.message
-    // Silent-failure guard (plan §7): a role that claims success must have
-    // produced its declared artifact, or the run is marked failed.
-    if (role.output !== undefined && result.status === 'succeeded') {
-      row.outputOk = existsSync(join(runDir, role.output))
-      if (!row.outputOk) {
-        row.status = 'failed'
-        row.message = 'runner: declared output missing: ' + role.output
-      }
-    }
-    return row
-  })
-
+  const roleRows = t.roles.map((role) => rowsById.get(role.id))
   const status = runStatusOf(roleRows.map((row) => row.status))
   const finishedAt = new Date()
   const record = {
@@ -197,7 +225,7 @@ export async function runOnce(task, options = {}) {
     finishedAt: finishedAt.toISOString(),
     durationMs: finishedAt.getTime() - startedAt.getTime(),
     roles: roleRows,
-    waves: [{ wave: 1, status, roles: roleRows.map((row) => row.id) }],
+    waves,
     errorCount: roleRows.filter((row) => row.status === 'failed' || row.status === 'timed_out').length,
   }
   const message = roleRows.find((row) => row.status !== 'succeeded')?.message
