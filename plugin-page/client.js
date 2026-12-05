@@ -393,10 +393,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
        and two chips identify the kind; title and digest sit below as one block.
        Each card is a single button so keyboard and click targets stay equal. */
     .dti-brief-list { display: flex; flex-direction: column; gap: 10px; }
-    .dti-report-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-report-preview-head { display: flex; align-items: center; gap: 10px; }
-    .dti-report-preview-title { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--dti-text); }
     .dti-report-frame { width: 100%; height: 72vh; border: 0; border-radius: 10px; background: var(--dti-card); }
     .dti-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--dti-caption); }
     .dti-report-detail { display: flex; flex-direction: column; gap: 10px; }
@@ -545,8 +541,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-k { font-size: 12px; color: var(--dti-text-mute); width: 96px; flex: none; }
     .dti-v { font-size: 13px; color: var(--dti-text); word-break: break-word; }
     .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
-    .dti-task-toolbar { display: flex; margin-bottom: 8px; }
-    .dti-task-toolbar .dti-input { flex: 1; }
     /* Search pill mirrors CapGen: icon + transparent input, blue border on focus. */
     .dti-task-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
     .dti-search { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 9px;
@@ -905,7 +899,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     /* Hovering a day draws a dark frame around the point (kept outside the cell
        so a failed day's red inset ring still shows). */
     .dti-heat-cell:hover { outline: 1.5px solid var(--dti-text); outline-offset: 1px; }
-    .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dti-text); }
     .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap;
       color: var(--dti-caption); font-size: 11px; line-height: 16px; }
     .dti-heat-range { font-variant-numeric: tabular-nums; }
