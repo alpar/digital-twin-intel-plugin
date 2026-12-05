@@ -578,6 +578,17 @@ test('the page surfaces host-wide problems in a banner', async () => {
   assert.ok(page.includes('h(PageBanners, { version'), 'the banner must be mounted with the data version')
 })
 
+test('the recent-issues banner can be dismissed and stays gone until a new failure', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes('dti-banner-close'), 'the issues banner carries a close button')
+  assert.ok(page.includes("t('dismissBanner')"), 'the close button has an accessible label')
+  // Dismissal is fingerprinted per failure and persisted, so the same failures
+  // stay dismissed and only a genuinely new one brings the banner back.
+  assert.ok(page.includes("localStorage.setItem('dti.banners.issues.dismissed'"), 'dismissal is persisted')
+  assert.ok(page.includes('const unseen = issues.filter(issue => !dismissed.has(issueKey(issue)))'), 'failures compared to the dismissed set')
+  assert.ok(page.includes('issues.length > 0 && unseen.length > 0'), 'banner shows only when an unseen failure exists')
+})
+
 test('glyph-only controls carry an accessible name', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   // A control whose whole label is a glyph ("← ", "+ ") is read as the glyph
