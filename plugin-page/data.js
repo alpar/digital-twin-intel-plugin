@@ -228,6 +228,18 @@ export function listReports(reportRoot) {
  * (`2026-W02-research-brief`) and the legacy date prefix (`2026-12-03`), so old
  * deep links keep working while weekly/monthly reports become openable.
  */
+/** The period token of a report key: a date, an ISO week, or a month. */
+export function reportPeriod(key) {
+  const s = String(key || '')
+  let m = /^(\d{4}-\d{2}-\d{2})/.exec(s)
+  if (m) return m[1]
+  m = /^(\d{4}-W\d{2})/.exec(s)
+  if (m) return m[1]
+  m = /^(\d{4}-\d{2})(?:-|$)/.exec(s)
+  if (m) return m[1]
+  return ''
+}
+
 export function resolveReportPath(reportRoot, date) {
   const requested = String(date || '')
   if (!/^[0-9A-Za-z-]+$/.test(requested)) return undefined

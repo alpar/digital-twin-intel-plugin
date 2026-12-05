@@ -35,6 +35,7 @@ import {
   resolveReportPath,
   renderReportHtml,
   reportDigest,
+  reportPeriod,
   readOperationLog,
   listLogFiles,
   readRunHistory,
@@ -417,7 +418,7 @@ export function createPageHandler(options) {
         } else {
           const md = readFileSync(file, 'utf8')
           const digest = reportDigest(md)
-          html = renderReportHtml({ title: digest.title, markdown: md, date })
+          html = renderReportHtml({ title: digest.title, markdown: md, date: reportPeriod(date) || date })
         }
         res.statusCode = 200
         res.setHeader('content-type', 'text/html; charset=utf-8')

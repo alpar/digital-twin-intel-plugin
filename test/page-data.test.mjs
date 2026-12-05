@@ -12,6 +12,7 @@ import {
   listReports,
   reportDigest,
   renderReportHtml,
+  reportPeriod,
   markdownToHtml,
   reportCategory,
   reportSummary,
@@ -550,4 +551,10 @@ test('renderReportHtml wraps markdown into a readable html document', () => {
   assert.match(html, /<h2>标题<\/h2>/)
   assert.match(html, /<strong>来源：<\/strong>/)
   assert.match(markdownToHtml('- a\n- b'), /<ul>\n<li>a<\/li>\n<li>b<\/li>\n<\/ul>/)
+})
+
+test('reportPeriod extracts the period token from a report key', () => {
+  assert.equal(reportPeriod('2026-12-05-digital-twin-intel'), '2026-12-05')
+  assert.equal(reportPeriod('2026-W02-research-brief'), '2026-W02')
+  assert.equal(reportPeriod('2026-12-deepdive'), '2026-12')
 })
