@@ -481,16 +481,17 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/heatmap' || sub === '/heatmap/') {
+        const year = ['1', 'true', 'yes'].includes(String(url.searchParams.get('year') || ''))
         const months = Number(url.searchParams.get('months')) || 0
         const days = Number(url.searchParams.get('days')) || 28
         const taskId = url.searchParams.get('taskId') || ''
-        // A 12-month window can hold far more rows than the old 31-day strip;
+        // A full-year window can hold far more rows than the old 31-day strip;
         // read enough history that the year view is complete, not truncated.
-        const runs = readRunHistory(runRoot, months > 0 ? 4000 : 500)
-        const cells = buildHeatmap(runs, { months, days, taskId })
+        const runs = readRunHistory(runRoot, year || months > 0 ? 4000 : 500)
+        const cells = buildHeatmap(runs, { year, months, days, taskId })
         const summary = summarizeHeatmap(cells)
         sendJson(res, 200, {
-          cells, summary, months, days, taskId,
+          cells, summary, year, months, days, taskId,
           range: cells.length > 0 ? { start: cells[0].date, end: cells[cells.length - 1].date } : null,
         })
         return

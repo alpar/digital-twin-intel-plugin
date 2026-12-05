@@ -742,11 +742,17 @@ export function normalizeClock(value) {
 export function buildHeatmap(runs, options = {}) {
   const today = options.today ? new Date(options.today) : new Date()
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  // Two windows: a trailing day count (small rail strip) and a trailing month
-  // count (the 12-month year view). `months` wins when both are passed.
+  // Three windows, in priority order: a whole calendar year (Jan 1 → Dec 31),
+  // a trailing month count, or a trailing day count. Days after today are
+  // zero-filled and flagged `future` so the whole year keeps its shape.
+  const yearMode = Boolean(options.year)
   const months = Number(options.months)
   let start
-  if (months > 0) {
+  let stop = end
+  if (yearMode) {
+    start = new Date(end.getFullYear(), 0, 1)
+    stop = new Date(end.getFullYear(), 11, 31)
+  } else if (months > 0) {
     // The last `months` months, ending on the current month: start on the first
     // of the month `months` back (Dec 2025 → Dec 2026 for a 12-month view, as
     // the reference calendar shows both endpoint months).
@@ -772,10 +778,10 @@ export function buildHeatmap(runs, options = {}) {
     bucket.errors += Number(run.errorCount) || 0
     byDate.set(date, bucket)
   }
-  for (let day = new Date(start); day <= end; day.setDate(day.getDate() + 1)) {
+  for (let day = new Date(start); day <= stop; day.setDate(day.getDate() + 1)) {
     const date = day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate())
     const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
-    cells.push({ date, weekday: day.getDay(), ...bucket })
+    cells.push({ date, weekday: day.getDay(), future: day > end, ...bucket })
   }
   return cells
 }

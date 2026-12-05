@@ -652,7 +652,7 @@ test('the heatmap renders a 12-month calendar of week columns', async () => {
   assert.ok(/grid-template-rows:\s*repeat\(7,/.test(grid), 'exactly seven weekday rows')
   assert.equal(/repeat\(\s*31\s*,/.test(grid), false, 'a fixed 31-day row cannot hold a year')
   // The component asks for a 12-month window, not the old 28-day strip.
-  assert.ok(page.includes("useEndpoint('/heatmap?months=12'"), 'heatmap must request 12 months')
+  assert.ok(page.includes("useEndpoint('/heatmap?year=1'"), 'heatmap must request the full year')
   const cell = css.slice(css.indexOf('.dti-heat-cell {'), css.indexOf('}', css.indexOf('.dti-heat-cell {')))
   assert.ok(cell.includes('width: var(--dti-heat-cell)'), 'cells size from the shared token')
   assert.ok(css.includes('--dti-heat-cell: 13px'), 'cell size token is defined')

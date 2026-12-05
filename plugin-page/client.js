@@ -65,7 +65,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       enabled: '已启用', paused: '已暂停', ended: '已结束',
       notAdded: '未添加', noRunYet: '尚未运行', noRunHint: '添加后开始调度',
       heatmap: '运行历史', heatmapHint: '近 28 天每日运行次数', heatmapEmpty: '还没有运行记录',
-      heatmapRange: '最近 12 个月', monthsShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+      heatmapRange: '最近 12 个月', heatmapYear: '{year} 全年', monthsShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
       heatWeekdays: ['周一','','周三','','周五','',''], hasFailure: '有失败', less: '少', more: '多',
       notices: '通知中心', noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
@@ -164,7 +164,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       noTemplates: 'No template yet', noTemplatesHint: 'Saved prompts show up here.',
       sectionTemplates: 'Templates',
       heatmap: 'Run history', heatmapHint: 'Runs per day, last 28 days', heatmapEmpty: 'No runs yet',
-      heatmapRange: 'Last 12 months', monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+      heatmapRange: 'Last 12 months', heatmapYear: '{year} full year', monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
       heatWeekdays: ['Mon','','Wed','','Fri','',''], hasFailure: 'Has failure', less: 'Less', more: 'More',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
       noticeStale: 'Stale', noticeNever: 'Never run',
@@ -797,6 +797,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-fail { background: color-mix(in srgb, var(--dti-err) 16%, var(--dti-card));
       box-shadow: inset 0 0 0 1.5px var(--dti-err); }
     .dti-heat-pad { background: transparent; box-shadow: none; }
+    /* Days after today: keep the year's shape without pretending they are
+       quiet days — a near-empty cell with a fainter hairline. */
+    .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 30%, transparent); }
     .dti-heat-cell[role="button"] { cursor: pointer; }
     .dti-heat-cell[role="button"]:hover { outline: 1px solid var(--dti-text); outline-offset: 1px; }
     .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dti-text); }
@@ -1316,7 +1319,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     // A 12-month, GitHub-style calendar: week columns of seven weekday rows.
     // Dots are green on the intensity ramp, and any day with a failure is a
     // red-outlined cell so it can never pass for a quiet day.
-    const state = useEndpoint('/heatmap?months=12', version);
+    const state = useEndpoint('/heatmap?year=1', version);
     if (state.status !== 'ready') return null;
     const cells = Array.isArray(state.data?.cells) ? state.data.cells : [];
     if (cells.length === 0) return null;
@@ -1329,7 +1332,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     // A day with any failed run reads as a failure first, so it can never be
     // mistaken for a quiet-but-healthy day. The intensity ramp only applies to
     // days without a failed run.
-    const cellClass = cell => (cell.failed > 0 ? 'dti-heat-fail' : 'dti-heat-l' + level(cell.total));
+    const cellClass = cell => (cell.future && cell.total === 0
+      ? 'dti-heat-future'
+      : (cell.failed > 0 ? 'dti-heat-fail' : 'dti-heat-l' + level(cell.total)));
     // Monday = row 0 ... Sunday = row 6, matching the weekday gutter.
     const weekdayIndex = date => (new Date(date + 'T00:00:00').getDay() + 6) % 7;
     const pad = weekdayIndex(cells[0].date);
@@ -1340,15 +1345,23 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const firstDate = new Date(cells[0].date + 'T00:00:00');
     const startMonday = new Date(firstDate); startMonday.setDate(firstDate.getDate() - pad);
     const monthsShort = COPY[locale()].monthsShort || [];
-    // Label a week column when its Monday opens a new month.
+    // Label a week column when its Monday opens a new month, but skip a leading
+    // partial month (the first column can spill over from the previous month)
+    // and keep labels at least three weeks apart so they never overlap.
+    const firstCellMonth = new Date(cells[0].date + 'T00:00:00').getMonth();
     const monthCells = [];
     let lastMonth = -1;
+    let lastLabelWeek = -99;
     for (let week = 0; week < weeks; week += 1) {
       const day = new Date(startMonday); day.setDate(startMonday.getDate() + week * 7);
       const month = day.getMonth();
       const fresh = month !== lastMonth;
       if (fresh) lastMonth = month;
-      monthCells.push({ key: week, label: fresh ? (monthsShort[month] || (month + 1) + '月') : '' });
+      const leadingPartial = week === 0 && month !== firstCellMonth;
+      const roomy = week - lastLabelWeek >= 3;
+      const show = fresh && !leadingPartial && roomy;
+      if (show) lastLabelWeek = week;
+      monthCells.push({ key: week, label: show ? (monthsShort[month] || (month + 1) + '月') : '' });
     }
     const weekdays = COPY[locale()].heatWeekdays || ['', '', '', '', '', '', ''];
     const rangeLabel = (() => {
@@ -1361,7 +1374,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('div', { className: 'dti-heat-head' },
         h('div', { className: 'dti-heat-headtit' },
           h('span', { className: 'dti-heat-title' }, t('heatmap')),
-          h('span', { className: 'dti-heat-sub' }, t('heatmapRange'))),
+          h('span', { className: 'dti-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
         h('div', { className: 'dti-heat-stats' },
           h('span', { className: 'dti-heat-stat' },
             h('span', { className: 'dti-heat-dot dti-heat-dot-ok', 'aria-hidden': 'true' }),

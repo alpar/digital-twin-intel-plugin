@@ -479,3 +479,18 @@ test('summarizeHeatmap sums every count across cells', () => {
   assert.deepEqual(summarizeHeatmap(cells), { total: 7, success: 6, failed: 1, errors: 3 })
   assert.deepEqual(summarizeHeatmap([]), { total: 0, success: 0, failed: 0, errors: 0 })
 })
+
+test('buildHeatmap year mode spans Jan 1 to Dec 31 and flags future days', () => {
+  const cells = buildHeatmap([
+    { startedAt: '2026-01-02T08:00:00+08:00', status: 'success', errorCount: 0 },
+  ], { year: true, today: new Date('2026-12-05T12:00:00+08:00') })
+  assert.equal(cells[0].date, '2026-01-01', 'the window starts on Jan 1')
+  assert.equal(cells[cells.length - 1].date, '2026-12-31', 'the window ends on Dec 31')
+  assert.equal(cells.length, 365, '2026 is not a leap year')
+  const jan2 = cells.find(c => c.date === '2026-01-02')
+  assert.equal(jan2.total, 1, 'real run counted')
+  assert.equal(jan2.future, false, 'a past day is not future')
+  const dec20 = cells.find(c => c.date === '2026-12-20')
+  assert.equal(dec20.future, true, 'a day after today is flagged future')
+  assert.equal(dec20.total, 0)
+})
