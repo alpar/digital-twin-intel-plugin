@@ -551,11 +551,19 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-task-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
     .dti-search { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 9px;
       border: 0.5px solid var(--dti-line-soft); border-radius: 999px; background: var(--dti-card); color: var(--dti-muted);
-      margin-left: auto; }
+      margin-left: 0; }
     .dti-search:focus-within { border-color: var(--dti-brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dti-brand) 20%, transparent); }
     .dti-search svg { flex: none; color: var(--dti-muted); }
     .dti-search input { width: 140px; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--dti-text); font: inherit; font-size: 12px; }
     .dti-search input::placeholder { color: var(--dti-caption); }
+    /* Type filter: a CapGen-style pill dropdown sitting just before the search. */
+    .dti-type-filter-wrap { position: relative; display: inline-flex; align-items: center; margin-left: auto; }
+    .dti-type-filter { appearance: none; -webkit-appearance: none; height: 30px; padding: 0 28px 0 12px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: 999px; background: var(--dti-card); color: var(--dti-text);
+      font: inherit; font-size: 12px; cursor: pointer; }
+    .dti-type-filter:hover { border-color: var(--dti-line); }
+    .dti-type-filter:focus-visible { outline: 2px solid color-mix(in srgb, var(--dti-brand) 22%, transparent); outline-offset: 0; border-color: var(--dti-brand); }
+    .dti-type-filter-chev { position: absolute; right: 10px; pointer-events: none; color: var(--dti-muted); }
     .dti-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
     /* Same chip language as the runs page filter (.dti-run-filter): a transparent
        pill that tints on hover and reads as a filled accent when active. */
@@ -2329,12 +2337,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
                 className: 'dti-filter' + (sortBy === key ? ' dti-filter-on' : ''),
                 onClick: () => setSortBy(key),
               }, label))),
-          h('div', { className: 'dti-filter-row' }, filters.map(key =>
-            h('button', {
-              key, type: 'button',
-              className: 'dti-filter' + (filter === key ? ' dti-filter-on' : ''),
-              onClick: () => setFilter(key),
-            }, (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
+          h('div', { className: 'dti-type-filter-wrap' },
+            h('select', {
+              className: 'dti-type-filter',
+              value: filter,
+              'aria-label': t('filterLabel'),
+              onChange: event => setFilter(event.target.value),
+            }, filters.map(key => h('option', { key, value: key },
+              (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
+            h('svg', { className: 'dti-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
+              h('path', { d: 'm6 9 6 6 6-6' }))),
           h('label', { className: 'dti-search' },
             h('svg', { viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
               h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' })),
