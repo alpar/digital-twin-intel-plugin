@@ -621,6 +621,26 @@ test('the board range filter sits above the stats and drives both', async () => 
   assert.equal(page.includes("const [days, setDays] = React.useState('0');"), false, 'the reports tab no longer owns its own filter')
 })
 
+test('the page header stays fixed and only the body scrolls', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const shell = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const pageRule = shell.slice(shell.indexOf('.dti-page {'), shell.indexOf('}', shell.indexOf('.dti-page {')))
+  assert.equal(pageRule.includes('overflow: auto'), false, 'the shell must not scroll the whole page')
+  assert.ok(pageRule.includes('height: 100%'), 'the shell fills the host height')
+  const scrollRule = shell.slice(shell.indexOf('.dti-page-scroll {'), shell.indexOf('}', shell.indexOf('.dti-page-scroll {')))
+  assert.ok(scrollRule.includes('overflow: auto') && scrollRule.includes('min-height: 0'), 'the body scrolls in its own container')
+  // The header sits outside the scroll container; the body sits inside it.
+  assert.ok(page.includes("h('div', { className: 'dti-page-head' }"), 'header rendered')
+  assert.ok(/h\('div', \{ className: 'dti-page-scroll' \},[\s\S]*?h\(PageBanners/.test(page), 'body sits inside the scroll container')
+})
+
+test('the board rail drops the duplicate task/run jumps and stats carry no arrow', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // The rail jump buttons are gone; the empty-report button may still say "任务 →".
+  assert.equal(page.includes("className: 'dti-rail-link'"), false, 'no task/run jump links rendered in the rail')
+  assert.equal(page.includes('.dti-stat-link .dti-stat-label::after'), false, 'stat cards carry no arrow')
+})
+
 test('category icons are shared across reports, tasks, templates and details', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   assert.ok(page.includes('function KindIcon'), 'one shared icon component')

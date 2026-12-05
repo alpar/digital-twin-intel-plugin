@@ -339,8 +339,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
         --dti-field: var(--dsw-alias-bg-layer-1); }
     }
-    .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; overflow: auto;
-      width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 72px; }
+    .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; min-height: 0; box-sizing: border-box;
+      width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 0; }
+    /* Title + nav header stays put; only the body beneath it scrolls. */
+    .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column;
+      gap: 18px; padding-bottom: 72px; }
     .dti-page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
@@ -461,7 +464,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-stat-btn:focus-visible .dti-stat { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
     .dti-stat-label { display: flex; align-items: center; gap: 4px;
       font-size: 11.5px; line-height: 17px; color: var(--dti-caption); }
-    .dti-stat-link .dti-stat-label::after { content: '↗'; font-size: 10px; color: var(--dti-text-mute); }
     .dti-stat-value { font-size: 23px; font-weight: 600; line-height: 28px;
       color: var(--dti-text); font-variant-numeric: tabular-nums; }
     .dti-stat-err { color: var(--dti-err); }
@@ -3025,9 +3027,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
       h('div', { className: 'dti-section-label' }, t('notices')),
       h(NoticesSection, { version, inRail: true })));
-    parts.push(h('div', { className: 'dti-rail-block' },
-      h('button', { className: 'dti-rail-link', type: 'button', onClick: onGotoTasks }, t('viewTasks') + ' →'),
-      h('button', { className: 'dti-rail-link', type: 'button', onClick: onGotoRuns }, t('viewRuns') + ' →')));
     return h('aside', { className: 'dti-rail' }, parts);
   }
 
@@ -3116,10 +3115,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('div', { className: 'dti-page-actions' },
           h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
-      h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
-      boardFilterRow,
-      statsRow,
-      mainRow,
+      h('div', { className: 'dti-page-scroll' },
+        h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
+        boardFilterRow,
+        statsRow,
+        mainRow),
       h(NewTaskModal, {
         open: showNewTask,
         onClose: () => setShowNewTask(false),
