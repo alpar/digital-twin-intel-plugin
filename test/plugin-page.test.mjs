@@ -642,20 +642,20 @@ test('stat cards share the panel family rule, radius and padding', async () => {
   assert.ok(stat.includes('padding: 12px 14px'), 'stat padding must match the panels')
 })
 
-test('the heatmap renders a 12-month calendar of week columns', async () => {
+test('the heatmap is a full-width single-grid year calendar', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
-  const grid = css.slice(css.indexOf('.dti-heat-grid {'), css.indexOf('}', css.indexOf('.dti-heat-grid {')))
-  // A GitHub-style calendar: seven weekday rows filled column by column, one
-  // column per week. Never a fixed day-count row that cannot span 12 months.
-  assert.ok(grid.includes('grid-auto-flow: column'), 'weeks must fill by column')
-  assert.ok(/grid-template-rows:\s*repeat\(7,/.test(grid), 'exactly seven weekday rows')
-  assert.equal(/repeat\(\s*31\s*,/.test(grid), false, 'a fixed 31-day row cannot hold a year')
-  // The component asks for a 12-month window, not the old 28-day strip.
-  assert.ok(page.includes("useEndpoint('/heatmap?year=1'"), 'heatmap must request the full year')
+  const cal = css.slice(css.indexOf('.dti-heat-cal {'), css.indexOf('}', css.indexOf('.dti-heat-cal {')))
+  // One grid holds month row + seven weekday rows; columns fill the width.
+  assert.ok(/grid-template-rows:\s*var\(--dti-heat-month-h\) repeat\(7,/.test(cal), 'month row plus seven weekday rows')
+  assert.ok(page.includes("gridTemplateColumns: '24px repeat(' + weeks + ', minmax(0, 1fr))'"), 'week columns fill the width')
+  // Square cells that grow with the column, so the grid reads as a calendar.
   const cell = css.slice(css.indexOf('.dti-heat-cell {'), css.indexOf('}', css.indexOf('.dti-heat-cell {')))
-  assert.ok(cell.includes('width: var(--dti-heat-cell)'), 'cells size from the shared token')
-  assert.ok(css.includes('--dti-heat-cell: 13px'), 'cell size token is defined')
+  assert.ok(cell.includes('aspect-ratio: 1 / 1'), 'cells are square')
+  assert.ok(cell.includes('width: 100%'), 'cells fill their week column')
+  assert.ok(page.includes("useEndpoint('/heatmap?year=1'"), 'heatmap must request the full year')
+  // Absolute intensity levels so a single run is visibly green.
+  assert.ok(page.includes('const level = total => (total <= 0 ? 0 : total === 1 ? 1'), 'intensity uses absolute thresholds, not a share of the peak')
 })
 
 

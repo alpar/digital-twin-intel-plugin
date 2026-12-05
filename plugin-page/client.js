@@ -294,9 +294,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
          hue with low activity. Keeping the mix here lets the dark override
          re-point one surface token instead of every ramp step. */
       --dti-heat-0: var(--dti-surface-alt);
-      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 22%, var(--dti-surface-alt));
-      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 45%, var(--dti-surface-alt));
-      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 70%, var(--dti-surface-alt));
+      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 32%, var(--dti-surface-alt));
+      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 56%, var(--dti-surface-alt));
+      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 80%, var(--dti-surface-alt));
       --dti-heat-4: var(--dti-ok);
       --dti-heat-fail: color-mix(in srgb, var(--dti-err) 55%, var(--dti-surface-alt));
       --dti-radius-card: 16px;
@@ -761,7 +761,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
        Dots ride a green ramp by volume; a failed day is a red-outlined cell. */
     .dti-heat { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card);
-      --dti-heat-cell: 13px; --dti-heat-gap: 3px; --dti-heat-month-h: 16px; }
+      --dti-heat-gap: 3px; --dti-heat-month-h: 16px; }
     .dti-heat-full { width: 100%; }
     .dti-heat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
     .dti-heat-headtit { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
@@ -774,20 +774,17 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
     .dti-heat-dot-ok { background: var(--dti-ok); }
     .dti-heat-dot-err { background: var(--dti-err); }
-    .dti-heat-body { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-    .dti-heat-weekdays { flex: none; display: grid; gap: var(--dti-heat-gap);
-      grid-template-rows: var(--dti-heat-month-h) repeat(7, var(--dti-heat-cell)); width: 26px;
-      color: var(--dti-caption); font-size: 10.5px; }
-    .dti-heat-monthspacer { height: var(--dti-heat-month-h); }
-    .dti-heat-weekday { display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; }
-    .dti-heat-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
-    .dti-heat-months { display: grid; grid-auto-flow: column; gap: var(--dti-heat-gap);
-      height: var(--dti-heat-month-h); margin-bottom: var(--dti-heat-gap); width: max-content; }
-    .dti-heat-month { font-size: 10.5px; line-height: var(--dti-heat-month-h); color: var(--dti-caption);
-      white-space: nowrap; justify-self: start; }
-    .dti-heat-grid { display: grid; grid-auto-flow: column; gap: var(--dti-heat-gap);
-      grid-template-rows: repeat(7, var(--dti-heat-cell)); grid-auto-columns: var(--dti-heat-cell); width: max-content; }
-    .dti-heat-cell { width: var(--dti-heat-cell); height: var(--dti-heat-cell); border-radius: 2.5px; flex: none;
+    .dti-heat-body { min-width: 0; }
+    /* A single grid: column 1 is the weekday gutter, the rest are week columns;
+       row 1 is the month header, rows 2-8 are the seven weekdays. Cells size to
+       the column (aspect-ratio 1) so every week fills the width as squares. */
+    .dti-heat-cal { display: grid; gap: var(--dti-heat-gap);
+      grid-template-rows: var(--dti-heat-month-h) repeat(7, auto); }
+    .dti-heat-month { font-size: 10.5px; line-height: 1; color: var(--dti-caption);
+      white-space: nowrap; justify-self: start; align-self: end; }
+    .dti-heat-weekday { font-size: 10.5px; color: var(--dti-caption);
+      white-space: nowrap; justify-self: end; align-self: center; }
+    .dti-heat-cell { aspect-ratio: 1 / 1; width: 100%; height: auto; border-radius: 3px; box-sizing: border-box;
       background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 55%, transparent); }
     .dti-heat-l0 { background: var(--dti-heat-0); }
     .dti-heat-l1 { background: var(--dti-heat-1); }
@@ -825,7 +822,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
     .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .dti-heat-legend .dti-heat-swatch { width: 11px; height: 11px; border-radius: 2.5px; }
+    .dti-heat-legend .dti-heat-swatch { width: 11px; height: 11px; flex: none; aspect-ratio: auto; border-radius: 3px; }
     .dti-heat-legend .dti-card-meta { font-size: 11px; color: var(--dti-caption); }
     .dti-heat-scale-label { margin-left: 8px; }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
@@ -1327,8 +1324,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       acc.total += cell.total || 0; acc.success += cell.success || 0; acc.failed += cell.failed || 0;
       return acc;
     }, { total: 0, success: 0, failed: 0 });
-    const peak = cells.reduce((max, cell) => Math.max(max, cell.total), 0);
-    const level = total => (total === 0 ? 0 : peak <= 1 ? 1 : Math.min(4, Math.ceil((total / peak) * 4)));
+    // Absolute levels, not a share of the peak: a single run must read as
+    // green, not vanish because one busy day dwarfs it. 1→l1, 2→l2, 3-4→l3, 5+→l4.
+    const level = total => (total <= 0 ? 0 : total === 1 ? 1 : total === 2 ? 2 : total <= 4 ? 3 : 4);
     // A day with any failed run reads as a failure first, so it can never be
     // mistaken for a quiet-but-healthy day. The intensity ramp only applies to
     // days without a failed run.
@@ -1369,7 +1367,33 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       const fmt = date => date.slice(0, 4) + '.' + date.slice(5, 7);
       return fmt(start) + ' – ' + fmt(end);
     })();
-    const gridStyle = { gridTemplateColumns: 'repeat(' + weeks + ', var(--dti-heat-cell))' };
+    // One grid holds the month header row, the weekday gutter and every week
+    // column, so the weeks fill the full width with square cells and the labels
+    // line up by construction (no separate gutter to drift).
+    const calStyle = { gridTemplateColumns: '24px repeat(' + weeks + ', minmax(0, 1fr))' };
+    const gridItems = [];
+    monthCells.forEach(cell => {
+      if (cell.label) gridItems.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 2, gridRow: 1 } }, cell.label));
+    });
+    weekdays.forEach((label, index) => {
+      if (label) gridItems.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridColumn: 1, gridRow: index + 2 } }, label));
+    });
+    slots.forEach((cell, index) => {
+      if (cell === null) return;
+      const week = Math.floor(index / 7);
+      const row = index % 7;
+      gridItems.push(h('div', {
+        key: cell.date,
+        className: 'dti-heat-cell ' + cellClass(cell) + (selected === cell.date ? ' dti-heat-sel' : ''),
+        style: { gridColumn: week + 2, gridRow: row + 2 },
+        role: onPick ? 'button' : undefined,
+        tabIndex: onPick ? 0 : undefined,
+        onClick: onPick ? () => onPick(cell.date) : undefined,
+        onKeyDown: onPick ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPick(cell.date); } } : undefined,
+        title: cell.date + ' · ' + cell.total + ' · ' + t('success') + ' ' + cell.success + ' · ' + t('failed') + ' ' + cell.failed,
+        'aria-label': cell.date,
+      }));
+    });
     return h('div', { className: 'dti-heat' },
       h('div', { className: 'dti-heat-head' },
         h('div', { className: 'dti-heat-headtit' },
@@ -1385,25 +1409,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('span', { className: 'dti-heat-stat dti-heat-stat-total' },
             h('b', null, String(summary.total)), t('totalRuns')))),
       h('div', { className: 'dti-heat-body' },
-        h('div', { className: 'dti-heat-weekdays', 'aria-hidden': 'true' },
-          h('span', { className: 'dti-heat-monthspacer' }),
-          weekdays.map((label, index) => h('span', { key: index, className: 'dti-heat-weekday' }, label))),
-        h('div', { className: 'dti-heat-scroll' },
-          h('div', { className: 'dti-heat-months', style: gridStyle },
-            monthCells.map(cell => h('span', { key: cell.key, className: 'dti-heat-month' }, cell.label))),
-          h('div', { className: 'dti-heat-grid', style: gridStyle },
-            slots.map((cell, index) => (cell === null
-              ? h('span', { key: 'pad-' + index, className: 'dti-heat-cell dti-heat-pad', 'aria-hidden': 'true' })
-              : h('div', {
-                  key: cell.date,
-                  className: 'dti-heat-cell ' + cellClass(cell) + (selected === cell.date ? ' dti-heat-sel' : ''),
-                  role: onPick ? 'button' : undefined,
-                  tabIndex: onPick ? 0 : undefined,
-                  onClick: onPick ? () => onPick(cell.date) : undefined,
-                  onKeyDown: onPick ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPick(cell.date); } } : undefined,
-                  title: cell.date + ' · ' + cell.total + ' · ' + t('success') + ' ' + cell.success + ' · ' + t('failed') + ' ' + cell.failed,
-                  'aria-label': cell.date,
-                })))))),
+        h('div', { className: 'dti-heat-cal', style: calStyle }, gridItems)),
       h('div', { className: 'dti-heat-foot' },
         h('span', { className: 'dti-heat-range' }, rangeLabel),
         h('span', { className: 'dti-heat-legend' },
