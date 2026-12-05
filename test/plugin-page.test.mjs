@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
@@ -72,7 +72,13 @@ async function callRoute(handler, method, url, body) {
 test('listReports reads dated reports newest first and skips other files', () => {
   const dir = fixture()
   try {
-    const rows = data.listReports(join(dir, 'reports'))
+    const reports = join(dir, 'reports')
+    // Order now follows generation time, so pin each file's mtime to its date.
+    const t3 = new Date('2026-12-03T08:00:00+08:00')
+    const t2 = new Date('2026-12-02T08:00:00+08:00')
+    utimesSync(join(reports, '2026-12-03-digital-twin-intel.md'), t3, t3)
+    utimesSync(join(reports, '2026-12-02-digital-twin-intel.md'), t2, t2)
+    const rows = data.listReports(reports)
     assert.equal(rows.length, 2, 'only dated reports should be listed')
     assert.equal(rows[0].date, '2026-12-03')
     assert.equal(rows[0].items, 16)

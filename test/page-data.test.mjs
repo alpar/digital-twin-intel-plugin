@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -460,6 +460,34 @@ test('listReports includes weekly and monthly report kinds with openable keys', 
       assert.match(readReport(join(root, 'reports'), row.key), /^# /)
     }
     assert.match(readReport(join(root, 'reports'), '2026-12-05'), /Daily/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('listReports orders by generation time, not by filename period', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-order-'))
+  try {
+    mkdirSync(join(root, 'reports'), { recursive: true })
+    // A weekly brief carries a January period but is the newest file; a daily
+    // report carries a December date but was produced earlier. Time must win.
+    const spec = [
+      ['2026-W02-research-brief.md', '2026-12-05T06:17:00'],
+      ['2026-12-05-digital-twin-intel.md', '2026-12-05T03:14:00'],
+      ['2026-12-deepdive.md', '2026-12-04T15:15:00'],
+      ['2026-12-04-digital-twin-intel.md', '2026-12-04T02:00:00'],
+    ]
+    for (const [name, stamp] of spec) {
+      const full = join(root, 'reports', name)
+      writeFileSync(full, '# T\n共 1 条\n\n这一段正文足够长，用于摘要提取与排序验证。\n', 'utf8')
+      const at = new Date(stamp + '+08:00')
+      utimesSync(full, at, at)
+    }
+    const keys = listReports(join(root, 'reports')).map(r => r.key)
+    assert.deepEqual(keys, [
+      '2026-W02-research-brief',
+      '2026-12-05-digital-twin-intel',
+      '2026-12-deepdive',
+      '2026-12-04-digital-twin-intel',
+    ])
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

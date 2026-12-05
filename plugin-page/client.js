@@ -1263,7 +1263,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       const rows = state.items.map(report => {
         const category = report.category || 'daily'
         return h('button', {
-          key: report.date,
+          key: report.key || report.date,
           type: 'button',
           className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
           title: report.title || report.date,

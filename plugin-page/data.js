@@ -211,10 +211,15 @@ export function listReports(reportRoot) {
     })
   }
   return rows.sort((a, b) => {
-    const byPeriod = reportSortKey(b.key) - reportSortKey(a.key)
-    if (byPeriod !== 0 && Number.isFinite(byPeriod)) return byPeriod
+    // Newest first by actual generation time: this is the same stamp the card
+    // shows as a relative time, so the list reads strictly in time order. The
+    // filename period is only a tiebreaker — a weekly or monthly brief carries
+    // an old period even when it was produced minutes ago.
     const byCreated = Date.parse(b.createdAt) - Date.parse(a.createdAt)
-    return byCreated !== 0 ? byCreated : (a.key < b.key ? 1 : -1)
+    if (Number.isFinite(byCreated) && byCreated !== 0) return byCreated
+    const byPeriod = reportSortKey(b.key) - reportSortKey(a.key)
+    if (Number.isFinite(byPeriod) && byPeriod !== 0) return byPeriod
+    return a.key < b.key ? 1 : a.key > b.key ? -1 : 0
   })
 }
 
