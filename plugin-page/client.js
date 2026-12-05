@@ -556,7 +556,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-filter:hover { background: var(--dti-hover); color: var(--dti-text); }
     .dti-filter-on, .dti-filter[aria-pressed="true"] { background: color-mix(in srgb, var(--dti-business) 11%, var(--dti-card));
       box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dti-business) 28%, transparent); color: var(--dti-business); font-weight: 600; }
-    .dti-board-filter { margin: 0 0 10px; }
+    .dti-board-filter { margin: 0; }
+    .dti-board-head { display: flex; flex-direction: column; gap: 14px; }
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
        stack of separate cards, so a long history reads as a timeline. */
@@ -3115,6 +3116,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '30' ? ' dti-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '0' ? ' dti-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')))
       : null;
+    // Filter sits directly on top of the stats, tighter than the page rhythm.
+    const boardHead = showRail
+      ? h('div', { className: 'dti-board-head' }, boardFilterRow, statsRow)
+      : null;
 
     const mainRow = showRail
       ? h('div', { className: 'dti-split' },
@@ -3150,8 +3155,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             '+ ' + t('newTask')))),
       h('div', { className: 'dti-page-scroll' },
         h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
-        boardFilterRow,
-        statsRow,
+        boardHead,
         mainRow),
       h(NewTaskModal, {
         open: showNewTask,
