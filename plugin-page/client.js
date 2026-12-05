@@ -419,23 +419,24 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-kind-icon.market   { --kind-a: var(--dti-err); --kind-b: color-mix(in srgb, var(--dti-err) 68%, var(--dti-text)); }
     .dti-title-with-icon { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .dti-title-with-icon .dti-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-brief-kind { font-size: 12px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
+    .dti-brief-kind { font-size: 13px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
+    .dti-brief-top .dti-cat { font-size: 11.5px; height: 18px; }
     .dti-brief-spacer { flex: 1 1 auto; min-width: 0; }
-    .dti-brief-time { font-size: 11px; color: var(--dti-caption); white-space: nowrap;
+    .dti-brief-time { font-size: 12px; color: var(--dti-caption); white-space: nowrap;
       font-variant-numeric: tabular-nums; }
     .dti-brief-open { display: grid; place-items: center; flex: none;
-      width: 24px; height: 24px; border-radius: 7px; font-size: 13px;
+      width: 24px; height: 24px; border-radius: 7px; font-size: 14px;
       color: var(--dti-text-dim); border: 0.5px solid var(--dti-line-soft);
       background: var(--dti-surface); }
-    .dti-brief-title { font-size: 15px; font-weight: 650; line-height: 21px;
+    .dti-brief-title { font-size: 16px; font-weight: 650; line-height: 22px;
       color: var(--dti-text); overflow: hidden; text-overflow: ellipsis;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-    .dti-brief-summary { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim);
+    .dti-brief-summary { font-size: 13.5px; line-height: 20px; color: var(--dti-text-dim);
       overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
       -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
     @media (max-width: 640px) {
       .dti-brief-card { padding: 10px 12px 12px; }
-      .dti-brief-title { font-size: 14px; }
+      .dti-brief-title { font-size: 15px; }
     }
     /* A five-column task row cannot fit a phone: drop the time and status
        columns, keeping the pick box, the title and the actions. */
