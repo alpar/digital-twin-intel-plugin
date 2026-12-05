@@ -547,6 +547,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
     .dti-task-toolbar { display: flex; margin-bottom: 8px; }
     .dti-task-toolbar .dti-input { flex: 1; }
+    /* Search pill mirrors CapGen: icon + transparent input, blue border on focus. */
+    .dti-task-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+    .dti-search { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 9px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: 999px; background: var(--dti-card); color: var(--dti-muted);
+      margin-left: auto; }
+    .dti-search:focus-within { border-color: var(--dti-brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dti-brand) 20%, transparent); }
+    .dti-search svg { flex: none; color: var(--dti-muted); }
+    .dti-search input { width: 140px; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--dti-text); font: inherit; font-size: 12px; }
+    .dti-search input::placeholder { color: var(--dti-caption); }
     .dti-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
     /* Same chip language as the runs page filter (.dti-run-filter): a transparent
        pill that tints on hover and reads as a filled accent when active. */
@@ -807,7 +816,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-input, .dti-select { height: 30px; padding: 0 10px; }
     .dti-textarea { padding: 7px 10px; resize: vertical; line-height: 19px; }
     .dti-input:focus, .dti-select:focus, .dti-textarea:focus { outline: none; border-color: var(--dti-brand); }
-    .dti-input:focus-visible, .dti-select:focus-visible, .dti-textarea:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
+    .dti-input:focus-visible, .dti-select:focus-visible, .dti-textarea:focus-visible { outline: 2px solid color-mix(in srgb, var(--dti-brand) 22%, transparent); outline-offset: 0; border-color: var(--dti-brand); }
     /* Keyboard focus was invisible on the card and button surfaces. */
     .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
     .dti-btn:focus-visible, .dti-filter:focus-visible, .dti-day:focus-visible,
@@ -2311,23 +2320,26 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           if (bulkError) bodyParts.push(h('div', { className: 'dti-banner dti-banner-err' },
             h('span', { className: 'dti-banner-text' }, bulkError)));
         }
-        bodyParts.push(h('div', { className: 'dti-task-toolbar' },
-          h('input', { className: 'dti-input', value: query, placeholder: t('searchPlaceholder'),
-            onChange: event => setQuery(event.target.value) })));
-        bodyParts.push(h('div', { className: 'dti-filter-row' },
-          h('span', { className: 'dti-card-meta' }, t('sortBy')),
-          [['recent', t('sortRecent')], ['title', t('sortTitle')], ['status', t('sortStatus')]].map(([key, label]) =>
+        bodyParts.push(h('div', { className: 'dti-task-filters' },
+          h('div', { className: 'dti-filter-row' },
+            h('span', { className: 'dti-card-meta' }, t('sortBy')),
+            [['recent', t('sortRecent')], ['title', t('sortTitle')], ['status', t('sortStatus')]].map(([key, label]) =>
+              h('button', {
+                key, type: 'button',
+                className: 'dti-filter' + (sortBy === key ? ' dti-filter-on' : ''),
+                onClick: () => setSortBy(key),
+              }, label))),
+          h('div', { className: 'dti-filter-row' }, filters.map(key =>
             h('button', {
               key, type: 'button',
-              className: 'dti-filter' + (sortBy === key ? ' dti-filter-on' : ''),
-              onClick: () => setSortBy(key),
-            }, label))),
-          h('div', { className: 'dti-filter-row' }, filters.map(key =>
-          h('button', {
-            key, type: 'button',
-            className: 'dti-filter' + (filter === key ? ' dti-filter-on' : ''),
-            onClick: () => setFilter(key),
-          }, (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))));
+              className: 'dti-filter' + (filter === key ? ' dti-filter-on' : ''),
+              onClick: () => setFilter(key),
+            }, (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
+          h('label', { className: 'dti-search' },
+            h('svg', { viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
+              h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' })),
+            h('input', { type: 'search', value: query, placeholder: t('searchPlaceholder'),
+              'aria-label': t('searchPlaceholder'), onChange: event => setQuery(event.target.value) }))));
         if (tasks.length === 0) {
           bodyParts.push(h('div', { className: 'dti-empty-hint' },
             t('noMatch'),
