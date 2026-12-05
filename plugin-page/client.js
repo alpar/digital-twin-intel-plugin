@@ -343,7 +343,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 0; }
     /* Title + nav header stays put; only the body beneath it scrolls. */
     .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column;
-      gap: 18px; padding-bottom: 72px; }
+      gap: 18px; padding-bottom: 72px; scrollbar-width: none; -ms-overflow-style: none; }
+    .dti-page-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
     .dti-page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }

@@ -629,6 +629,7 @@ test('the page header stays fixed and only the body scrolls', async () => {
   assert.ok(pageRule.includes('height: 100%'), 'the shell fills the host height')
   const scrollRule = shell.slice(shell.indexOf('.dti-page-scroll {'), shell.indexOf('}', shell.indexOf('.dti-page-scroll {')))
   assert.ok(scrollRule.includes('overflow: auto') && scrollRule.includes('min-height: 0'), 'the body scrolls in its own container')
+  assert.ok(scrollRule.includes('scrollbar-width: none'), 'the scroll container hides its scrollbar')
   // The header sits outside the scroll container; the body sits inside it.
   assert.ok(page.includes("h('div', { className: 'dti-page-head' }"), 'header rendered')
   assert.ok(/h\('div', \{ className: 'dti-page-scroll' \},[\s\S]*?h\(PageBanners/.test(page), 'body sits inside the scroll container')
