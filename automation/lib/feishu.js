@@ -11,17 +11,34 @@
 /** Feishu's webhook rejects bodies over 20 KB, so long reports are truncated. */
 const MAX_TEXT = 12000
 
-/** Build the interactive-card payload Feishu expects for a text digest. */
-export function buildCard({ title, body, date, url }) {
-  const text = String(body || '').slice(0, MAX_TEXT)
-  const elements = [{ tag: 'div', text: { tag: 'lark_md', content: text } }]
-  if (url) {
+/** Build an interactive card with clear hierarchy: summary, top items, meta. */
+export function buildCard(input = {}) {
+  const o = input && typeof input === 'object' ? input : {}
+  const elements = []
+  const color = o.status === 'failed' ? 'red' : o.status === 'succeeded' ? 'green' : 'blue'
+  if (o.summary) {
+    elements.push({ tag: 'div', text: { tag: 'lark_md', content: '**核心结论**\n' + String(o.summary) } })
+  } else if (o.body) {
+    elements.push({ tag: 'div', text: { tag: 'lark_md', content: String(o.body).slice(0, MAX_TEXT) } })
+  }
+  if (Array.isArray(o.items) && o.items.length > 0) {
+    if (o.summary) elements.push({ tag: 'hr' })
+    const lines = o.items.slice(0, 5).map((it, i) => {
+      const name = String(it && it.title || '').trim()
+      const source = String(it && it.source || '').trim()
+      return (i + 1) + '. **' + name + '**' + (source ? ' · ' + source : '')
+    }).join('\n')
+    elements.push({ tag: 'div', text: { tag: 'lark_md', content: '**要点**\n' + lines } })
+  }
+  const note = o.subtitle || o.date
+  if (note) elements.push({ tag: 'note', elements: [{ tag: 'plain_text', content: String(note) }] })
+  if (o.url) {
     elements.push({
       tag: 'action',
       actions: [{
         tag: 'button',
         text: { tag: 'plain_text', content: '查看完整报告' },
-        url: String(url),
+        url: String(o.url),
         type: 'primary',
       }],
     })
@@ -31,8 +48,8 @@ export function buildCard({ title, body, date, url }) {
     card: {
       config: { wide_screen_mode: true },
       header: {
-        title: { tag: 'plain_text', content: String(title || '数字孪生情报') },
-        template: 'blue',
+        title: { tag: 'plain_text', content: String(o.title || '数字孪生情报') },
+        template: color,
       },
       elements,
     },

@@ -26,11 +26,15 @@ import { getRuntimeConfig } from '../config/index.js'
 import { defaultPipelineRoot } from '../lib/paths.js'
 import { nextFireAt } from '../automation/lib/schedule-calc.js'
 
+import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   listReports,
   readReport,
+  resolveReportPath,
+  renderReportHtml,
+  reportDigest,
   readOperationLog,
   listLogFiles,
   readRunHistory,
@@ -393,6 +397,31 @@ export function createPageHandler(options) {
           reports, reportRoot, total: capped.length, offset, limit,
           hasMore: offset + reports.length < capped.length,
         })
+        return
+      }
+      if (sub === '/report/html') {
+        const date = url.searchParams.get('date') || ''
+        const file = resolveReportPath(reportRoot, date)
+        if (!file) {
+          res.statusCode = 404
+          res.setHeader('content-type', 'text/html; charset=utf-8')
+          res.end('<!doctype html><meta charset="utf-8"><h1>报告不存在</h1>')
+          return
+        }
+        // Prefer a sibling HTML produced by the writer (answer-me-with-html);
+        // fall back to the plugin's own styled render so the board always has one.
+        const htmlFile = file.replace(/\.md$/, '.html')
+        let html
+        if (existsSync(htmlFile)) {
+          html = readFileSync(htmlFile, 'utf8')
+        } else {
+          const md = readFileSync(file, 'utf8')
+          const digest = reportDigest(md)
+          html = renderReportHtml({ title: digest.title, markdown: md, date })
+        }
+        res.statusCode = 200
+        res.setHeader('content-type', 'text/html; charset=utf-8')
+        res.end(html)
         return
       }
       if (sub === '/report') {

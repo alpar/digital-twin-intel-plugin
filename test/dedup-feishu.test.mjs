@@ -89,3 +89,13 @@ test('the feishu switch is off by default and holds no credential', () => {
   // into every task copy.
   for (const value of Object.values(NOTIFICATION_DEFAULTS)) assert.equal(typeof value, 'boolean')
 })
+
+test('feishu card carries a layered summary and top items', () => {
+  const card = buildCard({ title: '报告', status: 'succeeded', subtitle: '成功', summary: '一句话结论', items: [{ title: 'A', source: '媒体A' }, { title: 'B' }] })
+  assert.equal(card.msg_type, 'interactive')
+  assert.equal(card.card.header.template, 'green')
+  const joined = JSON.stringify(card.card.elements)
+  assert.match(joined, /核心结论/)
+  assert.match(joined, /要点/)
+  assert.match(joined, /媒体A/)
+})

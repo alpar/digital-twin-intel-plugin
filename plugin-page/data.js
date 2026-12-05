@@ -228,19 +228,120 @@ export function listReports(reportRoot) {
  * (`2026-W02-research-brief`) and the legacy date prefix (`2026-12-03`), so old
  * deep links keep working while weekly/monthly reports become openable.
  */
-export function readReport(reportRoot, date) {
+export function resolveReportPath(reportRoot, date) {
   const requested = String(date || '')
   if (!/^[0-9A-Za-z-]+$/.test(requested)) return undefined
   if (!REPORT_KEY.test(requested) && !REPORT_PATTERN.test(requested + '-x.md')) return undefined
   const exact = join(reportRoot, requested + '.md')
-  if (existsSync(exact)) return readFileSync(exact, 'utf8')
+  if (existsSync(exact)) return exact
   try {
     const match = readdirSync(reportRoot)
       .filter(name => name.startsWith(requested + '-') && name.endsWith('.md'))
       .sort()[0]
-    if (match) return readFileSync(join(reportRoot, match), 'utf8')
+    if (match) return join(reportRoot, match)
   } catch { /* missing/unreadable directory reads as no report */ }
   return undefined
+}
+
+export function readReport(reportRoot, date) {
+  const file = resolveReportPath(reportRoot, date)
+  return file ? readFileSync(file, 'utf8') : undefined
+}
+
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/** Inline markdown (bold, code, links) on an already-escaped line. */
+function inlineMd(text) {
+  return escapeHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`(.+?)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label, href) =>
+      '<a href="' + href.replace(/"/g, '&quot;') + '" target="_blank" rel="noreferrer">' + label + '</a>')
+}
+
+/** Minimal markdown → HTML for the report subset (headings, quote, list, links). */
+export function markdownToHtml(markdown) {
+  const lines = String(markdown || '').split('\n')
+  const out = []
+  let listOpen = false
+  const closeList = () => { if (listOpen) { out.push('</ul>'); listOpen = false } }
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '')
+    if (!line.trim()) { closeList(); continue }
+    let m = /^(#{1,4})\s+(.*)$/.exec(line)
+    if (m) { closeList(); const lvl = m[1].length; out.push('<h' + lvl + '>' + inlineMd(m[2]) + '</h' + lvl + '>'); continue }
+    if (/^>\s?/.test(line)) { closeList(); out.push('<blockquote>' + inlineMd(line.replace(/^>\s?/, '')) + '</blockquote>'); continue }
+    if (/^[-*]\s+/.test(line)) {
+      if (!listOpen) { out.push('<ul>'); listOpen = true }
+      out.push('<li>' + inlineMd(line.replace(/^[-*]\s+/, '')) + '</li>'); continue
+    }
+    if (/^-{3,}$/.test(line)) { closeList(); out.push('<hr>'); continue }
+    closeList()
+    out.push('<p>' + inlineMd(line) + '</p>')
+  }
+  closeList()
+  return out.join('\n')
+}
+
+const REPORT_HTML_STYLE = [
+  ':root{color-scheme:light dark}',
+  '*{box-sizing:border-box}',
+  'body{margin:0;background:#f5f6f8;color:#1f2328;font:16px/1.75 -apple-system,"Segoe UI",Roboto,"PingFang SC",sans-serif}',
+  'article.report{max-width:760px;margin:0 auto;padding:44px 26px 80px;background:#fff;min-height:100vh}',
+  'h2{font-size:24px;font-weight:700;margin:0 0 6px;letter-spacing:.1px}',
+  'h3{font-size:18px;font-weight:650;margin:30px 0 8px;padding-left:12px;border-left:3px solid #2f63d6;line-height:1.5}',
+  'h4{font-size:15px;margin:16px 0 6px;color:#57606a}',
+  'p{margin:10px 0}',
+  'blockquote{margin:0 0 20px;padding:10px 14px;background:#f1f5ff;border-left:3px solid #2f63d6;border-radius:8px;color:#4b5563;font-size:14px}',
+  'ul{margin:8px 0;padding-left:20px}',
+  'li{margin:4px 0}',
+  'a{color:#2f63d6;text-decoration:none}a:hover{text-decoration:underline}',
+  'strong{color:#111}',
+  'code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:.9em}',
+  'hr{border:0;border-top:1px solid #e6e8eb;margin:22px 0}',
+  '@media (prefers-color-scheme:dark){body{background:#0f1115;color:#e6e6e6}article.report{background:#16181d}h3{border-color:#4a8cff}blockquote{background:#1b2130;color:#aeb6c2}h4{color:#9aa3af}a{color:#6ea8ff}code{background:#22262e}strong{color:#fff}}',
+].join('')
+
+/** A self-contained, readable HTML page for one report (plugin fallback). */
+export function renderReportHtml({ title, markdown, date, kind } = {}) {
+  const heading = escapeHtml(title || date || '报告')
+  const meta = escapeHtml([date, kind].filter(Boolean).join(' · '))
+  return '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>' + heading + '</title><style>' + REPORT_HTML_STYLE + '</style></head><body>'
+    + '<article class="report">'
+    + (meta ? '<blockquote>' + meta + '</blockquote>' : '')
+    + markdownToHtml(markdown)
+    + '</article></body></html>'
+}
+
+/** Parse a report markdown into a Feishu digest: summary plus top item titles. */
+export function reportDigest(text) {
+  const md = String(text || '')
+  const title = reportTitle(md, '')
+  const summary = reportSummary(md, 120)
+  const lines = md.split('\n')
+  const items = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = /^###\s+(.*)$/.exec(lines[i].trim())
+    if (!m) continue
+    const itemTitle = m[1].replace(/^[0-9]+[.、)]\s*/, '').replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '').trim()
+    let source = ''
+    for (let j = i + 1; j < Math.min(i + 6, lines.length); j += 1) {
+      if (/来源/.test(lines[j])) {
+        const clean = lines[j].replace(/[*>#]/g, '')
+        const idx = clean.indexOf('来源')
+        source = clean.slice(idx + 2).replace(/^[:：]\s*/, '').split('·')[0].trim()
+        break
+      }
+    }
+    items.push({ title: itemTitle, source })
+    if (items.length >= 8) break
+  }
+  return { title, summary, items }
 }
 
 /**

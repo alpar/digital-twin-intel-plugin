@@ -10,6 +10,9 @@ import {
   readRunHistory,
   readReport,
   listReports,
+  reportDigest,
+  renderReportHtml,
+  markdownToHtml,
   reportCategory,
   reportSummary,
   listTemplates,
@@ -521,4 +524,30 @@ test('buildHeatmap year mode spans Jan 1 to Dec 31 and flags future days', () =>
   const dec20 = cells.find(c => c.date === '2026-12-20')
   assert.equal(dec20.future, true, 'a day after today is flagged future')
   assert.equal(dec20.total, 0)
+})
+
+test('reportDigest pulls a summary and item titles from a daily report', () => {
+  const md = [
+    '## 数字孪生·物理AI·世界模型 行业情报 2026-12-05 📰',
+    '> 2026-12-05 | 共 2 条 | 数据源：RSS',
+    '### 1. 某公司发布新平台 🏗️',
+    '- **来源：** 媒体 A · 2026-12-05',
+    '- **链接：** [阅读原文](https://x)',
+    '这是一段足够长的摘要正文，用来验证摘要提取。',
+    '### 2. 世界模型开源 🤖',
+    '- **来源：** 媒体 B · 2026-12-05',
+  ].join('\n')
+  const d = reportDigest(md)
+  assert.ok(d.summary.length > 0)
+  assert.equal(d.items.length, 2)
+  assert.equal(d.items[0].title, '某公司发布新平台')
+  assert.match(d.items[0].source, /媒体 A/)
+})
+
+test('renderReportHtml wraps markdown into a readable html document', () => {
+  const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n### 条目\n- **来源：** 媒体 A', date: '2026-12-05' })
+  assert.match(html, /<article class="report">/)
+  assert.match(html, /<h2>标题<\/h2>/)
+  assert.match(html, /<strong>来源：<\/strong>/)
+  assert.match(markdownToHtml('- a\n- b'), /<ul>\n<li>a<\/li>\n<li>b<\/li>\n<\/ul>/)
 })

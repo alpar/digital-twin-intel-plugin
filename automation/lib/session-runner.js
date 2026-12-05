@@ -9,10 +9,11 @@
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
 import { normalizePipelinePaths } from '../../lib/paths.js'
 import { buildCard, send as sendFeishu } from './feishu.js'
+import { reportDigest } from '../../plugin-page/data.js'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { outcomeOf } from './run-status.js'
 import { notConfigured, upstream } from './errors.js'
@@ -167,13 +168,26 @@ async function deliverRun(task, runtime, pipelineRoot, status, runId, startedAt)
   if (status !== 'succeeded' && status !== 'failed') return undefined
   const report = pipelineRoot ? await newestReport(join(pipelineRoot, 'reports'), startedAt) : ''
   const title = String(runtime.feishuTitlePrefix || '数字孪生情报') + ' · ' + String(task.title || task.id || '任务')
-  const body = [
-    '状态：' + (status === 'succeeded' ? '成功' : '失败'),
-    '任务：' + String(task.title || task.id || ''),
-    '运行：' + String(runId || ''),
-    report ? '报告：' + report : '报告：未生成',
-  ].join('\n')
-  return await sendFeishu(runtime.feishuWebhook, buildCard({ title, body }), { config: runtime })
+  const statusText = status === 'succeeded' ? '成功' : '失败'
+  const reportLabel = report ? '报告：' + basename(report) : '报告：未生成'
+  // A successful run pushes a layered digest of the report; a failure (or a run
+  // with no report) falls back to a compact status card.
+  let digest = null
+  if (report && status === 'succeeded') {
+    try { digest = reportDigest(await readFile(report, 'utf8')) } catch { digest = null }
+  }
+  const card = digest && (digest.summary || (digest.items && digest.items.length))
+    ? buildCard({ title, status, subtitle: statusText + ' · ' + reportLabel, summary: digest.summary, items: digest.items })
+    : buildCard({
+        title, status,
+        body: [
+          '状态：' + statusText,
+          '任务：' + String(task.title || task.id || ''),
+          '运行：' + String(runId || ''),
+          reportLabel,
+        ].join('\n'),
+      })
+  return await sendFeishu(runtime.feishuWebhook, card, { config: runtime })
 }
 
 function sessionControllerOf(ctx) {

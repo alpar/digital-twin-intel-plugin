@@ -59,7 +59,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hostNotReady: '页面宿主端还没有加载新版本的路由。重启 DSH 后即可读取数据。',
       updatedAt: '更新于 {time}',
       viewBoard: '看板', viewTasks: '任务', viewRuns: '运行',
-      reports: '日报', templates: '模板', addTemplate: '添加',
+      reports: '日报', templates: '模板', addTemplate: '添加', reportPreview: '报告预览', openHtml: '新标签打开', closePreview: '关闭',
       overview: '概览', config: '配置', runs: '运行记录', notices: '通知',
       status: '状态', nextRun: '下次运行', lastResult: '上次结果', schedule: '日程',
       enabled: '已启用', paused: '已暂停', ended: '已结束',
@@ -152,7 +152,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hostNotReady: 'The page host has not loaded the new route yet. Restart DSH to read data.',
       updatedAt: 'Updated {time}',
       viewBoard: 'Board', viewTasks: 'Tasks', viewRuns: 'Runs',
-      reports: 'Reports', templates: 'Templates', addTemplate: 'Add',
+      reports: 'Reports', templates: 'Templates', addTemplate: 'Add', reportPreview: 'Report preview', openHtml: 'Open in new tab', closePreview: 'Close',
       overview: 'Overview', config: 'Config', runs: 'Runs', notices: 'Notices',
       status: 'Status', nextRun: 'Next run', lastResult: 'Last result', schedule: 'Schedule',
       enabled: 'Enabled', paused: 'Paused', ended: 'Ended',
@@ -393,6 +393,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
        and two chips identify the kind; title and digest sit below as one block.
        Each card is a single button so keyboard and click targets stay equal. */
     .dti-brief-list { display: flex; flex-direction: column; gap: 10px; }
+    .dti-report-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-report-preview-head { display: flex; align-items: center; gap: 10px; }
+    .dti-report-preview-title { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--dti-text); }
+    .dti-report-frame { width: 100%; height: 72vh; border: 0; border-radius: 10px; background: var(--dti-card); }
     .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
       padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
@@ -1265,6 +1270,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
   function ReportsTab({ version, days, onOpen, onGotoTasks }) {
     const activeDays = days || '0';
+    const [preview, setPreview] = React.useState('');
     const { state, loadMore } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
     const today = new Date().toISOString().slice(0, 10);
     // The time-range filter lives above the stats strip in the page shell and is
@@ -1294,7 +1300,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           type: 'button',
           className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
           title: report.title || report.date,
-          onClick: () => onOpen(report.key || report.date),
+          onClick: () => setPreview(cur => (cur === (report.key || report.date) ? '' : (report.key || report.date))),
         },
           h('span', { className: 'dti-brief-top' },
             h(KindIcon, { category }),
@@ -1313,6 +1319,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         state.hasMore
           ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
           : null));
+    }
+    if (preview) {
+      const htmlUrl = PAGE_ROUTE + '/report/html?date=' + encodeURIComponent(preview);
+      parts.push(h('div', { className: 'dti-report-preview' },
+        h('div', { className: 'dti-report-preview-head' },
+          h('span', { className: 'dti-report-preview-title' }, t('reportPreview')),
+          h('a', { className: 'dti-btn dti-btn-sm', href: htmlUrl, target: '_blank', rel: 'noreferrer' }, t('openHtml')),
+          h('button', { className: 'dti-banner-close', type: 'button', 'aria-label': t('closePreview'), title: t('closePreview'), onClick: () => setPreview('') }, '×')),
+        h('iframe', { className: 'dti-report-frame', src: htmlUrl, title: t('reportPreview') })));
     }
     return h('div', { className: 'dti-reports-page' }, parts);
   }

@@ -128,3 +128,26 @@ test('every notice carries the taskId so the detail pane can match exactly', asy
   const t1 = notices.filter(n => n.taskId === 't1')
   assert.ok(t1.length > 0, 't1 notices are addressable despite the shared title')
 })
+
+test('/report/html renders HTML and prefers a sibling .html file', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-html-'))
+  try {
+    mkdirSync(join(dir, 'reports'), { recursive: true })
+    writeFileSync(join(dir, 'reports', '2026-12-05-demo.md'),
+      '# 数字孪生情报\n\n> 2026-12-05 | 共 1 条\n\n### 1. 某平台发布 🏗️\n- **来源：** 媒体 A · 2026-12-05\n摘要正文。\n')
+    const handler = createPageHandler({ pipelineRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
+    const a = res()
+    await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-demo', headers: {} }, a)
+    assert.equal(a.statusCode, 200)
+    assert.match(String(a.body), /<article class="report">/)
+    assert.match(String(a.body), /数字孪生/)
+    // A sibling HTML (produced by answer-me-with-html) wins over the fallback.
+    writeFileSync(join(dir, 'reports', '2026-12-05-demo.html'), '<!doctype html><h1>SIBLING-MARK</h1>')
+    const b = res()
+    await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-demo', headers: {} }, b)
+    assert.match(String(b.body), /SIBLING-MARK/)
+    const c = res()
+    await handler({ method: 'GET', url: '/dti-page/report/html?date=1999-01-01', headers: {} }, c)
+    assert.equal(c.statusCode, 404)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
