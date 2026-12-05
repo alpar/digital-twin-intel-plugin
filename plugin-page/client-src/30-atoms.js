@@ -48,6 +48,10 @@
     const state = useEndpoint('/summary', version);
     const health = state.data && state.data.health ? state.data.health : null;
     const loadError = state.status === 'error' ? String(state.error || '') : '';
+    // A transient summary failure must not leave a permanent red box behind:
+    // the banner is dismissible, and a later successful read re-arms it.
+    const [loadErrorDismissed, setLoadErrorDismissed] = React.useState(false);
+    React.useEffect(() => { if (!loadError) setLoadErrorDismissed(false); }, [loadError]);
     // Fingerprinted dismissals, persisted so the warn banner does not nag while
     // the same failures persist; a genuinely new failure brings it back.
     const [dismissedIssues, setDismissedIssues] = React.useState(() => {
@@ -79,10 +83,15 @@
           },
         }, '\u00d7')));
     }
-    if (loadError) {
+    if (loadError && !loadErrorDismissed) {
       banners.push(h('div', { key: 'load', className: 'dti-banner dti-banner-err' },
         h('span', { className: 'dti-banner-text' }, loadError),
-        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null));
+        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
+        h('button', {
+          type: 'button', className: 'dti-banner-close',
+          'aria-label': t('dismissBanner'), title: t('dismissBanner'),
+          onClick: () => setLoadErrorDismissed(true),
+        }, '\u00d7')));
     }
     if (banners.length === 0) return null;
     return h('div', { className: 'dti-banners' }, banners);

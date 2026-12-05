@@ -1473,6 +1473,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const state = useEndpoint('/summary', version);
     const health = state.data && state.data.health ? state.data.health : null;
     const loadError = state.status === 'error' ? String(state.error || '') : '';
+    // A transient summary failure must not leave a permanent red box behind:
+    // the banner is dismissible, and a later successful read re-arms it.
+    const [loadErrorDismissed, setLoadErrorDismissed] = React.useState(false);
+    React.useEffect(() => { if (!loadError) setLoadErrorDismissed(false); }, [loadError]);
     // Fingerprinted dismissals, persisted so the warn banner does not nag while
     // the same failures persist; a genuinely new failure brings it back.
     const [dismissedIssues, setDismissedIssues] = React.useState(() => {
@@ -1504,10 +1508,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           },
         }, '\u00d7')));
     }
-    if (loadError) {
+    if (loadError && !loadErrorDismissed) {
       banners.push(h('div', { key: 'load', className: 'dti-banner dti-banner-err' },
         h('span', { className: 'dti-banner-text' }, loadError),
-        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null));
+        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
+        h('button', {
+          type: 'button', className: 'dti-banner-close',
+          'aria-label': t('dismissBanner'), title: t('dismissBanner'),
+          onClick: () => setLoadErrorDismissed(true),
+        }, '\u00d7')));
     }
     if (banners.length === 0) return null;
     return h('div', { className: 'dti-banners' }, banners);
@@ -2887,9 +2896,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-wave-block' }, parts);
   }
 
-  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession }) {
+  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession, errorsOpen, onToggleErrors }) {
     const [open, setOpen] = React.useState(false);
-    const [errorsOpen, setErrorsOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     const rawStatus = String(run.status || '').toLowerCase();
@@ -2901,7 +2909,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const isLive = ['running', 'starting', 'queued'].includes(status);
     const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
     const toggle = () => setOpen(value => !value);
-    const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };
+    const toggleErrors = event => { if (event) event.stopPropagation(); if (onToggleErrors) onToggleErrors(); };
     const cancel = async () => {
       setBusy(true); setError('');
       try {
@@ -3078,6 +3086,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
     const tasksState = useEndpoint('/tasks', version);
     const [status, setStatus] = React.useState('all');
+    // One error panel at a time: rows used to own their own `errorsOpen`, so a
+    // second click could leave two boxes open, and a polled refresh could strand
+    // the old one. The list owns the selection and clears it on filter changes.
+    const [openErrors, setOpenErrors] = React.useState(null);
+    React.useEffect(() => { setOpenErrors(null); }, [status, version]);
     // The status chips are the only filter: no task or time dropdowns on the
     // runs page (the calendar above already narrows by day when one is picked).
     const baseQuery = '/runs?state=' + status;
@@ -3124,11 +3137,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       if (state.items.length === 0) {
         if (state.status !== 'error') parts.push(h(Empty, { title: t('noRunRecord'), hint: t('logsHint') }));
       } else {
-        const rows = state.items.map((run, index) => h(RunRow, {
-          key: String(run.sessionId || run.runId || index), run,
-          onCancel: reload, onRetry: reload, onOpenSession,
-          canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
-        }));
+        const rows = state.items.map((run, index) => {
+          const rowKey = String(run.sessionId || run.runId || ((run.taskId || '') + '|' + (run.startedAt || '') + '|' + index));
+          return h(RunRow, {
+            key: rowKey, run,
+            onCancel: reload, onRetry: reload, onOpenSession,
+            canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
+            errorsOpen: openErrors === rowKey,
+            onToggleErrors: () => setOpenErrors(current => (current === rowKey ? null : rowKey)),
+          });
+        });
         parts.push(h('div', { className: 'dti-page-body' }, rows));
         parts.push(h('div', { className: 'dti-pager' },
           h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),

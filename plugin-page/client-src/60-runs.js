@@ -86,9 +86,8 @@
     return h('div', { className: 'dti-wave-block' }, parts);
   }
 
-  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession }) {
+  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession, errorsOpen, onToggleErrors }) {
     const [open, setOpen] = React.useState(false);
-    const [errorsOpen, setErrorsOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     const rawStatus = String(run.status || '').toLowerCase();
@@ -100,7 +99,7 @@
     const isLive = ['running', 'starting', 'queued'].includes(status);
     const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
     const toggle = () => setOpen(value => !value);
-    const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };
+    const toggleErrors = event => { if (event) event.stopPropagation(); if (onToggleErrors) onToggleErrors(); };
     const cancel = async () => {
       setBusy(true); setError('');
       try {
@@ -277,6 +276,11 @@
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
     const tasksState = useEndpoint('/tasks', version);
     const [status, setStatus] = React.useState('all');
+    // One error panel at a time: rows used to own their own `errorsOpen`, so a
+    // second click could leave two boxes open, and a polled refresh could strand
+    // the old one. The list owns the selection and clears it on filter changes.
+    const [openErrors, setOpenErrors] = React.useState(null);
+    React.useEffect(() => { setOpenErrors(null); }, [status, version]);
     // The status chips are the only filter: no task or time dropdowns on the
     // runs page (the calendar above already narrows by day when one is picked).
     const baseQuery = '/runs?state=' + status;
@@ -323,11 +327,16 @@
       if (state.items.length === 0) {
         if (state.status !== 'error') parts.push(h(Empty, { title: t('noRunRecord'), hint: t('logsHint') }));
       } else {
-        const rows = state.items.map((run, index) => h(RunRow, {
-          key: String(run.sessionId || run.runId || index), run,
-          onCancel: reload, onRetry: reload, onOpenSession,
-          canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
-        }));
+        const rows = state.items.map((run, index) => {
+          const rowKey = String(run.sessionId || run.runId || ((run.taskId || '') + '|' + (run.startedAt || '') + '|' + index));
+          return h(RunRow, {
+            key: rowKey, run,
+            onCancel: reload, onRetry: reload, onOpenSession,
+            canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
+            errorsOpen: openErrors === rowKey,
+            onToggleErrors: () => setOpenErrors(current => (current === rowKey ? null : rowKey)),
+          });
+        });
         parts.push(h('div', { className: 'dti-page-body' }, rows));
         parts.push(h('div', { className: 'dti-pager' },
           h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
