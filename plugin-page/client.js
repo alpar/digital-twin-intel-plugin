@@ -305,10 +305,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
          base, plus an independent failure colour so a failed day never shares a
          hue with low activity. Keeping the mix here lets the dark override
          re-point one surface token instead of every ramp step. */
-      --dti-heat-0: var(--dti-surface-alt);
-      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 24%, var(--dti-card));
-      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 46%, var(--dti-card));
-      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 70%, var(--dti-card));
+      --dti-heat-0: color-mix(in srgb, var(--dti-text) 13%, var(--dti-card));
+      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 30%, var(--dti-card));
+      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 52%, var(--dti-card));
+      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 76%, var(--dti-card));
       --dti-heat-4: var(--dti-ok);
       --dti-radius-card: 16px;
       --dti-radius-panel: 12px;
@@ -850,7 +850,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       white-space: nowrap; justify-self: start; letter-spacing: .01em; }
     .dti-heat-grid { display: grid; grid-template-rows: repeat(7, auto); gap: var(--dti-heat-gap); }
     .dti-heat-cell { display: block; min-width: 0; aspect-ratio: 1 / 1; border-radius: 2.5px; box-sizing: border-box;
-      background: var(--dti-heat-0); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 30%, transparent);
+      background: var(--dti-heat-0); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 45%, transparent);
       transition: background .12s, box-shadow .12s, outline-color .12s; }
     .dti-heat-l0 { background: var(--dti-heat-0); }
     .dti-heat-l1 { background: var(--dti-heat-1); }
@@ -859,7 +859,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-l4 { background: var(--dti-heat-4); }
     .dti-heat-fail { box-shadow: inset 0 0 0 1.5px var(--dti-err); }
     /* Days after today: keep the year's shape without pretending they are quiet. */
-    .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 22%, transparent); }
+    .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 28%, transparent); }
     .dti-heat-cell[role="button"] { cursor: pointer; }
     .dti-heat-cell[role="button"]:hover { outline: 1px solid var(--dti-text); outline-offset: 1px; }
     .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dti-text); }
