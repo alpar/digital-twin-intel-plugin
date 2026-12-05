@@ -668,6 +668,19 @@ test('the heatmap is a full-width year calendar with a CapGen-style grid', async
 
 
 
+test('heatmap days are hover-only, not clickable, with a stat tooltip', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  // Cells must not carry a click/filter action or ARIA button role.
+  assert.equal(page.includes('onClick: onPick'), false, 'heatmap cells must not trigger a filter')
+  assert.equal(/role: onPick \? 'button'/.test(page), false, 'heatmap cells must not be ARIA buttons')
+  assert.equal(page.includes('onPick: day => setPickedDay'), false, 'the heatmap must not wire the picked day')
+  // Hover shows CapGen-style date + run summary, and clears when the pointer leaves.
+  assert.ok(page.includes("className: 'dti-heat-tip'"), 'a hover tooltip is rendered')
+  assert.ok(page.includes('tipDate(tip.cell)') && page.includes('tipMeta(tip.cell)'), 'tooltip shows a date line and stats')
+  assert.ok(page.includes('onMouseEnter: event => showTip(cell, event)'), 'cells fill the tooltip on hover')
+  assert.ok(page.includes('onMouseLeave: () => setTip(null)'), 'the tooltip clears when the pointer leaves')
+})
+
 test('the heatmap is built in the page render, not handed up by the board', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   // A callback that assigns the node to a parent local during the child's
