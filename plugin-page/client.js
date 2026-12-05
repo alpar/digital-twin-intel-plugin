@@ -97,7 +97,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       categoryField: '任务分类', categoryFixed: '内置模板不可改分类',
       copyMine: '复制为我的任务', copyFailed: '复制失败', copied: '已复制为我的任务',
       hibernate: '恢复默认', hibernated: '已恢复默认', hibernateFailed: '恢复失败',
-      syncTemplate: '同步模板',
+      syncTemplate: '同步模板', editTask: '编辑',
       origin: '来源', originBuiltin: '内置模板', originCustom: '我的任务',
       advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
       maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
@@ -187,7 +187,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       categoryField: 'Category', categoryFixed: 'Fixed for built-ins',
       copyMine: 'Copy as my task', copyFailed: 'Copy failed', copied: 'Copied as my task',
       hibernate: 'Restore default', hibernated: 'Restored', hibernateFailed: 'Restore failed',
-      syncTemplate: 'Sync template',
+      syncTemplate: 'Sync template', editTask: 'Edit',
       origin: 'Origin', originBuiltin: 'Built-in', originCustom: 'My task',
       advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
       maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
@@ -644,15 +644,28 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       font-size: 12.5px; color: var(--dti-brand); padding: 3px 0; }
     @media (max-width: 900px) { .dti-split { grid-template-columns: minmax(0,1fr); } }
     .dti-menu-wrap { position: relative; }
-    .dti-menu-btn { border: 0; background: transparent; cursor: pointer; font-size: 15px;
-      color: var(--dti-text-mute); padding: 2px 6px; }
-    .dti-menu { position: absolute; right: 0; top: 22px; z-index: 30; min-width: 132px;
-      display: flex; flex-direction: column; padding: 4px;
-      background: var(--dti-surface); border: 0.5px solid var(--dti-border);
-      border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.12); }
-    .dti-menu-item { border: 0; background: transparent; cursor: pointer; text-align: left;
-      font-size: 12.5px; color: var(--dti-text); padding: 6px 8px; border-radius: 6px; }
-    .dti-menu-item:hover { background: var(--dti-surface-alt); }
+    .dti-menu-btn { display: inline-grid; place-items: center; min-width: 26px; height: 24px;
+      border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+      font-size: 15px; line-height: 1; color: var(--dti-text-mute); padding: 0 4px; transition: background .15s, color .15s; }
+    .dti-menu-btn:hover, .dti-menu-btn[aria-expanded="true"] { background: var(--dti-hover); color: var(--dti-text); }
+    /* Dropdown menu, CapGen style: a rounded card of icon+label rows, a hairline
+       divider before the destructive/hibernate group, and a hover tint per row. */
+    .dti-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px;
+      display: flex; flex-direction: column; padding: 6px;
+      background: var(--dti-card); border: 0.5px solid var(--dti-line-soft);
+      border-radius: 12px; box-shadow: 0 12px 32px rgba(15,17,21,.16), 0 2px 6px rgba(15,17,21,.08); }
+    .dti-menu-item { display: flex; align-items: center; gap: 10px; width: 100%;
+      border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit;
+      font-size: 13px; line-height: 20px; color: var(--dti-text); padding: 8px 10px; border-radius: 8px;
+      transition: background .15s, color .15s; }
+    .dti-menu-item:hover, .dti-menu-item:focus-visible { background: var(--dti-hover); outline: none; }
+    .dti-menu-icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--dti-text-mute); }
+    .dti-menu-icon svg { width: 18px; height: 18px; display: block; }
+    .dti-menu-item:hover .dti-menu-icon { color: var(--dti-text); }
+    .dti-menu-sep { height: 1px; margin: 6px 6px; background: var(--dti-line-soft); }
+    .dti-menu-danger { color: var(--dti-err); }
+    .dti-menu-danger .dti-menu-icon { color: var(--dti-err); }
+    .dti-menu-danger:hover, .dti-menu-danger:focus-visible { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
     .dti-delivery-block { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
     .dti-deliveries { display: flex; flex-direction: column; gap: 6px; }
     .dti-delivery { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px;
@@ -1547,6 +1560,22 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** Compact per-row menu: the frequent actions without opening the detail page. */
+  const MENU_GLYPHS = {
+    edit: 'M4 20h4l10-10-4-4L4 16v4Zm10-14 2-2 4 4-2 2',
+    pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9v6M14 9v6',
+    play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9l5 3-5 3V9Z',
+    copy: 'M9 9h9v9H9V9ZM6 15V6h9',
+    sync: 'M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6M18 4v4h-4M6 20v-4h4',
+    hibernate: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
+    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13',
+  };
+
+  function MenuGlyph({ name }) {
+    return h('span', { className: 'dti-menu-icon', 'aria-hidden': 'true' },
+      h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        h('path', { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })));
+  }
+
   function TaskRowMenu({ task, onOpen, onRefresh }) {
     const [open, setOpen] = React.useState(false);
     const [busy, setBusy] = React.useState('');
@@ -1574,53 +1603,47 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         setBusy('');
       }
     };
+    const item = (glyph, label, onClick, extraClass) => h('button', {
+      type: 'button',
+      className: 'dti-menu-item' + (extraClass ? ' ' + extraClass : ''),
+      onClick,
+    }, h(MenuGlyph, { name: glyph }), h('span', null, label));
     const parts = [
       h('button', {
         className: 'dti-menu-btn', type: 'button', title: t('more'),
+        'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
         onClick: event => { event.stopPropagation(); setOpen(v => !v); },
       }, busy || '⋯'),
     ];
     if (open) {
-      parts.push(h('div', { className: 'dti-menu', onClick: event => event.stopPropagation() },
-        h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('run', '…') }, t('runNow')),
-        h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('open', '…') }, t('runDetail')),
-        h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act(task.status === 'active' ? 'pause' : 'resume', '…') },
-          task.status === 'active' ? t('pause') : t('resume')),
-        h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('duplicate', '…') },
-          t('duplicate')),
-        // Builtins can re-apply the current template without changing state,
-        // or hibernate back into the template catalog. Custom tasks are the
-        // only deletable origin.
-        task.origin === 'builtin'
-          ? h('div', null,
-              h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('sync', '…') },
-                t('syncTemplate')),
-              h('button', { className: 'dti-menu-item', type: 'button', onClick: () => act('hibernate', '…') },
-                t('hibernate')))
-          : h('button', {
-            className: 'dti-menu-item dti-menu-danger', type: 'button',
-            onClick: () => {
-              if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
-              act('delete', '…');
-            },
-          }, t('deleteTask'))));
+      const menuItems = [
+        item('edit', t('editTask'), () => act('open')),
+        item(task.status === 'active' ? 'pause' : 'play', task.status === 'active' ? t('pause') : t('resume'),
+          () => act(task.status === 'active' ? 'pause' : 'resume')),
+        item('play', t('runNow'), () => act('run')),
+        item('copy', t('duplicate'), () => act('duplicate')),
+      ];
+      if (task.origin === 'builtin') {
+        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
+        menuItems.push(item('sync', t('syncTemplate'), () => act('sync')));
+        menuItems.push(item('hibernate', t('hibernate'), () => act('hibernate')));
+      } else {
+        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
+        menuItems.push(item('trash', t('deleteTask'), () => {
+          if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
+          act('delete', '…');
+        }, 'dti-menu-danger'));
+      }
+      parts.push(h('div', { className: 'dti-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
     }
     if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
     return h('div', { className: 'dti-menu-wrap' }, parts);
   }
 
   /** One task row: the six columns the list needs, plus an inline action menu. */
-  function TaskRow({ task, onOpen, onToggle, picked, onPick, onRefresh }) {
-    const [busy, setBusy] = React.useState(false);
-    const [error, setError] = React.useState('');
+  function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
     const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
-    const toggle = async () => {
-      setBusy(true); setError('');
-      try { await onToggle(task); }
-      catch (e) { setError(e.message || String(e)); }
-      finally { setBusy(false); }
-    };
     return h('div', { className: 'dti-task-row' + (picked ? ' dti-row-picked' : '') },
       h('input', {
         className: 'dti-pick', type: 'checkbox', checked: picked === true,
@@ -1642,10 +1665,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
       h('span', { className: 'dti-pill' + pillClass }, statusLabel),
       h('div', { className: 'dti-task-actions' },
-        h(TaskRowMenu, { task, onOpen, onRefresh }),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy, onClick: toggle },
-          busy ? '…' : (task.status === 'active' ? t('pause') : t('resume'))),
-        error ? h('span', { className: 'dti-action-error' }, error) : null) );
+        h(TaskRowMenu, { task, onOpen, onRefresh })));
   }
 
 
