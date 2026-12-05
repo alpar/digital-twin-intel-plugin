@@ -619,3 +619,16 @@ test('category icons are shared across reports, tasks, templates and details', a
   assert.equal(page.includes('briefIcon'), false, 'emoji table gone')
   assert.equal((page.match(/'◷'/g) || []).length, 1, 'only the empty-state glyph remains')
 })
+
+test('the heatmap and day filter live on the runs page, not the board', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const runsStart = page.indexOf('function RunsView')
+  const runs = page.slice(runsStart, page.indexOf('function NewTaskModal', runsStart))
+  assert.ok(runs.includes('function RunsView({ version, heatmap, pickedDay })'), 'RunsView must accept the heatmap and picked day')
+  assert.ok(runs.includes('if (heatmap) parts.push(heatmap)'), 'runs page renders the heatmap first')
+  assert.ok(runs.includes('h(DayRuns, { date: pickedDay, version })'), 'a picked day lists that day on the runs page')
+  const boardStart = page.indexOf('function BoardView')
+  const board = page.slice(boardStart, page.indexOf('function TaskRowMenu', boardStart))
+  assert.equal(board.includes('HeatmapSection'), false, 'the board must not render the heatmap')
+  assert.equal(board.includes('DayRuns'), false, 'the board must not render day runs')
+})

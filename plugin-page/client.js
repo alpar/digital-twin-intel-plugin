@@ -1491,9 +1491,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** Board: the report reading column; stats and rail live outside it. */
-  function BoardView({ version, onOpenReport, onGotoTasks, pickedDay }) {
+  function BoardView({ version, onOpenReport, onGotoTasks }) {
     return h('div', { className: 'dti-page-body' },
-      pickedDay ? h(DayRuns, { date: pickedDay, version }) : null,
       h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
   }
 
@@ -2386,7 +2385,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
 
-  function RunsView({ version }) {
+  function RunsView({ version, heatmap, pickedDay }) {
     const tasksState = useEndpoint('/tasks', version);
     const [taskId, setTaskId] = React.useState('');
     const [status, setStatus] = React.useState('all');
@@ -2402,7 +2401,12 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       return () => clearInterval(timer);
     }, [hasLive, reload]);
     const tasks = tasksState.status === 'ready' && Array.isArray(tasksState.data?.tasks) ? tasksState.data.tasks : [];
-    const parts = [
+    const parts = [];
+    // The 12-month run calendar leads the page; a picked day lists that day's
+    // runs above the paged history so the calendar and the list share a focus.
+    if (heatmap) parts.push(heatmap);
+    if (pickedDay) parts.push(h(DayRuns, { date: pickedDay, version }));
+    parts.push(
       h('div', { className: 'dti-filter-row' },
         h('select', { className: 'dti-select', value: taskId, onChange: e => setTaskId(e.target.value) },
           h('option', { value: '' }, t('taskFilter') + ': ' + t('filterAll')),
@@ -2414,8 +2418,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('select', { className: 'dti-select', value: days, onChange: e => setDays(e.target.value) },
           h('option', { value: '0' }, t('daysAll')),
           h('option', { value: '7' }, t('days7')),
-          h('option', { value: '30' }, t('days30')))),
-    ];
+          h('option', { value: '30' }, t('days30')))));
     if (state.status === 'loading') parts.push(h(Skeleton, { rows: 3 }));
     else if (state.status === 'error') {
       parts.push(h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: state.error }))));
@@ -2835,16 +2838,24 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
     const [railCollapsed, setRailCollapsed] = usePersistedFlag('dti.rail.collapsed', false);
 
+    // The 12-month heatmap lives on the Runs page as a full-width panel above
+    // the run list; a picked day narrows the list below it. The picked day is
+    // lifted here so the calendar and the run list share it.
+    const onHeatmap = () => h('div', { id: 'dti-anchor-heatmap', className: 'dti-heat-full' },
+      h(HeatmapSection, {
+        version, selected: pickedDay,
+        onPick: day => setPickedDay(current => (current === day ? '' : day)),
+      }));
+
     let body;
     if (tab === 'board') {
       body = openDate
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
         : h(BoardView, {
             version, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
-            pickedDay,
           });
     } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
-    else body = h(RunsView, { version });
+    else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay });
 
     // The rail only belongs on the board: task and run pages already fill the width.
     const showRail = tab === 'board' && !openDate;
@@ -2853,15 +2864,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const statsRow = showRail
       ? h(BoardStats, { version, onGotoTasks: () => setTab('tasks') })
       : null;
-    // The 12-month heatmap needs the full page width, so it sits as its own
-    // panel between the stat strip and the reading/rail split. The picked day
-    // is lifted here so the calendar and the reading column share it.
-    const onHeatmap = () => h('div', { id: 'dti-anchor-heatmap', className: 'dti-heat-full' },
-      h(HeatmapSection, {
-        version, selected: pickedDay,
-        onPick: day => setPickedDay(current => (current === day ? '' : day)),
-      }));
-    const heatmapRow = showRail ? onHeatmap() : null;
 
     const mainRow = showRail
       ? h('div', { className: 'dti-split' },
@@ -2897,7 +2899,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             '+ ' + t('newTask')))),
       h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
       statsRow,
-      heatmapRow,
       mainRow,
       h(NewTaskModal, {
         open: showNewTask,
