@@ -133,3 +133,28 @@ test('every internal id in the filter is a declared preset', async () => {
   }
   assert.equal(INTERNAL_ROLE_PRESET_IDS.length, 6)
 })
+
+test('patch JS expressions evaluate without a require binding', async () => {
+  const patch = await readPatch()
+  const expressions = [...patch.matchAll(/!!js\s+"([^"\n]+)"/g)].map(m => m[1])
+  assert.ok(expressions.length > 0, 'no !!js expressions found; the guard would be vacuous')
+  // The host evaluates these with `process` and `baseUrl`, never with `require`,
+  // which is exactly why a require-based path broke both runs after restart.
+  // Use a real URL so createRequire(baseUrl).resolve('@dti/...') can find the
+  // linked plugin from this checkout, as it does in the live host.
+  const baseUrl = new URL('../preset/digital-twin-intel/agent.patch.yml', import.meta.url).href
+  for (const expression of expressions) {
+    const fn = new Function('process', 'baseUrl', 'require', 'return (' + expression + ')')
+    const evaluate = () => fn(process, baseUrl, undefined)
+    assert.doesNotThrow(evaluate, 'expression failed: ' + expression)
+    evaluate()
+  }
+  const rootExpr = expressions.find(e => e.includes('DTI_PIPELINE_ROOT'))
+  assert.ok(rootExpr, 'pipelineRoot must be derived at load time')
+  assert.equal(rootExpr.includes('require('), false, 'must not use require in patch expressions')
+  const value = new Function('process', 'baseUrl', 'return (' + rootExpr + ')')(
+    { ...process, env: { DTI_PIPELINE_ROOT: '', HERMES_HOME: '' } },
+    baseUrl,
+  )
+  assert.equal(value, join(process.env.HOME || process.env.USERPROFILE || '', '.dsh/automation/digital-twin-intel-pipeline'))
+})
