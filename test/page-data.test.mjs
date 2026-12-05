@@ -10,6 +10,8 @@ import {
   readRunHistory,
   readReport,
   listReports,
+  reportCategory,
+  reportSummary,
   listTemplates,
   summarize,
   shortTime,
@@ -391,4 +393,29 @@ test('readReport resolves the same dated files listReports shows', () => {
     assert.equal(listed[0].title, 'Custom')
     assert.match(readReport(join(root, 'reports'), '2026-12-04'), /Custom/)
   } finally { done() }
+})
+
+test('listReports enriches rows with category, digest and mtime', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-cards-'))
+  try {
+    mkdirSync(join(root, 'reports'), { recursive: true })
+    writeFileSync(join(root, 'reports', '2026-12-05-weekly-research.md'),
+      '# 本周结论\n\n共 12 条\n\n世界模型进入多模态阶段，三条主线同时推进。\n', 'utf8')
+    const [row] = listReports(join(root, 'reports'))
+    assert.equal(row.category, 'weekly')
+    assert.match(row.summary, /世界模型进入多模态阶段/)
+    assert.ok(row.createdAt && !Number.isNaN(Date.parse(row.createdAt)))
+    assert.equal(row.items, 12)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('reportCategory classifies known names and defaults to daily', () => {
+  assert.equal(reportCategory('2026-12-05-digital-twin-intel.md'), 'daily')
+  assert.equal(reportCategory('2026-12-05-weekly-research.md'), 'weekly')
+  assert.equal(reportCategory('2026-12-2026-deepdive.md'), 'monthly')
+  assert.equal(reportCategory('2026-12-05-monitor-review.md'), 'monitor')
+  assert.equal(reportSummary('# T\n共 3 条\n\n> quote\n**重点**：一句话摘要，说明当天最有价值的事实。'),
+    '重点：一句话摘要，说明当天最有价值的事实。')
+  assert.equal(reportSummary('# T\n- **来源：** 媒体 A · 2026-12-04\n这是一段真正的正文摘要，长度足够被采纳。'),
+    '这是一段真正的正文摘要，长度足够被采纳。')
 })

@@ -64,6 +64,61 @@ export function reportItemCount(text) {
   return match ? Number(match[1]) : 0
 }
 
+/**
+ * Category id for the card icon/chip. Inferred from the file name so a renamed
+ * or hand-added report still lands in a sane bucket; unknown stays generic.
+ */
+export function reportCategory(file) {
+  const name = String(file || '').toLowerCase()
+  if (/week|周报|weekly/.test(name)) return 'weekly'
+  if (/month|月报|deepdive|monthly/.test(name)) return 'monthly'
+  if (/research|研究|brief/.test(name)) return 'research'
+  if (/monitor|监控|核验/.test(name)) return 'monitor'
+  if (/review|复盘/.test(name)) return 'review'
+  if (/market|行情|港股|a股/.test(name)) return 'market'
+  return 'daily'
+}
+
+/**
+ * One-line digest for the card body. Skips the heading, badges and the
+ * "共 N 条" meta line, and never emits raw HTML or markdown markers.
+ */
+export function reportSummary(text, limit = 140) {
+  const lines = String(text || '').split('\n')
+  const tidy = line => line
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`>#]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const eligible = line => {
+    const raw = line.trim()
+    if (!raw || raw.startsWith('#') || raw.startsWith('>') || raw.startsWith('|')) return false
+    // Tidy before classifying: "- **来源：** x" is metadata, not a digest.
+    const clean = tidy(raw).replace(/^[-*•]\s*/, '')
+    if (/^(共\s*\d+\s*条|生成时间|数据来源|日期[:：]|今日五条主线)/.test(clean)) return false
+    if (/^(来源|链接|共)\s*[:：]/.test(clean)) return false
+    if (/^[-*]{2,}$/.test(clean)) return false
+    return clean.length >= 12
+  }
+  // Best digest: the first bold lead under 当日要点, which the report writer
+  // already condenses into a single judgement with evidence.
+  const highlightsAt = lines.findIndex(line => /^#{2,3}\s*当日要点/.test(line.trim()))
+  if (highlightsAt >= 0) {
+    for (const line of lines.slice(highlightsAt + 1)) {
+      if (/^#{2,3}\s/.test(line.trim())) break
+      if (!eligible(line)) continue
+      const prose = tidy(line).replace(/^[-*•]\s*/, '')
+      return prose.length > limit ? prose.slice(0, limit) + '…' : prose
+    }
+  }
+  for (const line of lines) {
+    if (!eligible(line)) continue
+    const prose = tidy(line).replace(/^[-*•]\s*/, '')
+    return prose.length > limit ? prose.slice(0, limit) + '…' : prose
+  }
+  return ''
+}
+
 /** Newest first. Only files that look like a dated report are listed. */
 export function listReports(reportRoot) {
   if (!existsSync(reportRoot)) return []
@@ -74,9 +129,12 @@ export function listReports(reportRoot) {
     const full = join(reportRoot, name)
     let text = ''
     let bytes = 0
+    let createdAt = ''
     try {
       text = readFileSync(full, 'utf8')
-      bytes = statSync(full).size
+      const stat = statSync(full)
+      bytes = stat.size
+      createdAt = stat.mtime.toISOString()
     } catch {
       continue
     }
@@ -86,6 +144,9 @@ export function listReports(reportRoot) {
       title: reportTitle(text, match[1]),
       items: reportItemCount(text),
       bytes,
+      createdAt,
+      category: reportCategory(name),
+      summary: reportSummary(text),
     })
   }
   return rows.sort((a, b) => (a.date < b.date ? 1 : -1))

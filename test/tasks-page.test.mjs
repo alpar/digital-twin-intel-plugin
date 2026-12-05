@@ -576,16 +576,19 @@ test('a task with no runs leaves lastDelivery empty', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('board report list is a real table with headers, not cards', async () => {
+test('board report list uses timed brief cards like the host session list', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   const start = page.indexOf('function ReportsTab')
   const end = page.indexOf('function ReportView', start)
   const section = page.slice(start, end)
-  assert.ok(section.includes("className: 'dti-report-list'"), 'reports must render as a list container')
-  assert.ok(section.includes("className: 'dti-report-row"), 'one row per report')
-  assert.ok(section.includes("t('colDate')") && section.includes("t('colTitle')") && section.includes("t('colItems')"),
-    'list must have date/title/count headers')
-  assert.equal(section.includes("className: 'dti-card dti-card-click'"), false, 'report cards must be gone')
+  assert.ok(section.includes("className: 'dti-brief-list'"), 'reports must render as a brief card list')
+  assert.ok(section.includes("className: 'dti-brief-card'"), 'one card per report')
+  for (const cls of ['dti-brief-icon', 'dti-brief-kind', 'dti-cat', 'dti-brief-time', 'dti-brief-title', 'dti-brief-summary']) {
+    assert.ok(section.includes(cls), 'brief card must show ' + cls)
+  }
+  assert.ok(section.includes('briefTime(report)'), 'card must show a relative time')
+  assert.ok(page.includes('.dti-brief-card {'), 'brief card styles must be present')
+  assert.equal(section.includes("className: 'dti-report-row"), false, 'flat table rows must be gone')
 })
 
 test('board stats strip spans full width above the split', async () => {

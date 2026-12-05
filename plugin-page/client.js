@@ -105,6 +105,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存',
       autosaveInvalid: '填写完整后自动保存', invalidLimitRange: '请输入有效范围',
       categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
+      briefKind: { daily: '日报', market: '行情', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
+      briefIcon: { daily: '📰', market: '📈', weekly: '🗂', monthly: '📅', research: '🔍', monitor: '⚙', review: '✅' },
+      scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
+      daysAgo: '{n} 天前', dateAgo: '{date}', notTimed: '手动',
       filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选',
       runDetail: '详情', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败',
       stateAll: '全部状态', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间', taskFilter: '按任务筛选',
@@ -186,6 +190,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved',
       autosaveInvalid: 'Complete the fields to save', invalidLimitRange: 'Enter a valid range',
       categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
+      briefKind: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
+      briefIcon: { daily: '📰', market: '📈', weekly: '🗂', monthly: '📅', research: '🔍', monitor: '⚙', review: '✅' },
+      scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
+      daysAgo: '{n}d ago', dateAgo: '{date}', notTimed: 'Manual',
       filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter',
       runDetail: 'Details', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed',
       stateAll: 'All states', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', taskFilter: 'Filter by task',
@@ -340,6 +348,45 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     @media (max-width: 640px) {
       .dti-report-head, .dti-report-row { grid-template-columns: 84px minmax(0, 1fr) 52px; }
       .dti-report-head > :nth-child(3), .dti-report-count { display: none; }
+    }
+    /* Brief cards: mirror the host's timed-session card. A coloured icon tile
+       and two chips identify the kind; title and digest sit below as one block.
+       Each card is a single button so keyboard and click targets stay equal. */
+    .dti-brief-list { display: flex; flex-direction: column; gap: 10px; }
+    .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
+      padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
+      background: var(--dti-card); transition: border-color .15s, background .15s, transform .15s; }
+    .dti-brief-card:hover { background: var(--dti-hover); border-color: var(--dti-line); transform: translateY(-1px); }
+    .dti-brief-card:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
+    .dti-brief-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dti-brief-icon { display: grid; place-items: center; flex: none;
+      width: 26px; height: 26px; border-radius: 8px; font-size: 14px;
+      background: color-mix(in srgb, var(--dti-business) 14%, var(--dti-card));
+      color: var(--dti-business); }
+    .dti-brief-icon.weekly, .dti-brief-icon.review {
+      background: color-mix(in srgb, var(--dti-ok) 16%, var(--dti-card)); color: var(--dti-ok); }
+    .dti-brief-icon.monthly, .dti-brief-icon.research {
+      background: color-mix(in srgb, var(--dti-heat-4) 22%, var(--dti-card)); color: var(--dti-text); }
+    .dti-brief-icon.monitor, .dti-brief-icon.market {
+      background: color-mix(in srgb, var(--dti-warn) 16%, var(--dti-card)); color: var(--dti-warn); }
+    .dti-brief-kind { font-size: 12px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
+    .dti-brief-spacer { flex: 1 1 auto; min-width: 0; }
+    .dti-brief-time { font-size: 11px; color: var(--dti-caption); white-space: nowrap;
+      font-variant-numeric: tabular-nums; }
+    .dti-brief-open { display: grid; place-items: center; flex: none;
+      width: 24px; height: 24px; border-radius: 7px; font-size: 13px;
+      color: var(--dti-text-dim); border: 0.5px solid var(--dti-line-soft);
+      background: var(--dti-surface); }
+    .dti-brief-title { font-size: 15px; font-weight: 650; line-height: 21px;
+      color: var(--dti-text); overflow: hidden; text-overflow: ellipsis;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .dti-brief-summary { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
+      overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+      -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+    @media (max-width: 640px) {
+      .dti-brief-card { padding: 10px 12px 12px; }
+      .dti-brief-title { font-size: 14px; }
     }
     /* A five-column task row cannot fit a phone: drop the time and status
        columns, keeping the pick box, the title and the actions. */
@@ -1019,6 +1066,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hint ? h('div', { className: 'dti-empty-hint' }, hint) : null);
   }
 
+  /** Timed-brief style relative time; falls back to the report date. */
+  function briefTime(report) {
+    const stamp = Date.parse(report && report.createdAt) || Date.parse(String(report && report.date || '') + 'T08:00:00')
+    if (!Number.isFinite(stamp)) return t('dateAgo', { date: String(report && report.date || '') })
+    const minutes = Math.max(0, Math.floor((Date.now() - stamp) / 60000))
+    if (minutes < 1) return t('justNow')
+    if (minutes < 60) return t('minutesAgo', { n: minutes })
+    if (minutes < 1440) return t('hoursAgo', { n: Math.floor(minutes / 60) })
+    if (minutes < 43200) return t('daysAgo', { n: Math.floor(minutes / 1440) })
+    return t('dateAgo', { date: String(report && report.date || '') })
+  }
+
   function ReportsTab({ version, onOpen, onGotoTasks }) {
     const [days, setDays] = React.useState('0');
     const { state, loadMore } = usePagedList('/reports' + '?days=' + days, version, 'reports', 20);
@@ -1042,27 +1101,33 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
             t('viewTasks') + ' →'))));
     } else {
-      // A real list: one row per report with aligned date / title / count
-      // columns, so the newest entries are scannable like the run table.
-      const rows = state.items.map(report => h('div', {
-        key: report.date,
-        className: 'dti-report-row dti-card-click' + (report.date === today ? ' dti-report-today' : ''),
-        role: 'button', tabIndex: 0,
-        onClick: () => onOpen(report.date),
-        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(report.date); } },
-      },
-        h('span', { className: 'dti-report-date' }, report.date),
-        h('span', { className: 'dti-report-title' }, report.title || report.date),
-        h('span', { className: 'dti-report-count' }, t('items', { count: report.items })),
-        h('span', { className: 'dti-pill' + (report.date === today ? ' dti-pill-ok' : '') },
-          report.date === today ? t('today') : '›')));
-      parts.push(h('div', { className: 'dti-report-list' },
-        h('div', { className: 'dti-report-head' },
-          h('span', null, t('colDate')),
-          h('span', null, t('colTitle')),
-          h('span', null, t('colItems')),
-          h('span', null, '')),
-        ...rows));
+      // Timed-brief cards: icon + kind + schedule + relative time on top,
+      // then the headline and a short digest from the report body. The whole
+      // card is the click target, so mouse and keyboard share one affordance.
+      const copy = COPY[locale()] || COPY.zh
+      const icons = copy.briefIcon || {}
+      const kinds = copy.briefKind || {}
+      const rows = state.items.map(report => {
+        const category = report.category || 'daily'
+        return h('button', {
+          key: report.date,
+          type: 'button',
+          className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
+          title: report.title || report.date,
+          onClick: () => onOpen(report.date),
+        },
+          h('span', { className: 'dti-brief-top' },
+            h('span', { className: 'dti-brief-icon ' + category, 'aria-hidden': 'true' }, icons[category] || icons.daily || '📰'),
+            h('span', { className: 'dti-brief-kind' }, kinds[category] || category),
+            h('span', { className: 'dti-cat' }, t('scheduled')),
+            h('span', { className: 'dti-brief-spacer' }),
+            h('span', { className: 'dti-brief-time' }, briefTime(report)),
+            h('span', { className: 'dti-brief-open', 'aria-hidden': 'true' }, '↗')),
+          h('span', { className: 'dti-brief-title' }, report.title || report.date),
+          h('span', { className: 'dti-brief-summary' },
+            report.summary || t('items', { count: report.items })));
+      });
+      parts.push(h('div', { className: 'dti-brief-list' }, ...rows));
       parts.push(h('div', { className: 'dti-pager' },
         h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
         state.hasMore
