@@ -107,7 +107,7 @@ test('/summary?days narrows the report and run counters to the window', async ()
 })
 
 test('the board wires the health panel and skeleton loading', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const marker of ['RunHealthPanel', 'dti-health-chips', 'dti-skeleton', 'runHealth', 'recentIssues', 'nextRuns']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }

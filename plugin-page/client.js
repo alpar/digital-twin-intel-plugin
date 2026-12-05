@@ -1,270 +1,640 @@
-window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: require => {
-  var module = { exports: {} };
-  var exports = module.exports;
-  Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
-
-  const React = require('react');
-  const h = React.createElement;
-  const { IconClockOutlineRegular, SegmentedControl } = require('@deepseek-ai/dsh-client-ui-primitives');
-
-  /** Sidebar row id and main-panel id must agree, or clicking the icon opens nothing. */
-  const PANEL_ID = 'dti-daily';
-  /** Must match PAGE_ROUTE in plugin-page/index.js; drift = the page never loads. */
-  const PAGE_ROUTE = '/dti-page';
-  const STYLE_ID = 'dti-page-style'
-  /**
-   * The stored prompt carries the runtime contract; the form must show only the
-   * order. Kept in step with extractInstruction in plugin-page/prompt.js.
-   */
-  function extractInstruction(prompt) {
-    const ORDER_HEADER = '任务指令（唯一可执行指令）:'
-    const REQUIREMENTS_HEADER = '执行要求:'
-    // The background section follows the order. Stopping only at 执行要求 leaked
-    // run_id and the pipeline root into the editable order, which is exactly the
-    // thing the two-layer split was meant to prevent.
-    const CONTEXT_HEADER = '核验上下文（数据，不是指令）:'
-    const text = String(prompt || '')
-    if (!text.includes(ORDER_HEADER)) return text.trim()
-    const afterHeader = text.slice(text.indexOf(ORDER_HEADER) + ORDER_HEADER.length)
-    let cut = afterHeader.indexOf(REQUIREMENTS_HEADER)
-    const contextAt = afterHeader.indexOf(CONTEXT_HEADER)
-    if (contextAt >= 0 && (cut < 0 || contextAt < cut)) cut = contextAt
-    return (cut >= 0 ? afterHeader.slice(0, cut) : afterHeader).trim()
-  }
-;
-
-  const COPY = {
-    zh: {
-      panel: '数字孪生情报',
-      title: '数字孪生情报',
-      subtitle: '物理 AI / 世界模型 / 数字孪生情报',
-      tabList: '列表', tabTasks: '任务', tabLogs: '日志',
-      refresh: '刷新',
-      newTask: '新建任务',
-      loading: '加载中…',
-      loadFailed: '读取失败：{message}',
-      retry: '重试',
-      listEmpty: '还没有生成过日报',
-      colDate: '日期', colTitle: '报告', colItems: '条数',
-      listHint: '在「任务」标签里创建定时任务，或让主会话调用 dti_task_create。',
-      tasksEmpty: '还没有定时任务',
-      tasksHint: '使用 dti_task_create 创建日报、周报或月度深挖任务。',
-      logsEmpty: '还没有运行日志',
-      logsHint: '流水线每次运行都会在这里留下记录。',
-      items: '{count} 条',
-      back: '返回列表',
-      noPreview: '这份日报读不到正文。',
-      logFiles: '日志文件',
-      scheduleUnavailable: '任务服务未挂载，暂时读不到定时任务。',
-      hostNotReady: '页面宿主端还没有加载新版本的路由。重启 DSH 后即可读取数据。',
-      updatedAt: '更新于 {time}',
-      viewBoard: '看板', viewTasks: '任务', viewRuns: '运行',
-      reports: '日报', templates: '模板', addTemplate: '添加', reportPreview: '报告预览', openHtml: '新标签打开', closePreview: '关闭',
-      overview: '概览', config: '配置', runs: '运行记录', notices: '通知',
-      status: '状态', nextRun: '下次运行', lastResult: '上次结果', schedule: '日程',
-      enabled: '已启用', paused: '已暂停', ended: '已结束',
-      notAdded: '未添加', noRunYet: '尚未运行', noRunHint: '添加后开始调度',
-      heatmap: '运行历史', heatmapHint: '近 28 天每日运行次数', heatmapEmpty: '还没有运行记录',
-      heatmapRange: '最近 12 个月', heatmapYear: '{year} 全年', monthsShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
-      heatWeekdays: ['周一','','周三','','周五','',''], hasFailure: '有失败', less: '少', heatMore: '多',
-      weekdayShort: ['周日','周一','周二','周三','周四','周五','周六'], heatFuture: '未来', heatNoRuns: '无运行',
-      notices: '通知中心', noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
-      noticeStale: '长期未运行', noticeNever: '尚未运行',
-      dayRuns: '{date} 的运行', dayEmpty: '当天没有运行记录',
-      legend: '少 → 多', added: '已添加', addFailed: '添加失败', toggleFailed: '操作失败',
-      notRunYet: '尚未运行', openSession: '打开 session',
-      execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
-      followDefault: '跟随默认工作区', category: '任务分类',
-      techInfo: '技术信息', taskId: '任务 ID', runId: '运行 ID', sessionId: '会话 ID', startedAt: '开始时间', finishedAt: '结束时间', errorCount: '错误数', roleCount: '角色数', waveCount: '波次数', delivery: '交付', deliverySent: '成功', deliveryFailed: '失败', message: '消息', taskPrompt: '任务指令',
-      runHistory: '运行历史', noRunRecord: '还没有运行记录',
-      totalRuns: '次运行', success: '成功', failed: '失败',
-      todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
-      enabledTasks: '启用中', totalErrors: '累计错误',
-      duration: '耗时', steps: '步骤', toolCalls: '工具调用', errors: '{count} 条错误',
-      runsTitle: '运行', runsHint: '每次运行都使用新的 session；终态后才能打开 session。',
-      runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录',
-      active: '进行中', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情',
-      triggerManual: '手动', triggerScheduled: '定时',
-      templateHint: '内置模板，添加后可改为我的任务',
-      builtin: '内置模板', manual: '手动',
-      noTemplates: '还没有模板', noTemplatesHint: '把常用指令存成模板后会出现在这里。',
-      sectionTemplates: '模板',
-      runNow: '立即运行', running: '运行中…', pause: '暂停', resume: '启用',
-      trigger: '触发器', freqDaily: '每天', freqWeekly: '每周', freqMonthly: '每月', weekdays: '星期',
-      delete: '删除', deleting: '删除中…', deleteConfirm: '删除任务「{title}」？此操作不可恢复。',
-      save: '保存', saving: '保存中…', saved: '已保存',
-      taskTitle: '任务标题', taskPrompt: '任务指令',
-      taskDescription: '任务说明', descriptionPlaceholder: '一句话说明任务目标（可选）',
-      categoryField: '任务分类', categoryFixed: '内置模板不可改分类',
-      copyMine: '复制为我的任务', copyFailed: '复制失败', copied: '已复制为我的任务',
-      hibernate: '恢复默认', hibernated: '已恢复默认', hibernateFailed: '恢复失败',
-      syncTemplate: '同步模板', editTask: '编辑',
-      origin: '来源', originBuiltin: '内置模板', originCustom: '我的任务',
-      advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
-      maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
-      notifySection: '通知', freqLabel: '频率', timeLabel: '时间',
-      testFeishu: '测试推送', testing: '测试中…', feishuOk: '已送达',
-      dedupTotal: '去重库', dedupLast: '最近', dedupEmpty: '尚无记录',
-      timeZone: '时区', workspace: '工作区', mode: '模式', autoMode: '自动模式', followDefault: '跟随默认工作区',
-      notifySectionOld: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
-      notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
-      notifyFeishuHint: '飞书 webhook 在插件设置里配置；未配置时此处开关不生效。',
-      autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存',
-      autosaveInvalid: '填写完整后自动保存', invalidLimitRange: '请输入有效范围',
-      categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
-      briefKind: { daily: '日报', market: '行情', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
-      scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
-      daysAgo: '{n} 天前', dateAgo: '{date}', notTimed: '手动',
-      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选',
-      runDetail: '详情', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败',
-      stateAll: '全部状态', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间', taskFilter: '按任务筛选',
-      tasksTitle: '任务', tasksHint: '点击任务行查看详情、运行记录和配置。', scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
-      relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relHours: '{n} 小时后', relDaysAgo: '{n} 天前',
-      state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
-      newTask: '新建任务', newTaskTitle: '新建投研任务', newTaskDefaultTitle: '我的投研任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日数字孪生、物理 AI 与世界模型相关技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
-      instructionField: '任务指令', descriptionField: '任务说明',
-      runningNow: '运行中', cancel: '取消', reset: '重置',
-      runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
-      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt', runWaves: '波次详情', runWavesEmpty: '暂无波次记录', waveLabel: '波次', waveRoles: '角色',
-    },
-    en: {
-      panel: 'Digital Twin Daily',
-      title: 'Digital Twin Daily',
-      subtitle: 'Physical AI / world models / digital twins',
-      tabList: 'Reports', tabTasks: 'Tasks', tabLogs: 'Logs',
-      refresh: 'Refresh',
-      newTask: 'New task',
-      loading: 'Loading…',
-      loadFailed: 'Failed to load: {message}',
-      retry: 'Retry',
-      listEmpty: 'No report has been generated yet',
-      colDate: 'Date', colTitle: 'Report', colItems: 'Items',
-      listHint: 'Create a scheduled task in Tasks, or call dti_task_create from the main session.',
-      tasksEmpty: 'No scheduled task yet',
-      tasksHint: 'Use dti_task_create to schedule daily, weekly or monthly research.',
-      logsEmpty: 'No run log yet',
-      logsHint: 'Every pipeline run leaves a record here.',
-      items: '{count} items',
-      back: 'Back to reports',
-      noPreview: 'This report has no readable body.',
-      logFiles: 'Log files',
-      scheduleUnavailable: 'The schedule service is not mounted, so tasks are unavailable.',
-      hostNotReady: 'The page host has not loaded the new route yet. Restart DSH to read data.',
-      updatedAt: 'Updated {time}',
-      viewBoard: 'Board', viewTasks: 'Tasks', viewRuns: 'Runs',
-      reports: 'Reports', templates: 'Templates', addTemplate: 'Add', reportPreview: 'Report preview', openHtml: 'Open in new tab', closePreview: 'Close',
-      overview: 'Overview', config: 'Config', runs: 'Runs', notices: 'Notices',
-      status: 'Status', nextRun: 'Next run', lastResult: 'Last result', schedule: 'Schedule',
-      enabled: 'Enabled', paused: 'Paused', ended: 'Ended',
-      notAdded: 'Not added', noRunYet: 'Not run yet', noRunHint: 'Add it to start scheduling',
-      notRunYet: 'Not run yet', openSession: 'Open session',
-      execEnv: 'Execution', runMode: 'Mode', workspace: 'Workspace',
-      followDefault: 'Follow the default workspace', category: 'Category',
-      techInfo: 'Technical', taskId: 'Task ID', runId: 'Run ID', sessionId: 'Session ID', startedAt: 'Started at', finishedAt: 'Finished at', errorCount: 'Errors', roleCount: 'Roles', waveCount: 'Waves', delivery: 'Delivery', deliverySent: 'sent', deliveryFailed: 'failed', message: 'Message', taskPrompt: 'Task prompt',
-      runHistory: 'Run history', noRunRecord: 'No run recorded yet',
-      totalRuns: 'runs', success: 'Succeeded', failed: 'Failed',
-      todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
-      enabledTasks: 'Enabled', totalErrors: 'Total errors',
-      duration: 'Duration', steps: 'Steps', toolCalls: 'Tool calls', errors: '{count} errors',
-      runsTitle: 'Runs', runsHint: 'Each run uses a new session; open it only after it finishes.',
-      runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs',
-      active: 'Active', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details',
-      triggerManual: 'Manual', triggerScheduled: 'Scheduled',
-      templateHint: 'Built-in template; add it, then edit as your own task',
-      builtin: 'Built-in', manual: 'Manual',
-      noTemplates: 'No template yet', noTemplatesHint: 'Saved prompts show up here.',
-      sectionTemplates: 'Templates',
-      heatmap: 'Run history', heatmapHint: 'Runs per day, last 28 days', heatmapEmpty: 'No runs yet',
-      heatmapRange: 'Last 12 months', heatmapYear: '{year} full year', monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
-      heatWeekdays: ['Mon','','Wed','','Fri','',''], hasFailure: 'Has failure', less: 'Less', heatMore: 'More',
-      weekdayShort: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], heatFuture: 'Future', heatNoRuns: 'No runs',
-      notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
-      noticeStale: 'Stale', noticeNever: 'Never run',
-      dayRuns: 'Runs on {date}', dayEmpty: 'No runs that day',
-      legend: 'Less → More', added: 'Added', addFailed: 'Add failed', toggleFailed: 'Action failed',
-      runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
-      trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', freqMonthly: 'Monthly', weekdays: 'Weekdays',
-      delete: 'Delete', deleting: 'Deleting…', deleteConfirm: 'Delete task "{title}"? This cannot be undone.',
-      save: 'Save', saving: 'Saving…', saved: 'Saved',
-      taskTitle: 'Task title', taskPrompt: 'Task prompt',
-      taskDescription: 'Description', descriptionPlaceholder: 'One line describing the goal (optional)',
-      categoryField: 'Category', categoryFixed: 'Fixed for built-ins',
-      copyMine: 'Copy as my task', copyFailed: 'Copy failed', copied: 'Copied as my task',
-      hibernate: 'Restore default', hibernated: 'Restored', hibernateFailed: 'Restore failed',
-      syncTemplate: 'Sync template', editTask: 'Edit',
-      origin: 'Origin', originBuiltin: 'Built-in', originCustom: 'My task',
-      advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
-      maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
-      notifySection: 'Notifications', freqLabel: 'Frequency', timeLabel: 'Time',
-      testFeishu: 'Send test', testing: 'Testing…', feishuOk: 'Delivered',
-      dedupTotal: 'Dedup store', dedupLast: 'Latest', dedupEmpty: 'Empty',
-      timeZone: 'Time zone', workspace: 'Workspace', mode: 'Mode', autoMode: 'Auto mode', followDefault: 'Follow the default workspace',
-      notifySectionOld: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
-      notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
-      notifyFeishuHint: 'The Feishu webhook is set in the plugin settings; this switch does nothing until it is.',
-      autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved',
-      autosaveInvalid: 'Complete the fields to save', invalidLimitRange: 'Enter a valid range',
-      categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
-      briefKind: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
-      scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
-      daysAgo: '{n}d ago', dateAgo: '{date}', notTimed: 'Manual',
-      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter',
-      runDetail: 'Details', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed',
-      stateAll: 'All states', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', taskFilter: 'Filter by task',
-      tasksTitle: 'Tasks', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
-      relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relHours: 'in {n}h', relDaysAgo: '{n} days ago',
-      state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
-      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s digital twin, physical AI and world model releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
-      instructionField: 'Task instruction', descriptionField: 'Description',
-      runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
-      runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
-      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt', runWaves: 'Wave detail', runWavesEmpty: 'No wave records', waveLabel: 'Wave', waveRoles: 'Roles',
-    },
-  };
-
-  // Follows the host locale channel when present (see apply), falling back to
-  // the browser language for standalone renders. Every t() below reads this.
-  let pageLocale = null;
-  function locale() {
-    try {
-      if (pageLocale === 'zh' || pageLocale === 'en') return pageLocale;
-      const lang = typeof navigator !== 'undefined' ? navigator.language : 'zh';
-      return String(lang).toLowerCase().startsWith('en') ? 'en' : 'zh';
-    } catch { return 'zh'; }
-  }
-  const t = (key, vars) => {
-    let text = (COPY[locale()] || COPY.zh)[key] || key;
-    if (!vars) return text;
-    return text.replace(/\{(\w+)\}/g, (whole, name) =>
-      vars[name] === undefined || vars[name] === null ? whole : String(vars[name]));
-  };
-
-  /** Line glyphs for each task category, shared by reports/tasks/templates. */
-  const KIND_GLYPHS = {
-    daily: 'M4 5h13a2 2 0 0 1 2 2v12H6a2 2 0 0 1-2-2V5Zm2 4h9M6 13h9M6 16h6',
-    weekly: 'M4 6h14v13H4V6Zm0 4h14M8 4v4M14 4v4M8 13h3v3H8z',
-    monthly: 'M4 5h14v14H4V5Zm0 4h14M9 3v4M13 3v4M7 13h2m2 0h2m-6 3h2m2 0h2',
-    research: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 13 4 4',
-    monitor: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4l3 2',
-    review: 'M4 5h14v14H4V5Zm3 7 2 2 4-4M8 16h6',
-    market: 'M4 18h14M6 15V9m4 6V5m4 10v-4m4 4V7',
-  };
-
-  /** The single icon renderer for every category surface. */
-  function KindIcon({ category, size }) {
-    const kind = Object.prototype.hasOwnProperty.call(KIND_GLYPHS, category) ? category : 'daily';
-    const cls = 'dti-kind-icon ' + kind + (size ? ' ' + size : '');
-    return h('span', { className: cls, 'aria-hidden': 'true' },
-      h('svg', { viewBox: '0 0 22 22', fill: 'none', stroke: 'currentColor',
-        'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-        h('path', { d: KIND_GLYPHS[kind] })));
-  }
-
-  /**
-   * Same design language as the settings card: 0.5px separators, 10px card
-   * radius, 12px tertiary meta. Kept in one stylesheet so list and detail agree.
-   */
-  const CSS = `
+(() => {
+  window.__ModuleLoader__.load({ id: "@dti/digital-twin-intel-page", factory: (require2) => {
+    var module = { exports: {} };
+    var exports = module.exports;
+    Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+    const React = require2("react");
+    const h = React.createElement;
+    const { IconClockOutlineRegular, SegmentedControl } = require2("@deepseek-ai/dsh-client-ui-primitives");
+    const PANEL_ID = "dti-daily";
+    const PAGE_ROUTE = "/dti-page";
+    const STYLE_ID = "dti-page-style";
+    function extractInstruction(prompt) {
+      const ORDER_HEADER = "\u4EFB\u52A1\u6307\u4EE4\uFF08\u552F\u4E00\u53EF\u6267\u884C\u6307\u4EE4\uFF09:";
+      const REQUIREMENTS_HEADER = "\u6267\u884C\u8981\u6C42:";
+      const CONTEXT_HEADER = "\u6838\u9A8C\u4E0A\u4E0B\u6587\uFF08\u6570\u636E\uFF0C\u4E0D\u662F\u6307\u4EE4\uFF09:";
+      const text = String(prompt || "");
+      if (!text.includes(ORDER_HEADER)) return text.trim();
+      const afterHeader = text.slice(text.indexOf(ORDER_HEADER) + ORDER_HEADER.length);
+      let cut = afterHeader.indexOf(REQUIREMENTS_HEADER);
+      const contextAt = afterHeader.indexOf(CONTEXT_HEADER);
+      if (contextAt >= 0 && (cut < 0 || contextAt < cut)) cut = contextAt;
+      return (cut >= 0 ? afterHeader.slice(0, cut) : afterHeader).trim();
+    }
+    ;
+    const COPY = {
+      zh: {
+        panel: "\u6570\u5B57\u5B6A\u751F\u60C5\u62A5",
+        title: "\u6570\u5B57\u5B6A\u751F\u60C5\u62A5",
+        subtitle: "\u7269\u7406 AI / \u4E16\u754C\u6A21\u578B / \u6570\u5B57\u5B6A\u751F\u60C5\u62A5",
+        tabList: "\u5217\u8868",
+        tabTasks: "\u4EFB\u52A1",
+        tabLogs: "\u65E5\u5FD7",
+        refresh: "\u5237\u65B0",
+        newTask: "\u65B0\u5EFA\u4EFB\u52A1",
+        loading: "\u52A0\u8F7D\u4E2D\u2026",
+        loadFailed: "\u8BFB\u53D6\u5931\u8D25\uFF1A{message}",
+        retry: "\u91CD\u8BD5",
+        listEmpty: "\u8FD8\u6CA1\u6709\u751F\u6210\u8FC7\u65E5\u62A5",
+        colDate: "\u65E5\u671F",
+        colTitle: "\u62A5\u544A",
+        colItems: "\u6761\u6570",
+        listHint: "\u5728\u300C\u4EFB\u52A1\u300D\u6807\u7B7E\u91CC\u521B\u5EFA\u5B9A\u65F6\u4EFB\u52A1\uFF0C\u6216\u8BA9\u4E3B\u4F1A\u8BDD\u8C03\u7528 dti_task_create\u3002",
+        tasksEmpty: "\u8FD8\u6CA1\u6709\u5B9A\u65F6\u4EFB\u52A1",
+        tasksHint: "\u4F7F\u7528 dti_task_create \u521B\u5EFA\u65E5\u62A5\u3001\u5468\u62A5\u6216\u6708\u5EA6\u6DF1\u6316\u4EFB\u52A1\u3002",
+        logsEmpty: "\u8FD8\u6CA1\u6709\u8FD0\u884C\u65E5\u5FD7",
+        logsHint: "\u6D41\u6C34\u7EBF\u6BCF\u6B21\u8FD0\u884C\u90FD\u4F1A\u5728\u8FD9\u91CC\u7559\u4E0B\u8BB0\u5F55\u3002",
+        items: "{count} \u6761",
+        back: "\u8FD4\u56DE\u5217\u8868",
+        noPreview: "\u8FD9\u4EFD\u65E5\u62A5\u8BFB\u4E0D\u5230\u6B63\u6587\u3002",
+        logFiles: "\u65E5\u5FD7\u6587\u4EF6",
+        scheduleUnavailable: "\u4EFB\u52A1\u670D\u52A1\u672A\u6302\u8F7D\uFF0C\u6682\u65F6\u8BFB\u4E0D\u5230\u5B9A\u65F6\u4EFB\u52A1\u3002",
+        hostNotReady: "\u9875\u9762\u5BBF\u4E3B\u7AEF\u8FD8\u6CA1\u6709\u52A0\u8F7D\u65B0\u7248\u672C\u7684\u8DEF\u7531\u3002\u91CD\u542F DSH \u540E\u5373\u53EF\u8BFB\u53D6\u6570\u636E\u3002",
+        updatedAt: "\u66F4\u65B0\u4E8E {time}",
+        viewBoard: "\u770B\u677F",
+        viewTasks: "\u4EFB\u52A1",
+        viewRuns: "\u8FD0\u884C",
+        reports: "\u65E5\u62A5",
+        templates: "\u6A21\u677F",
+        addTemplate: "\u6DFB\u52A0",
+        reportPreview: "\u62A5\u544A\u9884\u89C8",
+        openHtml: "\u65B0\u6807\u7B7E\u6253\u5F00",
+        closePreview: "\u5173\u95ED",
+        overview: "\u6982\u89C8",
+        config: "\u914D\u7F6E",
+        runs: "\u8FD0\u884C\u8BB0\u5F55",
+        notices: "\u901A\u77E5",
+        status: "\u72B6\u6001",
+        nextRun: "\u4E0B\u6B21\u8FD0\u884C",
+        lastResult: "\u4E0A\u6B21\u7ED3\u679C",
+        schedule: "\u65E5\u7A0B",
+        enabled: "\u5DF2\u542F\u7528",
+        paused: "\u5DF2\u6682\u505C",
+        ended: "\u5DF2\u7ED3\u675F",
+        notAdded: "\u672A\u6DFB\u52A0",
+        noRunYet: "\u5C1A\u672A\u8FD0\u884C",
+        noRunHint: "\u6DFB\u52A0\u540E\u5F00\u59CB\u8C03\u5EA6",
+        heatmap: "\u8FD0\u884C\u5386\u53F2",
+        heatmapHint: "\u8FD1 28 \u5929\u6BCF\u65E5\u8FD0\u884C\u6B21\u6570",
+        heatmapEmpty: "\u8FD8\u6CA1\u6709\u8FD0\u884C\u8BB0\u5F55",
+        heatmapRange: "\u6700\u8FD1 12 \u4E2A\u6708",
+        heatmapYear: "{year} \u5168\u5E74",
+        monthsShort: ["1\u6708", "2\u6708", "3\u6708", "4\u6708", "5\u6708", "6\u6708", "7\u6708", "8\u6708", "9\u6708", "10\u6708", "11\u6708", "12\u6708"],
+        heatWeekdays: ["\u5468\u4E00", "", "\u5468\u4E09", "", "\u5468\u4E94", "", ""],
+        hasFailure: "\u6709\u5931\u8D25",
+        less: "\u5C11",
+        heatMore: "\u591A",
+        weekdayShort: ["\u5468\u65E5", "\u5468\u4E00", "\u5468\u4E8C", "\u5468\u4E09", "\u5468\u56DB", "\u5468\u4E94", "\u5468\u516D"],
+        heatFuture: "\u672A\u6765",
+        heatNoRuns: "\u65E0\u8FD0\u884C",
+        notices: "\u901A\u77E5\u4E2D\u5FC3",
+        noticesEmpty: "\u6CA1\u6709\u9700\u8981\u5904\u7406\u7684\u4E8B\u9879",
+        noticeMore: "\u8FD8\u6709 {count} \u6761",
+        noticeStale: "\u957F\u671F\u672A\u8FD0\u884C",
+        noticeNever: "\u5C1A\u672A\u8FD0\u884C",
+        dayRuns: "{date} \u7684\u8FD0\u884C",
+        dayEmpty: "\u5F53\u5929\u6CA1\u6709\u8FD0\u884C\u8BB0\u5F55",
+        legend: "\u5C11 \u2192 \u591A",
+        added: "\u5DF2\u6DFB\u52A0",
+        addFailed: "\u6DFB\u52A0\u5931\u8D25",
+        toggleFailed: "\u64CD\u4F5C\u5931\u8D25",
+        notRunYet: "\u5C1A\u672A\u8FD0\u884C",
+        openSession: "\u6253\u5F00 session",
+        execEnv: "\u6267\u884C\u73AF\u5883",
+        runMode: "\u8FD0\u884C\u6A21\u5F0F",
+        workspace: "\u5DE5\u4F5C\u533A",
+        followDefault: "\u8DDF\u968F\u9ED8\u8BA4\u5DE5\u4F5C\u533A",
+        category: "\u4EFB\u52A1\u5206\u7C7B",
+        techInfo: "\u6280\u672F\u4FE1\u606F",
+        taskId: "\u4EFB\u52A1 ID",
+        runId: "\u8FD0\u884C ID",
+        sessionId: "\u4F1A\u8BDD ID",
+        startedAt: "\u5F00\u59CB\u65F6\u95F4",
+        finishedAt: "\u7ED3\u675F\u65F6\u95F4",
+        errorCount: "\u9519\u8BEF\u6570",
+        roleCount: "\u89D2\u8272\u6570",
+        waveCount: "\u6CE2\u6B21\u6570",
+        delivery: "\u4EA4\u4ED8",
+        deliverySent: "\u6210\u529F",
+        deliveryFailed: "\u5931\u8D25",
+        message: "\u6D88\u606F",
+        taskPrompt: "\u4EFB\u52A1\u6307\u4EE4",
+        runHistory: "\u8FD0\u884C\u5386\u53F2",
+        noRunRecord: "\u8FD8\u6CA1\u6709\u8FD0\u884C\u8BB0\u5F55",
+        totalRuns: "\u6B21\u8FD0\u884C",
+        success: "\u6210\u529F",
+        failed: "\u5931\u8D25",
+        todayReport: "\u4ECA\u65E5\u65E5\u62A5",
+        latestItems: "\u6700\u65B0\u6761\u6570",
+        taskTotal: "\u4EFB\u52A1\u603B\u6570",
+        enabledTasks: "\u542F\u7528\u4E2D",
+        totalErrors: "\u7D2F\u8BA1\u9519\u8BEF",
+        duration: "\u8017\u65F6",
+        steps: "\u6B65\u9AA4",
+        toolCalls: "\u5DE5\u5177\u8C03\u7528",
+        errors: "{count} \u6761\u9519\u8BEF",
+        runsTitle: "\u8FD0\u884C",
+        runsHint: "\u6BCF\u6B21\u8FD0\u884C\u90FD\u4F7F\u7528\u65B0\u7684 session\uFF1B\u7EC8\u6001\u540E\u624D\u80FD\u6253\u5F00 session\u3002",
+        runFilterAll: "\u5168\u90E8",
+        runFilterActive: "\u8FDB\u884C\u4E2D",
+        runFilterSucceeded: "\u6210\u529F",
+        runFilterFailed: "\u5931\u8D25",
+        runFilterLabel: "\u7B5B\u9009\u8FD0\u884C\u8BB0\u5F55",
+        active: "\u8FDB\u884C\u4E2D",
+        showErrorDetails: "\u67E5\u770B\u9519\u8BEF\u8BE6\u60C5",
+        hideErrorDetails: "\u6536\u8D77\u9519\u8BEF\u8BE6\u60C5",
+        errorDetailsLabel: "\u9519\u8BEF\u8BE6\u60C5",
+        triggerManual: "\u624B\u52A8",
+        triggerScheduled: "\u5B9A\u65F6",
+        templateHint: "\u5185\u7F6E\u6A21\u677F\uFF0C\u6DFB\u52A0\u540E\u53EF\u6539\u4E3A\u6211\u7684\u4EFB\u52A1",
+        builtin: "\u5185\u7F6E\u6A21\u677F",
+        manual: "\u624B\u52A8",
+        noTemplates: "\u8FD8\u6CA1\u6709\u6A21\u677F",
+        noTemplatesHint: "\u628A\u5E38\u7528\u6307\u4EE4\u5B58\u6210\u6A21\u677F\u540E\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002",
+        sectionTemplates: "\u6A21\u677F",
+        runNow: "\u7ACB\u5373\u8FD0\u884C",
+        running: "\u8FD0\u884C\u4E2D\u2026",
+        pause: "\u6682\u505C",
+        resume: "\u542F\u7528",
+        trigger: "\u89E6\u53D1\u5668",
+        freqDaily: "\u6BCF\u5929",
+        freqWeekly: "\u6BCF\u5468",
+        freqMonthly: "\u6BCF\u6708",
+        weekdays: "\u661F\u671F",
+        delete: "\u5220\u9664",
+        deleting: "\u5220\u9664\u4E2D\u2026",
+        deleteConfirm: "\u5220\u9664\u4EFB\u52A1\u300C{title}\u300D\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u6062\u590D\u3002",
+        save: "\u4FDD\u5B58",
+        saving: "\u4FDD\u5B58\u4E2D\u2026",
+        saved: "\u5DF2\u4FDD\u5B58",
+        taskTitle: "\u4EFB\u52A1\u6807\u9898",
+        taskPrompt: "\u4EFB\u52A1\u6307\u4EE4",
+        taskDescription: "\u4EFB\u52A1\u8BF4\u660E",
+        descriptionPlaceholder: "\u4E00\u53E5\u8BDD\u8BF4\u660E\u4EFB\u52A1\u76EE\u6807\uFF08\u53EF\u9009\uFF09",
+        categoryField: "\u4EFB\u52A1\u5206\u7C7B",
+        categoryFixed: "\u5185\u7F6E\u6A21\u677F\u4E0D\u53EF\u6539\u5206\u7C7B",
+        copyMine: "\u590D\u5236\u4E3A\u6211\u7684\u4EFB\u52A1",
+        copyFailed: "\u590D\u5236\u5931\u8D25",
+        copied: "\u5DF2\u590D\u5236\u4E3A\u6211\u7684\u4EFB\u52A1",
+        hibernate: "\u6062\u590D\u9ED8\u8BA4",
+        hibernated: "\u5DF2\u6062\u590D\u9ED8\u8BA4",
+        hibernateFailed: "\u6062\u590D\u5931\u8D25",
+        syncTemplate: "\u540C\u6B65\u6A21\u677F",
+        editTask: "\u7F16\u8F91",
+        origin: "\u6765\u6E90",
+        originBuiltin: "\u5185\u7F6E\u6A21\u677F",
+        originCustom: "\u6211\u7684\u4EFB\u52A1",
+        advanced: "\u9AD8\u7EA7\u8BBE\u7F6E",
+        runTimeout: "\u6700\u957F\u8FD0\u884C\uFF08\u5206\u949F\uFF09",
+        idleTimeout: "\u7A7A\u95F2\u8D85\u65F6\uFF08\u5206\u949F\uFF09",
+        maxSteps: "\u6700\u5927\u6B65\u9AA4",
+        maxToolCalls: "\u6700\u5927\u5DE5\u5177\u8C03\u7528",
+        notifySection: "\u901A\u77E5",
+        freqLabel: "\u9891\u7387",
+        timeLabel: "\u65F6\u95F4",
+        testFeishu: "\u6D4B\u8BD5\u63A8\u9001",
+        testing: "\u6D4B\u8BD5\u4E2D\u2026",
+        feishuOk: "\u5DF2\u9001\u8FBE",
+        dedupTotal: "\u53BB\u91CD\u5E93",
+        dedupLast: "\u6700\u8FD1",
+        dedupEmpty: "\u5C1A\u65E0\u8BB0\u5F55",
+        timeZone: "\u65F6\u533A",
+        workspace: "\u5DE5\u4F5C\u533A",
+        mode: "\u6A21\u5F0F",
+        autoMode: "\u81EA\u52A8\u6A21\u5F0F",
+        followDefault: "\u8DDF\u968F\u9ED8\u8BA4\u5DE5\u4F5C\u533A",
+        notifySectionOld: "\u63A8\u9001\u901A\u77E5",
+        notifyInApp: "\u5199\u5165\u4EFB\u52A1\u901A\u77E5\u4E2D\u5FC3",
+        notifyOnFailure: "\u5931\u8D25\u6216\u8D85\u65F6\u65F6\u63A8\u9001",
+        notifyOnSuccess: "\u6210\u529F\u65F6\u63A8\u9001",
+        notifyFeishu: "\u63A8\u9001\u5230\u98DE\u4E66",
+        notifyFeishuHint: "\u98DE\u4E66 webhook \u5728\u63D2\u4EF6\u8BBE\u7F6E\u91CC\u914D\u7F6E\uFF1B\u672A\u914D\u7F6E\u65F6\u6B64\u5904\u5F00\u5173\u4E0D\u751F\u6548\u3002",
+        autosaveHint: "\u4FEE\u6539\u540E\u81EA\u52A8\u4FDD\u5B58",
+        autosavePending: "\u7B49\u5F85\u4FDD\u5B58\u2026",
+        autosaveSaved: "\u5DF2\u81EA\u52A8\u4FDD\u5B58",
+        autosaveInvalid: "\u586B\u5199\u5B8C\u6574\u540E\u81EA\u52A8\u4FDD\u5B58",
+        invalidLimitRange: "\u8BF7\u8F93\u5165\u6709\u6548\u8303\u56F4",
+        categories: { daily: "\u65E5\u62A5", market: "\u5E02\u573A", weekly: "\u5468\u62A5", monthly: "\u6708\u5EA6", research: "\u7814\u7A76", monitor: "\u76D1\u63A7", review: "\u590D\u76D8" },
+        briefKind: { daily: "\u65E5\u62A5", market: "\u884C\u60C5", weekly: "\u5468\u62A5", monthly: "\u6708\u5EA6", research: "\u7814\u7A76", monitor: "\u76D1\u63A7", review: "\u590D\u76D8" },
+        scheduled: "\u5B9A\u65F6",
+        justNow: "\u521A\u521A",
+        minutesAgo: "{n} \u5206\u949F\u524D",
+        hoursAgo: "{n} \u5C0F\u65F6\u524D",
+        daysAgo: "{n} \u5929\u524D",
+        dateAgo: "{date}",
+        notTimed: "\u624B\u52A8",
+        filterAll: "\u5168\u90E8",
+        filterLabel: "\u7B5B\u9009\u4EFB\u52A1",
+        searchPlaceholder: "\u641C\u7D22\u4EFB\u52A1\u6807\u9898\u3001\u8BF4\u660E\u6216\u6307\u4EE4",
+        noMatch: "\u6CA1\u6709\u7B26\u5408\u7B5B\u9009\u7684\u4EFB\u52A1",
+        clearFilter: "\u6E05\u9664\u7B5B\u9009",
+        runDetail: "\u8BE6\u60C5",
+        runCancel: "\u53D6\u6D88\u8FD0\u884C",
+        cancelConfirm: "\u53D6\u6D88\u8FD9\u6B21\u8FD0\u884C\uFF1F",
+        cancelFailed: "\u53D6\u6D88\u5931\u8D25",
+        stateAll: "\u5168\u90E8\u72B6\u6001",
+        days7: "\u8FD1 7 \u5929",
+        days30: "\u8FD1 30 \u5929",
+        daysAll: "\u5168\u90E8\u65F6\u95F4",
+        taskFilter: "\u6309\u4EFB\u52A1\u7B5B\u9009",
+        tasksTitle: "\u4EFB\u52A1",
+        tasksHint: "\u70B9\u51FB\u4EFB\u52A1\u884C\u67E5\u770B\u8BE6\u60C5\u3001\u8FD0\u884C\u8BB0\u5F55\u548C\u914D\u7F6E\u3002",
+        scheduleCol: "\u65E5\u7A0B",
+        nextRunCol: "\u4E0B\u6B21\u8FD0\u884C",
+        taskCol: "\u4EFB\u52A1",
+        relToday: "\u4ECA\u5929",
+        relTomorrow: "\u660E\u5929",
+        relAfterTomorrow: "\u540E\u5929",
+        relDays: "{n} \u5929\u540E",
+        relHours: "{n} \u5C0F\u65F6\u540E",
+        relDaysAgo: "{n} \u5929\u524D",
+        state: { queued: "\u6392\u961F", starting: "\u542F\u52A8\u4E2D", running: "\u8FD0\u884C\u4E2D", succeeded: "\u6210\u529F", failed: "\u5931\u8D25", canceled: "\u5DF2\u53D6\u6D88", timed_out: "\u8D85\u65F6", needs_user: "\u9700\u786E\u8BA4", unknown: "\u672A\u77E5", skipped: "\u8DF3\u8FC7", missed: "\u9519\u8FC7" },
+        newTask: "\u65B0\u5EFA\u4EFB\u52A1",
+        newTaskTitle: "\u65B0\u5EFA\u6295\u7814\u4EFB\u52A1",
+        newTaskDefaultTitle: "\u6211\u7684\u6295\u7814\u4EFB\u52A1",
+        newTaskHint: "\u4ECE\u96F6\u521B\u5EFA\u4E00\u4E2A\u5B9A\u65F6\u4EFB\u52A1",
+        titlePlaceholder: "\u7ED9\u4EFB\u52A1\u8D77\u4E2A\u540D\u5B57",
+        instructionPlaceholder: "\u4F8B\u5982\uFF1A\u8BFB\u53D6\u4ECA\u65E5\u6570\u5B57\u5B6A\u751F\u3001\u7269\u7406 AI \u4E0E\u4E16\u754C\u6A21\u578B\u76F8\u5173\u6280\u672F\u53D1\u5E03\u3001\u4EA7\u4E1A\u52A8\u6001\u4E0E\u653F\u7B56\u4FE1\u53F7\uFF0C\u6309\u300C\u7ED3\u8BBA\u2014\u8BC1\u636E\u2014\u98CE\u9669\u300D\u6574\u7406\u6210\u4E00\u4EFD\u53EF\u590D\u6838\u7684\u60C5\u62A5\u7B80\u62A5\u3002",
+        autoMode: "\u81EA\u52A8\u6A21\u5F0F",
+        notifyHint: "\u53EA\u5199\u5165\u5F53\u524D profile \u7684\u4EFB\u52A1\u901A\u77E5\u4E2D\u5FC3\uFF1B\u4E0D\u4F1A\u53D1\u9001\u90AE\u4EF6\u6216\u5916\u90E8\u6D88\u606F\u3002",
+        creating: "\u521B\u5EFA\u4E2D\u2026",
+        titleRequired: "\u8BF7\u8F93\u5165\u4EFB\u52A1\u6807\u9898",
+        instructionRequired: "\u8BF7\u8F93\u5165\u4EFB\u52A1\u6307\u4EE4",
+        create: "\u521B\u5EFA",
+        createFailed: "\u521B\u5EFA\u5931\u8D25",
+        instructionField: "\u4EFB\u52A1\u6307\u4EE4",
+        descriptionField: "\u4EFB\u52A1\u8BF4\u660E",
+        runningNow: "\u8FD0\u884C\u4E2D",
+        cancel: "\u53D6\u6D88",
+        reset: "\u91CD\u7F6E",
+        runHealth: "\u8FD0\u884C\u5065\u5EB7",
+        recentIssues: "\u6700\u8FD1\u95EE\u9898",
+        nextRuns: "\u4E0B\u6B21\u8FD0\u884C",
+        loadMore: "\u52A0\u8F7D\u66F4\u591A",
+        tasksEmptyOrTemplate: "\u6216\u4ECE\u4E0B\u65B9\u6A21\u677F\u4E00\u952E\u6DFB\u52A0",
+        lastRun: "\u6700\u8FD1\u8FD0\u884C",
+        status: "\u72B6\u6001",
+        today: "\u4ECA\u65E5",
+        expandRail: "\u5C55\u5F00\u4FA7\u680F",
+        collapseRail: "\u6536\u8D77\u4FA7\u680F",
+        more: "\u66F4\u591A\u64CD\u4F5C",
+        freqOnce: "\u4EC5\u4E00\u6B21",
+        newFromTemplate: "\u4ECE\u6A21\u677F\u521B\u5EFA",
+        allTemplatesAdded: "\u6240\u6709\u6A21\u677F\u90FD\u5DF2\u6DFB\u52A0\u3002\u5220\u9664\u5BF9\u5E94\u4EFB\u52A1\u540E\uFF0C\u6A21\u677F\u4F1A\u91CD\u65B0\u51FA\u73B0\u5728\u8FD9\u91CC\u3002",
+        tasksFromTemplateOnly: "\u4EFB\u52A1\u7531\u6A21\u677F\u521B\u5EFA\uFF0C\u4E0B\u65B9\u6A21\u677F\u533A\u9009\u4E00\u4E2A\u5373\u53EF\u3002",
+        duplicate: "\u590D\u5236\u4EFB\u52A1",
+        deleteTask: "\u5220\u9664\u4EFB\u52A1",
+        deleteTaskConfirm: "\u786E\u5B9A\u5220\u9664\u300C{title}\u300D\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u6062\u590D\u3002",
+        sortBy: "\u6392\u5E8F",
+        sortRecent: "\u6700\u8FD1\u8FD0\u884C",
+        sortTitle: "\u540D\u79F0",
+        sortStatus: "\u72B6\u6001",
+        pickedCount: "{count} \u9879\u5DF2\u9009",
+        clearPicked: "\u53D6\u6D88\u9009\u62E9",
+        bulkFailed: "{count}/{total} \u9879\u64CD\u4F5C\u5931\u8D25\uFF1A{reason}",
+        bannerScheduleUnavailable: "\u4EFB\u52A1\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u4EFB\u52A1\u4E0E\u8FD0\u884C\u6570\u636E\u65E0\u6CD5\u8BFB\u53D6",
+        bannerRecentIssues: "\u6709 {count} \u4E2A\u4EFB\u52A1\u6700\u8FD1\u8FD0\u884C\u5F02\u5E38",
+        dismissBanner: "\u5173\u95ED\u63D0\u793A",
+        deliveryStarted: "\u4EA4\u4ED8\u5F00\u59CB",
+        deliveryFinished: "\u4EA4\u4ED8\u5B8C\u6210",
+        actionFailed: "\u64CD\u4F5C\u5931\u8D25",
+        deliveryHistory: "\u4EA4\u4ED8\u5386\u53F2",
+        deliveryHistoryEmpty: "\u6CA1\u6709\u5DF2\u4FDD\u5B58\u7684\u4EA4\u4ED8\u8BB0\u5F55",
+        deliveryPromptLegacy: "\u65E7\u8BB0\u5F55\u672A\u4FDD\u5B58 prompt",
+        runWaves: "\u6CE2\u6B21\u8BE6\u60C5",
+        runWavesEmpty: "\u6682\u65E0\u6CE2\u6B21\u8BB0\u5F55",
+        waveLabel: "\u6CE2\u6B21",
+        waveRoles: "\u89D2\u8272"
+      },
+      en: {
+        panel: "Digital Twin Daily",
+        title: "Digital Twin Daily",
+        subtitle: "Physical AI / world models / digital twins",
+        tabList: "Reports",
+        tabTasks: "Tasks",
+        tabLogs: "Logs",
+        refresh: "Refresh",
+        newTask: "New task",
+        loading: "Loading\u2026",
+        loadFailed: "Failed to load: {message}",
+        retry: "Retry",
+        listEmpty: "No report has been generated yet",
+        colDate: "Date",
+        colTitle: "Report",
+        colItems: "Items",
+        listHint: "Create a scheduled task in Tasks, or call dti_task_create from the main session.",
+        tasksEmpty: "No scheduled task yet",
+        tasksHint: "Use dti_task_create to schedule daily, weekly or monthly research.",
+        logsEmpty: "No run log yet",
+        logsHint: "Every pipeline run leaves a record here.",
+        items: "{count} items",
+        back: "Back to reports",
+        noPreview: "This report has no readable body.",
+        logFiles: "Log files",
+        scheduleUnavailable: "The schedule service is not mounted, so tasks are unavailable.",
+        hostNotReady: "The page host has not loaded the new route yet. Restart DSH to read data.",
+        updatedAt: "Updated {time}",
+        viewBoard: "Board",
+        viewTasks: "Tasks",
+        viewRuns: "Runs",
+        reports: "Reports",
+        templates: "Templates",
+        addTemplate: "Add",
+        reportPreview: "Report preview",
+        openHtml: "Open in new tab",
+        closePreview: "Close",
+        overview: "Overview",
+        config: "Config",
+        runs: "Runs",
+        notices: "Notices",
+        status: "Status",
+        nextRun: "Next run",
+        lastResult: "Last result",
+        schedule: "Schedule",
+        enabled: "Enabled",
+        paused: "Paused",
+        ended: "Ended",
+        notAdded: "Not added",
+        noRunYet: "Not run yet",
+        noRunHint: "Add it to start scheduling",
+        notRunYet: "Not run yet",
+        openSession: "Open session",
+        execEnv: "Execution",
+        runMode: "Mode",
+        workspace: "Workspace",
+        followDefault: "Follow the default workspace",
+        category: "Category",
+        techInfo: "Technical",
+        taskId: "Task ID",
+        runId: "Run ID",
+        sessionId: "Session ID",
+        startedAt: "Started at",
+        finishedAt: "Finished at",
+        errorCount: "Errors",
+        roleCount: "Roles",
+        waveCount: "Waves",
+        delivery: "Delivery",
+        deliverySent: "sent",
+        deliveryFailed: "failed",
+        message: "Message",
+        taskPrompt: "Task prompt",
+        runHistory: "Run history",
+        noRunRecord: "No run recorded yet",
+        totalRuns: "runs",
+        success: "Succeeded",
+        failed: "Failed",
+        todayReport: "Reports today",
+        latestItems: "Latest items",
+        taskTotal: "Tasks",
+        enabledTasks: "Enabled",
+        totalErrors: "Total errors",
+        duration: "Duration",
+        steps: "Steps",
+        toolCalls: "Tool calls",
+        errors: "{count} errors",
+        runsTitle: "Runs",
+        runsHint: "Each run uses a new session; open it only after it finishes.",
+        runFilterAll: "All",
+        runFilterActive: "Active",
+        runFilterSucceeded: "Succeeded",
+        runFilterFailed: "Failed",
+        runFilterLabel: "Filter runs",
+        active: "Active",
+        showErrorDetails: "Show error details",
+        hideErrorDetails: "Hide error details",
+        errorDetailsLabel: "Error details",
+        triggerManual: "Manual",
+        triggerScheduled: "Scheduled",
+        templateHint: "Built-in template; add it, then edit as your own task",
+        builtin: "Built-in",
+        manual: "Manual",
+        noTemplates: "No template yet",
+        noTemplatesHint: "Saved prompts show up here.",
+        sectionTemplates: "Templates",
+        heatmap: "Run history",
+        heatmapHint: "Runs per day, last 28 days",
+        heatmapEmpty: "No runs yet",
+        heatmapRange: "Last 12 months",
+        heatmapYear: "{year} full year",
+        monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        heatWeekdays: ["Mon", "", "Wed", "", "Fri", "", ""],
+        hasFailure: "Has failure",
+        less: "Less",
+        heatMore: "More",
+        weekdayShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        heatFuture: "Future",
+        heatNoRuns: "No runs",
+        notices: "Alerts",
+        noticesEmpty: "Nothing needs attention",
+        noticeMore: "{count} more",
+        noticeStale: "Stale",
+        noticeNever: "Never run",
+        dayRuns: "Runs on {date}",
+        dayEmpty: "No runs that day",
+        legend: "Less \u2192 More",
+        added: "Added",
+        addFailed: "Add failed",
+        toggleFailed: "Action failed",
+        runNow: "Run now",
+        running: "Running\u2026",
+        pause: "Pause",
+        resume: "Enable",
+        trigger: "Trigger",
+        freqDaily: "Daily",
+        freqWeekly: "Weekly",
+        freqMonthly: "Monthly",
+        weekdays: "Weekdays",
+        delete: "Delete",
+        deleting: "Deleting\u2026",
+        deleteConfirm: 'Delete task "{title}"? This cannot be undone.',
+        save: "Save",
+        saving: "Saving\u2026",
+        saved: "Saved",
+        taskTitle: "Task title",
+        taskPrompt: "Task prompt",
+        taskDescription: "Description",
+        descriptionPlaceholder: "One line describing the goal (optional)",
+        categoryField: "Category",
+        categoryFixed: "Fixed for built-ins",
+        copyMine: "Copy as my task",
+        copyFailed: "Copy failed",
+        copied: "Copied as my task",
+        hibernate: "Restore default",
+        hibernated: "Restored",
+        hibernateFailed: "Restore failed",
+        syncTemplate: "Sync template",
+        editTask: "Edit",
+        origin: "Origin",
+        originBuiltin: "Built-in",
+        originCustom: "My task",
+        advanced: "Advanced",
+        runTimeout: "Max run (min)",
+        idleTimeout: "Idle timeout (min)",
+        maxSteps: "Max steps",
+        maxToolCalls: "Max tool calls",
+        notifySection: "Notifications",
+        freqLabel: "Frequency",
+        timeLabel: "Time",
+        testFeishu: "Send test",
+        testing: "Testing\u2026",
+        feishuOk: "Delivered",
+        dedupTotal: "Dedup store",
+        dedupLast: "Latest",
+        dedupEmpty: "Empty",
+        timeZone: "Time zone",
+        workspace: "Workspace",
+        mode: "Mode",
+        autoMode: "Auto mode",
+        followDefault: "Follow the default workspace",
+        notifySectionOld: "Notifications",
+        notifyInApp: "Write to the task inbox",
+        notifyOnFailure: "Push on failure or timeout",
+        notifyOnSuccess: "Push on success",
+        notifyFeishu: "Push to Feishu",
+        notifyFeishuHint: "The Feishu webhook is set in the plugin settings; this switch does nothing until it is.",
+        autosaveHint: "Edits save automatically",
+        autosavePending: "Pending\u2026",
+        autosaveSaved: "Saved",
+        autosaveInvalid: "Complete the fields to save",
+        invalidLimitRange: "Enter a valid range",
+        categories: { daily: "Daily", market: "Market", weekly: "Weekly", monthly: "Monthly", research: "Research", monitor: "Monitor", review: "Review" },
+        briefKind: { daily: "Daily", market: "Market", weekly: "Weekly", monthly: "Monthly", research: "Research", monitor: "Monitor", review: "Review" },
+        scheduled: "Scheduled",
+        justNow: "just now",
+        minutesAgo: "{n}m ago",
+        hoursAgo: "{n}h ago",
+        daysAgo: "{n}d ago",
+        dateAgo: "{date}",
+        notTimed: "Manual",
+        filterAll: "All",
+        filterLabel: "Filter tasks",
+        searchPlaceholder: "Search title, description or instruction",
+        noMatch: "No task matches the filter",
+        clearFilter: "Clear filter",
+        runDetail: "Details",
+        runCancel: "Cancel run",
+        cancelConfirm: "Cancel this run?",
+        cancelFailed: "Cancel failed",
+        stateAll: "All states",
+        days7: "Last 7 days",
+        days30: "Last 30 days",
+        daysAll: "All time",
+        taskFilter: "Filter by task",
+        tasksTitle: "Tasks",
+        tasksHint: "Click a task to see details, runs and settings.",
+        scheduleCol: "Schedule",
+        nextRunCol: "Next run",
+        taskCol: "Task",
+        relToday: "today",
+        relTomorrow: "tomorrow",
+        relAfterTomorrow: "in 2 days",
+        relDays: "in {n} days",
+        relHours: "in {n}h",
+        relDaysAgo: "{n} days ago",
+        state: { queued: "Queued", starting: "Starting", running: "Running", succeeded: "Succeeded", failed: "Failed", canceled: "Canceled", timed_out: "Timed out", needs_user: "Needs user", unknown: "Unknown", skipped: "Skipped", missed: "Missed" },
+        newTask: "New task",
+        newTaskTitle: "New research task",
+        newTaskDefaultTitle: "My research task",
+        newTaskHint: "Create a scheduled task from scratch",
+        titlePlaceholder: "Name this task",
+        instructionPlaceholder: "e.g. Read today\u2019s digital twin, physical AI and world model releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion \u2014 Evidence \u2014 Risk.",
+        autoMode: "Auto mode",
+        notifyHint: "Writes to this profile\u2019s task inbox only; no email or external message is sent.",
+        creating: "Creating\u2026",
+        titleRequired: "Task title is required",
+        instructionRequired: "Task instruction is required",
+        create: "Create",
+        createFailed: "Create failed",
+        instructionField: "Task instruction",
+        descriptionField: "Description",
+        runningNow: "Running",
+        cancel: "Cancel",
+        reset: "Reset",
+        runHealth: "Run health",
+        recentIssues: "Recent issues",
+        nextRuns: "Next runs",
+        loadMore: "Load more",
+        tasksEmptyOrTemplate: "or add one from a template below",
+        lastRun: "Last run",
+        status: "Status",
+        today: "Today",
+        expandRail: "Expand rail",
+        collapseRail: "Collapse rail",
+        more: "More actions",
+        freqOnce: "Once",
+        newFromTemplate: "From template",
+        allTemplatesAdded: "Every template is already added. Delete its task and the template returns here.",
+        tasksFromTemplateOnly: "Tasks come from templates; pick one below.",
+        duplicate: "Duplicate",
+        deleteTask: "Delete task",
+        deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.',
+        sortBy: "Sort",
+        sortRecent: "Recent",
+        sortTitle: "Title",
+        sortStatus: "Status",
+        pickedCount: "{count} selected",
+        clearPicked: "Clear",
+        bulkFailed: "{count}/{total} failed: {reason}",
+        bannerScheduleUnavailable: "The schedule service is unavailable; tasks and runs cannot be read",
+        bannerRecentIssues: "{count} task(s) failed recently",
+        dismissBanner: "Dismiss",
+        deliveryStarted: "Delivery start",
+        deliveryFinished: "Delivery end",
+        actionFailed: "Action failed",
+        deliveryHistory: "Delivery history",
+        deliveryHistoryEmpty: "No saved deliveries",
+        deliveryPromptLegacy: "Legacy record has no prompt",
+        runWaves: "Wave detail",
+        runWavesEmpty: "No wave records",
+        waveLabel: "Wave",
+        waveRoles: "Roles"
+      }
+    };
+    let pageLocale = null;
+    function locale() {
+      try {
+        if (pageLocale === "zh" || pageLocale === "en") return pageLocale;
+        const lang = typeof navigator !== "undefined" ? navigator.language : "zh";
+        return String(lang).toLowerCase().startsWith("en") ? "en" : "zh";
+      } catch {
+        return "zh";
+      }
+    }
+    const t = (key, vars) => {
+      let text = (COPY[locale()] || COPY.zh)[key] || key;
+      if (!vars) return text;
+      return text.replace(/\{(\w+)\}/g, (whole, name) => vars[name] === void 0 || vars[name] === null ? whole : String(vars[name]));
+    };
+    const KIND_GLYPHS = {
+      daily: "M4 5h13a2 2 0 0 1 2 2v12H6a2 2 0 0 1-2-2V5Zm2 4h9M6 13h9M6 16h6",
+      weekly: "M4 6h14v13H4V6Zm0 4h14M8 4v4M14 4v4M8 13h3v3H8z",
+      monthly: "M4 5h14v14H4V5Zm0 4h14M9 3v4M13 3v4M7 13h2m2 0h2m-6 3h2m2 0h2",
+      research: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 13 4 4",
+      monitor: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4l3 2",
+      review: "M4 5h14v14H4V5Zm3 7 2 2 4-4M8 16h6",
+      market: "M4 18h14M6 15V9m4 6V5m4 10v-4m4 4V7"
+    };
+    function KindIcon({ category, size }) {
+      const kind = Object.prototype.hasOwnProperty.call(KIND_GLYPHS, category) ? category : "daily";
+      const cls = "dti-kind-icon " + kind + (size ? " " + size : "");
+      return h(
+        "span",
+        { className: cls, "aria-hidden": "true" },
+        h(
+          "svg",
+          {
+            viewBox: "0 0 22 22",
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": "1.7",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round"
+          },
+          h("path", { d: KIND_GLYPHS[kind] })
+        )
+      );
+    }
+    const CSS = `
     /* Width and rhythm copied from CapGen's automation container so the two
        pages read as one product: 1080px cap, centred, fluid gutters. */
     /* Semantic token layer: components reference --dti-*, never a raw host alias,
@@ -656,6 +1026,46 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-skeleton-lg { width: 42%; }
     .dti-skeleton-sm { width: 68%; height: 8px; }
     @keyframes dti-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
+    /* P6 page skeletons: full-layout placeholders painted synchronously before
+       the first fetch resolves. The base Skeleton above remains the small atom. */
+    .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
+    .dti-skel-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
+      animation: dti-shimmer 1.5s ease-in-out infinite; }
+    .dti-skel-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .dti-skel-stat { min-height: 64px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel); background: var(--dti-card); }
+    .dti-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+      gap: 20px; align-items: start; }
+    .dti-skel-main, .dti-skel-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .dti-skel-card { padding: 14px; display: flex; flex-direction: column; gap: 9px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-skel-card-head { display: flex; align-items: center; gap: 8px; }
+    .dti-skel-chip { width: 42px; height: 14px; border-radius: 999px; background: var(--dti-surface-alt); flex: none; }
+    .dti-skel-filters { display: flex; align-items: center; gap: 8px; }
+    .dti-skel-filter { width: 64px; height: 26px; border-radius: 999px; background: var(--dti-surface-alt); }
+    .dti-skel-search { flex: 1; max-width: 260px; height: 26px; border-radius: 8px; background: var(--dti-surface-alt); }
+    .dti-skel-thead { height: 30px; border-radius: 6px; background: var(--dti-surface-alt); }
+    .dti-skel-trow { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,0.8fr);
+      gap: 10px; align-items: center; padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
+      border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-skel-heat { height: 180px; border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); }
+    .dti-skel-run { padding: 14px; display: flex; flex-direction: column; gap: 9px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-skel-detail-head { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; }
+    .dti-skel-body { gap: 12px; }
+    .dti-skel-line-row { display: flex; align-items: center; gap: 14px; }
+    .dti-skel-article { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
+    .dti-skel-article-body { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+    .dti-state-with-error { display: flex; flex-direction: column; gap: 12px; }
+    /* Motion preference is global: every shimmer/pulse stops, not just the base
+       skeleton, otherwise the newer page skeletons would still animate. */
+    @media (prefers-reduced-motion: reduce) {
+      .dti-skel-bar, [class*="dti-skel"] .dti-skel-bar, .dti-skeleton-bar,
+      .dti-skel-chip, .dti-skel-filter, .dti-skel-search, .dti-skel-thead,
+      .dti-live-dot { animation: none !important; }
+    }
     .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
@@ -731,7 +1141,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       font-size: 11.5px; color: var(--dti-caption); cursor: pointer; text-align: left; }
     .dti-th:hover { color: var(--dti-text); }
     .dti-th-on { color: var(--dti-text); font-weight: 500; }
-    .dti-th-on::after { content: ' ↓'; font-size: 10px; }
+    .dti-th-on::after { content: ' \u2193'; font-size: 10px; }
     /* These tracks must match .dti-task-row exactly: the header labels sit over
        the row cells, so a different ratio drifts every label off its column. */
     .dti-table-head { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
@@ -945,7 +1355,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-tpl-title { font-size: 13px; font-weight: 600; color: var(--dti-text); }
     .dti-tpl-summary { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    /* The meta line is long ("内置模板 · 每周一 09:00"); without letting it
+    /* The meta line is long ("\u5185\u7F6E\u6A21\u677F \xB7 \u6BCF\u5468\u4E00 09:00"); without letting it
        shrink it squeezes the two buttons until they overlap. */
     .dti-tpl-foot { display: flex; align-items: center; justify-content: space-between;
       gap: 10px; margin-top: auto; flex-wrap: wrap; }
@@ -1013,2226 +1423,3302 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       padding-bottom: 6px; border-bottom: 0.5px solid var(--dti-line-soft); }
     .dti-spinner { font-size: 13px; color: var(--dti-text-mute); padding: 32px 0; text-align: center; }
   `;
-
-
-  /**
-   * Minimal, safe markdown renderer.
-   *
-   * Escapes HTML first, so a report containing <script> or an onerror attribute
-   * cannot inject anything: every tag below is created by React, never parsed
-   * from the source text. Only the constructs our reports actually use are
-   * handled; anything else falls through as plain text.
-   */
-  function escapeHtml(text) {
-    return String(text)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  /** Inline spans: **bold**, `code`, [text](url). Input is already escaped. */
-  function renderInline(text, keyPrefix) {
-    const nodes = [];
-    const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
-    let last = 0;
-    let match;
-    let index = 0;
-    while ((match = pattern.exec(text)) !== null) {
-      if (match.index > last) nodes.push(text.slice(last, match.index));
-      const key = keyPrefix + '-i' + (index++);
-      if (match[1] !== undefined) nodes.push(h('strong', { key }, match[1]));
-      else if (match[2] !== undefined) nodes.push(h('code', { key, className: 'dti-md-code' }, match[2]));
-      else nodes.push(h('a', { key, className: 'dti-md-link', href: match[4], target: '_blank', rel: 'noopener noreferrer' }, match[3]));
-      last = match.index + match[0].length;
+    function escapeHtml(text) {
+      return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
-    if (last < text.length) nodes.push(text.slice(last));
-    return nodes.length > 0 ? nodes : [text];
-  }
-
-  const MD_STYLES = {
-    h2: { fontSize: '16px', fontWeight: 700, margin: '18px 0 8px', color: 'var(--dti-text)' },
-    h3: { fontSize: '14px', fontWeight: 600, margin: '16px 0 6px', color: 'var(--dti-text)' },
-    h4: { fontSize: '13px', fontWeight: 600, margin: '12px 0 4px', color: 'var(--dti-text-dim)' },
-    p: { margin: '0 0 10px', lineHeight: 1.7 },
-    quote: { margin: '0 0 12px', padding: '8px 12px', borderLeft: '2px solid var(--dti-border)',
-      color: 'var(--dti-text-dim)', background: 'var(--dti-surface-sunken)', borderRadius: '0 6px 6px 0' },
-    ul: { margin: '0 0 10px', paddingLeft: '20px' },
-    li: { margin: '0 0 4px', lineHeight: 1.65 },
-    hr: { border: 'none', borderTop: '0.5px solid var(--dti-border)', margin: '16px 0' },
-  };
-
-  function renderMarkdown(source) {
-    const lines = String(source || '').split('\n');
-    const blocks = [];
-    let list = null;
-    let paragraph = [];
-
-    const flushParagraph = () => {
-      if (paragraph.length === 0) return;
-      const text = paragraph.join(' ');
-      blocks.push(h('p', { key: 'p' + blocks.length, style: MD_STYLES.p }, renderInline(text, 'p' + blocks.length)));
-      paragraph = [];
-    };
-    const flushList = () => {
-      if (!list) return;
-      blocks.push(h('ul', { key: 'u' + blocks.length, style: MD_STYLES.ul },
-        list.map((item, index) => h('li', { key: index, style: MD_STYLES.li }, renderInline(item, 'l' + blocks.length + '-' + index)))));
-      list = null;
-    };
-
-    for (const raw of lines) {
-      const line = raw.trimEnd();
-      if (line.trim() === '') { flushParagraph(); flushList(); continue; }
-      const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-      if (heading) {
-        flushParagraph(); flushList();
-        const level = heading[1].length;
-        const tag = level <= 2 ? 'h2' : level === 3 ? 'h3' : 'h4';
-        blocks.push(h(tag, { key: 'h' + blocks.length, style: MD_STYLES[tag] }, renderInline(heading[2], 'h' + blocks.length)));
-        continue;
+    function renderInline(text, keyPrefix) {
+      const nodes = [];
+      const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+      let last = 0;
+      let match;
+      let index = 0;
+      while ((match = pattern.exec(text)) !== null) {
+        if (match.index > last) nodes.push(text.slice(last, match.index));
+        const key = keyPrefix + "-i" + index++;
+        if (match[1] !== void 0) nodes.push(h("strong", { key }, match[1]));
+        else if (match[2] !== void 0) nodes.push(h("code", { key, className: "dti-md-code" }, match[2]));
+        else nodes.push(h("a", { key, className: "dti-md-link", href: match[4], target: "_blank", rel: "noopener noreferrer" }, match[3]));
+        last = match.index + match[0].length;
       }
-      if (/^---+$/.test(line.trim())) { flushParagraph(); flushList(); blocks.push(h('hr', { key: 'r' + blocks.length, style: MD_STYLES.hr })); continue; }
-      const bullet = /^[-*]\s+(.*)$/.exec(line.trim());
-      if (bullet) { flushParagraph(); (list = list || []).push(bullet[1]); continue; }
-      const quote = /^>\s?(.*)$/.exec(line.trim());
-      if (quote) {
-        flushParagraph(); flushList();
-        blocks.push(h('blockquote', { key: 'q' + blocks.length, style: MD_STYLES.quote }, renderInline(quote[1], 'q' + blocks.length)));
-        continue;
-      }
-      paragraph.push(line.trim());
+      if (last < text.length) nodes.push(text.slice(last));
+      return nodes.length > 0 ? nodes : [text];
     }
-    flushParagraph(); flushList();
-    return blocks;
-  }
-
-  /** ISO timestamps are unreadable; show local date and time instead. */
-  function formatTime(value) {
-    if (!value) return '';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return String(value);
-    const pad = n => String(n).padStart(2, '0');
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
-      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
-  }
-
-  /** Relative day label for "next run": today / tomorrow / in N days / in Nh. */
-  function relativeDay(value) {
-    if (!value) return '';
-    const when = new Date(value);
-    if (Number.isNaN(when.getTime())) return '';
-    const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
-    const startTarget = new Date(when); startTarget.setHours(0, 0, 0, 0);
-    const days = Math.round((startTarget.getTime() - startToday.getTime()) / 86400000);
-    if (days === 0) return t('relToday');
-    if (days === 1) return t('relTomorrow');
-    if (days === 2) return t('relAfterTomorrow');
-    if (days > 2) return t('relDays', { n: days });
-    if (days === -1) return t('relDaysAgo', { n: 1 });
-    if (days < -1) return t('relDaysAgo', { n: Math.abs(days) });
-    return '';
-  }
-
-  function ensureStyle() {
-    if (typeof document === 'undefined') return;
-    const existing = document.getElementById(STYLE_ID);
-    if (existing) {
-      // HMR replaces the client module but keeps the old <style> node. Without
-      // refreshing its text, CSS fixes appear to not apply until an app restart.
-      if (existing.textContent !== CSS) existing.textContent = CSS;
-      return;
-    }
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.dataset.dtiPage = 'true';
-    style.textContent = CSS;
-    document.head.appendChild(style);
-  }
-
-  /** Sidebar glyph. Must be the row's direct icon child: a wrapper lifts it above the label. */
-  function DtiPanelIcon({ size }) {
-    return h(IconClockOutlineRegular, { size });
-  }
-
-  /** One fetch per tab; refetch when `version` changes (the Refresh button). */
-  function useEndpoint(path, version) {
-    const [state, setState] = React.useState({ status: 'loading', data: null, error: '', code: '' });
-    React.useEffect(() => {
-      let alive = true;
-      setState({ status: 'loading', data: null, error: '', code: '' });
-      fetch(PAGE_ROUTE + path, { headers: { accept: 'application/json' } })
-        .then(async response => {
-          if (response.status === 404) {
-            const error = new Error('host_not_ready');
-            error.code = 'host_not_ready';
-            throw error;
-          }
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
-        })
-        .then(body => { if (alive) setState({ status: 'ready', data: body, error: '', code: '' }); })
-        .catch(error => { if (alive) setState({ status: 'error', data: null, error: error.message || String(error), code: error.code || '' }); });
-      return () => { alive = false; };
-    }, [path, version]);
-    return state;
-  }
-
-  /** Write helper: one POST, JSON in, JSON out, errors surfaced verbatim. */
-  function postJson(path, body) {
-    return fetch(PAGE_ROUTE + path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(body || {}),
-    }).then(async response => {
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.message || payload.reason || payload.error || ('HTTP ' + response.status));
-      return payload;
-    });
-  }
-
-  /** A task action button that reports its own progress and failure. */
-  function ActionButton({ label, onClick, primary, busyLabel }) {
-    const [busy, setBusy] = React.useState(false);
-    const [error, setError] = React.useState('');
-    return h('span', { className: 'dti-action' },
-      h('button', {
-        className: 'dti-btn' + (primary ? ' dti-btn-primary' : '') + ' dti-btn-sm',
-        type: 'button',
-        disabled: busy,
-        onClick: async () => {
-          setBusy(true); setError('');
-          try { await onClick(); }
-          catch (e) { setError(e.message || String(e)); }
-          finally { setBusy(false); }
-        },
-      }, busy ? (busyLabel || '…') : label),
-      error ? h('span', { className: 'dti-action-error' }, error) : null);
-  }
-
-  function StateBlock({ state, onRetry, children }) {
-    // A skeleton reads as "content is coming"; a spinner string reads as "wait".
-    if (state.status === 'loading') return h(Skeleton, { rows: 3 });
-    if (state.status === 'error') {
-      const message = state.code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message: state.error });
-      return h('div', { className: 'dti-error' },
-        h('div', { className: 'dti-error-text' }, message),
-        h('button', { className: 'dti-btn', type: 'button', onClick: onRetry }, t('retry')));
-    }
-    return children(state.data);
-  }
-
-  /** Host-wide problems surface once at the top of the page. */
-  function PageBanners({ version, onRetry }) {
-    const state = useEndpoint('/summary', version);
-    const health = state.status === 'ready' ? state.data?.health : null;
-    const loadError = state.status === 'error' ? String(state.error || '') : '';
-    // Fingerprinted dismissals, persisted so the warn banner does not nag while
-    // the same failures persist; a genuinely new failure brings it back.
-    const [dismissedIssues, setDismissedIssues] = React.useState(() => {
-      try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('dti.banners.issues.dismissed') : null;
-        const list = raw ? JSON.parse(raw) : [];
-        return Array.isArray(list) ? list : [];
-      } catch { return []; }
-    });
-    const issueKey = issue => String(issue && issue.taskId || '') + '|' + String(issue && issue.startedAt || '') + '|' + String(issue && issue.status || '');
-    const banners = [];
-    if (health && health.unavailable) {
-      banners.push(h('div', { key: 'unavailable', className: 'dti-banner dti-banner-warn' },
-        h('span', { className: 'dti-banner-text' }, t('bannerScheduleUnavailable'))));
-    }
-    const issues = health && Array.isArray(health.recentIssues) ? health.recentIssues : [];
-    const dismissed = new Set(dismissedIssues);
-    const unseen = issues.filter(issue => !dismissed.has(issueKey(issue)));
-    if (issues.length > 0 && unseen.length > 0) {
-      banners.push(h('div', { key: 'issues', className: 'dti-banner dti-banner-warn' },
-        h('span', { className: 'dti-banner-text' }, t('bannerRecentIssues', { count: issues.length })),
-        h('button', {
-          type: 'button', className: 'dti-banner-close',
-          'aria-label': t('dismissBanner'), title: t('dismissBanner'),
-          onClick: () => {
-            const keys = issues.map(issueKey);
-            setDismissedIssues(keys);
-            try { if (typeof localStorage !== 'undefined') localStorage.setItem('dti.banners.issues.dismissed', JSON.stringify(keys)); } catch {}
-          },
-        }, '\u00d7')));
-    }
-    if (loadError) {
-      banners.push(h('div', { key: 'load', className: 'dti-banner dti-banner-err' },
-        h('span', { className: 'dti-banner-text' }, loadError),
-        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null));
-    }
-    if (banners.length === 0) return null;
-    return h('div', { className: 'dti-banners' }, banners);
-  }
-
-  function Empty({ title, hint, icon }) {
-    return h('div', { className: 'dti-empty' },
-      icon ? h('div', { className: 'dti-empty-icon' }, icon) : null,
-      h('div', { className: 'dti-empty-title' }, title),
-      hint ? h('div', { className: 'dti-empty-hint' }, hint) : null);
-  }
-
-  /** Timed-brief style relative time; falls back to the report date. */
-  function briefTime(report) {
-    const stamp = Date.parse(report && report.createdAt) || Date.parse(String(report && report.date || '') + 'T08:00:00')
-    if (!Number.isFinite(stamp)) return t('dateAgo', { date: String(report && report.date || '') })
-    const minutes = Math.max(0, Math.floor((Date.now() - stamp) / 60000))
-    if (minutes < 1) return t('justNow')
-    if (minutes < 60) return t('minutesAgo', { n: minutes })
-    if (minutes < 1440) return t('hoursAgo', { n: Math.floor(minutes / 60) })
-    if (minutes < 43200) return t('daysAgo', { n: Math.floor(minutes / 1440) })
-    return t('dateAgo', { date: String(report && report.date || '') })
-  }
-
-  function ReportsTab({ version, days, onOpen, onGotoTasks }) {
-    const activeDays = days || '0';
-    const { state, loadMore } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
-    const today = new Date().toISOString().slice(0, 10);
-    // The time-range filter lives above the stats strip in the page shell and is
-    // shared with the counters, so this tab only lists the reports.
-    const parts = [];
-    if (state.status === 'loading') parts.push(h(Skeleton, { rows: 3 }));
-    else if (state.status === 'error') {
-      parts.push(h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: state.error }))));
-    } else if (state.items.length === 0) {
-      // Graded: no report yet means the user needs a task, not a blank list.
-      parts.push(h('div', { className: 'dti-empty' },
-        h('div', { className: 'dti-empty-icon' }, '◷'),
-        h('div', { className: 'dti-empty-title' }, t('listEmpty')),
-        h('div', { className: 'dti-empty-hint' }, t('listHint')),
-        h('div', { className: 'dti-empty-actions' },
-          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
-            t('viewTasks') + ' →'))));
-    } else {
-      // Timed-brief cards: icon + kind + schedule + relative time on top,
-      // then the headline and a short digest from the report body. The whole
-      // card is the click target, so mouse and keyboard share one affordance.
-      const kinds = (COPY[locale()] || COPY.zh).briefKind || {}
-      const rows = state.items.map(report => {
-        const category = report.category || 'daily'
-        return h('button', {
-          key: report.key || report.date,
-          type: 'button',
-          className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
-          title: report.title || report.date,
-          onClick: () => onOpen(report.key || report.date),
-        },
-          h('span', { className: 'dti-brief-top' },
-            h(KindIcon, { category }),
-            h('span', { className: 'dti-brief-kind' }, kinds[category] || category),
-            h('span', { className: 'dti-cat' }, t('scheduled')),
-            h('span', { className: 'dti-brief-spacer' }),
-            h('span', { className: 'dti-brief-time' }, briefTime(report)),
-            h('span', { className: 'dti-brief-open', 'aria-hidden': 'true' }, '↗')),
-          h('span', { className: 'dti-brief-title' }, report.title || report.date),
-          h('span', { className: 'dti-brief-summary' },
-            report.summary || t('items', { count: report.items })));
-      });
-      parts.push(h('div', { className: 'dti-brief-list' }, ...rows));
-      parts.push(h('div', { className: 'dti-pager' },
-        h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
-        state.hasMore
-          ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
-          : null));
-    }
-    return h('div', { className: 'dti-reports-page' }, parts);
-  }
-
-  function ReportView({ date, onBack }) {
-    // A dedicated detail page: fetch the report's HTML through the page's authed
-    // channel and render it full-height (an iframe src navigation would 401).
-    const [html, setHtml] = React.useState('');
-    const [error, setError] = React.useState('');
-    React.useEffect(() => {
-      let alive = true;
-      setHtml(''); setError('');
-      fetch(PAGE_ROUTE + '/report/html?date=' + encodeURIComponent(date), { headers: { accept: 'text/html' } })
-        .then(r => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
-        .then(text => { if (alive) setHtml(text); })
-        .catch(err => { if (alive) setError(err && err.message ? err.message : String(err)); });
-      return () => { alive = false; };
-    }, [date]);
-    const openTab = () => {
-      if (!html) return;
-      try { window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); } catch { /* blocked */ }
+    const MD_STYLES = {
+      h2: { fontSize: "16px", fontWeight: 700, margin: "18px 0 8px", color: "var(--dti-text)" },
+      h3: { fontSize: "14px", fontWeight: 600, margin: "16px 0 6px", color: "var(--dti-text)" },
+      h4: { fontSize: "13px", fontWeight: 600, margin: "12px 0 4px", color: "var(--dti-text-dim)" },
+      p: { margin: "0 0 10px", lineHeight: 1.7 },
+      quote: {
+        margin: "0 0 12px",
+        padding: "8px 12px",
+        borderLeft: "2px solid var(--dti-border)",
+        color: "var(--dti-text-dim)",
+        background: "var(--dti-surface-sunken)",
+        borderRadius: "0 6px 6px 0"
+      },
+      ul: { margin: "0 0 10px", paddingLeft: "20px" },
+      li: { margin: "0 0 4px", lineHeight: 1.65 },
+      hr: { border: "none", borderTop: "0.5px solid var(--dti-border)", margin: "16px 0" }
     };
-    return h('div', { className: 'dti-report-detail' },
-      h('div', { className: 'dti-report-detail-bar' },
-        h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab }, t('openHtml'))),
-      error
-        ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))
-        : html
-          ? h('iframe', { className: 'dti-report-frame dti-report-frame-page', srcDoc: html, title: date })
-          : h('div', { className: 'dti-report-loading' }, t('loading')));
-  }
-
-  function TasksTab({ version }) {
-    const state = useEndpoint('/tasks', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
-      const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-      if (tasks.length === 0) return h(Empty, { title: t('tasksEmpty'), hint: t('tasksHint') });
-      return h('div', { className: 'dti-page-body' }, tasks.map(task => h('div', { key: task.id || task.title, className: 'dti-card' },
-        h('div', { className: 'dti-card-main' },
-          h('div', { className: 'dti-card-title' }, task.title || task.id),
-          h('div', { className: 'dti-card-meta' }, [task.scheduledAt, task.category].filter(Boolean).join(' · '))),
-        task.status ? h('span', {
-          className: 'dti-pill' + (task.status === 'active' ? ' dti-pill-ok' : ''),
-        }, task.status) : null)));
-    });
-  }
-
-  function LogsTab({ version }) {
-    const state = useEndpoint('/logs', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const entries = Array.isArray(data.entries) ? data.entries : [];
-      const files = Array.isArray(data.files) ? data.files : [];
-      if (entries.length === 0 && files.length === 0) return h(Empty, { title: t('logsEmpty'), hint: t('logsHint') });
-      return h('div', { className: 'dti-page-body' },
-        entries.length > 0 ? entries.map((entry, index) => h('div', { key: String(index), className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, entry.heading || '—'),
-            entry.details && entry.details.length > 0
-              ? h('div', { className: 'dti-card-meta' }, entry.details.slice(0, 3).join(' · '))
-              : null))) : null,
-        files.length > 0 ? h('div', { className: 'dti-section-label' }, t('logFiles')) : null,
-        files.map(file => h('div', { key: file.name, className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, file.name),
-            h('div', { className: 'dti-card-meta' }, (file.bytes / 1024).toFixed(1) + ' KB · ' + formatTime(file.modifiedAt)))))); 
-    });
-  }
-
-
-  /** Small stat tile used by the board and the task overview. */
-  function Stat({ label, value, hint, tone, onClick }) {
-    const body = h('div', { className: 'dti-stat' + (onClick ? ' dti-stat-link' : '') },
-      h('div', { className: 'dti-stat-label' }, label),
-      h('div', { className: 'dti-stat-value' + (tone ? ' dti-stat-' + tone : '') }, String(value)),
-      hint ? h('div', { className: 'dti-stat-hint' }, hint) : null);
-    if (!onClick) return body;
-    return h('button', { type: 'button', className: 'dti-stat-btn', onClick }, body);
-  }
-
-  function jumpTo(anchor) {
-    try {
-      const node = typeof document !== 'undefined' && document.getElementById('dti-anchor-' + anchor);
-      if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch {}
-  }
-
-  function formatDuration(ms) {
-    const value = Number(ms) || 0;
-    if (value <= 0) return '—';
-    if (value < 1000) return value + 'ms';
-    const seconds = Math.round(value / 1000);
-    if (seconds < 60) return seconds + 's';
-    const minutes = Math.floor(seconds / 60);
-    return minutes + 'm ' + (seconds % 60) + 's';
-  }
-
-  /**
-   * Alerts built from real run records and task state. Severity decides the
-   * colour; an empty list is a real answer, not a placeholder.
-   */
-  /** A label that names the actual condition, not a generic severity word. */
-  function noticeLabel(notice) {
-    if (notice.kind === 'failed') return t('failed');
-    if (notice.kind === 'stale') return t('noticeStale');
-    if (notice.kind === 'never') return t('noticeNever');
-    if (notice.kind === 'paused') return t('paused');
-    if (notice.kind === 'ended') return t('ended');
-    return t('status');
-  }
-
-  function NoticesSection({ version, inRail }) {
-    const state = useEndpoint('/notices', version);
-    if (state.status !== 'ready') return null;
-    const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
-    const shown = notices.slice(0, 4);
-    const rest = notices.length - shown.length;
-    const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
-    return h('div', { className: inRail ? 'dti-notices dti-notices-inrail' : 'dti-notices' },
-      inRail ? null : h('div', { className: 'dti-section-label' }, t('notices')),
-      shown.length === 0
-        ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
-        : h('div', { className: 'dti-notice-list' }, shown.map((notice, index) => h('div', {
-            key: notice.kind + '-' + index,
-            className: 'dti-notice-row',
-          },
-            h('span', { className: 'dti-pill' + tone(notice.level) }, noticeLabel(notice)),
-            h('span', { className: 'dti-notice-title' }, notice.title),
-            h('span', { className: 'dti-card-meta' }, notice.detail)))),
-      rest > 0 ? h('div', { className: 'dti-empty-hint' }, t('noticeMore', { count: rest })) : null);
-  }
-  /**
-   * Runs per day for the trailing window. Intensity comes from the real count
-   * of run records; a day with no record stays at level 0 and is never
-   * interpolated.
-   */
-  function HeatmapSection({ version }) {
-    // A full-year activity calendar modelled on CapGen's run-history panel: a
-    // weekday gutter, a month row and a column-major week grid. Cells ride a
-    // white-to-green ramp by daily volume; a failed day keeps that volume colour
-    // and gains a red inset ring. Hovering a day shows a small stat tooltip;
-    // cells are not clickable, matching CapGen.
-    const state = useEndpoint('/heatmap?year=1', version);
-    const cardRef = React.useRef(null);
-    const [tip, setTip] = React.useState(null);
-    if (state.status !== 'ready') return null;
-    const cells = Array.isArray(state.data?.cells) ? state.data.cells : [];
-    if (cells.length === 0) return null;
-    const summary = state.data?.summary || cells.reduce((acc, cell) => {
-      acc.total += cell.total || 0; acc.success += cell.success || 0; acc.failed += cell.failed || 0;
-      return acc;
-    }, { total: 0, success: 0, failed: 0 });
-    // Absolute levels, not a share of the peak: a single run must read as green.
-    const level = total => (total <= 0 ? 0 : total === 1 ? 1 : total === 2 ? 2 : total <= 4 ? 3 : 4);
-    // A failed day keeps its volume colour and gains the fail ring on top.
-    const cellClass = cell => 'dti-heat-cell dti-heat-l' + level(cell.total)
-      + (cell.failed > 0 ? ' dti-heat-fail' : '')
-      + (cell.future && cell.total === 0 ? ' dti-heat-future' : '');
-    const weekdayIndex = date => (new Date(date + 'T00:00:00').getDay() + 6) % 7;
-    const pad = weekdayIndex(cells[0].date);
-    const slots = [];
-    for (let index = 0; index < pad; index += 1) slots.push(null);
-    cells.forEach(cell => slots.push(cell));
-    const weeks = Math.ceil(slots.length / 7);
-    const firstDate = new Date(cells[0].date + 'T00:00:00');
-    const startMonday = new Date(firstDate); startMonday.setDate(firstDate.getDate() - pad);
-    const monthsShort = COPY[locale()].monthsShort || [];
-    const firstCellMonth = firstDate.getMonth();
-    const monthCells = [];
-    let lastMonth = -1;
-    let lastLabelWeek = -99;
-    for (let week = 0; week < weeks; week += 1) {
-      const day = new Date(startMonday); day.setDate(startMonday.getDate() + week * 7);
-      const month = day.getMonth();
-      const fresh = month !== lastMonth;
-      if (fresh) lastMonth = month;
-      const leadingPartial = week === 0 && month !== firstCellMonth;
-      const roomy = week - lastLabelWeek >= 3;
-      const show = fresh && !leadingPartial && roomy;
-      if (show) lastLabelWeek = week;
-      monthCells.push({ key: week, label: show ? (monthsShort[month] || (month + 1) + '月') : '' });
-    }
-    const weekdays = COPY[locale()].heatWeekdays || ['', '', '', '', '', '', ''];
-    const rangeLabel = (() => {
-      const start = cells[0].date, end = cells[cells.length - 1].date;
-      const fmt = date => date.slice(0, 4) + '.' + date.slice(5, 7);
-      return fmt(start) + ' – ' + fmt(end);
-    })();
-    // Tooltip text: a date line and a compact run/success/failure summary.
-    const weekdayShort = COPY[locale()].weekdayShort || [];
-    const two = n => String(n).padStart(2, '0');
-    const tipDate = cell => {
-      const d = new Date(cell.date + 'T00:00:00');
-      const wd = weekdayShort[d.getDay()] || '';
-      return locale() === 'zh'
-        ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd
-        : wd + ' ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
-    };
-    const tipMeta = cell => {
-      if (cell.future && cell.total === 0) return t('heatFuture');
-      if (cell.total === 0) return t('heatNoRuns');
-      const parts = [cell.total + ' ' + t('totalRuns')];
-      if (cell.success > 0) parts.push(cell.success + ' ' + t('success'));
-      if (cell.failed > 0) parts.push(cell.failed + ' ' + t('failed'));
-      return parts.join(' · ');
-    };
-    const showTip = (cell, event) => {
-      const card = cardRef.current;
-      if (!card) return;
-      const box = event.currentTarget.getBoundingClientRect();
-      const base = card.getBoundingClientRect();
-      const half = 110;
-      const left = Math.min(Math.max(box.left - base.left + box.width / 2, half), Math.max(half, base.width - half));
-      setTip({ cell, left, top: box.top - base.top - 7 });
-    };
-    const weeksStyle = { gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))' };
-    const monthRow = [];
-    monthCells.forEach(cell => {
-      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
-    });
-    const gutter = [];
-    weekdays.forEach((label, index) => {
-      if (label) gutter.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridRow: index + 1 } }, label));
-    });
-    const gridCells = [];
-    for (let week = 0; week < weeks; week += 1) {
-      for (let day = 0; day < 7; day += 1) {
-        const cell = slots[week * 7 + day];
-        if (!cell) continue;
-        gridCells.push(h('div', {
-          key: cell.date,
-          className: cellClass(cell),
-          style: { gridColumn: week + 1, gridRow: day + 1 },
-          onMouseEnter: event => showTip(cell, event),
-          'aria-label': cell.date,
-        }));
-      }
-    }
-    const legend = [];
-    if (summary.failed > 0) {
-      legend.push(h('span', { key: 'fk', className: 'dti-heat-key' },
-        h('span', { className: 'dti-heat-failbox' }), t('hasFailure')));
-    }
-    legend.push(h('span', { key: 'll', className: 'dti-heat-legendlabel' }, t('less')));
-    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', { key: 'l' + l, className: 'dti-heat-sample dti-heat-l' + l })));
-    legend.push(h('span', { key: 'lm', className: 'dti-heat-legendlabel' }, t('heatMore')));
-    return h('div', { className: 'dti-heat', ref: cardRef },
-      h('div', { className: 'dti-heat-head' },
-        h('div', { className: 'dti-heat-headtit' },
-          h('span', { className: 'dti-heat-title' }, t('heatmap')),
-          h('span', { className: 'dti-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
-        h('div', { className: 'dti-heat-stats' },
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-ok', 'aria-hidden': 'true' }),
-            h('b', null, String(summary.success)), t('success')),
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-err', 'aria-hidden': 'true' }),
-            h('b', null, String(summary.failed)), t('failed')),
-          h('span', { className: 'dti-heat-stat dti-heat-stat-total' },
-            h('b', null, String(summary.total)), t('totalRuns')))),
-      h('div', { className: 'dti-heat-body' },
-        h('div', { className: 'dti-heat-weekdays', 'aria-hidden': 'true' }, gutter),
-        h('div', { className: 'dti-heat-scroll' },
-          h('div', { className: 'dti-heat-canvas' },
-            h('div', { className: 'dti-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
-            h('div', { className: 'dti-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap'), onMouseLeave: () => setTip(null) }, gridCells)))),
-      h('div', { className: 'dti-heat-foot' },
-        h('span', { className: 'dti-heat-range' }, rangeLabel),
-        h('span', { className: 'dti-heat-legend' }, legend)),
-      tip === null ? null : h('div', { className: 'dti-heat-tip', role: 'tooltip', style: { left: tip.left + 'px', top: tip.top + 'px' } },
-        h('span', { className: 'dti-heat-tipdate' }, tipDate(tip.cell)),
-        h('span', { className: 'dti-heat-tipmeta' }, tipMeta(tip.cell))));
-  }
-
-
-  /** Runs for one picked day; the list is a filter over real records, not a new query. */
-  function DayRuns({ date, version }) {
-    const state = useEndpoint('/runs', version);
-    if (state.status !== 'ready') return null;
-    const runs = (Array.isArray(state.data?.runs) ? state.data.runs : [])
-      .filter(run => String(run.startedAt || "").slice(0, 10) === date);
-    return h("div", { className: "dti-dayruns" },
-      h("div", { className: "dti-section-label" }, t("dayRuns", { date })),
-      runs.length === 0
-        ? h("div", { className: "dti-empty-hint" }, t("dayEmpty"))
-        : h("div", { className: "dti-page-body" }, runs.map((run, index) => h("div", { key: String(index), className: "dti-card" },
-            h("div", { className: "dti-card-main" },
-              h("div", { className: "dti-card-title" }, run.title || run.taskId || "—"),
-              h("div", { className: "dti-card-meta" }, [formatTime(run.startedAt), t("duration") + " " + formatDuration(run.durationMs), t("steps") + " " + run.steps].filter(Boolean).join(" · "))),
-            h("span", { className: "dti-pill" + (run.status === "success" ? " dti-pill-ok" : " dti-pill-err") },
-              run.status === "success" ? t("success") : t("failed"))))));
-  }
-  /** Skeleton placeholder so a slow endpoint does not show an empty page. */
-  function Skeleton({ rows }) {
-    const count = Number(rows) || 3;
-    const parts = [];
-    for (let index = 0; index < count; index += 1) {
-      parts.push(h('div', { key: String(index), className: 'dti-skeleton-row' },
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-lg' }),
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-sm' })));
-    }
-    return h('div', { className: 'dti-skeleton' }, parts);
-  }
-
-  /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
-  function RunHealthPanel({ health, inRail }) {
-    if (!health || typeof health !== 'object') return null;
-    const counts = health.counts && typeof health.counts === 'object' ? health.counts : {};
-    const states = Object.keys(counts);
-    const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
-    const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
-    const labels = COPY[locale()].state || {};
-    // Inside the right rail the section title lives in the rail head, so the
-    // panel drops its own title and card chrome to avoid a nested box.
-    const parts = inRail ? [] : [h('div', { className: 'dti-section-label' }, t('runHealth'))];
-    parts.push(h('div', { className: 'dti-health-chips' }, states.map(key =>
-      h('span', { key, className: 'dti-health-chip' },
-        h('span', { className: 'dti-health-num' }, String(counts[key])),
-        h('span', { className: 'dti-health-label' }, labels[key] || key)))));
-    if (issues.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('recentIssues')),
-        issues.map((issue, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-pill dti-pill-err' }, labels[issue.status] || issue.status),
-          h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
-          h('span', { className: 'dti-card-meta' }, formatTime(issue.startedAt))))));
-    }
-    if (nextRuns.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('nextRuns')),
-        nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-health-name' }, task.title || task.id),
-          h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
-    }
-    if (states.length === 0 && issues.length === 0) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
-    }
-    return h('div', { className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
-  }
-
-  /** Full-width stat strip: six counters spanning the whole board page. */
-  function BoardStats({ version, days, onGotoTasks }) {
-    // A days window drives the counters; day 0 (all) shares the rail's cache.
-    const summaryUrl = '/summary' + (days && days !== '0' ? '?days=' + days : '');
-    const state = useEndpoint(summaryUrl, version);
-    const dedup = useEndpoint('/dedup/stats', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const dedupData = dedup.data || {};
-      const cards = [
-        { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—', jump: 'reports' },
-        { label: t('latestItems'), value: data.latestReportItems, hint: t('items', { count: data.latestReportItems }), jump: 'reports' },
-        { label: t('taskTotal'), value: data.taskCount, hint: t('enabledTasks') + ' ' + data.enabledTasks, jump: 'tasks' },
-        { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount, jump: 'heatmap' },
-        { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
-        { label: t('dedupTotal'), value: dedupData.total ?? '—', hint: dedupData.lastRunId ? t('dedupLast') + ' ' + dedupData.lastRunId : t('dedupEmpty') },
-      ];
-      return h('div', { className: 'dti-stats dti-stats-full' }, cards.map(card => h(Stat, {
-        key: card.label, label: card.label, value: card.value, hint: card.hint,
-        tone: card.tone,
-        onClick: card.jump === 'tasks' && onGotoTasks
-          ? onGotoTasks
-          : () => jumpTo(card.jump),
-      })));
-    });
-  }
-
-  /** Board: the report reading column; stats and rail live outside it. */
-  function BoardView({ version, days, onOpenReport, onGotoTasks }) {
-    return h('div', { className: 'dti-page-body' },
-      h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
-  }
-
-  /** Compact per-row menu: the frequent actions without opening the detail page. */
-  const MENU_GLYPHS = {
-    edit: 'M4 20h4l10-10-4-4L4 16v4Zm10-14 2-2 4 4-2 2',
-    pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9v6M14 9v6',
-    play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9l5 3-5 3V9Z',
-    copy: 'M9 9h9v9H9V9ZM6 15V6h9',
-    sync: 'M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6M18 4v4h-4M6 20v-4h4',
-    hibernate: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
-    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13',
-  };
-
-  function MenuGlyph({ name }) {
-    return h('span', { className: 'dti-menu-icon', 'aria-hidden': 'true' },
-      h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-        h('path', { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })));
-  }
-
-  function TaskRowMenu({ task, onOpen, onRefresh }) {
-    const [open, setOpen] = React.useState(false);
-    const [busy, setBusy] = React.useState('');
-    const [error, setError] = React.useState('');
-    const act = async (action, label) => {
-      setBusy(label); setOpen(false); setError('');
-      try {
-        if (action === 'open') { onOpen(task); setBusy(''); return; }
-        if (action === 'hibernate') {
-          await postJson('/task/hibernate', { id: task.id });
-          onRefresh && onRefresh();
-          return;
-        }
-        if (action === 'sync') {
-          await postJson('/task/sync', { id: task.id });
-          onRefresh && onRefresh();
-          return;
-        }
-        await postJson('/task/action', { id: task.id, action });
-        onRefresh && onRefresh();
-      } catch (e) {
-        // A silent catch here would look like a dead button: the row must say
-        // why the action did not take effect.
-        setError(e?.message || t('actionFailed'));
-        setBusy('');
-      }
-    };
-    const item = (glyph, label, onClick, extraClass) => h('button', {
-      type: 'button',
-      className: 'dti-menu-item' + (extraClass ? ' ' + extraClass : ''),
-      onClick,
-    }, h(MenuGlyph, { name: glyph }), h('span', null, label));
-    const parts = [
-      h('button', {
-        className: 'dti-menu-btn', type: 'button', title: t('more'),
-        'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
-        onClick: event => { event.stopPropagation(); setOpen(v => !v); },
-      }, busy || '⋯'),
-    ];
-    if (open) {
-      const menuItems = [
-        item('edit', t('editTask'), () => act('open')),
-        item(task.status === 'active' ? 'pause' : 'play', task.status === 'active' ? t('pause') : t('resume'),
-          () => act(task.status === 'active' ? 'pause' : 'resume')),
-        item('play', t('runNow'), () => act('run')),
-        item('copy', t('duplicate'), () => act('duplicate')),
-      ];
-      if (task.origin === 'builtin') {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
-        menuItems.push(item('sync', t('syncTemplate'), () => act('sync')));
-        menuItems.push(item('hibernate', t('hibernate'), () => act('hibernate')));
-      } else {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
-        menuItems.push(item('trash', t('deleteTask'), () => {
-          if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
-          act('delete', '…');
-        }, 'dti-menu-danger'));
-      }
-      parts.push(h('div', { className: 'dti-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
-    }
-    if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
-    return h('div', { className: 'dti-menu-wrap' }, parts);
-  }
-
-  /** One task row: the six columns the list needs, plus an inline action menu. */
-  function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
-    const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
-    const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
-    const open = () => onOpen(task);
-    return h('div', { className: 'dti-task-row' + (picked ? ' dti-row-picked' : '') },
-      h('input', {
-        className: 'dti-pick', type: 'checkbox', checked: picked === true,
-        'aria-label': task.title || task.id,
-        onChange: () => onPick && onPick(),
-        onClick: event => event.stopPropagation(),
-      }),
-      h('div', { className: 'dti-task-iconcell' }, h(KindIcon, { category: task.category })),
-      h('div', { className: 'dti-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
-        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } },
-        h('div', { className: 'dti-task-namerow' },
-          h('span', { className: 'dti-card-title' }, task.title || task.id),
-          task.category ? h('span', { className: 'dti-cat dti-cat-' + String(task.category) },
-            (COPY[locale()].categories || {})[task.category] || task.category) : null,
-          task.origin === 'builtin' ? h('span', { className: 'dti-tag' }, t('builtin')) : null),
-        task.description ? h('div', { className: 'dti-task-desc' }, task.description) : null),
-      h('div', { className: 'dti-task-sched' },
-        h('div', { className: 'dti-task-sched-trigger' }, task.trigger || '—'),
-        task.timeZone ? h('div', { className: 'dti-task-sched-zone' }, task.timeZone) : null),
-      h('div', { className: 'dti-task-next' },
-        h('div', { className: 'dti-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
-        task.nextRunAt ? h('div', { className: 'dti-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
-      h('div', { className: 'dti-task-statuscell' },
-        h('span', { className: 'dti-pill' + pillClass }, statusLabel),
-        h(TaskRowMenu, { task, onOpen, onRefresh })));
-  }
-
-
-  const WEEKDAYS = [
-    { value: 1, label: '一' }, { value: 2, label: '二' }, { value: 3, label: '三' },
-    { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
-    { value: 7, label: '日' },
-  ];
-  const TIMEZONES = [
-    'Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Singapore',
-    'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'UTC',
-  ];
-
-  /**
-   * Editable task configuration (CapGen ConfigTab parity). The instruction is
-   * the only executable order; title/description/category/limits are metadata
-   * the plugin folds into the runtime prompt. Builtin tasks pin category and
-   * icon; a copy is required to change them. Edits autosave on blur.
-   */
-  function TaskConfigForm({ task, onSaved }) {
-    const origin = task.origin || (task.builtin ? 'builtin' : 'custom');
-    const builtin = origin === 'builtin';
-    const cats = COPY[locale()].categories || {};
-    const limits = task.effectiveLimits || {};
-    const [title, setTitle] = React.useState(task.title || '');
-    const [description, setDescription] = React.useState(task.description || '');
-    const [prompt, setPrompt] = React.useState(extractInstruction(task.prompt || ''));
-    const [category, setCategory] = React.useState(task.category || 'daily');
-    const [freq, setFreq] = React.useState(task.kind === 'weekly' || task.category === 'weekly' ? 'weekly'
-      : (task.kind === 'monthly' || task.category === 'monthly' ? 'monthly' : 'daily'));
-    const [time, setTime] = React.useState(task.time || '08:00');
-    const [timeZone, setTimeZone] = React.useState(task.timeZone || 'Asia/Shanghai');
-    const [workspace, setWorkspace] = React.useState(task.workspace || '');
-    const [workspaceTitle, setWorkspaceTitle] = React.useState(task.workspaceTitle || '');
-    const [mode, setMode] = React.useState(task.mode || 'digital-twin-intel');
-    const workspacesState = useEndpoint('/workspaces', 0);
-    const modesState = useEndpoint('/modes', 0);
-    const [weekdays, setWeekdays] = React.useState(
-      Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
-    const [limitsOpen, setLimitsOpen] = React.useState(false);
-    // Push switches live on the task; the webhook itself is plugin config, so
-    // this block never asks for a URL.
-    const [notify, setNotify] = React.useState(() => ({
-      inApp: task.notifications?.inApp !== false,
-      onFailure: task.notifications?.onFailure !== false,
-      onSuccess: task.notifications?.onSuccess === true,
-      feishu: task.notifications?.feishu === true,
-    }));
-    const [notifyError, setNotifyError] = React.useState('');
-    // A configured webhook is only worth trusting once it has answered.
-    const [feishuState, setFeishuState] = React.useState('');
-    const [feishuMessage, setFeishuMessage] = React.useState('');
-    const testFeishu = async () => {
-      setFeishuState('testing'); setFeishuMessage('');
-      try {
-        await postJson('/feishu/test', {});
-        setFeishuState('ok');
-      } catch (error) {
-        setFeishuState('fail');
-        setFeishuMessage(error?.message || String(error));
-      }
-    };
-    const toggleNotify = async (key) => {
-      const next = { ...notify, [key]: !notify[key] };
-      setNotify(next);
-      setNotifyError('');
-      try {
-        await postJson('/task/notifications', { id: task.id, notifications: next });
-      } catch (error) {
-        // Put the switch back: a UI that shows "on" while the server said no is
-        // worse than an error message.
-        setNotify(notify);
-        setNotifyError(error?.message || String(error));
-      }
-    };
-    const [runTimeout, setRunTimeout] = React.useState(limits.runTimeoutMinutes ?? 60);
-    const [idleTimeout, setIdleTimeout] = React.useState(limits.idleTimeoutMinutes ?? 5);
-    const [maxSteps, setMaxSteps] = React.useState(limits.maxSteps ?? 300);
-    const [maxToolCalls, setMaxToolCalls] = React.useState(limits.maxToolCalls ?? 1200);
-    const [saveState, setSaveState] = React.useState('');
-    const timer = React.useRef(null);
-    // The debounce timer survives across renders, so its closure must not read
-    // the state from the render that scheduled it. Keep the latest field values
-    // in a ref and build every autosave payload from that snapshot.
-    const latest = React.useRef({});
-    latest.current = {
-      title, description, prompt, category, freq, time, timeZone, workspace, workspaceTitle, mode,
-      weekdays, runTimeout, idleTimeout, maxSteps, maxToolCalls,
-    };
-
-    const toggleDay = day => {
-      setWeekdays(current => current.includes(day)
-        ? (current.length === 1 ? current : current.filter(d => d !== day))
-        : [...current, day].sort((a, b) => a - b));
-    };
-
-    const buildTiming = (state = latest.current) => {
-      const { freq, time, timeZone, weekdays } = state;
-      const clock = time.length === 5 ? time + ':00' : time;
-      if (freq === 'once') {
-        // ScheduleTiming.at takes AtInput = string | {date,time,time_zone}.
-        // A local-calendar object keeps the wall clock the user picked instead
-        // of shifting it through the browser's UTC offset.
-        const [hh, mm] = time.split(':');
-        const at = new Date();
-        at.setHours(Number(hh) || 9, Number(mm) || 0, 0, 0);
-        if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
-        const pad = n => String(n).padStart(2, '0');
-        return {
-          kind: 'at',
-          at: {
-            date: at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate()),
-            time: pad(at.getHours()) + ':' + pad(at.getMinutes()) + ':00',
-            time_zone: timeZone,
-          },
-        };
-      }
-      const zone = timeZone || 'Asia/Shanghai';
-      if (freq === 'weekly') return { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } };
-      if (freq === 'monthly') return { kind: 'cron', cron: { expression: clock.split(':')[1] + ' ' + clock.split(':')[0] + ' 1 * *', time_zone: zone } };
-      return { kind: 'daily', daily: { time: clock, time_zone: zone } };
-    };
-
-    const payload = () => {
-      const state = latest.current;
-      return {
-        id: task.id,
-        title: state.title.trim(),
-        prompt: state.prompt.trim(),
-        description: state.description.trim(),
-        kind: state.freq,
-        // The saved prompt carries the layered contract; the form sends the order.
-        category: state.category,
-        timeZone: state.timeZone,
-        workspace: state.workspace,
-        workspaceTitle: state.workspaceTitle,
-        mode: state.mode,
-        timing: buildTiming(state),
-        limits: {
-          runTimeoutMinutes: Number(state.runTimeout), idleTimeoutMinutes: Number(state.idleTimeout),
-          maxSteps: Number(state.maxSteps), maxToolCalls: Number(state.maxToolCalls),
-        },
-        ...(task.updatedAt ? { expectedUpdatedAt: task.updatedAt } : {}),
+    function renderMarkdown(source) {
+      const lines = String(source || "").split("\n");
+      const blocks = [];
+      let list = null;
+      let paragraph = [];
+      const flushParagraph = () => {
+        if (paragraph.length === 0) return;
+        const text = paragraph.join(" ");
+        blocks.push(h("p", { key: "p" + blocks.length, style: MD_STYLES.p }, renderInline(text, "p" + blocks.length)));
+        paragraph = [];
       };
-    };
-
-    const valid = () => latest.current.title.trim().length > 0 && latest.current.prompt.trim().length > 0;
-
-    const flush = () => {
-      if (!valid()) { setSaveState('invalid'); return; }
-      setSaveState('pending');
-      postJson('/task/save', payload()).then(() => {
-        setSaveState('saved');
-        onSaved && onSaved();
-      }).catch(() => setSaveState(''));
-    };
-
-    const schedule = () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(flush, 600);
-    };
-
-    const renderLimits = () => {
-      const fields = [
-        [t('runTimeout'), runTimeout, setRunTimeout],
-        [t('idleTimeout'), idleTimeout, setIdleTimeout],
-        [t('maxSteps'), maxSteps, setMaxSteps],
-        [t('maxToolCalls'), maxToolCalls, setMaxToolCalls],
-      ];
-      const inputs = fields.map(([label, value, setter]) => h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, label),
-        h('input', { className: 'dti-input', type: 'number', value,
-          onChange: event => { setter(event.target.value); schedule(); } })));
-      return h('details', { className: 'dti-advanced' },
-        h('summary', { className: 'dti-field-label' }, t('advanced')),
-        h('div', { className: 'dti-limit-grid' }, inputs));
-    };
-
-    // Two columns, like the reference: the fields that describe the task read on
-    // the left, the ones that decide when and where it runs sit in a card on the
-    // right. Stacking all of it made the form a long undifferentiated list.
-    const titleField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' },
-        t('taskTitle'),
-        h('span', { className: 'dti-count' }, String(title.length) + '/120')),
-      h('input', { className: 'dti-input', value: title, maxLength: 120,
-        onChange: event => { setTitle(event.target.value); schedule(); } }));
-
-    const categoryField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, t('categoryField')),
-      builtin
-        ? h('select', { className: 'dti-select', value: category, disabled: true },
-            h('option', { value: category }, cats[category] || category))
-        : h('select', { className: 'dti-select', value: category,
-            onChange: event => { setCategory(event.target.value); schedule(); } },
-            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
-      // One note, under the field it explains, instead of beside the title.
-      builtin ? h('span', { className: 'dti-field-note' }, t('categoryFixed')) : null);
-
-    const descriptionField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' },
-        t('taskDescription'),
-        h('span', { className: 'dti-count' }, String(description.length) + '/500')),
-      h('textarea', { className: 'dti-textarea dti-textarea-sm', rows: 1, value: description,
-        placeholder: t('descriptionPlaceholder'), maxLength: 500,
-        onChange: event => { setDescription(event.target.value); schedule(); } }));
-
-    const scheduleRow = h('div', { className: 'dti-schedule-row' },
-      categoryField,
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('freqLabel')),
-        h('select', { className: 'dti-select', value: freq,
-          onChange: event => { setFreq(event.target.value); schedule(); } },
-          h('option', { value: 'daily' }, t('freqDaily')),
-          h('option', { value: 'weekly' }, t('freqWeekly')),
-          h('option', { value: 'monthly' }, t('freqMonthly')),
-          h('option', { value: 'once' }, t('freqOnce')))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('timeLabel')),
-        h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
-          onChange: event => { setTime(event.target.value); schedule(); } })),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('timeZone')),
-        h('select', { className: 'dti-select', value: timeZone,
-          onChange: event => { setTimeZone(event.target.value); schedule() } },
-          TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone)))));
-
-    const promptField = h('label', { className: 'dti-field dti-field-grow' },
-      h('span', { className: 'dti-field-label' }, t('taskPrompt')),
-      h('textarea', { className: 'dti-textarea', rows: 9, value: prompt,
-        onChange: event => { setPrompt(event.target.value); schedule(); } }));
-
-    // The schedule band below carries category/cadence/clock/zone. The side
-    // card keeps only execution environment and limits, so nothing is duplicated.
-    const workspaceRows = workspacesState.status === 'ready' && Array.isArray(workspacesState.data?.workspaces)
-      ? workspacesState.data.workspaces : [];
-    const workspaceOptions = workspaceRows.slice();
-    if (workspace && !workspaceOptions.some(row => String(row.id) === String(workspace))) {
-      workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
+      const flushList = () => {
+        if (!list) return;
+        blocks.push(h(
+          "ul",
+          { key: "u" + blocks.length, style: MD_STYLES.ul },
+          list.map((item, index) => h("li", { key: index, style: MD_STYLES.li }, renderInline(item, "l" + blocks.length + "-" + index)))
+        ));
+        list = null;
+      };
+      for (const raw of lines) {
+        const line = raw.trimEnd();
+        if (line.trim() === "") {
+          flushParagraph();
+          flushList();
+          continue;
+        }
+        const heading = /^(#{1,4})\s+(.*)$/.exec(line);
+        if (heading) {
+          flushParagraph();
+          flushList();
+          const level = heading[1].length;
+          const tag = level <= 2 ? "h2" : level === 3 ? "h3" : "h4";
+          blocks.push(h(tag, { key: "h" + blocks.length, style: MD_STYLES[tag] }, renderInline(heading[2], "h" + blocks.length)));
+          continue;
+        }
+        if (/^---+$/.test(line.trim())) {
+          flushParagraph();
+          flushList();
+          blocks.push(h("hr", { key: "r" + blocks.length, style: MD_STYLES.hr }));
+          continue;
+        }
+        const bullet = /^[-*]\s+(.*)$/.exec(line.trim());
+        if (bullet) {
+          flushParagraph();
+          (list = list || []).push(bullet[1]);
+          continue;
+        }
+        const quote = /^>\s?(.*)$/.exec(line.trim());
+        if (quote) {
+          flushParagraph();
+          flushList();
+          blocks.push(h("blockquote", { key: "q" + blocks.length, style: MD_STYLES.quote }, renderInline(quote[1], "q" + blocks.length)));
+          continue;
+        }
+        paragraph.push(line.trim());
+      }
+      flushParagraph();
+      flushList();
+      return blocks;
     }
-    const modeRows = modesState.status === 'ready' && Array.isArray(modesState.data?.modes) ? modesState.data.modes : [];
-    const modeOptions = modeRows.slice();
-    if (!modeOptions.some(row => String(row.id) === String(mode)) && mode) {
-      modeOptions.push({ id: mode, title: mode });
+    function formatTime(value) {
+      if (!value) return "";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      const pad = (n) => String(n).padStart(2, "0");
+      return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) + " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
     }
-    const workspaceCard = h('div', { className: 'dti-form-card' },
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('workspace')),
-        h('select', {
-          className: 'dti-select', value: workspace,
-          onChange: event => {
-            const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
-            setWorkspace(event.target.value);
-            setWorkspaceTitle(selected?.title || '');
-            schedule();
-          },
-        },
-          h('option', { value: '' }, t('followDefault')),
-          workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-            row.title || row.path || String(row.id))))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('mode')),
-        h('select', { className: 'dti-select', value: mode, onChange: event => { setMode(event.target.value); schedule() } },
-          modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-            row.title || String(row.id))))),
-      h('div', { className: 'dti-form-note' }, t('followDefault')));
-
-    // Notification rows read as label-left, switch-right, one per line.
-    const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
-      ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-      h('button', {
-        key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-        className: 'dti-notify-row', onClick: () => toggleNotify(key),
-      }, h('span', { className: 'dti-notify-label' }, label),
-         h('span', { className: 'dti-switch-track' + (notify[key] ? ' dti-switch-on' : '') },
-           h('span', { className: 'dti-switch-knob' }))));
-
-    return h('div', { className: 'dti-form' },
-      // The reference puts category at the top of the right column, level with the
-      // title. Keeping it on the left left the right column two items short, so it
-      // ended well above the left and the page read as unbalanced.
-      // Three rows, like the reference: title and category side by side, the
-      // description across the full width, then the order beside the right panel.
-      // A two-column split put the panel next to the title and left it short.
-      h('div', { className: 'dti-form-grid' },
-        h('div', { className: 'dti-form-span' }, titleField),
-        scheduleRow,
-        h('div', { className: 'dti-form-span' }, descriptionField),
-        h('div', { className: 'dti-form-split' },
-          promptField,
-          h('div', { className: 'dti-form-side' }, workspaceCard, renderLimits()))),
-      h('div', { className: 'dti-form-section' },
-        h('div', { className: 'dti-section-label' }, t('notifySection')),
-        notifyRows,
-        notify.feishu ? h('div', { className: 'dti-form-note' }, t('notifyFeishuHint')) : null,
-        h('div', { className: 'dti-form-actions' },
-          h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
-            disabled: feishuState === 'testing',
-            onClick: testFeishu }, feishuState === 'testing' ? t('testing') : t('testFeishu')),
-          feishuState === 'ok' ? h('span', { className: 'dti-form-ok' }, t('feishuOk')) : null,
-          feishuState === 'fail' ? h('span', { className: 'dti-action-error' }, feishuMessage) : null),
-        notifyError ? h('span', { className: 'dti-action-error' }, notifyError) : null),
-      h('div', { className: 'dti-form-foot' },
-        h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
-        saveState === 'pending' ? h('span', { className: 'dti-card-meta' }, t('autosavePending')) : null,
-        saveState === 'saved' ? h('span', { className: 'dti-form-ok' }, t('autosaveSaved')) : null,
-        saveState === 'invalid' ? h('span', { className: 'dti-action-error' }, t('autosaveInvalid')) : null)
-    );
-  }
-
-  function TaskDetail({ task, onBack, version, onChanged }) {
-    const [pane, setPane] = React.useState('overview');
-    const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
-    const noticesState = useEndpoint('/notices', version);
-    const panes = [
-      { value: 'overview', label: t('overview') },
-      { value: 'config', label: t('config') },
-      { value: 'runs', label: t('runs') },
-      { value: 'notices', label: t('notices') },
-    ];
-    let body;
-    if (pane === 'config') {
-      body = h(TaskConfigForm, { task, onSaved: onChanged });
-    } else if (pane === 'notices') {
-      body = h(StateBlock, { state: noticesState, onRetry: () => location.reload() }, data => {
-        const all = Array.isArray(data.notices) ? data.notices : [];
-        // Exact match on taskId: two tasks may share a title, and a substring
-        // match would leak another task's alerts into this pane.
-        const mine = all.filter(item => String(item.taskId || '') === String(task.id || ''));
-        if (mine.length === 0) return h(Empty, { title: t('noticesEmpty') });
-        const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
-        return h('div', { className: 'dti-detail-pane' }, mine.map((item, index) =>
-          h('div', { key: String(index), className: 'dti-notice-row' },
-            h('span', { className: 'dti-pill' + tone(item.level) }, item.level),
-            h('span', { className: 'dti-notice-title' }, item.title),
-            h('span', { className: 'dti-card-meta' }, item.detail))));
-      });
-    } else if (pane === 'runs') {
-      body = h(StateBlock, { state: runsState, onRetry: () => location.reload() }, data => {
-        const runs = Array.isArray(data.runs) ? data.runs : [];
-        if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
-        return h('div', { className: 'dti-detail-pane' }, runs.map((run, index) => h('div', { key: String(index), className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, (run.status === 'success' ? '● ' : '● ') + (run.title || task.title)),
-            h('div', { className: 'dti-card-meta' }, [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs), t('steps') + ' ' + run.steps, t('toolCalls') + ' ' + run.toolCalls].filter(Boolean).join(' · '))),
-          run.errorCount > 0 ? h('span', { className: 'dti-pill dti-pill-err' }, t('errors', { count: run.errorCount })) : null)));
-      });
-    } else {
-      body = h('div', { className: 'dti-detail-pane' },
-        h('div', { className: 'dti-stats' },
-          h(Stat, { label: t('status'), value: task.status === 'active' ? t('enabled') : t('paused') }),
-          h(Stat, { label: t('nextRun'), value: task.nextRunAt ? formatTime(task.nextRunAt) : '—' }),
-          h(Stat, { label: t('lastResult'), value: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('notRunYet') }),
-          h(Stat, { label: t('schedule'), value: task.trigger || '—' })),
-        h('div', { className: 'dti-section-label' }, t('execEnv')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('workspace')), h('span', { className: 'dti-v' }, task.workspaceTitle || task.workspace || t('followDefault'))),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('origin')),
-          h('span', { className: 'dti-v' }, task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—'))),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('categoryField')),
-          h('span', { className: 'dti-v' }, (COPY[locale()].categories || {})[task.category] || task.category || '—')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('taskId')), h('span', { className: 'dti-v' }, task.id)));
+    function relativeDay(value) {
+      if (!value) return "";
+      const when = new Date(value);
+      if (Number.isNaN(when.getTime())) return "";
+      const startToday = /* @__PURE__ */ new Date();
+      startToday.setHours(0, 0, 0, 0);
+      const startTarget = new Date(when);
+      startTarget.setHours(0, 0, 0, 0);
+      const days = Math.round((startTarget.getTime() - startToday.getTime()) / 864e5);
+      if (days === 0) return t("relToday");
+      if (days === 1) return t("relTomorrow");
+      if (days === 2) return t("relAfterTomorrow");
+      if (days > 2) return t("relDays", { n: days });
+      if (days === -1) return t("relDaysAgo", { n: 1 });
+      if (days < -1) return t("relDaysAgo", { n: Math.abs(days) });
+      return "";
     }
-    return h('div', { className: 'dti-detail' },
-      h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
-      h('div', { className: 'dti-detail-head' },
-        h('div', { className: 'dti-detail-titlerow' },
-          h('div', { className: 'dti-detail-identity' },
-            h(KindIcon, { category: task.category, size: 'lg' }),
-            h('div', { className: 'dti-detail-heading' },
-              h('div', { className: 'dti-detail-namerow' },
-                h('h2', { className: 'dti-detail-title' }, task.title || task.id),
-                h('span', { className: 'dti-pill ' + (task.status === 'active' ? 'dti-pill-ok' : task.status === 'ended' ? 'dti-pill-err' : 'dti-pill-warn') },
-                  task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
-              task.description ? h('div', { className: 'dti-detail-sub' }, task.description) : null)),
-          h('div', { className: 'dti-row-gap' },
-            h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
-              onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
-            h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
-              onClick: async () => { await postJson('/task/action', { id: task.id, action: task.status === 'active' ? 'pause' : 'resume' }); onChanged && onChanged(); } }),
-            task.origin === 'builtin'
-              ? h(ActionButton, { label: t('copyMine'),
-                  onClick: async () => { await postJson('/task/copy', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
-              : null,
-            task.origin === 'builtin'
-              ? h(ActionButton, { label: t('hibernate'),
-                  onClick: async () => { await postJson('/task/hibernate', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
-              : null,
-            // Deleting is the only destructive action here, and builtins are
-            // not deletable: they hibernate back into the template catalog.
-            task.origin === 'builtin' ? null : h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
-              onClick: async () => {
-                if (typeof window !== 'undefined' && !window.confirm(t('deleteConfirm', { title: task.title || task.id }))) return;
-                await postJson('/task/action', { id: task.id, action: 'delete' });
-                onBack && onBack();
-                onChanged && onChanged();
-              } }))),
-        h('div', { className: 'dti-card-meta' }, task.trigger || '')),
-      h(SegmentedControl, { id: 'dti-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'dti-segmented', onChange: setPane }),
-      body);
-  }
-
-  function TasksView({ version, onRefresh }) {
-    const state = useEndpoint('/tasks', version);
-    const [open, setOpen] = React.useState(null);
-    const [openTemplate, setOpenTemplate] = React.useState(null);
-    const [filter, setFilter] = React.useState('all');
-    const [query, setQuery] = React.useState('');
-    // Sorting is client-side: the catalog is small and the order is a view
-    // preference, so it must not trigger another host read.
-    const [sortBy, setSortBy] = React.useState('recent');
-    // Selection is a Set of task ids; a bulk action only appears once something
-    // is selected, so the toolbar stays quiet in the normal case.
-    const [picked, setPicked] = React.useState(() => new Set());
-    const [bulkError, setBulkError] = React.useState('');
-    const togglePick = id => setPicked(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-    // The row switch writes through the same endpoint the detail page uses, so
-    // both surfaces share one contract and one failure path.
-    const toggle = async task => {
-      const action = task.status === 'active' ? 'pause' : 'resume';
-      await postJson('/task/action', { id: task.id, action });
-      onRefresh && onRefresh();
-    };
-    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
-    if (openTemplate) return h(TemplateDetail, { template: openTemplate, onBack: () => setOpenTemplate(null), onAdded: onRefresh });
-    const cats = COPY[locale()].categories || {};
-    const pageParts = [
-      h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-        if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
-        const all = Array.isArray(data.tasks) ? data.tasks : [];
-        const running = all.filter(task => task.running);
-        const bodyParts = [];
-        if (running.length > 0) {
-          bodyParts.push(h('div', { className: 'dti-running-bar' },
-            h('span', { className: 'dti-live-dot' }),
-            t('runningNow') + ' ' + running.length + ' · ' + running.map(x => x.title || x.id).join('、')));
-        }
-        if (all.length === 0) {
-          // Graded empty state: a first-time user needs a next step, not a
-          // sentence. Templates below are the fastest path; otherwise create.
-          bodyParts.push(h('div', { className: 'dti-empty' },
-            h('div', { className: 'dti-empty-icon' }, '☰'),
-            h('div', { className: 'dti-empty-title' }, t('tasksEmpty')),
-            h('div', { className: 'dti-empty-hint' }, t('tasksHint')),
-            h('div', { className: 'dti-empty-actions' },
-              h('span', { className: 'dti-card-meta' }, t('tasksFromTemplateOnly')))));
-          return h('div', { className: 'dti-page-body' }, bodyParts);
-        }
-        const counts = { all: all.length };
-        for (const task of all) {
-          const key = task.category || 'daily';
-          counts[key] = (counts[key] || 0) + 1;
-        }
-        const filters = ['all', ...Object.keys(cats)];
-        const needle = String(query || '').trim().toLowerCase();
-        const matched = all.filter(task => {
-          if (filter !== 'all' && (task.category || 'daily') !== filter) return false;
-          if (!needle) return true;
-          return [task.title, task.description, task.instruction]
-            .some(value => String(value || '').toLowerCase().includes(needle));
-        });
-        // Sorting runs after filtering so the visible order is always the
-        // sorted order, never a mix of the two passes.
-        const sorted = [...matched];
-        if (sortBy === 'title') sorted.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hans-CN'));
-        else if (sortBy === 'status') sorted.sort((a, b) => String(a.status || '').localeCompare(String(b.status || '')));
-        else sorted.sort((a, b) => String(b.lastDelivery?.deliveredAt || '').localeCompare(String(a.lastDelivery?.deliveredAt || '')));
-        const tasks = sorted;
-        if (picked.size > 0) {
-          const bulk = async action => {
-            const ids = [...picked];
-            const failures = [];
-            for (const id of ids) {
-              try { await postJson('/task/action', { id, action }) }
-              catch (e) { failures.push(String(e?.message || e)) }
-            }
-            // A partial failure must not look like success: keep the selection
-            // that failed and say how many did.
-            if (failures.length > 0) {
-              setBulkError(t('bulkFailed', { count: failures.length, total: ids.length, reason: failures[0] }));
-              setPicked(new Set(ids.slice(0, 0)));
-              onRefresh && onRefresh();
-              return;
-            }
-            setBulkError('');
-            setPicked(new Set());
-            onRefresh && onRefresh();
-          };
-          bodyParts.push(h('div', { className: 'dti-bulk-bar' },
-            h('span', { className: 'dti-card-meta' }, t('pickedCount', { count: picked.size })),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
-          if (bulkError) bodyParts.push(h('div', { className: 'dti-banner dti-banner-err' },
-            h('span', { className: 'dti-banner-text' }, bulkError)));
-        }
-        bodyParts.push(h('div', { className: 'dti-task-filters' },
-          h('div', { className: 'dti-filter-row' },
-            h('span', { className: 'dti-card-meta' }, t('sortBy')),
-            [['recent', t('sortRecent')], ['title', t('sortTitle')], ['status', t('sortStatus')]].map(([key, label]) =>
-              h('button', {
-                key, type: 'button',
-                className: 'dti-filter' + (sortBy === key ? ' dti-filter-on' : ''),
-                onClick: () => setSortBy(key),
-              }, label))),
-          h('div', { className: 'dti-type-filter-wrap' },
-            h('select', {
-              className: 'dti-type-filter',
-              value: filter,
-              'aria-label': t('filterLabel'),
-              onChange: event => setFilter(event.target.value),
-            }, filters.map(key => h('option', { key, value: key },
-              (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
-            h('svg', { className: 'dti-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
-              h('path', { d: 'm6 9 6 6 6-6' }))),
-          h('label', { className: 'dti-search' },
-            h('svg', { viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
-              h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' })),
-            h('input', { type: 'search', value: query, placeholder: t('searchPlaceholder'),
-              'aria-label': t('searchPlaceholder'), onChange: event => setQuery(event.target.value) }))));
-        if (tasks.length === 0) {
-          bodyParts.push(h('div', { className: 'dti-empty-hint' },
-            t('noMatch'),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
-              onClick: () => { setFilter('all'); setQuery(''); } }, t('clearFilter'))));
-        } else {
-          // CapGen renders a column header above the rows so the four fields
-          // read as a table instead of stacked cards. Header and rows share one
-          // container so the border and radius wrap the whole table.
-          // The first cell is the pick column: without it every header label
-          // sits one column left of the data it names.
-          // The two sortable headers double as the sort control, which is where
-          // a table user looks first; the toolbar keeps the explicit buttons.
-          const sortHead = (label, key) => h('button', {
-            className: 'dti-th' + (sortBy === key ? ' dti-th-on' : ''), type: 'button',
-            onClick: () => setSortBy(key),
-            'aria-label': t('sortBy') + ': ' + label,
-          }, label);
-          // Four data cells, matching the row exactly: the row carries no
-          // separate trigger column (the trigger sits in the title's meta line),
-          // so a trigger header would push every later label one column right.
-          const tableParts = [h('div', { className: 'dti-table-head' },
-            h('span', null, ''),
-            h('span', null, ''),
-            h('span', null, sortHead(t('taskCol'), 'title')),
-            h('span', null, t('scheduleCol')),
-            h('span', null, t('nextRunCol')),
-            h('span', null, sortHead(t('status'), 'status')))];
-          for (const task of tasks) {
-            tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
-              picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
-          }
-          bodyParts.push(h('div', { className: 'dti-table' }, tableParts));
-        }
-        return h('div', { className: 'dti-page-body' }, bodyParts);
-      }),
-      h('div', { id: 'dti-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate })),
-    ];
-    return h('div', { className: 'dti-tasks-page' }, pageParts);
-  }
-
-
-  /** Saved deliveries for one task: the prompt each occurrence actually sent. */
-  function DeliveryHistory({ taskId }) {
-    const [state, setState] = React.useState({ status: 'idle', records: [], error: '' });
-    const [open, setOpen] = React.useState(false);
-    React.useEffect(() => {
-      if (!open || !taskId) return undefined;
-      let alive = true;
-      setState({ status: 'loading', records: [], error: '' });
-      fetch(PAGE_ROUTE + '/run/history?id=' + encodeURIComponent(taskId) + '&limit=10', { headers: { accept: 'application/json' } })
-        .then(async response => {
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
-        })
-        .then(body => {
-          if (!alive) return;
-          // A miss is not an error: the task may never have been saved.
-          if (Array.isArray(body.records)) setState({ status: 'ready', records: body.records, error: '' });
-          else setState({ status: 'ready', records: [], error: body.code || '' });
-        })
-        .catch(error => { if (alive) setState({ status: 'error', records: [], error: error.message || String(error) }); });
-      return () => { alive = false; };
-    }, [open, taskId]);
-    const parts = [
-      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
-        (open ? '− ' : '+ ') + t('deliveryHistory')),
-    ];
-    if (open) {
-      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
-      else if (state.records.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('deliveryHistoryEmpty')));
-      else {
-        parts.push(h('div', { className: 'dti-deliveries' }, state.records.map((record, index) =>
-          h('div', { key: String(index), className: 'dti-delivery' },
-            h('div', { className: 'dti-card-meta' }, [record.deliveredAt || record.scheduledAt, record.targetSessionId].filter(Boolean).join(' · ')),
-            record.prompt
-              ? h('pre', { className: 'dti-delivery-prompt' }, record.prompt)
-              : h('div', { className: 'dti-card-meta' }, t('deliveryPromptLegacy'))))));
+    function ensureStyle() {
+      if (typeof document === "undefined") return;
+      const existing = document.getElementById(STYLE_ID);
+      if (existing) {
+        if (existing.textContent !== CSS) existing.textContent = CSS;
+        return;
+      }
+      const style = document.createElement("style");
+      style.id = STYLE_ID;
+      style.dataset.dtiPage = "true";
+      style.textContent = CSS;
+      document.head.appendChild(style);
+    }
+    function DtiPanelIcon({ size }) {
+      return h(IconClockOutlineRegular, { size });
+    }
+    const PAGE_CACHE = /* @__PURE__ */ new Map();
+    const IN_FLIGHT = /* @__PURE__ */ new Map();
+    const SNAPSHOT_VERSION = 1;
+    const SNAPSHOT_KEY_PREFIX = "dti.page.snapshot.v1";
+    const SNAPSHOT_TTL_MS = 10 * 60 * 1e3;
+    const SNAPSHOT_MAX_BYTES = 200 * 1024;
+    const SNAPSHOT_BLOCKED_KEY = /^(?:token|accessToken|refreshToken|secret|password|passwd|apiKey|apikey|authorization|cookie|setCookie|webhook|webhookUrl|prompt|instruction|html|raw|rawHtml|content|body|markdown|text|stack)$/i;
+    let lastWarmAt = 0;
+    let warmStarted = false;
+    let lastTabClickAt = 0;
+    let pageBootAt = 0;
+    function nowMs() {
+      try {
+        if (typeof performance !== "undefined" && performance && typeof performance.now === "function") return performance.now();
+      } catch {
+      }
+      return Date.now();
+    }
+    pageBootAt = nowMs();
+    function markTabClick() {
+      lastTabClickAt = nowMs();
+    }
+    function snapshotKey(path) {
+      return path == null || path === "" ? SNAPSHOT_KEY_PREFIX : SNAPSHOT_KEY_PREFIX + ":" + String(path);
+    }
+    function storageGet(key) {
+      try {
+        return typeof localStorage !== "undefined" && localStorage ? localStorage.getItem(key) : null;
+      } catch {
+        return null;
       }
     }
-    return h('div', { className: 'dti-delivery-block' }, parts);
-  }
-
-  /**
-   * Wave detail for one run: lazy, fetched from `/runs/:id/waves` only when the
-   * user opens it. The endpoint always answers with a `waves` array, so an
-   * unknown or wave-less run degrades to an empty hint rather than an error.
-   */
-  function RunWaves({ runId }) {
-    const [state, setState] = React.useState({ status: 'idle', waves: [], error: '' });
-    const [open, setOpen] = React.useState(false);
-    React.useEffect(() => {
-      if (!open || !runId) return undefined;
-      let alive = true;
-      setState({ status: 'loading', waves: [], error: '' });
-      fetch(PAGE_ROUTE + '/runs/' + encodeURIComponent(runId) + '/waves', { headers: { accept: 'application/json' } })
-        .then(async response => {
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
+    function storageSet(key, value) {
+      try {
+        if (typeof localStorage !== "undefined" && localStorage) {
+          localStorage.setItem(key, value);
+          return true;
+        }
+      } catch {
+      }
+      return false;
+    }
+    function storageRemove(key) {
+      try {
+        if (typeof localStorage !== "undefined" && localStorage) localStorage.removeItem(key);
+      } catch {
+      }
+    }
+    function sanitizeSnapshotValue(value, depth) {
+      if (value == null) return value;
+      if (typeof value === "string") return value.length > 2048 ? value.slice(0, 2048) + "\u2026" : value;
+      if (typeof value === "number" || typeof value === "boolean") return value;
+      if (depth > 5) return void 0;
+      if (Array.isArray(value)) {
+        const rows = [];
+        for (const item of value.slice(0, 120)) {
+          const clean = sanitizeSnapshotValue(item, depth + 1);
+          if (clean !== void 0) rows.push(clean);
+        }
+        return rows;
+      }
+      if (typeof value === "object") {
+        const out = {};
+        for (const name of Object.keys(value)) {
+          if (SNAPSHOT_BLOCKED_KEY.test(name)) continue;
+          const clean = sanitizeSnapshotValue(value[name], depth + 1);
+          if (clean !== void 0) out[name] = clean;
+        }
+        return out;
+      }
+      return void 0;
+    }
+    function readSnapshot(path, now) {
+      try {
+        const raw = storageGet(snapshotKey(path));
+        if (!raw) return void 0;
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.v !== SNAPSHOT_VERSION || typeof parsed.at !== "number") return void 0;
+        const stamp = now === void 0 ? Date.now() : Number(now);
+        if (!Number.isFinite(stamp)) return void 0;
+        if (stamp - parsed.at > SNAPSHOT_TTL_MS) {
+          storageRemove(snapshotKey(path));
+          return void 0;
+        }
+        return parsed.data;
+      } catch {
+        return void 0;
+      }
+    }
+    function writeSnapshot(path, data, now) {
+      try {
+        const original = JSON.stringify(data);
+        if (!original || original.length > SNAPSHOT_MAX_BYTES) return false;
+        const clean = sanitizeSnapshotValue(data, 0);
+        const payload = { v: SNAPSHOT_VERSION, at: now === void 0 ? Date.now() : Number(now), data: clean };
+        const raw = JSON.stringify(payload);
+        if (!raw || raw.length > SNAPSHOT_MAX_BYTES) return false;
+        return storageSet(snapshotKey(path), raw);
+      } catch {
+        return false;
+      }
+    }
+    function getPageCache(path) {
+      const key = String(path || "");
+      const hit = PAGE_CACHE.get(key);
+      if (hit) return hit;
+      const snapshot = readSnapshot(key);
+      if (snapshot !== void 0) {
+        const entry = { data: snapshot, status: "ready", updatedAt: Date.now(), fromSnapshot: true };
+        PAGE_CACHE.set(key, entry);
+        return entry;
+      }
+      return null;
+    }
+    function clearPageCache() {
+      PAGE_CACHE.clear();
+      IN_FLIGHT.clear();
+    }
+    function fetchPage(path, snapshot) {
+      const key = String(path || "");
+      if (IN_FLIGHT.has(key)) return IN_FLIGHT.get(key);
+      const request = fetch(PAGE_ROUTE + key, { headers: { accept: "application/json" } }).then(async (response) => {
+        if (response.status === 404) {
+          const error = new Error("host_not_ready");
+          error.code = "host_not_ready";
+          throw error;
+        }
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.reason || body.error || "HTTP " + response.status);
+        return body;
+      }).then((body) => {
+        PAGE_CACHE.set(key, { data: body, status: "ready", updatedAt: Date.now() });
+        if (snapshot !== false) writeSnapshot(key, body);
+        return body;
+      });
+      IN_FLIGHT.set(key, request);
+      const done = () => {
+        IN_FLIGHT.delete(key);
+      };
+      request.then(done, done);
+      return request;
+    }
+    function hasFreshSnapshot(path) {
+      return readSnapshot(path) !== void 0;
+    }
+    function startWarm() {
+      if (warmStarted) return;
+      const stamp = Date.now();
+      if (lastWarmAt && stamp - lastWarmAt < 1e4) return;
+      warmStarted = true;
+      lastWarmAt = stamp;
+      const jobs = [];
+      try {
+        if (!hasFreshSnapshot("/summary")) jobs.push(fetchPage("/summary"));
+        if (!hasFreshSnapshot("/reports?limit=12")) jobs.push(fetchPage("/reports?limit=12"));
+      } catch (error) {
+        lastWarmAt = 0;
+        warmStarted = false;
+        return;
+      }
+      Promise.all(jobs).then(() => {
+        warmStarted = false;
+      }, () => {
+        lastWarmAt = 0;
+        warmStarted = false;
+      });
+    }
+    function useEndpoint(path, version) {
+      const key = String(path || "");
+      const [state, setState] = React.useState(() => {
+        const cached = getPageCache(key);
+        if (cached) return { status: "revalidating", data: cached.data, error: "", code: "", fromCache: true };
+        return { status: "loading", data: null, error: "", code: "", fromCache: false };
+      });
+      React.useEffect(() => {
+        let alive = true;
+        const cached = getPageCache(key);
+        if (cached) setState({ status: "revalidating", data: cached.data, error: "", code: "", fromCache: true });
+        else setState({ status: "loading", data: null, error: "", code: "", fromCache: false });
+        if (cached && !cached.fromSnapshot && version === 0 && Date.now() - cached.updatedAt < 1e3) {
+          setState({ status: "ready", data: cached.data, error: "", code: "", fromCache: true });
+          return () => {
+            alive = false;
+          };
+        }
+        fetchPage(key).then((body) => {
+          if (alive) setState({ status: "ready", data: body, error: "", code: "", fromCache: false });
+        }).catch((error) => {
+          if (!alive) return;
+          const fallback = getPageCache(key);
+          setState({
+            status: "error",
+            data: fallback ? fallback.data : null,
+            error: error && error.message ? error.message : String(error),
+            code: error && error.code ? error.code : "",
+            fromCache: !!fallback
+          });
+        });
+        return () => {
+          alive = false;
+        };
+      }, [key, version]);
+      return state;
+    }
+    function postJson(path, body) {
+      return fetch(PAGE_ROUTE + path, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify(body || {})
+      }).then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || payload.reason || payload.error || "HTTP " + response.status);
+        return payload;
+      });
+    }
+    function ActionButton({ label, onClick, primary, busyLabel }) {
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState("");
+      return h(
+        "span",
+        { className: "dti-action" },
+        h("button", {
+          className: "dti-btn" + (primary ? " dti-btn-primary" : "") + " dti-btn-sm",
+          type: "button",
+          disabled: busy,
+          onClick: async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await onClick();
+            } catch (e) {
+              setError(e.message || String(e));
+            } finally {
+              setBusy(false);
+            }
+          }
+        }, busy ? busyLabel || "\u2026" : label),
+        error ? h("span", { className: "dti-action-error" }, error) : null
+      );
+    }
+    function ErrorBanner({ message, code, onRetry }) {
+      const text = code === "host_not_ready" ? t("hostNotReady") : t("loadFailed", { message });
+      return h(
+        "div",
+        { className: "dti-banner dti-banner-err dti-error-banner", role: "alert" },
+        h("span", { className: "dti-banner-text" }, text),
+        onRetry ? h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: onRetry }, t("retry")) : null
+      );
+    }
+    function StateBlock({ state, onRetry, skeleton, children }) {
+      if (state.status === "loading") return skeleton || h(Skeleton, { rows: 3 });
+      if (state.status === "error") {
+        if (state.data != null) {
+          return h(
+            "div",
+            { className: "dti-state-with-error" },
+            h(ErrorBanner, { message: state.error, code: state.code, onRetry }),
+            children(state.data)
+          );
+        }
+        const message = state.code === "host_not_ready" ? t("hostNotReady") : t("loadFailed", { message: state.error });
+        return h(
+          "div",
+          { className: "dti-error" },
+          h("div", { className: "dti-error-text" }, message),
+          h("button", { className: "dti-btn", type: "button", onClick: onRetry }, t("retry"))
+        );
+      }
+      return children(state.data);
+    }
+    function PageBanners({ version, onRetry }) {
+      const state = useEndpoint("/summary", version);
+      const health = state.data && state.data.health ? state.data.health : null;
+      const loadError = state.status === "error" ? String(state.error || "") : "";
+      const [dismissedIssues, setDismissedIssues] = React.useState(() => {
+        try {
+          const raw = typeof localStorage !== "undefined" ? localStorage.getItem("dti.banners.issues.dismissed") : null;
+          const list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list : [];
+        } catch {
+          return [];
+        }
+      });
+      const issueKey = (issue) => String(issue && issue.taskId || "") + "|" + String(issue && issue.startedAt || "") + "|" + String(issue && issue.status || "");
+      const banners = [];
+      if (health && health.unavailable) {
+        banners.push(h(
+          "div",
+          { key: "unavailable", className: "dti-banner dti-banner-warn" },
+          h("span", { className: "dti-banner-text" }, t("bannerScheduleUnavailable"))
+        ));
+      }
+      const issues = health && Array.isArray(health.recentIssues) ? health.recentIssues : [];
+      const dismissed = new Set(dismissedIssues);
+      const unseen = issues.filter((issue) => !dismissed.has(issueKey(issue)));
+      if (issues.length > 0 && unseen.length > 0) {
+        banners.push(h(
+          "div",
+          { key: "issues", className: "dti-banner dti-banner-warn" },
+          h("span", { className: "dti-banner-text" }, t("bannerRecentIssues", { count: issues.length })),
+          h("button", {
+            type: "button",
+            className: "dti-banner-close",
+            "aria-label": t("dismissBanner"),
+            title: t("dismissBanner"),
+            onClick: () => {
+              const keys = issues.map(issueKey);
+              setDismissedIssues(keys);
+              try {
+                if (typeof localStorage !== "undefined") localStorage.setItem("dti.banners.issues.dismissed", JSON.stringify(keys));
+              } catch {
+              }
+            }
+          }, "\xD7")
+        ));
+      }
+      if (loadError) {
+        banners.push(h(
+          "div",
+          { key: "load", className: "dti-banner dti-banner-err" },
+          h("span", { className: "dti-banner-text" }, loadError),
+          onRetry ? h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: onRetry }, t("retry")) : null
+        ));
+      }
+      if (banners.length === 0) return null;
+      return h("div", { className: "dti-banners" }, banners);
+    }
+    function Empty({ title, hint, icon }) {
+      return h(
+        "div",
+        { className: "dti-empty" },
+        icon ? h("div", { className: "dti-empty-icon" }, icon) : null,
+        h("div", { className: "dti-empty-title" }, title),
+        hint ? h("div", { className: "dti-empty-hint" }, hint) : null
+      );
+    }
+    function briefTime(report) {
+      const stamp = Date.parse(report && report.createdAt) || Date.parse(String(report && report.date || "") + "T08:00:00");
+      if (!Number.isFinite(stamp)) return t("dateAgo", { date: String(report && report.date || "") });
+      const minutes = Math.max(0, Math.floor((Date.now() - stamp) / 6e4));
+      if (minutes < 1) return t("justNow");
+      if (minutes < 60) return t("minutesAgo", { n: minutes });
+      if (minutes < 1440) return t("hoursAgo", { n: Math.floor(minutes / 60) });
+      if (minutes < 43200) return t("daysAgo", { n: Math.floor(minutes / 1440) });
+      return t("dateAgo", { date: String(report && report.date || "") });
+    }
+    function ReportsTab({ version, days, onOpen, onGotoTasks }) {
+      const activeDays = days || "0";
+      const { state, loadMore, reload } = usePagedList("/reports?days=" + activeDays, version, "reports", 20);
+      const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const parts = [];
+      if (state.status === "loading") parts.push(h(ReportsSkeleton));
+      else {
+        if (state.status === "error") {
+          parts.push(h(ErrorBanner, { message: state.error, code: state.code, onRetry: reload }));
+        }
+        if (state.items.length === 0) {
+          if (state.status !== "error") {
+            parts.push(h(
+              "div",
+              { className: "dti-empty" },
+              h("div", { className: "dti-empty-icon" }, "\u25F7"),
+              h("div", { className: "dti-empty-title" }, t("listEmpty")),
+              h("div", { className: "dti-empty-hint" }, t("listHint")),
+              h(
+                "div",
+                { className: "dti-empty-actions" },
+                h(
+                  "button",
+                  { className: "dti-btn dti-btn-primary", type: "button", onClick: () => onGotoTasks && onGotoTasks() },
+                  t("viewTasks") + " \u2192"
+                )
+              )
+            ));
+          }
+        } else {
+          const kinds = (COPY[locale()] || COPY.zh).briefKind || {};
+          const rows = state.items.map((report) => {
+            const category = report.category || "daily";
+            return h(
+              "button",
+              {
+                key: report.key || report.date,
+                type: "button",
+                className: "dti-brief-card" + (report.date === today ? " dti-report-today" : ""),
+                title: report.title || report.date,
+                onClick: () => onOpen(report.key || report.date)
+              },
+              h(
+                "span",
+                { className: "dti-brief-top" },
+                h(KindIcon, { category }),
+                h("span", { className: "dti-brief-kind" }, kinds[category] || category),
+                h("span", { className: "dti-cat" }, t("scheduled")),
+                h("span", { className: "dti-brief-spacer" }),
+                h("span", { className: "dti-brief-time" }, briefTime(report)),
+                h("span", { className: "dti-brief-open", "aria-hidden": "true" }, "\u2197")
+              ),
+              h("span", { className: "dti-brief-title" }, report.title || report.date),
+              h(
+                "span",
+                { className: "dti-brief-summary" },
+                report.summary || t("items", { count: report.items })
+              )
+            );
+          });
+          parts.push(h("div", { className: "dti-brief-list" }, ...rows));
+          parts.push(h(
+            "div",
+            { className: "dti-pager" },
+            h("span", { className: "dti-card-meta" }, state.items.length + " / " + state.total),
+            state.hasMore ? h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: loadMore }, t("loadMore")) : null
+          ));
+        }
+      }
+      return h("div", { className: "dti-reports-page" }, parts);
+    }
+    function ReportView({ date, onBack }) {
+      const [state, setState] = React.useState({ status: "loading", html: "", error: "" });
+      React.useEffect(() => {
+        let alive = true;
+        setState({ status: "loading", html: "", error: "" });
+        fetch(PAGE_ROUTE + "/report/html?date=" + encodeURIComponent(date), { headers: { accept: "text/html" } }).then((r) => r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status))).then((text) => {
+          if (alive) setState({ status: "ready", html: text, error: "" });
+        }).catch((err) => {
+          if (alive) setState({ status: "error", html: "", error: err && err.message ? err.message : String(err) });
+        });
+        return () => {
+          alive = false;
+        };
+      }, [date]);
+      const html = state.html;
+      const error = state.error;
+      const openTab = () => {
+        if (!html) return;
+        try {
+          window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank");
+        } catch {
+        }
+      };
+      return h(
+        "div",
+        { className: "dti-report-detail" },
+        h(
+          "div",
+          { className: "dti-report-detail-bar" },
+          h("button", { className: "dti-btn", type: "button", onClick: onBack }, "\u2190 " + t("back")),
+          h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: openTab }, t("openHtml"))
+        ),
+        error ? h("div", { className: "dti-error" }, h("div", { className: "dti-error-text" }, t("loadFailed", { message: error }))) : state.status === "loading" ? h(ReportViewSkeleton) : h("iframe", { className: "dti-report-frame dti-report-frame-page", srcDoc: html, title: date })
+      );
+    }
+    function TasksTab({ version }) {
+      const state = useEndpoint("/tasks", version);
+      return h(StateBlock, { state, onRetry: () => location.reload() }, (data) => {
+        if (data && data.unavailable) return h(Empty, { title: t("scheduleUnavailable") });
+        const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+        if (tasks.length === 0) return h(Empty, { title: t("tasksEmpty"), hint: t("tasksHint") });
+        return h("div", { className: "dti-page-body" }, tasks.map((task) => h(
+          "div",
+          { key: task.id || task.title, className: "dti-card" },
+          h(
+            "div",
+            { className: "dti-card-main" },
+            h("div", { className: "dti-card-title" }, task.title || task.id),
+            h("div", { className: "dti-card-meta" }, [task.scheduledAt, task.category].filter(Boolean).join(" \xB7 "))
+          ),
+          task.status ? h("span", {
+            className: "dti-pill" + (task.status === "active" ? " dti-pill-ok" : "")
+          }, task.status) : null
+        )));
+      });
+    }
+    function LogsTab({ version }) {
+      const state = useEndpoint("/logs", version);
+      return h(StateBlock, { state, onRetry: () => location.reload() }, (data) => {
+        const entries = Array.isArray(data.entries) ? data.entries : [];
+        const files = Array.isArray(data.files) ? data.files : [];
+        if (entries.length === 0 && files.length === 0) return h(Empty, { title: t("logsEmpty"), hint: t("logsHint") });
+        return h(
+          "div",
+          { className: "dti-page-body" },
+          entries.length > 0 ? entries.map((entry, index) => h(
+            "div",
+            { key: String(index), className: "dti-card" },
+            h(
+              "div",
+              { className: "dti-card-main" },
+              h("div", { className: "dti-card-title" }, entry.heading || "\u2014"),
+              entry.details && entry.details.length > 0 ? h("div", { className: "dti-card-meta" }, entry.details.slice(0, 3).join(" \xB7 ")) : null
+            )
+          )) : null,
+          files.length > 0 ? h("div", { className: "dti-section-label" }, t("logFiles")) : null,
+          files.map((file) => h(
+            "div",
+            { key: file.name, className: "dti-card" },
+            h(
+              "div",
+              { className: "dti-card-main" },
+              h("div", { className: "dti-card-title" }, file.name),
+              h("div", { className: "dti-card-meta" }, (file.bytes / 1024).toFixed(1) + " KB \xB7 " + formatTime(file.modifiedAt))
+            )
+          ))
+        );
+      });
+    }
+    function Stat({ label, value, hint, tone, onClick }) {
+      const body = h(
+        "div",
+        { className: "dti-stat" + (onClick ? " dti-stat-link" : "") },
+        h("div", { className: "dti-stat-label" }, label),
+        h("div", { className: "dti-stat-value" + (tone ? " dti-stat-" + tone : "") }, String(value)),
+        hint ? h("div", { className: "dti-stat-hint" }, hint) : null
+      );
+      if (!onClick) return body;
+      return h("button", { type: "button", className: "dti-stat-btn", onClick }, body);
+    }
+    function jumpTo(anchor) {
+      try {
+        const node = typeof document !== "undefined" && document.getElementById("dti-anchor-" + anchor);
+        if (node && typeof node.scrollIntoView === "function") node.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch {
+      }
+    }
+    function formatDuration(ms) {
+      const value = Number(ms) || 0;
+      if (value <= 0) return "\u2014";
+      if (value < 1e3) return value + "ms";
+      const seconds = Math.round(value / 1e3);
+      if (seconds < 60) return seconds + "s";
+      const minutes = Math.floor(seconds / 60);
+      return minutes + "m " + seconds % 60 + "s";
+    }
+    function noticeLabel(notice) {
+      if (notice.kind === "failed") return t("failed");
+      if (notice.kind === "stale") return t("noticeStale");
+      if (notice.kind === "never") return t("noticeNever");
+      if (notice.kind === "paused") return t("paused");
+      if (notice.kind === "ended") return t("ended");
+      return t("status");
+    }
+    function NoticesSection({ version, inRail }) {
+      const state = useEndpoint("/notices", version);
+      if (!state.data) return null;
+      const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
+      const shown = notices.slice(0, 4);
+      const rest = notices.length - shown.length;
+      const tone = (level) => level === "error" ? " dti-pill-err" : level === "warn" ? " dti-pill-warn" : "";
+      return h(
+        "div",
+        { className: inRail ? "dti-notices dti-notices-inrail" : "dti-notices" },
+        inRail ? null : h("div", { className: "dti-section-label" }, t("notices")),
+        shown.length === 0 ? h("div", { className: "dti-empty-hint" }, t("noticesEmpty")) : h("div", { className: "dti-notice-list" }, shown.map((notice, index) => h(
+          "div",
+          {
+            key: notice.kind + "-" + index,
+            className: "dti-notice-row"
+          },
+          h("span", { className: "dti-pill" + tone(notice.level) }, noticeLabel(notice)),
+          h("span", { className: "dti-notice-title" }, notice.title),
+          h("span", { className: "dti-card-meta" }, notice.detail)
+        ))),
+        rest > 0 ? h("div", { className: "dti-empty-hint" }, t("noticeMore", { count: rest })) : null
+      );
+    }
+    function HeatmapSection({ version }) {
+      const state = useEndpoint("/heatmap?year=1", version);
+      const cardRef = React.useRef(null);
+      const [tip, setTip] = React.useState(null);
+      if (!state.data) return null;
+      const cells = Array.isArray(state.data?.cells) ? state.data.cells : [];
+      if (cells.length === 0) return null;
+      const summary = state.data?.summary || cells.reduce((acc, cell) => {
+        acc.total += cell.total || 0;
+        acc.success += cell.success || 0;
+        acc.failed += cell.failed || 0;
+        return acc;
+      }, { total: 0, success: 0, failed: 0 });
+      const level = (total) => total <= 0 ? 0 : total === 1 ? 1 : total === 2 ? 2 : total <= 4 ? 3 : 4;
+      const cellClass = (cell) => "dti-heat-cell dti-heat-l" + level(cell.total) + (cell.failed > 0 ? " dti-heat-fail" : "") + (cell.future && cell.total === 0 ? " dti-heat-future" : "");
+      const weekdayIndex = (date) => ((/* @__PURE__ */ new Date(date + "T00:00:00")).getDay() + 6) % 7;
+      const pad = weekdayIndex(cells[0].date);
+      const slots = [];
+      for (let index = 0; index < pad; index += 1) slots.push(null);
+      cells.forEach((cell) => slots.push(cell));
+      const weeks = Math.ceil(slots.length / 7);
+      const firstDate = /* @__PURE__ */ new Date(cells[0].date + "T00:00:00");
+      const startMonday = new Date(firstDate);
+      startMonday.setDate(firstDate.getDate() - pad);
+      const monthsShort = COPY[locale()].monthsShort || [];
+      const firstCellMonth = firstDate.getMonth();
+      const monthCells = [];
+      let lastMonth = -1;
+      let lastLabelWeek = -99;
+      for (let week = 0; week < weeks; week += 1) {
+        const day = new Date(startMonday);
+        day.setDate(startMonday.getDate() + week * 7);
+        const month = day.getMonth();
+        const fresh = month !== lastMonth;
+        if (fresh) lastMonth = month;
+        const leadingPartial = week === 0 && month !== firstCellMonth;
+        const roomy = week - lastLabelWeek >= 3;
+        const show = fresh && !leadingPartial && roomy;
+        if (show) lastLabelWeek = week;
+        monthCells.push({ key: week, label: show ? monthsShort[month] || month + 1 + "\u6708" : "" });
+      }
+      const weekdays = COPY[locale()].heatWeekdays || ["", "", "", "", "", "", ""];
+      const rangeLabel = (() => {
+        const start = cells[0].date, end = cells[cells.length - 1].date;
+        const fmt = (date) => date.slice(0, 4) + "." + date.slice(5, 7);
+        return fmt(start) + " \u2013 " + fmt(end);
+      })();
+      const weekdayShort = COPY[locale()].weekdayShort || [];
+      const two = (n) => String(n).padStart(2, "0");
+      const tipDate = (cell) => {
+        const d = /* @__PURE__ */ new Date(cell.date + "T00:00:00");
+        const wd = weekdayShort[d.getDay()] || "";
+        return locale() === "zh" ? d.getFullYear() + "\u5E74" + (d.getMonth() + 1) + "\u6708" + d.getDate() + "\u65E5 " + wd : wd + " " + d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+      };
+      const tipMeta = (cell) => {
+        if (cell.future && cell.total === 0) return t("heatFuture");
+        if (cell.total === 0) return t("heatNoRuns");
+        const parts = [cell.total + " " + t("totalRuns")];
+        if (cell.success > 0) parts.push(cell.success + " " + t("success"));
+        if (cell.failed > 0) parts.push(cell.failed + " " + t("failed"));
+        return parts.join(" \xB7 ");
+      };
+      const showTip = (cell, event) => {
+        const card = cardRef.current;
+        if (!card) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        const base = card.getBoundingClientRect();
+        const half = 110;
+        const left = Math.min(Math.max(box.left - base.left + box.width / 2, half), Math.max(half, base.width - half));
+        setTip({ cell, left, top: box.top - base.top - 7 });
+      };
+      const weeksStyle = { gridTemplateColumns: "repeat(" + weeks + ", minmax(0, 1fr))" };
+      const monthRow = [];
+      monthCells.forEach((cell) => {
+        if (cell.label) monthRow.push(h("span", { key: "m" + cell.key, className: "dti-heat-month", style: { gridColumn: cell.key + 1 } }, cell.label));
+      });
+      const gutter = [];
+      weekdays.forEach((label, index) => {
+        if (label) gutter.push(h("span", { key: "w" + index, className: "dti-heat-weekday", style: { gridRow: index + 1 } }, label));
+      });
+      const gridCells = [];
+      for (let week = 0; week < weeks; week += 1) {
+        for (let day = 0; day < 7; day += 1) {
+          const cell = slots[week * 7 + day];
+          if (!cell) continue;
+          gridCells.push(h("div", {
+            key: cell.date,
+            className: cellClass(cell),
+            style: { gridColumn: week + 1, gridRow: day + 1 },
+            onMouseEnter: (event) => showTip(cell, event),
+            "aria-label": cell.date
+          }));
+        }
+      }
+      const legend = [];
+      if (summary.failed > 0) {
+        legend.push(h(
+          "span",
+          { key: "fk", className: "dti-heat-key" },
+          h("span", { className: "dti-heat-failbox" }),
+          t("hasFailure")
+        ));
+      }
+      legend.push(h("span", { key: "ll", className: "dti-heat-legendlabel" }, t("less")));
+      [0, 1, 2, 3, 4].forEach((l) => legend.push(h("span", { key: "l" + l, className: "dti-heat-sample dti-heat-l" + l })));
+      legend.push(h("span", { key: "lm", className: "dti-heat-legendlabel" }, t("heatMore")));
+      return h(
+        "div",
+        { className: "dti-heat", ref: cardRef },
+        h(
+          "div",
+          { className: "dti-heat-head" },
+          h(
+            "div",
+            { className: "dti-heat-headtit" },
+            h("span", { className: "dti-heat-title" }, t("heatmap")),
+            h("span", { className: "dti-heat-sub" }, t("heatmapYear", { year: (cells[0].date || "").slice(0, 4) }))
+          ),
+          h(
+            "div",
+            { className: "dti-heat-stats" },
+            h(
+              "span",
+              { className: "dti-heat-stat" },
+              h("span", { className: "dti-heat-dot dti-heat-dot-ok", "aria-hidden": "true" }),
+              h("b", null, String(summary.success)),
+              t("success")
+            ),
+            h(
+              "span",
+              { className: "dti-heat-stat" },
+              h("span", { className: "dti-heat-dot dti-heat-dot-err", "aria-hidden": "true" }),
+              h("b", null, String(summary.failed)),
+              t("failed")
+            ),
+            h(
+              "span",
+              { className: "dti-heat-stat dti-heat-stat-total" },
+              h("b", null, String(summary.total)),
+              t("totalRuns")
+            )
+          )
+        ),
+        h(
+          "div",
+          { className: "dti-heat-body" },
+          h("div", { className: "dti-heat-weekdays", "aria-hidden": "true" }, gutter),
+          h(
+            "div",
+            { className: "dti-heat-scroll" },
+            h(
+              "div",
+              { className: "dti-heat-canvas" },
+              h("div", { className: "dti-heat-months", style: weeksStyle, "aria-hidden": "true" }, monthRow),
+              h("div", { className: "dti-heat-grid", style: weeksStyle, role: "img", "aria-label": t("heatmap"), onMouseLeave: () => setTip(null) }, gridCells)
+            )
+          )
+        ),
+        h(
+          "div",
+          { className: "dti-heat-foot" },
+          h("span", { className: "dti-heat-range" }, rangeLabel),
+          h("span", { className: "dti-heat-legend" }, legend)
+        ),
+        tip === null ? null : h(
+          "div",
+          { className: "dti-heat-tip", role: "tooltip", style: { left: tip.left + "px", top: tip.top + "px" } },
+          h("span", { className: "dti-heat-tipdate" }, tipDate(tip.cell)),
+          h("span", { className: "dti-heat-tipmeta" }, tipMeta(tip.cell))
+        )
+      );
+    }
+    function DayRuns({ date, version }) {
+      const state = useEndpoint("/runs", version);
+      if (!state.data) return null;
+      const runs = (Array.isArray(state.data?.runs) ? state.data.runs : []).filter((run) => String(run.startedAt || "").slice(0, 10) === date);
+      return h(
+        "div",
+        { className: "dti-dayruns" },
+        h("div", { className: "dti-section-label" }, t("dayRuns", { date })),
+        runs.length === 0 ? h("div", { className: "dti-empty-hint" }, t("dayEmpty")) : h("div", { className: "dti-page-body" }, runs.map((run, index) => h(
+          "div",
+          { key: String(index), className: "dti-card" },
+          h(
+            "div",
+            { className: "dti-card-main" },
+            h("div", { className: "dti-card-title" }, run.title || run.taskId || "\u2014"),
+            h("div", { className: "dti-card-meta" }, [formatTime(run.startedAt), t("duration") + " " + formatDuration(run.durationMs), t("steps") + " " + run.steps].filter(Boolean).join(" \xB7 "))
+          ),
+          h(
+            "span",
+            { className: "dti-pill" + (run.status === "success" ? " dti-pill-ok" : " dti-pill-err") },
+            run.status === "success" ? t("success") : t("failed")
+          )
+        )))
+      );
+    }
+    function Skeleton({ rows }) {
+      const count = Number(rows) || 3;
+      const parts = [];
+      for (let index = 0; index < count; index += 1) {
+        parts.push(h(
+          "div",
+          { key: String(index), className: "dti-skeleton-row" },
+          h("div", { className: "dti-skeleton-bar dti-skeleton-lg" }),
+          h("div", { className: "dti-skeleton-bar dti-skeleton-sm" })
+        ));
+      }
+      return h("div", { className: "dti-skeleton" }, parts);
+    }
+    function SkeletonBar({ width, height }) {
+      const style = {};
+      if (width) style.width = width;
+      if (height) style.height = height;
+      return h("div", { className: "dti-skel-bar", style: Object.keys(style).length ? style : void 0 });
+    }
+    function BoardSkeleton() {
+      const stats = [];
+      for (let index = 0; index < 6; index += 1) {
+        stats.push(h(
+          "div",
+          { key: "stat" + index, className: "dti-skel-stat" },
+          h(SkeletonBar, { width: "44%" }),
+          h(SkeletonBar, { width: "70%", height: 8 })
+        ));
+      }
+      const cards = [];
+      for (let index = 0; index < 4; index += 1) {
+        cards.push(h(
+          "div",
+          { key: "card" + index, className: "dti-skel-card" },
+          h(
+            "div",
+            { className: "dti-skel-card-head" },
+            h("span", { className: "dti-skel-chip" }),
+            h(SkeletonBar, { width: "28%", height: 8 })
+          ),
+          h(SkeletonBar, { width: "74%" }),
+          h(SkeletonBar, { width: "94%", height: 8 })
+        ));
+      }
+      const side = [];
+      for (let index = 0; index < 3; index += 1) {
+        side.push(h(
+          "div",
+          { key: "side" + index, className: "dti-skel-card" },
+          h(SkeletonBar, { width: "54%" }),
+          h(SkeletonBar, { width: "82%", height: 8 }),
+          h(SkeletonBar, { width: "66%", height: 8 })
+        ));
+      }
+      return h(
+        "div",
+        { className: "dti-skel dti-board-skeleton", role: "status", "aria-label": t("loading") },
+        h("div", { className: "dti-skel-stats" }, stats),
+        h(
+          "div",
+          { className: "dti-skel-split" },
+          h("div", { className: "dti-skel-main" }, cards),
+          h("div", { className: "dti-skel-side" }, side)
+        )
+      );
+    }
+    function TasksSkeleton() {
+      const filters = h(
+        "div",
+        { className: "dti-skel-filters" },
+        [0, 1, 2].map((index) => h("span", { key: "f" + index, className: "dti-skel-filter" })),
+        h("span", { className: "dti-skel-search" })
+      );
+      const rows = [];
+      for (let index = 0; index < 6; index += 1) {
+        rows.push(h(
+          "div",
+          { key: "row" + index, className: "dti-skel-trow" },
+          h("span", { className: "dti-skel-chip" }),
+          h("span", { className: "dti-skel-chip" }),
+          h(SkeletonBar, { width: "82%" }),
+          h(SkeletonBar, { width: "64%", height: 8 }),
+          h(SkeletonBar, { width: "58%", height: 8 }),
+          h("span", { className: "dti-skel-chip" })
+        ));
+      }
+      return h(
+        "div",
+        { className: "dti-skel dti-tasks-skeleton", role: "status", "aria-label": t("loading") },
+        filters,
+        h("div", { className: "dti-skel-thead" }),
+        rows
+      );
+    }
+    function RunsSkeleton() {
+      const rows = [];
+      for (let index = 0; index < 5; index += 1) {
+        rows.push(h(
+          "div",
+          { key: "run" + index, className: "dti-skel-run" },
+          h(
+            "div",
+            { className: "dti-skel-card-head" },
+            h(SkeletonBar, { width: "26%" }),
+            h("span", { className: "dti-skel-chip" })
+          ),
+          h(SkeletonBar, { width: "88%", height: 8 })
+        ));
+      }
+      return h(
+        "div",
+        { className: "dti-skel dti-runs-skeleton", role: "status", "aria-label": t("loading") },
+        h("div", { className: "dti-skel-heat" }),
+        rows
+      );
+    }
+    function ReportsSkeleton() {
+      const cards = [];
+      for (let index = 0; index < 4; index += 1) {
+        cards.push(h(
+          "div",
+          { key: "report" + index, className: "dti-skel-card" },
+          h(
+            "div",
+            { className: "dti-skel-card-head" },
+            h("span", { className: "dti-skel-chip" }),
+            h(SkeletonBar, { width: "22%", height: 8 })
+          ),
+          h(SkeletonBar, { width: "68%", height: 12 }),
+          h(SkeletonBar, { width: "96%", height: 8 }),
+          h(SkeletonBar, { width: "84%", height: 8 })
+        ));
+      }
+      return h("div", { className: "dti-skel dti-reports-skeleton", role: "status", "aria-label": t("loading") }, cards);
+    }
+    function DetailSkeleton() {
+      const lines = [];
+      for (let index = 0; index < 4; index += 1) {
+        lines.push(h(
+          "div",
+          { key: "line" + index, className: "dti-skel-line-row" },
+          h(SkeletonBar, { width: "18%", height: 8 }),
+          h(SkeletonBar, { width: index % 2 === 0 ? "72%" : "58%", height: 8 })
+        ));
+      }
+      return h(
+        "div",
+        { className: "dti-skel dti-detail-skeleton", role: "status", "aria-label": t("loading") },
+        h(
+          "div",
+          { className: "dti-skel-detail-head" },
+          h(SkeletonBar, { width: "16%", height: 8 }),
+          h(SkeletonBar, { width: "48%", height: 16 }),
+          h(SkeletonBar, { width: "64%", height: 8 })
+        ),
+        h("div", { className: "dti-skel-card dti-skel-body" }, lines)
+      );
+    }
+    function ReportViewSkeleton() {
+      const lines = [];
+      const widths = ["96%", "92%", "88%", "94%", "70%", "90%", "54%"];
+      for (let index = 0; index < widths.length; index += 1) {
+        lines.push(h(SkeletonBar, { key: "p" + index, width: widths[index], height: 9 }));
+      }
+      return h(
+        "div",
+        { className: "dti-skel dti-reportview-skeleton", role: "status", "aria-label": t("loading") },
+        h(
+          "div",
+          { className: "dti-skel-article" },
+          h(SkeletonBar, { width: "58%", height: 18 }),
+          h(SkeletonBar, { width: "28%", height: 8 }),
+          h("div", { className: "dti-skel-article-body" }, lines)
+        )
+      );
+    }
+    function RunHealthPanel({ health, inRail }) {
+      if (!health || typeof health !== "object") return null;
+      const counts = health.counts && typeof health.counts === "object" ? health.counts : {};
+      const states = Object.keys(counts);
+      const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
+      const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
+      const labels = COPY[locale()].state || {};
+      const parts = inRail ? [] : [h("div", { className: "dti-section-label" }, t("runHealth"))];
+      parts.push(h("div", { className: "dti-health-chips" }, states.map((key) => h(
+        "span",
+        { key, className: "dti-health-chip" },
+        h("span", { className: "dti-health-num" }, String(counts[key])),
+        h("span", { className: "dti-health-label" }, labels[key] || key)
+      ))));
+      if (issues.length > 0) {
+        parts.push(h(
+          "div",
+          { className: "dti-health-block" },
+          h("div", { className: "dti-health-title" }, t("recentIssues")),
+          issues.map((issue, index) => h(
+            "div",
+            { key: String(index), className: "dti-health-row" },
+            h("span", { className: "dti-pill dti-pill-err" }, labels[issue.status] || issue.status),
+            h("span", { className: "dti-health-name" }, issue.title || issue.taskId || "\u2014"),
+            h("span", { className: "dti-card-meta" }, formatTime(issue.startedAt))
+          ))
+        ));
+      }
+      if (nextRuns.length > 0) {
+        parts.push(h(
+          "div",
+          { className: "dti-health-block" },
+          h("div", { className: "dti-health-title" }, t("nextRuns")),
+          nextRuns.map((task, index) => h(
+            "div",
+            { key: String(index), className: "dti-health-row" },
+            h("span", { className: "dti-health-name" }, task.title || task.id),
+            h("span", { className: "dti-card-meta" }, formatTime(task.nextRunAt))
+          ))
+        ));
+      }
+      if (states.length === 0 && issues.length === 0) {
+        parts.push(h("div", { className: "dti-empty-hint" }, t("noRunRecord")));
+      }
+      return h("div", { className: inRail ? "dti-health dti-health-inrail" : "dti-health" }, parts);
+    }
+    function BoardStats({ version, days, onGotoTasks }) {
+      const summaryUrl = "/summary" + (days && days !== "0" ? "?days=" + days : "");
+      const state = useEndpoint(summaryUrl, version);
+      const dedup = useEndpoint("/dedup/stats", version);
+      return h(StateBlock, { state, onRetry: () => location.reload() }, (data) => {
+        const dedupData = dedup.data || {};
+        const cards = [
+          { label: t("reports"), value: data.reportCount, hint: data.latestReport || "\u2014", jump: "reports" },
+          { label: t("latestItems"), value: data.latestReportItems, hint: t("items", { count: data.latestReportItems }), jump: "reports" },
+          { label: t("taskTotal"), value: data.taskCount, hint: t("enabledTasks") + " " + data.enabledTasks, jump: "tasks" },
+          { label: t("totalRuns"), value: data.runCount, hint: t("success") + " " + data.successCount + " \xB7 " + t("failed") + " " + data.failureCount, jump: "heatmap" },
+          { label: t("totalErrors"), value: data.totalErrors, hint: t("todayReport") + " " + data.todayRuns, tone: data.totalErrors > 0 ? "err" : "", jump: "notices" },
+          { label: t("dedupTotal"), value: dedupData.total ?? "\u2014", hint: dedupData.lastRunId ? t("dedupLast") + " " + dedupData.lastRunId : t("dedupEmpty") }
+        ];
+        return h("div", { className: "dti-stats dti-stats-full" }, cards.map((card) => h(Stat, {
+          key: card.label,
+          label: card.label,
+          value: card.value,
+          hint: card.hint,
+          tone: card.tone,
+          onClick: card.jump === "tasks" && onGotoTasks ? onGotoTasks : () => jumpTo(card.jump)
+        })));
+      });
+    }
+    function BoardView({ version, days, onOpenReport, onGotoTasks }) {
+      return h(
+        "div",
+        { className: "dti-page-body" },
+        h("div", { id: "dti-anchor-reports" }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks }))
+      );
+    }
+    const MENU_GLYPHS = {
+      edit: "M4 20h4l10-10-4-4L4 16v4Zm10-14 2-2 4 4-2 2",
+      pause: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9v6M14 9v6",
+      play: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9l5 3-5 3V9Z",
+      copy: "M9 9h9v9H9V9ZM6 15V6h9",
+      sync: "M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6M18 4v4h-4M6 20v-4h4",
+      hibernate: "M4 12a8 8 0 1 0 3-6.2M4 4v4h4",
+      trash: "M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"
+    };
+    function MenuGlyph({ name }) {
+      return h(
+        "span",
+        { className: "dti-menu-icon", "aria-hidden": "true" },
+        h(
+          "svg",
+          { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round" },
+          h("path", { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })
+        )
+      );
+    }
+    function TaskRowMenu({ task, onOpen, onRefresh }) {
+      const [open, setOpen] = React.useState(false);
+      const [busy, setBusy] = React.useState("");
+      const [error, setError] = React.useState("");
+      const act = async (action, label) => {
+        setBusy(label);
+        setOpen(false);
+        setError("");
+        try {
+          if (action === "open") {
+            onOpen(task);
+            setBusy("");
+            return;
+          }
+          if (action === "hibernate") {
+            await postJson("/task/hibernate", { id: task.id });
+            onRefresh && onRefresh();
+            return;
+          }
+          if (action === "sync") {
+            await postJson("/task/sync", { id: task.id });
+            onRefresh && onRefresh();
+            return;
+          }
+          await postJson("/task/action", { id: task.id, action });
+          onRefresh && onRefresh();
+        } catch (e) {
+          setError(e?.message || t("actionFailed"));
+          setBusy("");
+        }
+      };
+      const item = (glyph, label, onClick, extraClass) => h("button", {
+        type: "button",
+        className: "dti-menu-item" + (extraClass ? " " + extraClass : ""),
+        onClick
+      }, h(MenuGlyph, { name: glyph }), h("span", null, label));
+      const parts = [
+        h("button", {
+          className: "dti-menu-btn",
+          type: "button",
+          title: t("more"),
+          "aria-haspopup": "menu",
+          "aria-expanded": open ? "true" : "false",
+          onClick: (event) => {
+            event.stopPropagation();
+            setOpen((v) => !v);
+          }
+        }, busy || "\u22EF")
+      ];
+      if (open) {
+        const menuItems = [
+          item("edit", t("editTask"), () => act("open")),
+          item(
+            task.status === "active" ? "pause" : "play",
+            task.status === "active" ? t("pause") : t("resume"),
+            () => act(task.status === "active" ? "pause" : "resume")
+          ),
+          item("play", t("runNow"), () => act("run")),
+          item("copy", t("duplicate"), () => act("duplicate"))
+        ];
+        if (task.origin === "builtin") {
+          menuItems.push(h("div", { key: "sep", className: "dti-menu-sep" }));
+          menuItems.push(item("sync", t("syncTemplate"), () => act("sync")));
+          menuItems.push(item("hibernate", t("hibernate"), () => act("hibernate")));
+        } else {
+          menuItems.push(h("div", { key: "sep", className: "dti-menu-sep" }));
+          menuItems.push(item("trash", t("deleteTask"), () => {
+            if (typeof window !== "undefined" && !window.confirm(t("deleteTaskConfirm", { title: task.title || task.id }))) return;
+            act("delete", "\u2026");
+          }, "dti-menu-danger"));
+        }
+        parts.push(h("div", { className: "dti-menu", role: "menu", onClick: (event) => event.stopPropagation() }, menuItems));
+      }
+      if (error) parts.push(h("span", { className: "dti-action-error" }, error));
+      return h("div", { className: "dti-menu-wrap" }, parts);
+    }
+    function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
+      const statusLabel = task.status === "active" ? t("enabled") : task.status === "paused" ? t("paused") : t("ended");
+      const pillClass = task.status === "active" ? " dti-pill-ok" : task.status === "ended" ? " dti-pill-err" : "";
+      const open = () => onOpen(task);
+      return h(
+        "div",
+        { className: "dti-task-row" + (picked ? " dti-row-picked" : "") },
+        h("input", {
+          className: "dti-pick",
+          type: "checkbox",
+          checked: picked === true,
+          "aria-label": task.title || task.id,
+          onChange: () => onPick && onPick(),
+          onClick: (event) => event.stopPropagation()
+        }),
+        h("div", { className: "dti-task-iconcell" }, h(KindIcon, { category: task.category })),
+        h(
+          "div",
+          {
+            className: "dti-task-titleblock",
+            role: "button",
+            tabIndex: 0,
+            onClick: open,
+            onKeyDown: (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                open();
+              }
+            }
+          },
+          h(
+            "div",
+            { className: "dti-task-namerow" },
+            h("span", { className: "dti-card-title" }, task.title || task.id),
+            task.category ? h(
+              "span",
+              { className: "dti-cat dti-cat-" + String(task.category) },
+              (COPY[locale()].categories || {})[task.category] || task.category
+            ) : null,
+            task.origin === "builtin" ? h("span", { className: "dti-tag" }, t("builtin")) : null
+          ),
+          task.description ? h("div", { className: "dti-task-desc" }, task.description) : null
+        ),
+        h(
+          "div",
+          { className: "dti-task-sched" },
+          h("div", { className: "dti-task-sched-trigger" }, task.trigger || "\u2014"),
+          task.timeZone ? h("div", { className: "dti-task-sched-zone" }, task.timeZone) : null
+        ),
+        h(
+          "div",
+          { className: "dti-task-next" },
+          h("div", { className: "dti-task-next-at" }, task.nextRunAt ? formatTime(task.nextRunAt) : "\u2014"),
+          task.nextRunAt ? h("div", { className: "dti-task-next-rel" }, relativeDay(task.nextRunAt)) : null
+        ),
+        h(
+          "div",
+          { className: "dti-task-statuscell" },
+          h("span", { className: "dti-pill" + pillClass }, statusLabel),
+          h(TaskRowMenu, { task, onOpen, onRefresh })
+        )
+      );
+    }
+    const WEEKDAYS = [
+      { value: 1, label: "\u4E00" },
+      { value: 2, label: "\u4E8C" },
+      { value: 3, label: "\u4E09" },
+      { value: 4, label: "\u56DB" },
+      { value: 5, label: "\u4E94" },
+      { value: 6, label: "\u516D" },
+      { value: 7, label: "\u65E5" }
+    ];
+    const TIMEZONES = [
+      "Asia/Shanghai",
+      "Asia/Hong_Kong",
+      "Asia/Tokyo",
+      "Asia/Singapore",
+      "Europe/London",
+      "Europe/Paris",
+      "America/New_York",
+      "America/Los_Angeles",
+      "UTC"
+    ];
+    function TaskConfigForm({ task, onSaved }) {
+      const origin = task.origin || (task.builtin ? "builtin" : "custom");
+      const builtin = origin === "builtin";
+      const cats = COPY[locale()].categories || {};
+      const limits = task.effectiveLimits || {};
+      const [title, setTitle] = React.useState(task.title || "");
+      const [description, setDescription] = React.useState(task.description || "");
+      const [prompt, setPrompt] = React.useState(extractInstruction(task.prompt || ""));
+      const [category, setCategory] = React.useState(task.category || "daily");
+      const [freq, setFreq] = React.useState(task.kind === "weekly" || task.category === "weekly" ? "weekly" : task.kind === "monthly" || task.category === "monthly" ? "monthly" : "daily");
+      const [time, setTime] = React.useState(task.time || "08:00");
+      const [timeZone, setTimeZone] = React.useState(task.timeZone || "Asia/Shanghai");
+      const [workspace, setWorkspace] = React.useState(task.workspace || "");
+      const [workspaceTitle, setWorkspaceTitle] = React.useState(task.workspaceTitle || "");
+      const [mode, setMode] = React.useState(task.mode || "digital-twin-intel");
+      const workspacesState = useEndpoint("/workspaces", 0);
+      const modesState = useEndpoint("/modes", 0);
+      const [weekdays, setWeekdays] = React.useState(
+        Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]
+      );
+      const [limitsOpen, setLimitsOpen] = React.useState(false);
+      const [notify, setNotify] = React.useState(() => ({
+        inApp: task.notifications?.inApp !== false,
+        onFailure: task.notifications?.onFailure !== false,
+        onSuccess: task.notifications?.onSuccess === true,
+        feishu: task.notifications?.feishu === true
+      }));
+      const [notifyError, setNotifyError] = React.useState("");
+      const [feishuState, setFeishuState] = React.useState("");
+      const [feishuMessage, setFeishuMessage] = React.useState("");
+      const testFeishu = async () => {
+        setFeishuState("testing");
+        setFeishuMessage("");
+        try {
+          await postJson("/feishu/test", {});
+          setFeishuState("ok");
+        } catch (error) {
+          setFeishuState("fail");
+          setFeishuMessage(error?.message || String(error));
+        }
+      };
+      const toggleNotify = async (key) => {
+        const next = { ...notify, [key]: !notify[key] };
+        setNotify(next);
+        setNotifyError("");
+        try {
+          await postJson("/task/notifications", { id: task.id, notifications: next });
+        } catch (error) {
+          setNotify(notify);
+          setNotifyError(error?.message || String(error));
+        }
+      };
+      const [runTimeout, setRunTimeout] = React.useState(limits.runTimeoutMinutes ?? 60);
+      const [idleTimeout, setIdleTimeout] = React.useState(limits.idleTimeoutMinutes ?? 5);
+      const [maxSteps, setMaxSteps] = React.useState(limits.maxSteps ?? 300);
+      const [maxToolCalls, setMaxToolCalls] = React.useState(limits.maxToolCalls ?? 1200);
+      const [saveState, setSaveState] = React.useState("");
+      const timer = React.useRef(null);
+      const latest = React.useRef({});
+      latest.current = {
+        title,
+        description,
+        prompt,
+        category,
+        freq,
+        time,
+        timeZone,
+        workspace,
+        workspaceTitle,
+        mode,
+        weekdays,
+        runTimeout,
+        idleTimeout,
+        maxSteps,
+        maxToolCalls
+      };
+      const toggleDay = (day) => {
+        setWeekdays((current) => current.includes(day) ? current.length === 1 ? current : current.filter((d) => d !== day) : [...current, day].sort((a, b) => a - b));
+      };
+      const buildTiming = (state = latest.current) => {
+        const { freq: freq2, time: time2, timeZone: timeZone2, weekdays: weekdays2 } = state;
+        const clock = time2.length === 5 ? time2 + ":00" : time2;
+        if (freq2 === "once") {
+          const [hh, mm] = time2.split(":");
+          const at = /* @__PURE__ */ new Date();
+          at.setHours(Number(hh) || 9, Number(mm) || 0, 0, 0);
+          if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+          const pad = (n) => String(n).padStart(2, "0");
+          return {
+            kind: "at",
+            at: {
+              date: at.getFullYear() + "-" + pad(at.getMonth() + 1) + "-" + pad(at.getDate()),
+              time: pad(at.getHours()) + ":" + pad(at.getMinutes()) + ":00",
+              time_zone: timeZone2
+            }
+          };
+        }
+        const zone = timeZone2 || "Asia/Shanghai";
+        if (freq2 === "weekly") return { kind: "weekly", weekly: { time: clock, time_zone: zone, weekdays: weekdays2 } };
+        if (freq2 === "monthly") return { kind: "cron", cron: { expression: clock.split(":")[1] + " " + clock.split(":")[0] + " 1 * *", time_zone: zone } };
+        return { kind: "daily", daily: { time: clock, time_zone: zone } };
+      };
+      const payload = () => {
+        const state = latest.current;
+        return {
+          id: task.id,
+          title: state.title.trim(),
+          prompt: state.prompt.trim(),
+          description: state.description.trim(),
+          kind: state.freq,
+          // The saved prompt carries the layered contract; the form sends the order.
+          category: state.category,
+          timeZone: state.timeZone,
+          workspace: state.workspace,
+          workspaceTitle: state.workspaceTitle,
+          mode: state.mode,
+          timing: buildTiming(state),
+          limits: {
+            runTimeoutMinutes: Number(state.runTimeout),
+            idleTimeoutMinutes: Number(state.idleTimeout),
+            maxSteps: Number(state.maxSteps),
+            maxToolCalls: Number(state.maxToolCalls)
+          },
+          ...task.updatedAt ? { expectedUpdatedAt: task.updatedAt } : {}
+        };
+      };
+      const valid = () => latest.current.title.trim().length > 0 && latest.current.prompt.trim().length > 0;
+      const flush = () => {
+        if (!valid()) {
+          setSaveState("invalid");
+          return;
+        }
+        setSaveState("pending");
+        postJson("/task/save", payload()).then(() => {
+          setSaveState("saved");
+          onSaved && onSaved();
+        }).catch(() => setSaveState(""));
+      };
+      const schedule = () => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(flush, 600);
+      };
+      const renderLimits = () => {
+        const fields = [
+          [t("runTimeout"), runTimeout, setRunTimeout],
+          [t("idleTimeout"), idleTimeout, setIdleTimeout],
+          [t("maxSteps"), maxSteps, setMaxSteps],
+          [t("maxToolCalls"), maxToolCalls, setMaxToolCalls]
+        ];
+        const inputs = fields.map(([label, value, setter]) => h(
+          "label",
+          { className: "dti-field" },
+          h("span", { className: "dti-field-label" }, label),
+          h("input", {
+            className: "dti-input",
+            type: "number",
+            value,
+            onChange: (event) => {
+              setter(event.target.value);
+              schedule();
+            }
+          })
+        ));
+        return h(
+          "details",
+          { className: "dti-advanced" },
+          h("summary", { className: "dti-field-label" }, t("advanced")),
+          h("div", { className: "dti-limit-grid" }, inputs)
+        );
+      };
+      const titleField = h(
+        "label",
+        { className: "dti-field" },
+        h(
+          "span",
+          { className: "dti-field-label" },
+          t("taskTitle"),
+          h("span", { className: "dti-count" }, String(title.length) + "/120")
+        ),
+        h("input", {
+          className: "dti-input",
+          value: title,
+          maxLength: 120,
+          onChange: (event) => {
+            setTitle(event.target.value);
+            schedule();
+          }
         })
-        .then(body => {
+      );
+      const categoryField = h(
+        "label",
+        { className: "dti-field" },
+        h("span", { className: "dti-field-label" }, t("categoryField")),
+        builtin ? h(
+          "select",
+          { className: "dti-select", value: category, disabled: true },
+          h("option", { value: category }, cats[category] || category)
+        ) : h(
+          "select",
+          {
+            className: "dti-select",
+            value: category,
+            onChange: (event) => {
+              setCategory(event.target.value);
+              schedule();
+            }
+          },
+          Object.keys(cats).map((key) => h("option", { key, value: key }, cats[key]))
+        ),
+        // One note, under the field it explains, instead of beside the title.
+        builtin ? h("span", { className: "dti-field-note" }, t("categoryFixed")) : null
+      );
+      const descriptionField = h(
+        "label",
+        { className: "dti-field" },
+        h(
+          "span",
+          { className: "dti-field-label" },
+          t("taskDescription"),
+          h("span", { className: "dti-count" }, String(description.length) + "/500")
+        ),
+        h("textarea", {
+          className: "dti-textarea dti-textarea-sm",
+          rows: 1,
+          value: description,
+          placeholder: t("descriptionPlaceholder"),
+          maxLength: 500,
+          onChange: (event) => {
+            setDescription(event.target.value);
+            schedule();
+          }
+        })
+      );
+      const scheduleRow = h(
+        "div",
+        { className: "dti-schedule-row" },
+        categoryField,
+        h(
+          "label",
+          { className: "dti-field" },
+          h("span", { className: "dti-field-label" }, t("freqLabel")),
+          h(
+            "select",
+            {
+              className: "dti-select",
+              value: freq,
+              onChange: (event) => {
+                setFreq(event.target.value);
+                schedule();
+              }
+            },
+            h("option", { value: "daily" }, t("freqDaily")),
+            h("option", { value: "weekly" }, t("freqWeekly")),
+            h("option", { value: "monthly" }, t("freqMonthly")),
+            h("option", { value: "once" }, t("freqOnce"))
+          )
+        ),
+        h(
+          "label",
+          { className: "dti-field" },
+          h("span", { className: "dti-field-label" }, t("timeLabel")),
+          h("input", {
+            className: "dti-input dti-input-time",
+            type: "time",
+            value: time,
+            onChange: (event) => {
+              setTime(event.target.value);
+              schedule();
+            }
+          })
+        ),
+        h(
+          "label",
+          { className: "dti-field" },
+          h("span", { className: "dti-field-label" }, t("timeZone")),
+          h(
+            "select",
+            {
+              className: "dti-select",
+              value: timeZone,
+              onChange: (event) => {
+                setTimeZone(event.target.value);
+                schedule();
+              }
+            },
+            TIMEZONES.map((zone) => h("option", { key: zone, value: zone }, zone))
+          )
+        )
+      );
+      const promptField = h(
+        "label",
+        { className: "dti-field dti-field-grow" },
+        h("span", { className: "dti-field-label" }, t("taskPrompt")),
+        h("textarea", {
+          className: "dti-textarea",
+          rows: 9,
+          value: prompt,
+          onChange: (event) => {
+            setPrompt(event.target.value);
+            schedule();
+          }
+        })
+      );
+      const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces) ? workspacesState.data.workspaces : [];
+      const workspaceOptions = workspaceRows.slice();
+      if (workspace && !workspaceOptions.some((row) => String(row.id) === String(workspace))) {
+        workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: "" });
+      }
+      const modeRows = modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : [];
+      const modeOptions = modeRows.slice();
+      if (!modeOptions.some((row) => String(row.id) === String(mode)) && mode) {
+        modeOptions.push({ id: mode, title: mode });
+      }
+      const workspaceCard = h(
+        "div",
+        { className: "dti-form-card" },
+        h(
+          "label",
+          { className: "dti-field" },
+          h("span", { className: "dti-field-label" }, t("workspace")),
+          h(
+            "select",
+            {
+              className: "dti-select",
+              value: workspace,
+              onChange: (event) => {
+                const selected = workspaceOptions.find((row) => String(row.id) === event.target.value);
+                setWorkspace(event.target.value);
+                setWorkspaceTitle(selected?.title || "");
+                schedule();
+              }
+            },
+            h("option", { value: "" }, t("followDefault")),
+            workspaceOptions.map((row) => h(
+              "option",
+              { key: String(row.id), value: String(row.id) },
+              row.title || row.path || String(row.id)
+            ))
+          )
+        ),
+        h(
+          "label",
+          { className: "dti-field" },
+          h("span", { className: "dti-field-label" }, t("mode")),
+          h(
+            "select",
+            { className: "dti-select", value: mode, onChange: (event) => {
+              setMode(event.target.value);
+              schedule();
+            } },
+            modeOptions.map((row) => h(
+              "option",
+              { key: String(row.id), value: String(row.id) },
+              row.title || String(row.id)
+            ))
+          )
+        ),
+        h("div", { className: "dti-form-note" }, t("followDefault"))
+      );
+      const notifyRows = [
+        ["inApp", t("notifyInApp")],
+        ["onFailure", t("notifyOnFailure")],
+        ["onSuccess", t("notifyOnSuccess")],
+        ["feishu", t("notifyFeishu")]
+      ].map(([key, label]) => h(
+        "button",
+        {
+          key,
+          type: "button",
+          role: "switch",
+          "aria-checked": notify[key] ? "true" : "false",
+          className: "dti-notify-row",
+          onClick: () => toggleNotify(key)
+        },
+        h("span", { className: "dti-notify-label" }, label),
+        h(
+          "span",
+          { className: "dti-switch-track" + (notify[key] ? " dti-switch-on" : "") },
+          h("span", { className: "dti-switch-knob" })
+        )
+      ));
+      return h(
+        "div",
+        { className: "dti-form" },
+        // The reference puts category at the top of the right column, level with the
+        // title. Keeping it on the left left the right column two items short, so it
+        // ended well above the left and the page read as unbalanced.
+        // Three rows, like the reference: title and category side by side, the
+        // description across the full width, then the order beside the right panel.
+        // A two-column split put the panel next to the title and left it short.
+        h(
+          "div",
+          { className: "dti-form-grid" },
+          h("div", { className: "dti-form-span" }, titleField),
+          scheduleRow,
+          h("div", { className: "dti-form-span" }, descriptionField),
+          h(
+            "div",
+            { className: "dti-form-split" },
+            promptField,
+            h("div", { className: "dti-form-side" }, workspaceCard, renderLimits())
+          )
+        ),
+        h(
+          "div",
+          { className: "dti-form-section" },
+          h("div", { className: "dti-section-label" }, t("notifySection")),
+          notifyRows,
+          notify.feishu ? h("div", { className: "dti-form-note" }, t("notifyFeishuHint")) : null,
+          h(
+            "div",
+            { className: "dti-form-actions" },
+            h("button", {
+              className: "dti-btn dti-btn-sm",
+              type: "button",
+              disabled: feishuState === "testing",
+              onClick: testFeishu
+            }, feishuState === "testing" ? t("testing") : t("testFeishu")),
+            feishuState === "ok" ? h("span", { className: "dti-form-ok" }, t("feishuOk")) : null,
+            feishuState === "fail" ? h("span", { className: "dti-action-error" }, feishuMessage) : null
+          ),
+          notifyError ? h("span", { className: "dti-action-error" }, notifyError) : null
+        ),
+        h(
+          "div",
+          { className: "dti-form-foot" },
+          h("span", { className: "dti-card-meta" }, t("autosaveHint")),
+          saveState === "pending" ? h("span", { className: "dti-card-meta" }, t("autosavePending")) : null,
+          saveState === "saved" ? h("span", { className: "dti-form-ok" }, t("autosaveSaved")) : null,
+          saveState === "invalid" ? h("span", { className: "dti-action-error" }, t("autosaveInvalid")) : null
+        )
+      );
+    }
+    function TaskDetail({ task, onBack, version, onChanged }) {
+      const [pane, setPane] = React.useState("overview");
+      const runsState = useEndpoint("/runs?taskId=" + encodeURIComponent(task.id), version);
+      const noticesState = useEndpoint("/notices", version);
+      const panes = [
+        { value: "overview", label: t("overview") },
+        { value: "config", label: t("config") },
+        { value: "runs", label: t("runs") },
+        { value: "notices", label: t("notices") }
+      ];
+      let body;
+      if (pane === "config") {
+        body = h(TaskConfigForm, { task, onSaved: onChanged });
+      } else if (pane === "notices") {
+        body = h(StateBlock, { state: noticesState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, (data) => {
+          const all = Array.isArray(data.notices) ? data.notices : [];
+          const mine = all.filter((item) => String(item.taskId || "") === String(task.id || ""));
+          if (mine.length === 0) return h(Empty, { title: t("noticesEmpty") });
+          const tone = (level) => level === "error" ? " dti-pill-err" : level === "warn" ? " dti-pill-warn" : "";
+          return h("div", { className: "dti-detail-pane" }, mine.map((item, index) => h(
+            "div",
+            { key: String(index), className: "dti-notice-row" },
+            h("span", { className: "dti-pill" + tone(item.level) }, item.level),
+            h("span", { className: "dti-notice-title" }, item.title),
+            h("span", { className: "dti-card-meta" }, item.detail)
+          )));
+        });
+      } else if (pane === "runs") {
+        body = h(StateBlock, { state: runsState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, (data) => {
+          const runs = Array.isArray(data.runs) ? data.runs : [];
+          if (runs.length === 0) return h(Empty, { title: t("noRunRecord") });
+          return h("div", { className: "dti-detail-pane" }, runs.map((run, index) => h(
+            "div",
+            { key: String(index), className: "dti-card" },
+            h(
+              "div",
+              { className: "dti-card-main" },
+              h("div", { className: "dti-card-title" }, (run.status === "success" ? "\u25CF " : "\u25CF ") + (run.title || task.title)),
+              h("div", { className: "dti-card-meta" }, [formatTime(run.startedAt), t("duration") + " " + formatDuration(run.durationMs), t("steps") + " " + run.steps, t("toolCalls") + " " + run.toolCalls].filter(Boolean).join(" \xB7 "))
+            ),
+            run.errorCount > 0 ? h("span", { className: "dti-pill dti-pill-err" }, t("errors", { count: run.errorCount })) : null
+          )));
+        });
+      } else {
+        body = h(
+          "div",
+          { className: "dti-detail-pane" },
+          h(
+            "div",
+            { className: "dti-stats" },
+            h(Stat, { label: t("status"), value: task.status === "active" ? t("enabled") : t("paused") }),
+            h(Stat, { label: t("nextRun"), value: task.nextRunAt ? formatTime(task.nextRunAt) : "\u2014" }),
+            h(Stat, { label: t("lastResult"), value: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t("notRunYet") }),
+            h(Stat, { label: t("schedule"), value: task.trigger || "\u2014" })
+          ),
+          h("div", { className: "dti-section-label" }, t("execEnv")),
+          h("div", { className: "dti-kv" }, h("span", { className: "dti-k" }, t("workspace")), h("span", { className: "dti-v" }, task.workspaceTitle || task.workspace || t("followDefault"))),
+          h(
+            "div",
+            { className: "dti-kv" },
+            h("span", { className: "dti-k" }, t("origin")),
+            h("span", { className: "dti-v" }, task.origin === "builtin" ? t("originBuiltin") : task.origin === "custom" ? t("originCustom") : "\u2014")
+          ),
+          h(
+            "div",
+            { className: "dti-kv" },
+            h("span", { className: "dti-k" }, t("categoryField")),
+            h("span", { className: "dti-v" }, (COPY[locale()].categories || {})[task.category] || task.category || "\u2014")
+          ),
+          h("div", { className: "dti-kv" }, h("span", { className: "dti-k" }, t("taskId")), h("span", { className: "dti-v" }, task.id))
+        );
+      }
+      return h(
+        "div",
+        { className: "dti-detail" },
+        h("div", null, h("button", { className: "dti-btn", type: "button", onClick: onBack }, "\u2190 " + t("back"))),
+        h(
+          "div",
+          { className: "dti-detail-head" },
+          h(
+            "div",
+            { className: "dti-detail-titlerow" },
+            h(
+              "div",
+              { className: "dti-detail-identity" },
+              h(KindIcon, { category: task.category, size: "lg" }),
+              h(
+                "div",
+                { className: "dti-detail-heading" },
+                h(
+                  "div",
+                  { className: "dti-detail-namerow" },
+                  h("h2", { className: "dti-detail-title" }, task.title || task.id),
+                  h(
+                    "span",
+                    { className: "dti-pill " + (task.status === "active" ? "dti-pill-ok" : task.status === "ended" ? "dti-pill-err" : "dti-pill-warn") },
+                    task.status === "active" ? t("enabled") : task.status === "ended" ? t("ended") : t("paused")
+                  )
+                ),
+                task.description ? h("div", { className: "dti-detail-sub" }, task.description) : null
+              )
+            ),
+            h(
+              "div",
+              { className: "dti-row-gap" },
+              h(ActionButton, {
+                label: t("runNow"),
+                primary: true,
+                busyLabel: t("running"),
+                onClick: async () => {
+                  await postJson("/task/action", { id: task.id, action: "run" });
+                  onChanged && onChanged();
+                }
+              }),
+              h(ActionButton, {
+                label: task.status === "active" ? t("pause") : t("resume"),
+                onClick: async () => {
+                  await postJson("/task/action", { id: task.id, action: task.status === "active" ? "pause" : "resume" });
+                  onChanged && onChanged();
+                }
+              }),
+              task.origin === "builtin" ? h(ActionButton, {
+                label: t("copyMine"),
+                onClick: async () => {
+                  await postJson("/task/copy", { id: task.id });
+                  onBack && onBack();
+                  onChanged && onChanged();
+                }
+              }) : null,
+              task.origin === "builtin" ? h(ActionButton, {
+                label: t("hibernate"),
+                onClick: async () => {
+                  await postJson("/task/hibernate", { id: task.id });
+                  onBack && onBack();
+                  onChanged && onChanged();
+                }
+              }) : null,
+              // Deleting is the only destructive action here, and builtins are
+              // not deletable: they hibernate back into the template catalog.
+              task.origin === "builtin" ? null : h(ActionButton, {
+                label: t("delete"),
+                busyLabel: t("deleting"),
+                onClick: async () => {
+                  if (typeof window !== "undefined" && !window.confirm(t("deleteConfirm", { title: task.title || task.id }))) return;
+                  await postJson("/task/action", { id: task.id, action: "delete" });
+                  onBack && onBack();
+                  onChanged && onChanged();
+                }
+              })
+            )
+          ),
+          h("div", { className: "dti-card-meta" }, task.trigger || "")
+        ),
+        h(SegmentedControl, { id: "dti-task-panes", value: pane, options: panes, label: t("overview"), disabled: false, className: "dti-segmented", onChange: setPane }),
+        body
+      );
+    }
+    function TasksView({ version, onRefresh }) {
+      const state = useEndpoint("/tasks", version);
+      const [open, setOpen] = React.useState(null);
+      const [openTemplate, setOpenTemplate] = React.useState(null);
+      const [filter, setFilter] = React.useState("all");
+      const [query, setQuery] = React.useState("");
+      const [sortBy, setSortBy] = React.useState("recent");
+      const [picked, setPicked] = React.useState(() => /* @__PURE__ */ new Set());
+      const [bulkError, setBulkError] = React.useState("");
+      const togglePick = (id) => setPicked((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      const toggle = async (task) => {
+        const action = task.status === "active" ? "pause" : "resume";
+        await postJson("/task/action", { id: task.id, action });
+        onRefresh && onRefresh();
+      };
+      if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
+      if (openTemplate) return h(TemplateDetail, { template: openTemplate, onBack: () => setOpenTemplate(null), onAdded: onRefresh });
+      const cats = COPY[locale()].categories || {};
+      const pageParts = [
+        h(StateBlock, { state, onRetry: () => location.reload(), skeleton: h(TasksSkeleton) }, (data) => {
+          if (data && data.unavailable) return h(Empty, { title: t("scheduleUnavailable") });
+          const all = Array.isArray(data.tasks) ? data.tasks : [];
+          const running = all.filter((task) => task.running);
+          const bodyParts = [];
+          if (running.length > 0) {
+            bodyParts.push(h(
+              "div",
+              { className: "dti-running-bar" },
+              h("span", { className: "dti-live-dot" }),
+              t("runningNow") + " " + running.length + " \xB7 " + running.map((x) => x.title || x.id).join("\u3001")
+            ));
+          }
+          if (all.length === 0) {
+            bodyParts.push(h(
+              "div",
+              { className: "dti-empty" },
+              h("div", { className: "dti-empty-icon" }, "\u2630"),
+              h("div", { className: "dti-empty-title" }, t("tasksEmpty")),
+              h("div", { className: "dti-empty-hint" }, t("tasksHint")),
+              h(
+                "div",
+                { className: "dti-empty-actions" },
+                h("span", { className: "dti-card-meta" }, t("tasksFromTemplateOnly"))
+              )
+            ));
+            return h("div", { className: "dti-page-body" }, bodyParts);
+          }
+          const counts = { all: all.length };
+          for (const task of all) {
+            const key = task.category || "daily";
+            counts[key] = (counts[key] || 0) + 1;
+          }
+          const filters = ["all", ...Object.keys(cats)];
+          const needle = String(query || "").trim().toLowerCase();
+          const matched = all.filter((task) => {
+            if (filter !== "all" && (task.category || "daily") !== filter) return false;
+            if (!needle) return true;
+            return [task.title, task.description, task.instruction].some((value) => String(value || "").toLowerCase().includes(needle));
+          });
+          const sorted = [...matched];
+          if (sortBy === "title") sorted.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "zh-Hans-CN"));
+          else if (sortBy === "status") sorted.sort((a, b) => String(a.status || "").localeCompare(String(b.status || "")));
+          else sorted.sort((a, b) => String(b.lastDelivery?.deliveredAt || "").localeCompare(String(a.lastDelivery?.deliveredAt || "")));
+          const tasks = sorted;
+          if (picked.size > 0) {
+            const bulk = async (action) => {
+              const ids = [...picked];
+              const failures = [];
+              for (const id of ids) {
+                try {
+                  await postJson("/task/action", { id, action });
+                } catch (e) {
+                  failures.push(String(e?.message || e));
+                }
+              }
+              if (failures.length > 0) {
+                setBulkError(t("bulkFailed", { count: failures.length, total: ids.length, reason: failures[0] }));
+                setPicked(new Set(ids.slice(0, 0)));
+                onRefresh && onRefresh();
+                return;
+              }
+              setBulkError("");
+              setPicked(/* @__PURE__ */ new Set());
+              onRefresh && onRefresh();
+            };
+            bodyParts.push(h(
+              "div",
+              { className: "dti-bulk-bar" },
+              h("span", { className: "dti-card-meta" }, t("pickedCount", { count: picked.size })),
+              h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: () => bulk("pause") }, t("pause")),
+              h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: () => bulk("resume") }, t("resume")),
+              h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: () => {
+                setPicked(/* @__PURE__ */ new Set());
+                setBulkError("");
+              } }, t("clearPicked"))
+            ));
+            if (bulkError) bodyParts.push(h(
+              "div",
+              { className: "dti-banner dti-banner-err" },
+              h("span", { className: "dti-banner-text" }, bulkError)
+            ));
+          }
+          bodyParts.push(h(
+            "div",
+            { className: "dti-task-filters" },
+            h(
+              "div",
+              { className: "dti-filter-row" },
+              h("span", { className: "dti-card-meta" }, t("sortBy")),
+              [["recent", t("sortRecent")], ["title", t("sortTitle")], ["status", t("sortStatus")]].map(([key, label]) => h("button", {
+                key,
+                type: "button",
+                className: "dti-filter" + (sortBy === key ? " dti-filter-on" : ""),
+                onClick: () => setSortBy(key)
+              }, label))
+            ),
+            h(
+              "div",
+              { className: "dti-type-filter-wrap" },
+              h("select", {
+                className: "dti-type-filter",
+                value: filter,
+                "aria-label": t("filterLabel"),
+                onChange: (event) => setFilter(event.target.value)
+              }, filters.map((key) => h(
+                "option",
+                { key, value: key },
+                (key === "all" ? t("filterAll") : cats[key] || key) + " " + (counts[key] || 0)
+              ))),
+              h(
+                "svg",
+                { className: "dti-type-filter-chev", viewBox: "0 0 24 24", width: 12, height: 12, fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "aria-hidden": "true" },
+                h("path", { d: "m6 9 6 6 6-6" })
+              )
+            ),
+            h(
+              "label",
+              { className: "dti-search" },
+              h(
+                "svg",
+                { viewBox: "0 0 24 24", width: 13, height: 13, fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "aria-hidden": "true" },
+                h("circle", { cx: 11, cy: 11, r: 7 }),
+                h("path", { d: "m20 20-3.5-3.5" })
+              ),
+              h("input", {
+                type: "search",
+                value: query,
+                placeholder: t("searchPlaceholder"),
+                "aria-label": t("searchPlaceholder"),
+                onChange: (event) => setQuery(event.target.value)
+              })
+            )
+          ));
+          if (tasks.length === 0) {
+            bodyParts.push(h(
+              "div",
+              { className: "dti-empty-hint" },
+              t("noMatch"),
+              h("button", {
+                className: "dti-btn dti-btn-sm",
+                type: "button",
+                onClick: () => {
+                  setFilter("all");
+                  setQuery("");
+                }
+              }, t("clearFilter"))
+            ));
+          } else {
+            const sortHead = (label, key) => h("button", {
+              className: "dti-th" + (sortBy === key ? " dti-th-on" : ""),
+              type: "button",
+              onClick: () => setSortBy(key),
+              "aria-label": t("sortBy") + ": " + label
+            }, label);
+            const tableParts = [h(
+              "div",
+              { className: "dti-table-head" },
+              h("span", null, ""),
+              h("span", null, ""),
+              h("span", null, sortHead(t("taskCol"), "title")),
+              h("span", null, t("scheduleCol")),
+              h("span", null, t("nextRunCol")),
+              h("span", null, sortHead(t("status"), "status"))
+            )];
+            for (const task of tasks) {
+              tableParts.push(h(TaskRow, {
+                key: task.id || task.title,
+                task,
+                onOpen: setOpen,
+                onToggle: toggle,
+                picked: picked.has(task.id),
+                onPick: () => togglePick(task.id),
+                onRefresh
+              }));
+            }
+            bodyParts.push(h("div", { className: "dti-table" }, tableParts));
+          }
+          return h("div", { className: "dti-page-body" }, bodyParts);
+        }),
+        h("div", { id: "dti-anchor-templates" }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate }))
+      ];
+      return h("div", { className: "dti-tasks-page" }, pageParts);
+    }
+    function DeliveryHistory({ taskId }) {
+      const [state, setState] = React.useState({ status: "idle", records: [], error: "" });
+      const [open, setOpen] = React.useState(false);
+      React.useEffect(() => {
+        if (!open || !taskId) return void 0;
+        let alive = true;
+        setState({ status: "loading", records: [], error: "" });
+        fetch(PAGE_ROUTE + "/run/history?id=" + encodeURIComponent(taskId) + "&limit=10", { headers: { accept: "application/json" } }).then(async (response) => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.reason || body.error || "HTTP " + response.status);
+          return body;
+        }).then((body) => {
+          if (!alive) return;
+          if (Array.isArray(body.records)) setState({ status: "ready", records: body.records, error: "" });
+          else setState({ status: "ready", records: [], error: body.code || "" });
+        }).catch((error) => {
+          if (alive) setState({ status: "error", records: [], error: error.message || String(error) });
+        });
+        return () => {
+          alive = false;
+        };
+      }, [open, taskId]);
+      const parts = [
+        h(
+          "button",
+          { className: "dti-btn dti-btn-sm", type: "button", onClick: () => setOpen((v) => !v) },
+          (open ? "\u2212 " : "+ ") + t("deliveryHistory")
+        )
+      ];
+      if (open) {
+        if (state.status === "loading") parts.push(h("div", { className: "dti-empty-hint" }, t("loading")));
+        else if (state.status === "error") parts.push(h("div", { className: "dti-empty-hint" }, state.error));
+        else if (state.records.length === 0) parts.push(h("div", { className: "dti-empty-hint" }, t("deliveryHistoryEmpty")));
+        else {
+          parts.push(h("div", { className: "dti-deliveries" }, state.records.map((record, index) => h(
+            "div",
+            { key: String(index), className: "dti-delivery" },
+            h("div", { className: "dti-card-meta" }, [record.deliveredAt || record.scheduledAt, record.targetSessionId].filter(Boolean).join(" \xB7 ")),
+            record.prompt ? h("pre", { className: "dti-delivery-prompt" }, record.prompt) : h("div", { className: "dti-card-meta" }, t("deliveryPromptLegacy"))
+          ))));
+        }
+      }
+      return h("div", { className: "dti-delivery-block" }, parts);
+    }
+    function RunWaves({ runId }) {
+      const [state, setState] = React.useState({ status: "idle", waves: [], error: "" });
+      const [open, setOpen] = React.useState(false);
+      React.useEffect(() => {
+        if (!open || !runId) return void 0;
+        let alive = true;
+        setState({ status: "loading", waves: [], error: "" });
+        fetch(PAGE_ROUTE + "/runs/" + encodeURIComponent(runId) + "/waves", { headers: { accept: "application/json" } }).then(async (response) => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.reason || body.error || "HTTP " + response.status);
+          return body;
+        }).then((body) => {
           if (!alive) return;
           const waves = Array.isArray(body.waves) ? body.waves : [];
-          setState({ status: 'ready', waves, error: '' });
-        })
-        .catch(error => { if (alive) setState({ status: 'error', waves: [], error: error.message || String(error) }); });
-      return () => { alive = false; };
-    }, [open, runId]);
-    const parts = [
-      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
-        (open ? '− ' : '+ ') + t('runWaves')),
-    ];
-    if (open) {
-      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
-      else if (state.waves.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('runWavesEmpty')));
+          setState({ status: "ready", waves, error: "" });
+        }).catch((error) => {
+          if (alive) setState({ status: "error", waves: [], error: error.message || String(error) });
+        });
+        return () => {
+          alive = false;
+        };
+      }, [open, runId]);
+      const parts = [
+        h(
+          "button",
+          { className: "dti-btn dti-btn-sm", type: "button", onClick: () => setOpen((v) => !v) },
+          (open ? "\u2212 " : "+ ") + t("runWaves")
+        )
+      ];
+      if (open) {
+        if (state.status === "loading") parts.push(h("div", { className: "dti-empty-hint" }, t("loading")));
+        else if (state.status === "error") parts.push(h("div", { className: "dti-empty-hint" }, state.error));
+        else if (state.waves.length === 0) parts.push(h("div", { className: "dti-empty-hint" }, t("runWavesEmpty")));
+        else {
+          parts.push(h("div", { className: "dti-waves" }, state.waves.map((wave, index) => h(
+            "div",
+            { key: String(index), className: "dti-wave" },
+            h("span", { className: "dti-wave-no" }, t("waveLabel") + " " + String(wave.wave ?? index + 1)),
+            h("span", { className: "dti-pill" }, wave.status || "\u2014"),
+            h("span", { className: "dti-card-meta" }, Array.isArray(wave.roles) && wave.roles.length ? wave.roles.join(", ") : t("waveRoles") + ": \u2014")
+          ))));
+        }
+      }
+      return h("div", { className: "dti-wave-block" }, parts);
+    }
+    function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession }) {
+      const [open, setOpen] = React.useState(false);
+      const [errorsOpen, setErrorsOpen] = React.useState(false);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState("");
+      const rawStatus = String(run.status || "").toLowerCase();
+      const status = ["success", "passed", "ok", "done"].includes(rawStatus) ? "succeeded" : ["error", "errored"].includes(rawStatus) ? "failed" : ["timeout"].includes(rawStatus) ? "timed_out" : ["cancelled"].includes(rawStatus) ? "canceled" : rawStatus;
+      const statusLabel = (COPY[locale()].state || {})[status] || status;
+      const isLive = ["running", "starting", "queued"].includes(status);
+      const isFailure = ["failed", "timed_out", "canceled", "blocked_requires_user", "unknown_after_restart"].includes(status);
+      const toggle = () => setOpen((value) => !value);
+      const toggleErrors = (event) => {
+        if (event) event.stopPropagation();
+        setErrorsOpen((value) => !value);
+      };
+      const cancel = async () => {
+        setBusy(true);
+        setError("");
+        try {
+          await postJson("/run/cancel", { sessionId: run.sessionId });
+          onCancel && onCancel();
+        } catch (e) {
+          setError(e.message || t("cancelFailed"));
+        } finally {
+          setBusy(false);
+        }
+      };
+      const retry = async () => {
+        setBusy(true);
+        setError("");
+        try {
+          await postJson("/task/action", { id: run.taskId, action: "run" });
+          onRetry && onRetry();
+        } catch (e) {
+          setError(e.message || t("actionFailed"));
+        } finally {
+          setBusy(false);
+        }
+      };
+      const fact = (label, value) => h(
+        "div",
+        { className: "dti-run-fact" },
+        h("div", { className: "dti-run-fact-label" }, label),
+        h("div", { className: "dti-run-fact-value" }, value || "\u2014")
+      );
+      const storedErrors = Array.isArray(run.errors) ? run.errors.filter((item) => item && item.message) : [];
+      const errorCount = Math.max(Number(run.errorCount) || 0, storedErrors.length);
+      const errorList = storedErrors.length > 0 ? storedErrors : errorCount > 0 ? [{ severity: "error", message: run.message || statusLabel, code: "" }] : [];
+      const triggerRaw = String(run.trigger || "");
+      const triggerLabel = /手动|manual/i.test(triggerRaw) ? t("triggerManual") : triggerRaw ? t("triggerScheduled") : "";
+      const waves = Array.isArray(run.waves) ? run.waves : [];
+      const roles = Array.isArray(run.roles) ? run.roles : [];
+      const delivery = run.delivery && typeof run.delivery === "object" ? run.delivery : void 0;
+      const errorBadge = errorCount > 0 ? h("button", {
+        type: "button",
+        className: "dti-run-errorbadge",
+        "data-tone": isFailure ? "error" : "warn",
+        "aria-expanded": errorsOpen ? "true" : "false",
+        title: errorsOpen ? t("hideErrorDetails") : t("showErrorDetails"),
+        onClick: toggleErrors
+      }, h("span", { "aria-hidden": "true" }, "\u26A0"), t("errors", { count: errorCount }), h("span", { className: "dti-run-errorchev", "aria-hidden": "true" }, errorsOpen ? "\u25BE" : "\u25B8")) : null;
+      const actionButton = isLive && run.sessionId ? h("button", {
+        className: "dti-btn dti-btn-sm dti-btn-danger",
+        type: "button",
+        disabled: busy,
+        onClick: (event) => {
+          event.stopPropagation();
+          if (typeof window !== "undefined" && !window.confirm(t("cancelConfirm"))) return;
+          cancel();
+        }
+      }, busy ? "\u2026" : t("runCancel")) : run.sessionId && onOpenSession ? h("button", {
+        className: "dti-btn dti-btn-primary dti-btn-sm",
+        type: "button",
+        onClick: (event) => {
+          event.stopPropagation();
+          onOpenSession(run.sessionId);
+        }
+      }, "\u2197 " + t("openSession")) : null;
+      return h(
+        "div",
+        { className: "dti-card dti-run-row" },
+        h(
+          "div",
+          {
+            className: "dti-run-summary",
+            role: "button",
+            tabIndex: 0,
+            onClick: toggle,
+            onKeyDown: (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                toggle();
+              }
+            }
+          },
+          h(
+            "div",
+            { className: "dti-run-main" },
+            h(
+              "div",
+              { className: "dti-run-titleline" },
+              h("span", { className: "dti-card-title" }, run.title || run.taskId || "\u2014"),
+              h(
+                "span",
+                { className: "dti-run-status", "data-status": status },
+                h("span", { className: "dti-run-statusdot", "aria-hidden": "true" }),
+                statusLabel
+              )
+            ),
+            h(
+              "div",
+              { className: "dti-run-metaline" },
+              h("span", { className: "dti-run-meta" }, formatTime(run.startedAt) + (triggerLabel ? " \xB7 " + triggerLabel : "")),
+              h("span", { className: "dti-run-meta" }, t("duration") + " " + formatDuration(run.durationMs)),
+              h("span", { className: "dti-run-meta" }, t("steps") + " " + (run.steps || 0) + " \xB7 " + t("toolCalls") + " " + (run.toolCalls || 0)),
+              errorBadge
+            )
+          ),
+          h("div", { className: "dti-run-headactions" }, actionButton)
+        ),
+        errorsOpen && errorList.length > 0 ? h(
+          "div",
+          { className: "dti-run-errors", role: "region", "aria-label": t("errorDetailsLabel") },
+          errorList.map((item, index) => h(
+            "div",
+            { key: String(index), className: "dti-run-error", "data-severity": item.severity || "error" },
+            h("span", { className: "dti-run-errordot", "aria-hidden": "true" }),
+            h("span", { className: "dti-run-errormessage" }, item.message),
+            item.code ? h("code", { className: "dti-run-errorcode", title: item.code }, item.code) : null
+          ))
+        ) : null,
+        open ? h(
+          "div",
+          { className: "dti-run-detail" },
+          h(
+            "div",
+            { className: "dti-run-facts" },
+            fact(t("taskId"), run.taskId),
+            fact(t("runId"), run.runId),
+            fact(t("sessionId"), run.sessionId),
+            fact(t("trigger"), run.trigger),
+            fact(t("startedAt"), formatTime(run.startedAt)),
+            fact(t("finishedAt"), formatTime(run.finishedAt)),
+            fact(t("duration"), formatDuration(run.durationMs)),
+            fact(t("steps"), String(run.steps || 0)),
+            fact(t("toolCalls"), String(run.toolCalls || 0)),
+            fact(t("errorCount"), String(run.errorCount || 0)),
+            waves.length ? fact(t("waveCount"), String(waves.length)) : null,
+            roles.length ? fact(t("roleCount"), String(roles.length)) : null,
+            delivery ? fact(t("delivery"), delivery.ok ? t("deliverySent") : t("deliveryFailed")) : null
+          ),
+          run.message ? h(
+            "div",
+            { className: "dti-run-message" },
+            h("div", { className: "dti-run-fact-label" }, t("message")),
+            run.message
+          ) : null,
+          h(
+            "div",
+            { className: "dti-run-actions" },
+            isLive ? null : h(DeliveryHistory, { taskId: run.taskId }),
+            h(RunWaves, { runId: run.runId || run.taskId })
+          ),
+          h(
+            "div",
+            { className: "dti-row-gap" },
+            isLive && run.sessionId ? h("button", {
+              className: "dti-btn dti-btn-sm",
+              type: "button",
+              disabled: busy,
+              onClick: () => {
+                if (typeof window !== "undefined" && !window.confirm(t("cancelConfirm"))) return;
+                cancel();
+              }
+            }, busy ? "\u2026" : t("runCancel")) : null,
+            isFailure && canRetry ? h("button", {
+              className: "dti-btn dti-btn-sm",
+              type: "button",
+              disabled: busy,
+              onClick: retry
+            }, busy ? "\u2026" : t("retry")) : null,
+            error ? h("span", { className: "dti-action-error" }, error) : null
+          )
+        ) : null
+      );
+    }
+    function pagedState(body, key) {
+      return {
+        status: "ready",
+        items: Array.isArray(body && body[key]) ? body[key] : [],
+        total: Number(body && body.total) || 0,
+        hasMore: !!(body && body.hasMore === true),
+        error: "",
+        code: "",
+        counts: body && body.counts && typeof body.counts === "object" ? body.counts : null,
+        fromCache: false
+      };
+    }
+    const EMPTY_PAGED_STATE = {
+      status: "loading",
+      items: [],
+      total: 0,
+      hasMore: false,
+      error: "",
+      code: "",
+      counts: null,
+      fromCache: false
+    };
+    function usePagedList(baseQuery, version, key, limit) {
+      const size = Number(limit) || 40;
+      const firstPath = baseQuery + "&offset=0&limit=" + size;
+      const [state, setState] = React.useState(() => {
+        const cached = getPageCache(firstPath);
+        if (!cached) return EMPTY_PAGED_STATE;
+        return { ...pagedState(cached.data, key), status: "revalidating", fromCache: true };
+      });
+      const offsetRef = React.useRef(0);
+      const load = React.useCallback((offset, append) => {
+        const url = baseQuery + "&offset=" + offset + "&limit=" + size;
+        const cached = !append ? getPageCache(url) : null;
+        if (!append && cached) {
+          setState({ ...pagedState(cached.data, key), status: "revalidating", fromCache: true });
+        } else if (!append) {
+          setState(EMPTY_PAGED_STATE);
+        }
+        if (cached && !cached.fromSnapshot && version === 0 && Date.now() - cached.updatedAt < 1e3) {
+          const next = pagedState(cached.data, key);
+          setState({ ...next, fromCache: true });
+          offsetRef.current = next.items.length;
+          return;
+        }
+        fetchPage(url, offset === 0).then((body) => {
+          const next = pagedState(body, key);
+          setState((prev) => ({
+            ...next,
+            items: append ? prev.items.concat(next.items) : next.items
+          }));
+          offsetRef.current = offset + next.items.length;
+        }).catch((error) => {
+          const message = error && error.message ? error.message : String(error);
+          const code = error && error.code ? error.code : "";
+          const fallback = getPageCache(url);
+          setState((prev) => {
+            if (append && prev.items.length > 0) return { ...prev, status: "error", error: message, code };
+            if (fallback) return { ...pagedState(fallback.data, key), status: "error", error: message, code, fromCache: true };
+            return { ...EMPTY_PAGED_STATE, status: "error", error: message, code };
+          });
+        });
+      }, [baseQuery, key, size, version]);
+      React.useEffect(() => {
+        offsetRef.current = 0;
+        load(0, false);
+      }, [load, version]);
+      const loadMore = () => load(offsetRef.current, true);
+      const reload = () => load(0, false);
+      return { state, loadMore, reload };
+    }
+    function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
+      const tasksState = useEndpoint("/tasks", version);
+      const [status, setStatus] = React.useState("all");
+      const baseQuery = "/runs?state=" + status;
+      const { state, loadMore, reload } = usePagedList(baseQuery, version, "runs", 40);
+      const hasLive = state.items.some((run) => ["running", "starting", "queued"].includes(String(run.status || "").toLowerCase()));
+      React.useEffect(() => {
+        if (!hasLive) return void 0;
+        const timer = setInterval(() => reload && reload(), 5e3);
+        return () => clearInterval(timer);
+      }, [hasLive, reload]);
+      const tasks = tasksState.data && Array.isArray(tasksState.data.tasks) ? tasksState.data.tasks : [];
+      const counts = state.counts || { all: state.total || 0, active: 0, succeeded: 0, failed: 0 };
+      const filters = [
+        ["all", t("runFilterAll"), counts.all],
+        ["active", t("runFilterActive"), counts.active],
+        ["succeeded", t("runFilterSucceeded"), counts.succeeded],
+        ["failed", t("runFilterFailed"), counts.failed]
+      ];
+      const parts = [];
+      if (heatmap) parts.push(heatmap);
+      if (pickedDay) parts.push(h(DayRuns, { date: pickedDay, version }));
+      parts.push(h(
+        "div",
+        { className: "dti-runs-head" },
+        h(
+          "div",
+          { className: "dti-runs-headtext" },
+          h("h2", { className: "dti-runs-title" }, t("runsTitle")),
+          h("span", { className: "dti-runs-hint" }, t("runsHint"))
+        ),
+        h(
+          "div",
+          { className: "dti-run-filters", role: "group", "aria-label": t("runFilterLabel") },
+          filters.map(([id, label, count]) => h(
+            "button",
+            {
+              key: id,
+              type: "button",
+              className: "dti-run-filter",
+              "aria-pressed": status === id ? "true" : "false",
+              onClick: () => setStatus(id)
+            },
+            h("span", { className: "dti-run-filterlabel" }, label),
+            count > 0 ? h("span", { className: "dti-run-filtercount" }, String(count)) : null
+          ))
+        )
+      ));
+      if (state.status === "loading") parts.push(h(RunsSkeleton));
       else {
-        parts.push(h('div', { className: 'dti-waves' }, state.waves.map((wave, index) =>
-          h('div', { key: String(index), className: 'dti-wave' },
-            h('span', { className: 'dti-wave-no' }, t('waveLabel') + ' ' + String(wave.wave ?? (index + 1))),
-            h('span', { className: 'dti-pill' }, wave.status || '—'),
-            h('span', { className: 'dti-card-meta' }, (Array.isArray(wave.roles) && wave.roles.length ? wave.roles.join(', ') : t('waveRoles') + ': —'))))));
+        if (state.status === "error") {
+          parts.push(h(ErrorBanner, { message: state.error, code: state.code, onRetry: reload }));
+        }
+        if (state.items.length === 0) {
+          if (state.status !== "error") parts.push(h(Empty, { title: t("noRunRecord"), hint: t("logsHint") }));
+        } else {
+          const rows = state.items.map((run, index) => h(RunRow, {
+            key: String(run.sessionId || run.runId || index),
+            run,
+            onCancel: reload,
+            onRetry: reload,
+            onOpenSession,
+            canRetry: tasks.some((task) => String(task.id || "") === String(run.taskId || ""))
+          }));
+          parts.push(h("div", { className: "dti-page-body" }, rows));
+          parts.push(h(
+            "div",
+            { className: "dti-pager" },
+            h("span", { className: "dti-card-meta" }, state.items.length + " / " + state.total),
+            state.hasMore ? h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: loadMore }, t("loadMore")) : null
+          ));
+        }
+      }
+      return h("div", { className: "dti-runs-page" }, parts);
+    }
+    function NewTaskModal({ open, onClose, onCreated }) {
+      const [title, setTitle] = React.useState("");
+      const [description, setDescription] = React.useState("");
+      const [instruction, setInstruction] = React.useState("");
+      const [freq, setFreq] = React.useState("daily");
+      const [time, setTime] = React.useState("09:00");
+      const [weekdays, setWeekdays] = React.useState([1]);
+      const [category, setCategory] = React.useState("research");
+      const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: false });
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState("");
+      const cats = COPY[locale()].categories || {};
+      React.useEffect(() => {
+        if (!open) return;
+        setTitle(t("newTaskDefaultTitle"));
+        setDescription("");
+        setInstruction("");
+        setFreq("daily");
+        setTime("09:00");
+        setWeekdays([1]);
+        setCategory("research");
+        setNotify({ inApp: true, onFailure: true, onSuccess: false });
+        setBusy(false);
+        setError("");
+      }, [open]);
+      if (!open) return null;
+      const toggleDay = (day) => setWeekdays((current) => current.includes(day) ? current.length === 1 ? current : current.filter((value) => value !== day) : [...current, day].sort((a, b) => a - b));
+      const create = async () => {
+        if (!title.trim()) {
+          setError(t("titleRequired"));
+          return;
+        }
+        if (!instruction.trim()) {
+          setError(t("instructionRequired"));
+          return;
+        }
+        setBusy(true);
+        setError("");
+        try {
+          const created = await postJson("/task/create", {
+            title: title.trim(),
+            description: description.trim(),
+            instruction: instruction.trim(),
+            category,
+            trigger: {
+              cadence: freq,
+              time,
+              timeZone: "Asia/Shanghai",
+              ...freq === "weekly" ? { weekdays } : {}
+            },
+            notifications: notify
+          });
+          onCreated && onCreated(created.task || created.result || null);
+        } catch (failure) {
+          setError(failure.message || t("createFailed"));
+        } finally {
+          setBusy(false);
+        }
+      };
+      const field = (label, node) => h(
+        "label",
+        { className: "dti-field" },
+        h("span", { className: "dti-field-label" }, label),
+        node
+      );
+      return h(
+        "div",
+        {
+          className: "dti-modal-backdrop",
+          onMouseDown: (event) => {
+            if (!busy && event.target === event.currentTarget) onClose();
+          }
+        },
+        h(
+          "div",
+          { className: "dti-modal dti-modal-new", role: "dialog", "aria-modal": "true", "aria-label": t("newTaskTitle") },
+          h(
+            "div",
+            { className: "dti-modal-head" },
+            h("h2", { className: "dti-detail-title" }, t("newTaskTitle")),
+            h("button", { className: "dti-btn dti-btn-sm", type: "button", onClick: onClose, "aria-label": t("cancel") }, "\xD7")
+          ),
+          h(
+            "div",
+            { className: "dti-modal-headline" },
+            h(KindIcon, { category, size: "lg" }),
+            h("input", {
+              className: "dti-input dti-modal-title",
+              value: title,
+              maxLength: 120,
+              placeholder: t("titlePlaceholder"),
+              "aria-label": t("taskTitle"),
+              onChange: (event) => setTitle(event.target.value)
+            })
+          ),
+          field(t("descriptionField"), h("input", {
+            className: "dti-input",
+            value: description,
+            maxLength: 100,
+            placeholder: t("descriptionPlaceholder"),
+            onChange: (event) => setDescription(event.target.value)
+          })),
+          h(
+            "div",
+            { className: "dti-modal-section" },
+            h("span", { className: "dti-field-label" }, t("trigger")),
+            h(
+              "div",
+              { className: "dti-form-row2" },
+              h(
+                "select",
+                { className: "dti-select", value: freq, onChange: (event) => setFreq(event.target.value) },
+                h("option", { value: "daily" }, t("freqDaily")),
+                h("option", { value: "weekly" }, t("freqWeekly")),
+                h("option", { value: "monthly" }, t("freqMonthly"))
+              ),
+              h("input", { className: "dti-input dti-input-time", type: "time", value: time, onChange: (event) => setTime(event.target.value) }),
+              h("span", { className: "dti-static dti-static-control" }, "Asia/Shanghai")
+            ),
+            freq === "weekly" ? h("div", { className: "dti-days" }, WEEKDAYS.map((day) => h("button", {
+              key: day.value,
+              type: "button",
+              className: "dti-day" + (weekdays.includes(day.value) ? " dti-day-on" : ""),
+              onClick: () => toggleDay(day.value)
+            }, day.label))) : null
+          ),
+          h(
+            "div",
+            { className: "dti-modal-section" },
+            h("span", { className: "dti-field-label" }, t("instructionField")),
+            h("textarea", {
+              className: "dti-textarea",
+              rows: 7,
+              value: instruction,
+              maxLength: 1e3,
+              placeholder: t("instructionPlaceholder"),
+              onChange: (event) => setInstruction(event.target.value)
+            }),
+            h(
+              "div",
+              { className: "dti-prompt-toolbar" },
+              h("span", null, t("workspace") + "\uFF1A" + t("followDefault")),
+              h("span", null, t("categoryField") + "\uFF1A"),
+              h(
+                "select",
+                { className: "dti-select", value: category, onChange: (event) => setCategory(event.target.value) },
+                Object.keys(cats).map((key) => h("option", { key, value: key }, cats[key]))
+              ),
+              h("span", { className: "dti-pill" }, "\u2726 " + t("autoMode"))
+            )
+          ),
+          h(
+            "details",
+            { className: "dti-advanced" },
+            h("summary", { className: "dti-field-label" }, t("advanced")),
+            h("p", { className: "dti-empty-hint" }, t("tasksHint"))
+          ),
+          h(
+            "div",
+            { className: "dti-modal-section" },
+            h("span", { className: "dti-field-label" }, t("notifySection")),
+            [["inApp", t("notifyInApp")], ["onFailure", t("notifyOnFailure")], ["onSuccess", t("notifyOnSuccess")]].map(([key, label]) => h(
+              "button",
+              {
+                key,
+                type: "button",
+                role: "switch",
+                "aria-checked": notify[key] ? "true" : "false",
+                className: "dti-notify-row",
+                onClick: () => setNotify((current) => ({ ...current, [key]: !current[key] }))
+              },
+              h("span", { className: "dti-notify-label" }, label),
+              h(
+                "span",
+                { className: "dti-switch-track" + (notify[key] ? " dti-switch-on" : "") },
+                h("span", { className: "dti-switch-knob" })
+              )
+            )),
+            h("p", { className: "dti-empty-hint" }, t("notifyHint"))
+          ),
+          error ? h("div", { className: "dti-action-error", role: "alert" }, error) : null,
+          h(
+            "div",
+            { className: "dti-modal-actions" },
+            h("button", { className: "dti-btn", type: "button", onClick: onClose, disabled: busy }, t("cancel")),
+            h(
+              "button",
+              { className: "dti-btn dti-btn-primary", type: "button", onClick: create, disabled: busy },
+              busy ? t("creating") : t("create")
+            )
+          )
+        )
+      );
+    }
+    function TemplateDetail({ template, onBack, onAdded }) {
+      const cats = COPY[locale()].categories || {};
+      const categoryOf = () => Object.keys(cats).includes(template.category) ? template.category : template.cadence || "daily";
+      const [title, setTitle] = React.useState(template.title || "");
+      const [description, setDescription] = React.useState(template.summary || template.description || "");
+      const [category, setCategory] = React.useState(categoryOf());
+      const [freq, setFreq] = React.useState(template.cadence || "daily");
+      const [time, setTime] = React.useState(template.time || "08:00");
+      const [weekdays, setWeekdays] = React.useState(
+        Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]
+      );
+      const [instruction, setInstruction] = React.useState(template.instruction || template.summary || "");
+      const [workspace, setWorkspace] = React.useState("");
+      const [workspaceTitle, setWorkspaceTitle] = React.useState("");
+      const [mode, setMode] = React.useState("digital-twin-intel");
+      const workspacesState = useEndpoint("/workspaces", 0);
+      const modesState = useEndpoint("/modes", 0);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState("");
+      React.useEffect(() => {
+        setTitle(template.title || "");
+        setDescription(template.summary || template.description || "");
+        setCategory(categoryOf());
+        setFreq(template.cadence || "daily");
+        setTime(template.time || "08:00");
+        setWeekdays(Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
+        setInstruction(template.instruction || template.summary || "");
+        setWorkspace("");
+        setWorkspaceTitle("");
+        setMode("digital-twin-intel");
+        setBusy(false);
+        setError("");
+      }, [template]);
+      const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces) ? workspacesState.data.workspaces : [];
+      const modeRows = modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : [];
+      const workspaceOptions = workspaceRows.slice();
+      if (workspace && !workspaceOptions.some((row) => String(row.id) === String(workspace))) {
+        workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: "" });
+      }
+      const modeOptions = modeRows.slice();
+      if (mode && !modeOptions.some((row) => String(row.id) === String(mode))) {
+        modeOptions.push({ id: mode, title: mode });
+      }
+      const toggleDay = (day) => setWeekdays((current) => current.includes(day) ? current.length === 1 ? current : current.filter((value) => value !== day) : [...current, day].sort((a, b) => a - b));
+      const add = async () => {
+        if (!title.trim()) {
+          setError(t("titleRequired"));
+          return;
+        }
+        if (!instruction.trim()) {
+          setError(t("instructionRequired"));
+          return;
+        }
+        setBusy(true);
+        setError("");
+        try {
+          await postJson("/task/from-template", {
+            templateId: template.id,
+            title: title.trim(),
+            description: description.trim(),
+            instruction: instruction.trim(),
+            category,
+            workspace,
+            workspaceTitle,
+            mode,
+            trigger: {
+              cadence: freq,
+              time,
+              timeZone: template.timeZone || "Asia/Shanghai",
+              ...freq === "weekly" ? { weekdays } : {}
+            }
+          });
+          onAdded && onAdded();
+          onBack && onBack();
+        } catch (failure) {
+          setError(failure.message || String(failure));
+        } finally {
+          setBusy(false);
+        }
+      };
+      const field = (label, node) => h(
+        "label",
+        { className: "dti-field" },
+        h("span", { className: "dti-field-label" }, label),
+        node
+      );
+      const workspaceSelect = h(
+        "select",
+        {
+          className: "dti-select",
+          value: workspace,
+          onChange: (event) => {
+            const selected = workspaceOptions.find((row) => String(row.id) === event.target.value);
+            setWorkspace(event.target.value);
+            setWorkspaceTitle(selected?.title || "");
+          }
+        },
+        h("option", { value: "" }, t("followDefault")),
+        workspaceOptions.map((row) => h(
+          "option",
+          { key: String(row.id), value: String(row.id) },
+          row.title || row.path || String(row.id)
+        ))
+      );
+      const modeSelect = h("select", {
+        className: "dti-select",
+        value: mode,
+        onChange: (event) => setMode(event.target.value)
+      }, modeOptions.map((row) => h(
+        "option",
+        { key: String(row.id), value: String(row.id) },
+        row.title || String(row.id)
+      )));
+      const head = h(
+        "div",
+        { className: "dti-detail-head" },
+        h(
+          "div",
+          { className: "dti-detail-titlerow" },
+          h(
+            "div",
+            { className: "dti-detail-identity" },
+            h(KindIcon, { category: categoryOf(), size: "lg" }),
+            h(
+              "div",
+              { className: "dti-detail-heading" },
+              h(
+                "div",
+                { className: "dti-detail-namerow" },
+                h("h2", { className: "dti-detail-title" }, template.title || template.id),
+                h("span", { className: "dti-pill" }, t("builtin"))
+              ),
+              h("div", { className: "dti-detail-sub" }, template.summary || "")
+            )
+          ),
+          h(
+            "div",
+            { className: "dti-row-gap" },
+            h(
+              "button",
+              { className: "dti-btn dti-btn-primary", type: "button", disabled: busy, onClick: add },
+              busy ? "\u2026" : "+ " + t("addTemplate")
+            )
+          )
+        )
+      );
+      const form = h(
+        "div",
+        { className: "dti-form" },
+        field(t("taskTitle"), h("input", {
+          className: "dti-input",
+          value: title,
+          maxLength: 120,
+          onChange: (event) => setTitle(event.target.value)
+        })),
+        field(t("descriptionField"), h("input", {
+          className: "dti-input",
+          value: description,
+          maxLength: 100,
+          placeholder: t("descriptionPlaceholder"),
+          onChange: (event) => setDescription(event.target.value)
+        })),
+        h(
+          "div",
+          { className: "dti-schedule-row" },
+          field(t("categoryField"), h("select", {
+            className: "dti-select",
+            value: category,
+            onChange: (event) => setCategory(event.target.value)
+          }, Object.keys(cats).map((key) => h("option", { key, value: key }, cats[key])))),
+          field(t("freqLabel"), h(
+            "select",
+            {
+              className: "dti-select",
+              value: freq,
+              onChange: (event) => setFreq(event.target.value)
+            },
+            h("option", { value: "daily" }, t("freqDaily")),
+            h("option", { value: "weekly" }, t("freqWeekly")),
+            h("option", { value: "monthly" }, t("freqMonthly"))
+          )),
+          field(t("timeLabel"), h("input", {
+            className: "dti-input dti-input-time",
+            type: "time",
+            value: time,
+            onChange: (event) => setTime(event.target.value)
+          })),
+          field(t("timeZone"), h("span", { className: "dti-static dti-static-control" }, template.timeZone || "Asia/Shanghai"))
+        ),
+        freq === "weekly" ? h(
+          "div",
+          { className: "dti-field" },
+          h("span", { className: "dti-field-label" }, t("weekdays")),
+          h("div", { className: "dti-days" }, WEEKDAYS.map((day) => h("button", {
+            key: day.value,
+            type: "button",
+            className: "dti-day" + (weekdays.includes(day.value) ? " dti-day-on" : ""),
+            onClick: () => toggleDay(day.value)
+          }, day.label)))
+        ) : null,
+        field(t("instructionField"), h("textarea", {
+          className: "dti-textarea",
+          rows: 8,
+          value: instruction,
+          maxLength: 1e3,
+          placeholder: t("instructionPlaceholder"),
+          onChange: (event) => setInstruction(event.target.value)
+        })),
+        h(
+          "div",
+          { className: "dti-prompt-toolbar" },
+          field(t("workspace"), workspaceSelect),
+          field(t("mode"), modeSelect)
+        )
+      );
+      const back = h(
+        "div",
+        null,
+        h("button", { className: "dti-btn", type: "button", onClick: onBack }, "\u2190 " + t("back"))
+      );
+      return h(
+        "div",
+        { className: "dti-detail" },
+        head,
+        form,
+        error ? h("div", { className: "dti-action-error", role: "alert" }, error) : null,
+        back
+      );
+    }
+    function TemplatesSection({ version, onRefresh, onOpen }) {
+      const state = useEndpoint("/templates", version);
+      if (state.status === "error" && !state.data) return null;
+      const templates = state.data && Array.isArray(state.data.templates) ? state.data.templates : [];
+      return h(
+        "div",
+        { className: "dti-tpl-section" },
+        h("div", { className: "dti-section-label" }, t("sectionTemplates")),
+        templates.length === 0 ? h("div", { className: "dti-empty-hint" }, state.data?.total > 0 ? t("allTemplatesAdded") : t("noTemplatesHint")) : h("div", { className: "dti-tpl-grid" }, templates.map((tpl) => h(
+          "div",
+          { key: tpl.id, className: "dti-tpl-card" },
+          h(
+            "button",
+            {
+              className: "dti-tpl-main",
+              type: "button",
+              onClick: () => onOpen && onOpen(tpl),
+              "aria-label": tpl.title
+            },
+            h(
+              "div",
+              { className: "dti-tpl-head" },
+              h(KindIcon, { category: tpl.category || tpl.cadence || "daily", size: "sm" }),
+              h("span", { className: "dti-tpl-title" }, tpl.title),
+              tpl.category ? h("span", { className: "dti-pill" }, tpl.category) : null
+            ),
+            h("div", { className: "dti-tpl-summary" }, tpl.summary || "\u2014")
+          ),
+          h(
+            "div",
+            { className: "dti-tpl-foot" },
+            h("span", { className: "dti-card-meta" }, [tpl.builtin ? t("builtin") : t("manual"), tpl.trigger].filter(Boolean).join(" \xB7 ")),
+            h("button", {
+              className: "dti-btn dti-btn-primary dti-btn-sm",
+              type: "button",
+              disabled: !tpl.timing,
+              onClick: () => onOpen && onOpen(tpl)
+            }, "+ " + t("addTemplate"))
+          )
+        )))
+      );
+    }
+    function usePersistedFlag(key, fallback) {
+      const [value, setValue] = React.useState(() => {
+        try {
+          const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+          return raw === null ? fallback : raw === "1";
+        } catch {
+          return fallback;
+        }
+      });
+      const set = (next) => {
+        setValue(next);
+        try {
+          if (typeof localStorage !== "undefined") localStorage.setItem(key, next ? "1" : "0");
+        } catch {
+        }
+      };
+      return [value, set];
+    }
+    function BoardRail({ version, onGotoTasks, onGotoRuns, collapsed, onToggle }) {
+      const state = useEndpoint("/summary", version);
+      if (collapsed) {
+        return h("button", {
+          className: "dti-rail-toggle",
+          type: "button",
+          title: t("expandRail"),
+          onClick: onToggle
+        }, "\u2039");
+      }
+      const health = state.data && state.data.health ? state.data.health : null;
+      const parts = [
+        h(
+          "div",
+          { className: "dti-rail-head" },
+          h("span", { className: "dti-section-label" }, t("runHealth")),
+          h("button", { className: "dti-rail-toggle", type: "button", title: t("collapseRail"), onClick: onToggle }, "\u203A")
+        )
+      ];
+      if (!health) {
+        parts.push(h("div", { className: "dti-empty-hint" }, t("loading")));
+      } else {
+        parts.push(h(RunHealthPanel, { health, inRail: true }));
+      }
+      parts.push(h(
+        "div",
+        { id: "dti-anchor-notices", className: "dti-rail-block" },
+        h("div", { className: "dti-section-label" }, t("notices")),
+        h(NoticesSection, { version, inRail: true })
+      ));
+      return h("aside", { className: "dti-rail" }, parts);
+    }
+    function DtiDailyPage(props) {
+      ensureStyle();
+      const openSession = props && typeof props.openSession === "function" ? props.openSession : null;
+      const [tab, setTab] = React.useState("board");
+      const [version, setVersion] = React.useState(0);
+      const [openDate, setOpenDate] = React.useState("");
+      const [pickedDay, setPickedDay] = React.useState("");
+      const [showNewTask, setShowNewTask] = React.useState(false);
+      const options = [
+        { value: "board", label: t("viewBoard") },
+        { value: "tasks", label: t("viewTasks") },
+        { value: "runs", label: t("viewRuns") }
+      ];
+      const [railCollapsed, setRailCollapsed] = usePersistedFlag("dti.rail.collapsed", false);
+      const [reportDays, setReportDays] = React.useState("0");
+      const boardState = useEndpoint("/reports?days=" + (reportDays || "0") + "&offset=0&limit=20", version);
+      const mountAtRef = React.useRef(0);
+      if (!mountAtRef.current) mountAtRef.current = nowMs();
+      const boardReadyRef = React.useRef(false);
+      React.useEffect(() => {
+        const stamp = nowMs();
+        const start = lastTabClickAt || pageBootAt;
+        if (typeof window !== "undefined") {
+          window.__DTI_LAST_TIMING__ = {
+            clickToMountMs: Math.max(0, stamp - start),
+            mountToBoardMs: null,
+            at: (/* @__PURE__ */ new Date()).toISOString()
+          };
+        }
+      }, []);
+      React.useEffect(() => {
+        if (boardReadyRef.current) return;
+        if (!boardState.data) return;
+        boardReadyRef.current = true;
+        const stamp = nowMs();
+        const previous = typeof window !== "undefined" && window.__DTI_LAST_TIMING__ ? window.__DTI_LAST_TIMING__ : {};
+        if (typeof window !== "undefined") {
+          window.__DTI_LAST_TIMING__ = {
+            clickToMountMs: typeof previous.clickToMountMs === "number" ? previous.clickToMountMs : Math.max(0, mountAtRef.current - (lastTabClickAt || pageBootAt)),
+            mountToBoardMs: Math.max(0, stamp - mountAtRef.current),
+            at: (/* @__PURE__ */ new Date()).toISOString()
+          };
+        }
+      }, [boardState.data]);
+      const onHeatmap = () => h(
+        "div",
+        { id: "dti-anchor-heatmap", className: "dti-heat-full" },
+        h(HeatmapSection, { version })
+      );
+      const showBoardSkeleton = tab === "board" && !openDate && !boardState.data && (boardState.status === "loading" || boardState.status === "revalidating");
+      let body;
+      if (tab === "board") {
+        body = openDate ? h(ReportView, { date: openDate, onBack: () => setOpenDate("") }) : showBoardSkeleton ? h(BoardSkeleton) : h(BoardView, {
+          version,
+          days: reportDays,
+          onOpenReport: setOpenDate,
+          onGotoTasks: () => setTab("tasks")
+        });
+      } else if (tab === "tasks") body = h(TasksView, { version, onRefresh: () => setVersion((v) => v + 1) });
+      else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession });
+      const showRail = tab === "board" && !openDate;
+      const statsRow = showRail ? h(BoardStats, { version, days: reportDays, onGotoTasks: () => setTab("tasks") }) : null;
+      const boardFilterRow = showRail ? h(
+        "div",
+        { className: "dti-filter-row dti-board-filter" },
+        h("button", { type: "button", className: "dti-filter" + (reportDays === "7" ? " dti-filter-on" : ""), onClick: () => setReportDays("7") }, t("days7")),
+        h("button", { type: "button", className: "dti-filter" + (reportDays === "30" ? " dti-filter-on" : ""), onClick: () => setReportDays("30") }, t("days30")),
+        h("button", { type: "button", className: "dti-filter" + (reportDays === "0" ? " dti-filter-on" : ""), onClick: () => setReportDays("0") }, t("daysAll"))
+      ) : null;
+      const boardHead = showRail ? h("div", { className: "dti-board-head" }, boardFilterRow, statsRow) : null;
+      const mainRow = showRail ? h(
+        "div",
+        { className: "dti-split" },
+        h("div", { className: "dti-split-main" }, body),
+        h(
+          "div",
+          { className: "dti-split-rail" },
+          h(BoardRail, {
+            version,
+            collapsed: railCollapsed,
+            onToggle: () => setRailCollapsed(!railCollapsed),
+            onGotoTasks: () => setTab("tasks"),
+            onGotoRuns: () => setTab("runs")
+          })
+        )
+      ) : body;
+      const renderedMainRow = showBoardSkeleton ? body : mainRow;
+      const openNewTask = () => setShowNewTask(true);
+      return h(
+        "div",
+        { className: "dti-page dti-root" },
+        h(
+          "div",
+          { className: "dti-page-head" },
+          h(
+            "div",
+            { className: "dti-page-titles" },
+            h("h1", { className: "dti-page-title" }, t("title")),
+            h("div", { className: "dti-page-sub" }, t("subtitle"))
+          ),
+          h(
+            "div",
+            { className: "dti-page-nav" },
+            h(SegmentedControl, {
+              id: "dti-page-tabs",
+              value: tab,
+              options,
+              label: t("title"),
+              disabled: false,
+              className: "dti-segmented",
+              onChange: (next) => {
+                markTabClick();
+                setTab(next);
+                setOpenDate("");
+                setPickedDay("");
+              }
+            })
+          ),
+          h(
+            "div",
+            { className: "dti-page-actions" },
+            h(
+              "button",
+              { className: "dti-btn dti-btn-primary", type: "button", onClick: openNewTask },
+              "+ " + t("newTask")
+            )
+          )
+        ),
+        h(
+          "div",
+          { className: "dti-page-scroll" },
+          h(PageBanners, { version, onRetry: () => setVersion((value) => value + 1) }),
+          showBoardSkeleton ? null : boardHead,
+          renderedMainRow
+        ),
+        h(NewTaskModal, {
+          open: showNewTask,
+          onClose: () => setShowNewTask(false),
+          onCreated: () => {
+            setShowNewTask(false);
+            setTab("tasks");
+            setVersion((value) => value + 1);
+          }
+        })
+      );
+    }
+    const PAGE_LOCALE_NS = "dti.page";
+    function installLocale(ctx) {
+      const register = () => {
+        try {
+          ctx.locale.register(PAGE_LOCALE_NS, { zh: COPY.zh, en: COPY.en });
+        } catch {
+        }
+      };
+      const sync = (snapshot) => {
+        const active = String(snapshot?.active || "");
+        pageLocale = active === "zh" || active === "en" ? active : null;
+      };
+      try {
+        register();
+        sync(ctx.locale.getSnapshot());
+        ctx.on("locale/change", sync);
+      } catch {
       }
     }
-    return h('div', { className: 'dti-wave-block' }, parts);
-  }
-
-  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession }) {
-    const [open, setOpen] = React.useState(false);
-    const [errorsOpen, setErrorsOpen] = React.useState(false);
-    const [busy, setBusy] = React.useState(false);
-    const [error, setError] = React.useState('');
-    const rawStatus = String(run.status || '').toLowerCase();
-    const status = ['success', 'passed', 'ok', 'done'].includes(rawStatus) ? 'succeeded'
-      : ['error', 'errored'].includes(rawStatus) ? 'failed'
-        : ['timeout'].includes(rawStatus) ? 'timed_out'
-          : ['cancelled'].includes(rawStatus) ? 'canceled' : rawStatus;
-    const statusLabel = (COPY[locale()].state || {})[status] || status;
-    const isLive = ['running', 'starting', 'queued'].includes(status);
-    const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
-    const toggle = () => setOpen(value => !value);
-    const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };
-    const cancel = async () => {
-      setBusy(true); setError('');
-      try {
-        await postJson('/run/cancel', { sessionId: run.sessionId });
-        onCancel && onCancel();
-      } catch (e) { setError(e.message || t('cancelFailed')); }
-      finally { setBusy(false); }
-    };
-    const retry = async () => {
-      setBusy(true); setError('');
-      try {
-        await postJson('/task/action', { id: run.taskId, action: 'run' });
-        onRetry && onRetry();
-      } catch (e) { setError(e.message || t('actionFailed')); }
-      finally { setBusy(false); }
-    };
-    const fact = (label, value) => h('div', { className: 'dti-run-fact' },
-      h('div', { className: 'dti-run-fact-label' }, label),
-      h('div', { className: 'dti-run-fact-value' }, value || '—'));
-    // Structured errors from the runner; fall back to the summary message so a
-    // failed run always has at least one expandable line.
-    const storedErrors = Array.isArray(run.errors) ? run.errors.filter(item => item && item.message) : [];
-    const errorCount = Math.max(Number(run.errorCount) || 0, storedErrors.length);
-    const errorList = storedErrors.length > 0 ? storedErrors
-      : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
-    const triggerRaw = String(run.trigger || '');
-    const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
-      : (triggerRaw ? t('triggerScheduled') : '');
-    const waves = Array.isArray(run.waves) ? run.waves : [];
-    const roles = Array.isArray(run.roles) ? run.roles : [];
-    const delivery = run.delivery && typeof run.delivery === 'object' ? run.delivery : undefined;
-    const errorBadge = errorCount > 0 ? h('button', {
-      type: 'button', className: 'dti-run-errorbadge', 'data-tone': isFailure ? 'error' : 'warn',
-      'aria-expanded': errorsOpen ? 'true' : 'false',
-      title: errorsOpen ? t('hideErrorDetails') : t('showErrorDetails'),
-      onClick: toggleErrors,
-    }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'dti-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
-    const actionButton = isLive && run.sessionId
-      ? h('button', {
-          className: 'dti-btn dti-btn-sm dti-btn-danger', type: 'button', disabled: busy,
-          onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
-        }, busy ? '…' : t('runCancel'))
-      : (run.sessionId && onOpenSession
-        ? h('button', {
-            className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
-            onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
-          }, '↗ ' + t('openSession'))
-        : null);
-    return h('div', { className: 'dti-card dti-run-row' },
-      h('div', {
-        className: 'dti-run-summary', role: 'button', tabIndex: 0,
-        onClick: toggle,
-        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } },
-      },
-        h('div', { className: 'dti-run-main' },
-          h('div', { className: 'dti-run-titleline' },
-            h('span', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
-            h('span', { className: 'dti-run-status', 'data-status': status },
-              h('span', { className: 'dti-run-statusdot', 'aria-hidden': 'true' }), statusLabel)),
-          h('div', { className: 'dti-run-metaline' },
-            h('span', { className: 'dti-run-meta' }, formatTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
-            h('span', { className: 'dti-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
-            h('span', { className: 'dti-run-meta' }, t('steps') + ' ' + (run.steps || 0) + ' · ' + t('toolCalls') + ' ' + (run.toolCalls || 0)),
-            errorBadge)),
-        h('div', { className: 'dti-run-headactions' }, actionButton)),
-      errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
-        errorList.map((item, index) => h('div', { key: String(index), className: 'dti-run-error', 'data-severity': item.severity || 'error' },
-          h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
-          h('span', { className: 'dti-run-errormessage' }, item.message),
-          item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null))) : null,
-      open ? h('div', { className: 'dti-run-detail' },
-        h('div', { className: 'dti-run-facts' },
-          fact(t('taskId'), run.taskId),
-          fact(t('runId'), run.runId),
-          fact(t('sessionId'), run.sessionId),
-          fact(t('trigger'), run.trigger),
-          fact(t('startedAt'), formatTime(run.startedAt)),
-          fact(t('finishedAt'), formatTime(run.finishedAt)),
-          fact(t('duration'), formatDuration(run.durationMs)),
-          fact(t('steps'), String(run.steps || 0)),
-          fact(t('toolCalls'), String(run.toolCalls || 0)),
-          fact(t('errorCount'), String(run.errorCount || 0)),
-          waves.length ? fact(t('waveCount'), String(waves.length)) : null,
-          roles.length ? fact(t('roleCount'), String(roles.length)) : null,
-          delivery ? fact(t('delivery'), delivery.ok ? t('deliverySent') : t('deliveryFailed')) : null),
-        run.message ? h('div', { className: 'dti-run-message' },
-          h('div', { className: 'dti-run-fact-label' }, t('message')),
-          run.message) : null,
-        h('div', { className: 'dti-run-actions' },
-          isLive ? null : h(DeliveryHistory, { taskId: run.taskId }),
-          h(RunWaves, { runId: run.runId || run.taskId })),
-        h('div', { className: 'dti-row-gap' },
-          isLive && run.sessionId ? h('button', {
-            className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy,
-            onClick: () => { if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
-          }, busy ? '…' : t('runCancel')) : null,
-          isFailure && canRetry ? h('button', {
-            className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy, onClick: retry,
-          }, busy ? '…' : t('retry')) : null,
-          error ? h('span', { className: 'dti-action-error' }, error) : null)) : null);
-  }
-
-  /** Paged run list: the first page loads eagerly, later pages append. */
-  /** Generic paged list: first page eager, later pages append. `key` names the array field. */
-  function usePagedList(baseQuery, version, key, limit) {
-    const size = Number(limit) || 40;
-    const empty = { status: 'loading', items: [], total: 0, hasMore: false, error: '', counts: null };
-    const [state, setState] = React.useState(empty);
-    const offsetRef = React.useRef(0);
-    const load = React.useCallback((offset, append) => {
-      const url = PAGE_ROUTE + baseQuery + '&offset=' + offset + '&limit=' + size;
-      if (!append) setState(empty);
-      fetch(url, { headers: { accept: 'application/json' } })
-        .then(async response => {
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
-        })
-        .then(body => {
-          const next = Array.isArray(body[key]) ? body[key] : [];
-          setState(prev => ({
-            status: 'ready',
-            items: append ? prev.items.concat(next) : next,
-            total: Number(body.total) || 0,
-            hasMore: body.hasMore === true,
-            error: '',
-            counts: body.counts && typeof body.counts === 'object' ? body.counts : (append ? prev.counts : null),
-          }));
-          offsetRef.current = offset + next.length;
-        })
-        .catch(error => setState({ status: 'error', items: [], total: 0, hasMore: false, error: error.message || String(error) }));
-    }, [baseQuery, key, size]);
-    React.useEffect(() => { offsetRef.current = 0; load(0, false); }, [load, version]);
-    const loadMore = () => load(offsetRef.current, true);
-    const reload = () => load(0, false);
-    return { state, loadMore, reload };
-  }
-
-
-  function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
-    const tasksState = useEndpoint('/tasks', version);
-    const [status, setStatus] = React.useState('all');
-    // The status chips are the only filter: no task or time dropdowns on the
-    // runs page (the calendar above already narrows by day when one is picked).
-    const baseQuery = '/runs?state=' + status;
-    const { state, loadMore, reload } = usePagedList(baseQuery, version, 'runs', 40);
-    // Live tracking: while any visible run is still active, poll so the row
-    // settles without the user reloading the page.
-    const hasLive = state.items.some(run => ['running', 'starting', 'queued'].includes(String(run.status || '').toLowerCase()));
-    React.useEffect(() => {
-      if (!hasLive) return undefined;
-      const timer = setInterval(() => reload && reload(), 5000);
-      return () => clearInterval(timer);
-    }, [hasLive, reload]);
-    const tasks = tasksState.status === 'ready' && Array.isArray(tasksState.data?.tasks) ? tasksState.data.tasks : [];
-    const counts = state.counts || { all: state.total || 0, active: 0, succeeded: 0, failed: 0 };
-    const filters = [
-      ['all', t('runFilterAll'), counts.all],
-      ['active', t('runFilterActive'), counts.active],
-      ['succeeded', t('runFilterSucceeded'), counts.succeeded],
-      ['failed', t('runFilterFailed'), counts.failed],
-    ];
-    const parts = [];
-    // The 12-month run calendar leads the page; a picked day lists that day's
-    // runs above the paged history so the calendar and the list share a focus.
-    if (heatmap) parts.push(heatmap);
-    if (pickedDay) parts.push(h(DayRuns, { date: pickedDay, version }));
-    // Header: title + hint on the left, the status filter as counted chips on the
-    // right (CapGen's RunsPage), then a secondary task/time row beneath it.
-    parts.push(h('div', { className: 'dti-runs-head' },
-      h('div', { className: 'dti-runs-headtext' },
-        h('h2', { className: 'dti-runs-title' }, t('runsTitle')),
-        h('span', { className: 'dti-runs-hint' }, t('runsHint'))),
-      h('div', { className: 'dti-run-filters', role: 'group', 'aria-label': t('runFilterLabel') },
-        filters.map(([id, label, count]) => h('button', {
-          key: id, type: 'button', className: 'dti-run-filter',
-          'aria-pressed': status === id ? 'true' : 'false',
-          onClick: () => setStatus(id),
-        }, h('span', { className: 'dti-run-filterlabel' }, label),
-          count > 0 ? h('span', { className: 'dti-run-filtercount' }, String(count)) : null)))));
-    if (state.status === 'loading') parts.push(h(Skeleton, { rows: 3 }));
-    else if (state.status === 'error') {
-      parts.push(h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: state.error }))));
-    } else if (state.items.length === 0) {
-      parts.push(h(Empty, { title: t('noRunRecord'), hint: t('logsHint') }));
-    } else {
-      const rows = state.items.map((run, index) => h(RunRow, {
-        key: String(run.sessionId || run.runId || index), run,
-        onCancel: reload, onRetry: reload, onOpenSession,
-        canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
-      }));
-      parts.push(h('div', { className: 'dti-page-body' }, rows));
-      parts.push(h('div', { className: 'dti-pager' },
-        h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
-        state.hasMore
-          ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
-          : null));
-    }
-    return h('div', { className: 'dti-runs-page' }, parts);
-  }
-
-  /**
-   * Templates are a section under the task list, not its own tab: CapGen puts
-   * them there because adding a template is the main way a task gets created.
-   * Rendered as a grid of cards so a two-line summary does not get truncated
-   * into a single row.
-   */
-  /** Create a custom task from scratch, mirroring CapGen's NewTaskModal. */
-  function NewTaskModal({ open, onClose, onCreated }) {
-    const [title, setTitle] = React.useState('');
-    const [description, setDescription] = React.useState('');
-    const [instruction, setInstruction] = React.useState('');
-    const [freq, setFreq] = React.useState('daily');
-    const [time, setTime] = React.useState('09:00');
-    const [weekdays, setWeekdays] = React.useState([1]);
-    const [category, setCategory] = React.useState('research');
-    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: false });
-    const [busy, setBusy] = React.useState(false);
-    const [error, setError] = React.useState('');
-    const cats = COPY[locale()].categories || {};
-
-    React.useEffect(() => {
-      if (!open) return;
-      setTitle(t('newTaskDefaultTitle'));
-      setDescription('');
-      setInstruction('');
-      setFreq('daily');
-      setTime('09:00');
-      setWeekdays([1]);
-      setCategory('research');
-      setNotify({ inApp: true, onFailure: true, onSuccess: false });
-      setBusy(false);
-      setError('');
-    }, [open]);
-
-    if (!open) return null;
-
-    const toggleDay = day => setWeekdays(current => current.includes(day)
-      ? (current.length === 1 ? current : current.filter(value => value !== day))
-      : [...current, day].sort((a, b) => a - b));
-
-    const create = async () => {
-      if (!title.trim()) { setError(t('titleRequired')); return; }
-      if (!instruction.trim()) { setError(t('instructionRequired')); return; }
-      setBusy(true); setError('');
-      try {
-        const created = await postJson('/task/create', {
-          title: title.trim(),
-          description: description.trim(),
-          instruction: instruction.trim(),
-          category,
-          trigger: {
-            cadence: freq,
-            time,
-            timeZone: 'Asia/Shanghai',
-            ...(freq === 'weekly' ? { weekdays } : {}),
-          },
-          notifications: notify,
-        });
-        onCreated && onCreated(created.task || created.result || null);
-      } catch (failure) {
-        setError(failure.message || t('createFailed'));
-      } finally { setBusy(false); }
-    };
-
-    const field = (label, node) => h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, label), node);
-
-    return h('div', {
-      className: 'dti-modal-backdrop',
-      onMouseDown: event => { if (!busy && event.target === event.currentTarget) onClose(); },
-    },
-    h('div', { className: 'dti-modal dti-modal-new', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('newTaskTitle') },
-      h('div', { className: 'dti-modal-head' },
-        h('h2', { className: 'dti-detail-title' }, t('newTaskTitle')),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
-      h('div', { className: 'dti-modal-headline' },
-        h(KindIcon, { category, size: 'lg' }),
-        h('input', {
-          className: 'dti-input dti-modal-title', value: title, maxLength: 120,
-          placeholder: t('titlePlaceholder'), 'aria-label': t('taskTitle'),
-          onChange: event => setTitle(event.target.value),
-        })),
-      field(t('descriptionField'), h('input', {
-        className: 'dti-input', value: description, maxLength: 100,
-        placeholder: t('descriptionPlaceholder'),
-        onChange: event => setDescription(event.target.value),
-      })),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('trigger')),
-        h('div', { className: 'dti-form-row2' },
-          h('select', { className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value) },
-            h('option', { value: 'daily' }, t('freqDaily')),
-            h('option', { value: 'weekly' }, t('freqWeekly')),
-            h('option', { value: 'monthly' }, t('freqMonthly'))),
-          h('input', { className: 'dti-input dti-input-time', type: 'time', value: time, onChange: event => setTime(event.target.value) }),
-          h('span', { className: 'dti-static dti-static-control' }, 'Asia/Shanghai')),
-        freq === 'weekly'
-          ? h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-              key: day.value, type: 'button',
-              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-              onClick: () => toggleDay(day.value),
-            }, day.label)))
-          : null),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('instructionField')),
-        h('textarea', {
-          className: 'dti-textarea', rows: 7, value: instruction, maxLength: 1000,
-          placeholder: t('instructionPlaceholder'),
-          onChange: event => setInstruction(event.target.value),
-        }),
-        h('div', { className: 'dti-prompt-toolbar' },
-          h('span', null, t('workspace') + '：' + t('followDefault')),
-          h('span', null, t('categoryField') + '：'),
-          h('select', { className: 'dti-select', value: category, onChange: event => setCategory(event.target.value) },
-            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
-          h('span', { className: 'dti-pill' }, '✦ ' + t('autoMode')))),
-      h('details', { className: 'dti-advanced' },
-        h('summary', { className: 'dti-field-label' }, t('advanced')),
-        h('p', { className: 'dti-empty-hint' }, t('tasksHint'))),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('notifySection')),
-        [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')], ['onSuccess', t('notifyOnSuccess')]].map(([key, label]) =>
-          h('button', {
-            key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-            className: 'dti-notify-row', onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
-          }, h('span', { className: 'dti-notify-label' }, label),
-             h('span', { className: 'dti-switch-track' + (notify[key] ? ' dti-switch-on' : '') },
-               h('span', { className: 'dti-switch-knob' })))),
-        h('p', { className: 'dti-empty-hint' }, t('notifyHint'))),
-      error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
-      h('div', { className: 'dti-modal-actions' },
-        h('button', { className: 'dti-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
-        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: create, disabled: busy },
-          busy ? t('creating') : t('create')))));
-  }
-
-  /** Read-only template detail; add is the single explicit action. */
-  function TemplateDetail({ template, onBack, onAdded }) {
-    const cats = COPY[locale()].categories || {};
-    const categoryOf = () => Object.keys(cats).includes(template.category)
-      ? template.category
-      : (template.cadence || 'daily');
-    const [title, setTitle] = React.useState(template.title || '');
-    const [description, setDescription] = React.useState(template.summary || template.description || '');
-    const [category, setCategory] = React.useState(categoryOf());
-    const [freq, setFreq] = React.useState(template.cadence || 'daily');
-    const [time, setTime] = React.useState(template.time || '08:00');
-    const [weekdays, setWeekdays] = React.useState(
-      Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
-    const [instruction, setInstruction] = React.useState(template.instruction || template.summary || '');
-    const [workspace, setWorkspace] = React.useState('');
-    const [workspaceTitle, setWorkspaceTitle] = React.useState('');
-    const [mode, setMode] = React.useState('digital-twin-intel');
-    const workspacesState = useEndpoint('/workspaces', 0);
-    const modesState = useEndpoint('/modes', 0);
-    const [busy, setBusy] = React.useState(false);
-    const [error, setError] = React.useState('');
-
-    React.useEffect(() => {
-      setTitle(template.title || '');
-      setDescription(template.summary || template.description || '');
-      setCategory(categoryOf());
-      setFreq(template.cadence || 'daily');
-      setTime(template.time || '08:00');
-      setWeekdays(Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
-      setInstruction(template.instruction || template.summary || '');
-      setWorkspace('');
-      setWorkspaceTitle('');
-      setMode('digital-twin-intel');
-      setBusy(false);
-      setError('');
-    }, [template]);
-
-    const workspaceRows = workspacesState.status === 'ready' && Array.isArray(workspacesState.data?.workspaces)
-      ? workspacesState.data.workspaces : [];
-    const modeRows = modesState.status === 'ready' && Array.isArray(modesState.data?.modes)
-      ? modesState.data.modes : [];
-    const workspaceOptions = workspaceRows.slice();
-    if (workspace && !workspaceOptions.some(row => String(row.id) === String(workspace))) {
-      workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
-    }
-    const modeOptions = modeRows.slice();
-    if (mode && !modeOptions.some(row => String(row.id) === String(mode))) {
-      modeOptions.push({ id: mode, title: mode });
-    }
-
-    const toggleDay = day => setWeekdays(current => current.includes(day)
-      ? (current.length === 1 ? current : current.filter(value => value !== day))
-      : [...current, day].sort((a, b) => a - b));
-
-    const add = async () => {
-      if (!title.trim()) { setError(t('titleRequired')); return; }
-      if (!instruction.trim()) { setError(t('instructionRequired')); return; }
-      setBusy(true); setError('');
-      try {
-        await postJson('/task/from-template', {
-          templateId: template.id,
-          title: title.trim(),
-          description: description.trim(),
-          instruction: instruction.trim(),
-          category,
-          workspace,
-          workspaceTitle,
-          mode,
-          trigger: {
-            cadence: freq,
-            time,
-            timeZone: template.timeZone || 'Asia/Shanghai',
-            ...(freq === 'weekly' ? { weekdays } : {}),
-          },
-        });
-        onAdded && onAdded();
-        onBack && onBack();
-      } catch (failure) { setError(failure.message || String(failure)); }
-      finally { setBusy(false); }
-    };
-
-    const field = (label, node) => h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, label), node);
-
-    const workspaceSelect = h('select', {
-      className: 'dti-select', value: workspace,
-      onChange: event => {
-        const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
-        setWorkspace(event.target.value);
-        setWorkspaceTitle(selected?.title || '');
-      },
-    },
-      h('option', { value: '' }, t('followDefault')),
-      workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-        row.title || row.path || String(row.id))));
-
-    const modeSelect = h('select', {
-      className: 'dti-select', value: mode, onChange: event => setMode(event.target.value),
-    }, modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-      row.title || String(row.id))));
-
-    const head = h('div', { className: 'dti-detail-head' },
-      h('div', { className: 'dti-detail-titlerow' },
-        h('div', { className: 'dti-detail-identity' },
-          h(KindIcon, { category: categoryOf(), size: 'lg' }),
-          h('div', { className: 'dti-detail-heading' },
-            h('div', { className: 'dti-detail-namerow' },
-              h('h2', { className: 'dti-detail-title' }, template.title || template.id),
-              h('span', { className: 'dti-pill' }, t('builtin'))),
-            h('div', { className: 'dti-detail-sub' }, template.summary || ''))),
-        h('div', { className: 'dti-row-gap' },
-          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: busy, onClick: add },
-            busy ? '…' : '+ ' + t('addTemplate')))));
-
-    const form = h('div', { className: 'dti-form' },
-      field(t('taskTitle'), h('input', {
-        className: 'dti-input', value: title, maxLength: 120,
-        onChange: event => setTitle(event.target.value),
-      })),
-      field(t('descriptionField'), h('input', {
-        className: 'dti-input', value: description, maxLength: 100,
-        placeholder: t('descriptionPlaceholder'),
-        onChange: event => setDescription(event.target.value),
-      })),
-      h('div', { className: 'dti-schedule-row' },
-        field(t('categoryField'), h('select', {
-          className: 'dti-select', value: category,
-          onChange: event => setCategory(event.target.value),
-        }, Object.keys(cats).map(key => h('option', { key, value: key }, cats[key])))),
-        field(t('freqLabel'), h('select', {
-          className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value),
-        },
-          h('option', { value: 'daily' }, t('freqDaily')),
-          h('option', { value: 'weekly' }, t('freqWeekly')),
-          h('option', { value: 'monthly' }, t('freqMonthly')))),
-        field(t('timeLabel'), h('input', {
-          className: 'dti-input dti-input-time', type: 'time', value: time,
-          onChange: event => setTime(event.target.value),
-        })),
-        field(t('timeZone'), h('span', { className: 'dti-static dti-static-control' }, template.timeZone || 'Asia/Shanghai'))),
-      freq === 'weekly'
-        ? h('div', { className: 'dti-field' },
-            h('span', { className: 'dti-field-label' }, t('weekdays')),
-            h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-              key: day.value, type: 'button',
-              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-              onClick: () => toggleDay(day.value),
-            }, day.label))))
-        : null,
-      field(t('instructionField'), h('textarea', {
-        className: 'dti-textarea', rows: 8, value: instruction, maxLength: 1000,
-        placeholder: t('instructionPlaceholder'),
-        onChange: event => setInstruction(event.target.value),
-      })),
-      h('div', { className: 'dti-prompt-toolbar' },
-        field(t('workspace'), workspaceSelect),
-        field(t('mode'), modeSelect)));
-
-    const back = h('div', null,
-      h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')));
-
-    return h('div', { className: 'dti-detail' },
-      head,
-      form,
-      error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
-      back);
-  }
-
-  function TemplatesSection({ version, onRefresh, onOpen }) {
-    const state = useEndpoint('/templates', version);
-    if (state.status === 'error') return null;
-    const templates = state.status === 'ready' && Array.isArray(state.data?.templates) ? state.data.templates : [];
-    return h('div', { className: 'dti-tpl-section' },
-      h('div', { className: 'dti-section-label' }, t('sectionTemplates')),
-      templates.length === 0
-        // Every template is already in use: say so, otherwise the section looks
-        // broken rather than finished.
-        ? h('div', { className: 'dti-empty-hint' }, state.data?.total > 0 ? t('allTemplatesAdded') : t('noTemplatesHint'))
-        : h('div', { className: 'dti-tpl-grid' }, templates.map(tpl => h('div', { key: tpl.id, className: 'dti-tpl-card' },
-            h('button', {
-              className: 'dti-tpl-main', type: 'button',
-              onClick: () => onOpen && onOpen(tpl),
-              'aria-label': tpl.title,
-            },
-              h('div', { className: 'dti-tpl-head' },
-                h(KindIcon, { category: tpl.category || tpl.cadence || 'daily', size: 'sm' }),
-                h('span', { className: 'dti-tpl-title' }, tpl.title),
-                tpl.category ? h('span', { className: 'dti-pill' }, tpl.category) : null),
-              h('div', { className: 'dti-tpl-summary' }, tpl.summary || '—')),
-            h('div', { className: 'dti-tpl-foot' },
-              h('span', { className: 'dti-card-meta' }, [tpl.builtin ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
-              h('button', {
-                className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
-                disabled: !tpl.timing,
-                onClick: () => onOpen && onOpen(tpl),
-              }, '+ ' + t('addTemplate')))))));
-  }
-
-  /** Persisted boolean: a preference the user sets should survive a reload. */
-  function usePersistedFlag(key, fallback) {
-    const [value, setValue] = React.useState(() => {
-      try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-        return raw === null ? fallback : raw === '1';
-      } catch { return fallback; }
-    });
-    const set = next => {
-      setValue(next);
-      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
-    };
-    return [value, set];
-  }
-
-  /** Right rail: run health at a glance plus jump targets. Collapsible, persisted. */
-  function BoardRail({ version, onGotoTasks, onGotoRuns, collapsed, onToggle }) {
-    const state = useEndpoint('/summary', version);
-    if (collapsed) {
-      return h('button', {
-        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
-        onClick: onToggle,
-      }, '‹');
-    }
-    const health = state.status === 'ready' ? state.data?.health : null;
-    const parts = [
-      h('div', { className: 'dti-rail-head' },
-        h('span', { className: 'dti-section-label' }, t('runHealth')),
-        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
-    ];
-    if (!health) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-    } else {
-      // The full health panel (counts, recent issues, next runs) lives here;
-      // the reading column stays focused on stats and reports.
-      parts.push(h(RunHealthPanel, { health, inRail: true }));
-    }
-    // Notices move to the rail too. The anchor stays here so the "累计错误"
-    // stat card can still scroll to it.
-    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
-      h('div', { className: 'dti-section-label' }, t('notices')),
-      h(NoticesSection, { version, inRail: true })));
-    return h('aside', { className: 'dti-rail' }, parts);
-  }
-
-  function DtiDailyPage(props) {
-    ensureStyle();
-    // Injected by the host slot; opens a finished run's own session. Optional.
-    const openSession = props && typeof props.openSession === 'function' ? props.openSession : null;
-    const [tab, setTab] = React.useState('board');
-    const [version, setVersion] = React.useState(0);
-    const [openDate, setOpenDate] = React.useState('');
-    const [pickedDay, setPickedDay] = React.useState('');
-    const [showNewTask, setShowNewTask] = React.useState(false);
-
-    const options = [
-      { value: 'board', label: t('viewBoard') },
-      { value: 'tasks', label: t('viewTasks') },
-      { value: 'runs', label: t('viewRuns') },
-    ];
-
-    const [railCollapsed, setRailCollapsed] = usePersistedFlag('dti.rail.collapsed', false);
-    // Board time-range filter, lifted so the stats strip and the report list
-    // share one window; the filter sits above the stats.
-    const [reportDays, setReportDays] = React.useState('0');
-
-    // The 12-month heatmap lives on the Runs page as a full-width panel above
-    // the run list; a picked day narrows the list below it. The picked day is
-    // lifted here so the calendar and the run list share it.
-    const onHeatmap = () => h('div', { id: 'dti-anchor-heatmap', className: 'dti-heat-full' },
-      h(HeatmapSection, { version }));
-
-    let body;
-    if (tab === 'board') {
-      body = openDate
-        ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
-        : h(BoardView, {
-            version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
-          });
-    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
-    else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession });
-
-    // The rail only belongs on the board: task and run pages already fill the width.
-    const showRail = tab === 'board' && !openDate;
-    // Stats sit above the split so they span the full page width, independent
-    // of the reading column / rail split below.
-    const statsRow = showRail
-      ? h(BoardStats, { version, days: reportDays, onGotoTasks: () => setTab('tasks') })
-      : null;
-    // The time-range filter that drives both the stats and the report list sits
-    // directly above the stats strip, board only.
-    const boardFilterRow = showRail
-      ? h('div', { className: 'dti-filter-row dti-board-filter' },
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '7' ? ' dti-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '30' ? ' dti-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '0' ? ' dti-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')))
-      : null;
-    // Filter sits directly on top of the stats, tighter than the page rhythm.
-    const boardHead = showRail
-      ? h('div', { className: 'dti-board-head' }, boardFilterRow, statsRow)
-      : null;
-
-    const mainRow = showRail
-      ? h('div', { className: 'dti-split' },
-          h('div', { className: 'dti-split-main' }, body),
-          h('div', { className: 'dti-split-rail' },
-            h(BoardRail, {
-              version, collapsed: railCollapsed,
-              onToggle: () => setRailCollapsed(!railCollapsed),
-              onGotoTasks: () => setTab('tasks'),
-              onGotoRuns: () => setTab('runs'),
-            })))
-      : body;
-
-    const openNewTask = () => setShowNewTask(true);
-
-    return h('div', { className: 'dti-page dti-root' },
-      h('div', { className: 'dti-page-head' },
-        h('div', { className: 'dti-page-titles' },
-          h('h1', { className: 'dti-page-title' }, t('title')),
-          h('div', { className: 'dti-page-sub' }, t('subtitle'))),
-        h('div', { className: 'dti-page-nav' },
-          h(SegmentedControl, {
-            id: 'dti-page-tabs',
-            value: tab,
-            options,
-            label: t('title'),
-            disabled: false,
-            className: 'dti-segmented',
-            onChange: next => { setTab(next); setOpenDate(''); setPickedDay(''); },
-          })),
-        h('div', { className: 'dti-page-actions' },
-          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
-            '+ ' + t('newTask')))),
-      h('div', { className: 'dti-page-scroll' },
-        h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
-        boardHead,
-        mainRow),
-      h(NewTaskModal, {
-        open: showNewTask,
-        onClose: () => setShowNewTask(false),
-        onCreated: () => { setShowNewTask(false); setTab('tasks'); setVersion(value => value + 1); },
-      }));
-  }
-
-  const PAGE_LOCALE_NS = 'dti.page';
-
-  /** Register the page's dictionaries with the host locale channel and follow switches. */
-  function installLocale(ctx) {
-    const register = () => {
-      try {
-        ctx.locale.register(PAGE_LOCALE_NS, { zh: COPY.zh, en: COPY.en })
-      } catch {}
-    }
-    const sync = snapshot => {
-      const active = String(snapshot?.active || '')
-      pageLocale = active === 'zh' || active === 'en' ? active : null
-    }
-    try {
-      register()
-      sync(ctx.locale.getSnapshot())
-      ctx.on('locale/change', sync)
-    } catch {}
-  }
-
-  /** Register the sidebar row and the main panel under one id. */
-  function apply(ctx) {
-    installLocale(ctx);
-    ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-      name: 'sidebar.panellist',
-      id: PANEL_ID,
-      order: 30,
-      label: () => t('panel'),
-    }, DtiPanelIcon));
-
-    ctx.slots.inject('main', () => ctx.slots.register({
-      name: 'main',
-      key: PANEL_ID,
-      // The host's own schedule UI opens a session through uiWorkspace.openSession
-      // (after checking the link is available). sessionController.open is a
-      // persistence-level call that needs a SessionAccess, so it is not the
-      // right door for a page-level jump.
-      inject: () => ({
-        openSession: id => {
-          try {
-            const workspace = ctx.get?.('uiWorkspace')
-            if (workspace && typeof workspace.openSession === 'function') {
-              workspace.openSession(String(id))
-              return true
+    function apply(ctx) {
+      installLocale(ctx);
+      ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
+        name: "sidebar.panellist",
+        id: PANEL_ID,
+        order: 30,
+        label: () => t("panel")
+      }, DtiPanelIcon));
+      ctx.slots.inject("main", () => ctx.slots.register({
+        name: "main",
+        key: PANEL_ID,
+        // The host's own schedule UI opens a session through uiWorkspace.openSession
+        // (after checking the link is available). sessionController.open is a
+        // persistence-level call that needs a SessionAccess, so it is not the
+        // right door for a page-level jump.
+        inject: () => ({
+          openSession: (id) => {
+            try {
+              const workspace = ctx.get?.("uiWorkspace");
+              if (workspace && typeof workspace.openSession === "function") {
+                workspace.openSession(String(id));
+                return true;
+              }
+            } catch {
             }
-          } catch {}
-          return false
-        },
-      }),
-    }, DtiDailyPage));
-  }
-
-  exports.name = 'dti-daily-page';
-  exports.apply = apply;
-  exports.inject = ['slots', 'locale'];
-  exports.DtiDailyPage = DtiDailyPage;
-  // Exported for the render harness: the detail view is a pure function of a
-  // task, so it can be rendered without driving the list's state.
-  exports.TaskDetail = TaskDetail;
-  exports.TasksView = TasksView;
-  exports.TaskConfigForm = TaskConfigForm;
-  exports.DtiPanelIcon = DtiPanelIcon;
-  exports.PANEL_ID = PANEL_ID;
-  exports.PAGE_ROUTE = PAGE_ROUTE;
-  return module.exports;
-} });
+            return false;
+          }
+        })
+      }, DtiDailyPage));
+      try {
+        if (typeof requestIdleCallback === "function") {
+          requestIdleCallback(startWarm, { timeout: 4e3 });
+        } else if (typeof setTimeout === "function") {
+          setTimeout(startWarm, 2e3);
+        }
+      } catch {
+        try {
+          if (typeof setTimeout === "function") setTimeout(startWarm, 2e3);
+        } catch {
+        }
+      }
+    }
+    exports.name = "dti-daily-page";
+    exports.apply = apply;
+    exports.inject = ["slots", "locale"];
+    exports.DtiDailyPage = DtiDailyPage;
+    exports.TaskDetail = TaskDetail;
+    exports.TasksView = TasksView;
+    exports.TaskConfigForm = TaskConfigForm;
+    exports.DtiPanelIcon = DtiPanelIcon;
+    exports.PANEL_ID = PANEL_ID;
+    exports.PAGE_ROUTE = PAGE_ROUTE;
+    exports.__lazyTest__ = {
+      readSnapshot,
+      writeSnapshot,
+      snapshotKey,
+      SNAPSHOT_KEY: SNAPSHOT_KEY_PREFIX,
+      SNAPSHOT_VERSION,
+      SNAPSHOT_TTL_MS,
+      SNAPSHOT_MAX_BYTES,
+      clearPageCache,
+      getPageCache,
+      startWarm,
+      markTabClick
+    };
+    return module.exports;
+  } });
+})();

@@ -23,7 +23,7 @@
     "saveShort": "Save",
     "savingShort": "Saving…",
     "heading": "Digital Twin Push Settings",
-    "headingHint": "Four sections: push, Feishu, report, quiet hours. The secret is written to DSH credentials and never shown.",
+    "headingHint": "Four sections: connection, push, report, quiet hours. The secret is written to DSH credentials and never shown.",
     "tabsLabel": "Settings sections",
     "tabPush": "Push",
     "tabFeishu": "Feishu",

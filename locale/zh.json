@@ -23,7 +23,7 @@
     "saveShort": "保存",
     "savingShort": "保存中…",
     "heading": "数字孪生推送配置",
-    "headingHint": "分四个分区：推送、飞书、报告、安静时段。密钥只写入 DSH credentials，不回显。",
+    "headingHint": "分四个分区：连接、推送、报告、安静时段。密钥只写入 DSH credentials，不回显。",
     "tabsLabel": "配置分区",
     "tabPush": "推送",
     "tabFeishu": "飞书",

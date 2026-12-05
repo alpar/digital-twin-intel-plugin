@@ -66,7 +66,7 @@ test('config client factory loads and wires the host locale channel', async () =
   // apply() needs the full host (configForms/remote), so assert its wiring in
   // source rather than constructing a partial mock that would fail for the
   // wrong reason. The strings are the contract with the host locale service.
-  const src = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  const src = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(src.includes("ctx.locale.register(LOCALE_NS"), 'must register dictionaries')
   assert.ok(src.includes("locale: LOCALE_NS"), 'card register must bind the locale namespace')
   assert.equal(src.includes("const LOCALE ="), false, 'fixed LOCALE constant must be gone')
@@ -74,7 +74,7 @@ test('config client factory loads and wires the host locale channel', async () =
 })
 
 test('page follows the host locale channel', async () => {
-  const src = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const src = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(src.includes("ctx.locale.register(PAGE_LOCALE_NS"), 'page must register its dictionaries')
   assert.ok(src.includes("ctx.on('locale/change'"), 'page must follow locale switches')
   assert.equal(src.includes("navigator.language"), true, 'browser language stays as a fallback')
@@ -99,7 +99,7 @@ test('page follows the host locale channel', async () => {
 })
 
 test('rewritten task and board code is present in the client source', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const marker of [
     'filterAll', 'searchPlaceholder', 'dti-filter-row', 'noMatch',
     'dti-anchor-notices', 'dti-anchor-heatmap', 'dti-anchor-reports',

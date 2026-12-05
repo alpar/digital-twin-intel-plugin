@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dti.local/plugin-config.schema.json",
+  "title": "Digital Twin Intel Plugin Config",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "pushEnabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "推送总开关",
+      "x-storage": "plugin-config"
+    },
+    "pushChannels": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "feishu"
+        ]
+      },
+      "default": [
+        "feishu"
+      ],
+      "description": "推送通道；当前仅支持 feishu",
+      "x-storage": "plugin-config"
+    },
+    "pushTimeoutMs": {
+      "type": "number",
+      "minimum": 1000,
+      "maximum": 30000,
+      "default": 10000,
+      "description": "推送超时（毫秒）",
+      "x-storage": "plugin-config"
+    },
+    "pushRetryCount": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3,
+      "default": 2,
+      "description": "推送重试次数",
+      "x-storage": "plugin-config"
+    },
+    "quietHoursStart": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+      "default": "22:00",
+      "description": "安静时段开始 HH:mm",
+      "x-storage": "plugin-config"
+    },
+    "quietHoursEnd": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+      "default": "08:00",
+      "description": "安静时段结束 HH:mm",
+      "x-storage": "plugin-config"
+    },
+    "feishuWebhook": {
+      "type": "string",
+      "default": "",
+      "description": "飞书群机器人 Webhook",
+      "x-mask": "tail4",
+      "x-storage": "plugin-config"
+    },
+    "feishuAppId": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "default": "",
+      "description": "飞书 App ID",
+      "x-storage": "plugin-config"
+    },
+    "feishuAppSecretRef": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "default": "FEISHU_APP_SECRET",
+      "x-secret": false,
+      "x-storage": "plugin-config",
+      "description": "DSH credentials 引用名"
+    },
+    "feishuHomeChatId": {
+      "type": "string",
+      "pattern": "^oc_[A-Za-z0-9]{6,64}$",
+      "default": "",
+      "x-mask": "tail4",
+      "x-storage": "plugin-config",
+      "description": "飞书群 chat_id"
+    },
+    "feishuDomain": {
+      "type": "string",
+      "enum": [
+        "feishu",
+        "lark"
+      ],
+      "default": "feishu",
+      "description": "飞书域名",
+      "x-storage": "plugin-config"
+    },
+    "feishuAtAll": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否 @所有人",
+      "x-storage": "plugin-config"
+    },
+    "reportLimit": {
+      "type": "number",
+      "minimum": 15,
+      "maximum": 25,
+      "default": 20,
+      "description": "日报条数上限",
+      "x-storage": "plugin-config"
+    },
+    "dedupWindowDays": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 7,
+      "default": 4,
+      "description": "去重窗口天数",
+      "x-storage": "plugin-config"
+    },
+    "autoPublish": {
+      "type": "boolean",
+      "default": true,
+      "description": "自动发布",
+      "x-storage": "plugin-config"
+    },
+    "notifyOnFailure": {
+      "type": "boolean",
+      "default": true,
+      "description": "失败通知",
+      "x-storage": "plugin-config"
+    },
+    "dailySchedule": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+      "default": "08:00",
+      "description": "日报时间 HH:mm",
+      "x-storage": "plugin-config"
+    },
+    "weeklySchedule": {
+      "type": "string",
+      "pattern": "^(MON|TUE|WED|THU|FRI|SAT|SUN) ([01]\\d|2[0-3]):[0-5]\\d$",
+      "default": "MON 09:00",
+      "description": "周报时间",
+      "x-storage": "plugin-config"
+    }
+  },
+  "x-secretFields": [
+    {
+      "name": "feishuAppSecret",
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 256,
+      "x-secret": true,
+      "x-storage": "dsh-credentials",
+      "x-writeOnly": true,
+      "x-mask": "8-dots"
+    }
+  ],
+  "x-channelScope": {
+    "implemented": [
+      "feishu"
+    ],
+    "notImplemented": [
+      "dingtalk",
+      "wecom",
+      "slack",
+      "webhook",
+      "email"
+    ]
+  }
+}

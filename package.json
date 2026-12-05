@@ -4,12 +4,17 @@
   "description": "数字孪生情报（DTI）：数字孪生 / 物理AI / 世界模型情报插件，多角色编排、日报与周期性研究模板",
   "type": "module",
   "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
   "exports": {
-    ".": "./lib/index.js",
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "default": "./lib/index.js"
+    },
     "./automation": "./automation/index.js",
     "./package.json": "./package.json",
     "./config": "./config/index.js",
-    "./client": "./lib/client.js",
+    "./client": "./config-ui/client.js",
     "./tool-guard": "./preset/digital-twin-intel/tool-guard.js",
     "./locale/*.json": "./locale/*.json"
   },
@@ -18,6 +23,7 @@
     "preset",
     "automation",
     "config",
+    "config-ui",
     "schemas",
     "tools",
     "scripts",
@@ -46,7 +52,13 @@
     }
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "clean": "node -e \"import('node:fs').then(({ rmSync }) => rmSync('lib', { recursive: true, force: true }))\"",
+    "build": "npm run clean && node scripts/build-server.mjs && npm run build:client && npm run build:config-client",
+    "build:server": "node scripts/build-server.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "build:config-client": "node scripts/build-config-client.mjs",
+    "dev": "tsc -w -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs",
     "check": "node --check automation/index.js && node --check lib/index.js",
     "check:compat": "node scripts/check-dsh-compat.mjs",
     "check:pack": "node scripts/check-pack.mjs",
@@ -55,8 +67,8 @@
   },
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "*",
-    "@deepseek-ai/dsh-client-ui-primitives": "*"
+    "@deepseek-ai/dsh-client-ui-primitives": "*",
+    "@deepseek-ai/dsh-tools": "*"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-tools": {
@@ -67,7 +79,13 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.19.0"
+    "@deepseek-ai/schemastery": "^3.19.0",
+    "zod": "^4.6.7"
   },
-  "displayName": "数字孪生情报（DTI）"
+  "displayName": "数字孪生情报（DTI）",
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
 }

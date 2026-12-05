@@ -106,7 +106,7 @@ test('/run/cancel delegates to sessionController.cancel', async () => {
   await h(req, r)
   assert.equal(r.statusCode, 503, 'no sessionController in test ctx -> unavailable')
   const src = (await import('node:fs/promises')).readFile
-  const client = await src(join(process.cwd(), 'plugin-page/client.js'), 'utf8')
+  const client = await src(join(process.cwd(), 'plugin-page/client.src.js'), 'utf8')
   assert.ok(client.includes("postJson('/run/cancel'"), 'client must call the cancel endpoint')
 })
 
@@ -130,7 +130,7 @@ test('/runs pages with offset/limit and reports hasMore', async () => {
 
 test('the runs page wires paging and the load-more control', async () => {
   const { readFile } = await import('node:fs/promises')
-  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
   for (const marker of ['usePagedList', 'loadMore', 'dti-pager', 'hasMore']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
@@ -171,7 +171,7 @@ test('/run/history clamps the limit and rejects a missing id', async () => {
 
 test('the runs page renders saved deliveries with their prompt', async () => {
   const { readFile } = await import('node:fs/promises')
-  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
   for (const marker of ['DeliveryHistory', "run/history?id=", 'dti-delivery-prompt', 'deliveryHistory']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
@@ -204,7 +204,7 @@ test('/runs/:id/waves serves the wave layer as an array', async () => {
 
 test('the run detail renders a wave view backed by the waves endpoint', async () => {
   const { readFile } = await import('node:fs/promises')
-  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
   for (const marker of ['function RunWaves', 'RunWaves', "'/runs/' + encodeURIComponent", '/waves', 'dti-wave', 'runWaves']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
@@ -233,7 +233,7 @@ test('/scheduler/status reports the persisted scheduler snapshot', async () => {
 
 test('the runs page exposes full run facts and a structured detail panel', async () => {
   const { readFile } = await import('node:fs/promises')
-  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
   for (const marker of ['dti-run-summary', 'dti-run-facts', 'dti-run-statusdot', 'dti-run-errorbadge', 'dti-run-errors', 'dti-run-errorcode', 'dti-run-actions',
     "fact(t('runId')", "fact(t('startedAt')", "fact(t('finishedAt')", "fact(t('errorCount')"]) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
@@ -266,7 +266,7 @@ test('/runs preserves runner execution fields for the expanded view', async () =
 
 test('the runs page differentiates live, failed and succeeded actions', async () => {
   const { readFile } = await import('node:fs/promises')
-  const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
   for (const marker of ['isLive', 'isFailure', 'canRetry', "t('retry')", 'dti-run-actions']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }

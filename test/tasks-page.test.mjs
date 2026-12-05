@@ -93,7 +93,7 @@ test('toTaskRowDetailed surfaces the host running flag', () => {
 })
 
 test('the task page offers both template detail and the new-task modal', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('NewTaskModal'), 'the new-task modal must be mounted')
   assert.ok(page.includes("postJson('/task/create'"), 'the new-task modal must call the create route')
   assert.ok(page.includes('TemplateDetail'), 'template cards must open a detail view')
@@ -104,7 +104,7 @@ test('the task page offers both template detail and the new-task modal', async (
 })
 
 test('the once trigger uses the host LocalAtInput shape, not a nested object', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // ScheduleTiming.at accepts AtInput = string | {date, time, time_zone}.
   // A nested {at: {at: ...}} would be silently rejected by the host.
   assert.ok(page.includes("kind: 'at'"), 'once must use the at timing kind')
@@ -114,14 +114,14 @@ test('the once trigger uses the host LocalAtInput shape, not a nested object', a
 })
 
 test('the task row exposes an inline action menu', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const marker of ['TaskRowMenu', 'dti-menu-btn', 'dti-menu-item', 'more']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })
 
 test('the row menu surfaces an action failure instead of swallowing it', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
   assert.ok(menu.includes('dti-action-error'), 'a failed action must render an error')
   assert.ok(menu.includes('actionFailed'), 'the error has a localised fallback')
@@ -166,14 +166,14 @@ test('duplicate reports a missing source instead of creating an empty task', asy
 })
 
 test('the task row menu offers duplicate', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
   assert.ok(menu.includes("act('duplicate'"), 'the row menu must expose duplicate')
   assert.ok(menu.includes("t('duplicate')"), 'the entry needs a label')
 })
 
 test('the task list offers three sort orders and sorts after filtering', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const marker of ['sortBy', 'sortRecent', 'sortTitle', 'sortStatus']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
@@ -183,7 +183,7 @@ test('the task list offers three sort orders and sorts after filtering', async (
 })
 
 test('the task list supports multi-select with a bulk bar', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const marker of ['togglePick', 'dti-pick', 'dti-bulk-bar', 'dti-row-picked', 'pickedCount', 'clearPicked']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
@@ -196,7 +196,7 @@ test('the task list supports multi-select with a bulk bar', async () => {
 })
 
 test('the bulk bar only renders when something is selected', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const barIdx = page.indexOf("className: 'dti-bulk-bar'")
   assert.ok(barIdx > 0, 'the bulk bar must be rendered')
   const guardIdx = page.lastIndexOf('if (picked.size > 0) {', barIdx)
@@ -208,7 +208,7 @@ test('the bulk bar only renders when something is selected', async () => {
 
 
 test('the table header lines up with the five row columns', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks)'))
   // The row grid reserves a 24px pick column first; the header needs the same
   // empty cell or every label sits one column left of its data.
@@ -221,7 +221,7 @@ test('the table header lines up with the five row columns', async () => {
 })
 
 test('a task can be deleted from its row menu, with a confirmation', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
   assert.ok(menu.includes("act('delete'"), 'the menu must offer delete')
   assert.ok(menu.includes('window.confirm'), 'deleting is irreversible, so it must ask first')
@@ -230,14 +230,14 @@ test('a task can be deleted from its row menu, with a confirmation', async () =>
 })
 
 test('rows show the category and the next run', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes("'dti-cat dti-cat-'"), 'the row needs a category chip')
   assert.ok(page.includes("className: 'dti-task-next-at'"), 'the row shows the next run time')
   assert.ok(page.includes('relativeDay(task.nextRunAt)'), 'the row shows a relative next-run label')
 })
 
 test('the table headers double as the sort control', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('const sortHead ='), 'headers should be sortable')
   for (const key of ["'title'", "'recent'", "'status'"]) {
     assert.ok(page.includes('sortHead('), 'each sortable header uses the helper')
@@ -258,7 +258,7 @@ test('a task is created from a template and records its revision', async () => {
 })
 
 test('the header action opens the new-task modal', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes("t('newTask')"), 'the header action should say new task')
   assert.equal(page.includes("'+ ' + t('newFromTemplate')"), false, 'the old template-create button must be gone')
   assert.ok(page.includes('h(NewTaskModal'), 'the new-task modal must be mounted')
@@ -282,7 +282,7 @@ test('a template leaves the list once a task exists for it', async () => {
 })
 
 test('the template carries a substantive order and keeps the logic separate', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/data.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'src/plugin-page/server/templates.ts'), 'utf8')
   assert.ok(page.includes('instruction: String(meta.instruction'), 'the parser must read the order')
   const { h, dir } = handler()
   try {
@@ -301,7 +301,7 @@ test('the template carries a substantive order and keeps the logic separate', as
 })
 
 test('the order extractor stops at the background section, on both sides', async () => {
-  const client = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const { extractInstruction } = await import('../plugin-page/prompt.js')
   const prompt = [
     '任务指令（唯一可执行指令）:',
@@ -362,7 +362,7 @@ test('the template order states coverage, tie-breaking and failure handling', as
 })
 
 test('the endpoints that had no surface now have one', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // /dedup/stats and /feishu/test existed but nothing called them, so the user
   // could not tell whether dedup was filling or the bot was reachable.
   assert.ok(page.includes("useEndpoint('/dedup/stats'"), 'the board must read dedup stats')
@@ -372,13 +372,15 @@ test('the endpoints that had no surface now have one', async () => {
 })
 
 test('the page exposes custom-task create and template-add routes', async () => {
-  const server = await readFile(join(ROOT, 'plugin-page/index.js'), 'utf8')
-  assert.ok(server.includes("'/task/create'"), 'the new-task modal needs a create route')
-  assert.ok(server.includes("'/task/from-template'"), 'the template detail needs an add route')
+  // The route table is the single source of truth after the P3 split; the
+  // legacy plugin-page/index.js is only a compatibility shim.
+  const routeTable = await readFile(join(ROOT, 'src/plugin-page/route.ts'), 'utf8')
+  assert.ok(routeTable.includes("'/task/create'"), 'the new-task modal needs a create route')
+  assert.ok(routeTable.includes("'/task/from-template'"), 'the template detail needs an add route')
 })
 
 test('the task row toggle shows the action, not the state label', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // A row that is active must offer "暂停"; a paused row must offer "启用".
   // The old code rendered the state label "已暂停" on an active row, which
   // reads as if the task were already paused.
@@ -420,7 +422,7 @@ test('syncing a builtin re-applies the template and keeps it in the list', async
 })
 
 test('the builtin row menu offers sync and restore-default', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const start = page.indexOf('function TaskRowMenu')
   const end = page.indexOf('function TaskRow({', start)
   const menu = page.slice(start, end)
@@ -430,7 +432,7 @@ test('the builtin row menu offers sync and restore-default', async () => {
 })
 
 test('the page header centers navigation and has one new-task action', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes("className: 'dti-page-nav'"), 'navigation must sit between title and action')
   assert.ok(page.includes("t('newTask')"), 'the header action must be new task')
   assert.equal(page.includes("t('refresh')"), false, 'the old page refresh button must be gone')
@@ -493,7 +495,7 @@ test('the page exposes host workspaces and persists workspace fields', async () 
 })
 
 test('task row menu refreshes in place instead of reloading the page', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const start = page.indexOf('function TaskRowMenu')
   const end = page.indexOf('function TaskRow({', start)
   const menu = page.slice(start, end)
@@ -578,7 +580,7 @@ test('a task with no runs leaves lastDelivery empty', async () => {
 })
 
 test('board report list uses timed brief cards like the host session list', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const start = page.indexOf('function ReportsTab')
   const end = page.indexOf('function ReportView', start)
   const section = page.slice(start, end)
@@ -599,7 +601,7 @@ test('board report list uses timed brief cards like the host session list', asyn
 })
 
 test('board stats strip spans full width above the split', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('function BoardStats'), 'stats must be a standalone full-width component')
   assert.ok(page.includes("'dti-stats dti-stats-full'"), 'stats strip must use the full-width class')
   assert.ok(/\.dti-stats-full\s*\{[^}]*width:\s*100%/.test(page), 'full strip must span the page')
@@ -609,7 +611,7 @@ test('board stats strip spans full width above the split', async () => {
 })
 
 test('the board range filter sits above the stats and drives both', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('function ReportsTab({ version, days, onOpen, onGotoTasks })'), 'reports tab takes the shared range')
   assert.ok(page.includes('function BoardStats({ version, days, onGotoTasks })'), 'stats take the shared range')
   assert.ok(page.includes("const [reportDays, setReportDays] = React.useState('0')"), 'board owns the range')
@@ -620,7 +622,7 @@ test('the board range filter sits above the stats and drives both', async () => 
 })
 
 test('the page header stays fixed and only the body scrolls', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const shell = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   const pageRule = shell.slice(shell.indexOf('.dti-page {'), shell.indexOf('}', shell.indexOf('.dti-page {')))
   assert.equal(pageRule.includes('overflow: auto'), false, 'the shell must not scroll the whole page')
@@ -634,14 +636,14 @@ test('the page header stays fixed and only the body scrolls', async () => {
 })
 
 test('the board rail drops the duplicate task/run jumps and stats carry no arrow', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // The rail jump buttons are gone; the empty-report button may still say "任务 →".
   assert.equal(page.includes("className: 'dti-rail-link'"), false, 'no task/run jump links rendered in the rail')
   assert.equal(page.includes('.dti-stat-link .dti-stat-label::after'), false, 'stat cards carry no arrow')
 })
 
 test('category icons are shared across reports, tasks, templates and details', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('function KindIcon'), 'one shared icon component')
   assert.ok(page.includes('const KIND_GLYPHS'), 'one glyph table')
   assert.ok(page.includes('h(KindIcon, { category }'), 'report cards')
@@ -654,7 +656,7 @@ test('category icons are shared across reports, tasks, templates and details', a
 })
 
 test('the heatmap and day filter live on the runs page, not the board', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const runsStart = page.indexOf('function RunsView')
   const runs = page.slice(runsStart, page.indexOf('function NewTaskModal', runsStart))
   assert.ok(runs.includes('function RunsView({ version, heatmap, pickedDay, onOpenSession })'), 'RunsView must accept the heatmap and picked day')
@@ -667,7 +669,7 @@ test('the heatmap and day filter live on the runs page, not the board', async ()
 })
 
 test('task row menu is an icon menu and the row has no inline pause button', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
   assert.ok(menu.includes('MenuGlyph'), 'menu items carry an icon')
   assert.ok(page.includes('MENU_GLYPHS') && page.includes('dti-menu-icon'), 'icons come from one glyph table')
@@ -681,7 +683,7 @@ test('task row menu is an icon menu and the row has no inline pause button', asy
 })
 
 test('task list mirrors the reference columns: task, schedule, next run, status', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks)'))
   assert.ok(head.includes("t('taskCol')") && head.includes("t('scheduleCol')") && head.includes("t('nextRunCol')") && head.includes("t('status')"),
     'header must label task / schedule / next run / status')

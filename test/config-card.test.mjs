@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('config card entry, package key and slot stay aligned', async () => {
-  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
-  const config = await readFile(join(ROOT, 'config/index.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  const config = await readFile(join(ROOT, 'src/config/fields.ts'), 'utf8')
   const patch = await readFile(join(ROOT, 'cordis.patch.yml'), 'utf8')
   assert.match(client, /const\s+ENTRY_ID\s*=\s*'dti-config'/)
   assert.match(client, /const\s+BUNDLE_NAME\s*=\s*'@dti\/digital-twin-intel'/)

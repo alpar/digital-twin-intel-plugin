@@ -207,13 +207,13 @@ test('an authorizer that throws fails closed as 401', async () => {
 })
 
 test('client and host agree on the route prefix', async () => {
-  const client = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(client.includes("const PAGE_ROUTE = '/dti-page'"), 'client route drifted')
   assert.equal(host.PAGE_ROUTE, '/dti-page')
 })
 
 test('clicking a report opens a dedicated HTML detail page', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const start = page.indexOf('function ReportsTab')
   const list = page.slice(start, page.indexOf('function ReportView', start))
   assert.ok(list.includes('onClick: () => onOpen(report.key || report.date)'), 'a card opens the detail page')
@@ -225,7 +225,7 @@ test('clicking a report opens a dedicated HTML detail page', async () => {
 })
 
 test('the page fetches every tab from the host route', async () => {
-  const client = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const path of ["'/reports'", "'/tasks'", "'/logs'", "'/report/html?date='"]) {
     assert.ok(client.includes(path), 'client does not fetch ' + path)
   }
@@ -244,7 +244,7 @@ test('volatile settings are unwrapped before use', async () => {
 })
 
 test('the settings card injects one stylesheet built from host tokens', async () => {
-  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(client.includes("document.createElement('style')"), 'stylesheet must be injected')
   assert.ok(client.includes('dti-config-style'), 'style tag needs a stable id to stay single')
   // Every colour must come from a host token, never a literal: a hardcoded hex
@@ -256,19 +256,19 @@ test('the settings card injects one stylesheet built from host tokens', async ()
 })
 
 test('boolean settings use the host Switch, not a raw checkbox', async () => {
-  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(client.includes('Switch'), 'Switch must be imported')
   assert.equal(/type: 'checkbox'/.test(client), false, 'raw checkbox left in the settings card')
 })
 
 test('short numeric fields sit in an auto-fit grid', async () => {
-  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(client.includes('repeat(auto-fit, minmax(160px, 1fr))'), 'numeric grid missing')
   assert.ok(client.includes("className: 'dti-grid'"), 'grid class not used')
 })
 
 test('the page reuses the same design tokens as the settings card', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   assert.equal(/#[0-9a-fA-F]{3,6}/.test(css), false, 'literal hex colour in the page stylesheet')
   // The page now routes every colour through a --dti-* semantic layer, so the
@@ -292,7 +292,7 @@ test('the page reuses the same design tokens as the settings card', async () => 
 })
 
 test('a failed heatmap day keeps its volume ramp and adds the fail ring', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // The level class is always present by volume, and a failed day adds the fail
   // class on top, so it shows both how busy it was and that it failed.
   assert.ok(page.includes("'dti-heat-cell dti-heat-l' + level(cell.total)"), 'cells ride the level ramp by volume')
@@ -300,14 +300,14 @@ test('a failed heatmap day keeps its volume ramp and adds the fail ring', async 
 })
 
 test('the settings card hides the host rows it replaces', async () => {
-  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   // Without this the profile rows render under our card and the page shows each field twice.
   assert.ok(client.includes('section[data-plugin-rows]'), 'host rows must be hidden')
   assert.ok(client.includes(':has(.dti-config-card)'), 'hide rule must key on our card')
 })
 
 test('markdown rendering cannot inject HTML', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // The only safe shape: escape the source, then build React elements. Any use of
   // dangerouslySetInnerHTML would turn a report into an XSS vector.
   assert.equal(page.includes('dangerouslySetInnerHTML'), false, 'raw HTML injection point')
@@ -322,7 +322,7 @@ test('markdown rendering cannot inject HTML', async () => {
 })
 
 test('log timestamps are formatted, not raw ISO', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('function formatTime'), 'formatTime missing')
   assert.ok(page.includes('formatTime(file.modifiedAt)'), 'log file times must be formatted')
 })
@@ -346,7 +346,7 @@ test('locale files are exported so the host can read the display name', async ()
 })
 
 test('every t() key used in the client exists in both locales', async () => {
-  const source = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
   // Keys the client asks for, e.g. t('taskTitle') or t('items', { count }).
   const used = new Set([...source.matchAll(/\bt\('([A-Za-z][A-Za-z0-9]*)'/g)].map(m => m[1]))
   const zhBlock = source.slice(source.indexOf('zh: {'), source.indexOf('en: {'))
@@ -435,7 +435,7 @@ test('the templates endpoint carries a timing the host can accept', async () => 
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 test('the detail page exposes delete, and the endpoint supports it', async () => {
-  const client = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(client.includes("action: 'delete'"), 'the detail page must wire a delete action')
   assert.ok(client.includes('deleteConfirm'), 'delete must ask before running')
   const dir = fixture()
@@ -569,7 +569,7 @@ test('a user edit cannot strip the contract', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 test('every component the page mounts is defined in the same file', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // A mount without a definition only fails at render time, which a source-level
   // suite would otherwise miss. Keep the two sets in sync.
   const mounted = new Set([...page.matchAll(/h\(([A-Z][A-Za-z]+),/g)].map(m => m[1]))
@@ -583,7 +583,7 @@ test('every component the page mounts is defined in the same file', async () => 
 })
 
 test('the page surfaces host-wide problems in a banner', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const marker of ['function PageBanners', 'dti-banner', 'dti-banner-warn', 'dti-banner-err', 'bannerScheduleUnavailable']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
@@ -591,7 +591,7 @@ test('the page surfaces host-wide problems in a banner', async () => {
 })
 
 test('the recent-issues banner can be dismissed and stays gone until a new failure', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('dti-banner-close'), 'the issues banner carries a close button')
   assert.ok(page.includes("t('dismissBanner')"), 'the close button has an accessible label')
   // Dismissal is fingerprinted per failure and persisted, so the same failures
@@ -602,7 +602,7 @@ test('the recent-issues banner can be dismissed and stays gone until a new failu
 })
 
 test('glyph-only controls carry an accessible name', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // A control whose whole label is a glyph ("← ", "+ ") is read as the glyph
   // alone, so it needs an aria-label.
   for (const m of page.matchAll(/h\('button', \{([^}]{0,240})\},\s*'([^']{1,3})'\s*\)/g)) {
@@ -613,7 +613,7 @@ test('glyph-only controls carry an accessible name', async () => {
 })
 
 test('every clickable row also answers Enter and Space', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // A role="button" div must honour both keys, per the WAI-ARIA button pattern.
   const handlers = [...page.matchAll(/onKeyDown: [^,\n]*?event\.key === 'Enter'([^,\n]*)/g)]
   assert.ok(handlers.length > 0, 'expected keyboard handlers on clickable rows')
@@ -623,7 +623,7 @@ test('every clickable row also answers Enter and Space', async () => {
 })
 
 test('both dark tracks re-point the same token set', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // The host switches theme two ways; a token moved in one block and not the
   // other disappears under the other theme.
   const grab = start => {
@@ -642,7 +642,7 @@ test('both dark tracks re-point the same token set', async () => {
 })
 
 test('narrow screens get layout rules, not just a narrower page', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   // The five-column row and the fixed-width key/value label both break on a
   // phone; the breakpoint has to exist and actually change them.
@@ -654,7 +654,7 @@ test('narrow screens get layout rules, not just a narrower page', async () => {
 })
 
 test('stat cards share the panel family rule, radius and padding', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   const rule = name => {
     const i = css.indexOf('.' + name + ' {')
@@ -673,7 +673,7 @@ test('stat cards share the panel family rule, radius and padding', async () => {
 })
 
 test('the heatmap is a full-width year calendar with a CapGen-style grid', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   const grid = css.slice(css.indexOf('.dti-heat-grid {'), css.indexOf('}', css.indexOf('.dti-heat-grid {')))
   assert.ok(!grid.includes('grid-auto-flow'), 'cells are placed by explicit grid track, not auto-flow')
@@ -698,7 +698,7 @@ test('the heatmap is a full-width year calendar with a CapGen-style grid', async
 
 
 test('heatmap days are hover-only, not clickable, with a stat tooltip', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // Cells must not carry a click/filter action or ARIA button role.
   assert.equal(page.includes('onClick: onPick'), false, 'heatmap cells must not trigger a filter')
   assert.equal(/role: onPick \? 'button'/.test(page), false, 'heatmap cells must not be ARIA buttons')
@@ -711,7 +711,7 @@ test('heatmap days are hover-only, not clickable, with a stat tooltip', async ()
 })
 
 test('the heatmap is built in the page render, not handed up by the board', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // A callback that assigns the node to a parent local during the child's
   // render cannot work: the parent has already built its tree by then, so the
   // node is null and the heatmap silently never renders. String assertions
@@ -731,7 +731,7 @@ test('the heatmap is built in the page render, not handed up by the board', asyn
 })
 
 test('no stylesheet selector is declared twice', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   // A second declaration of the same selector silently drops the earlier one,
   // which is how the heat cells lost their minimum width and the stat hint lost

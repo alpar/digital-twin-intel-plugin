@@ -32,7 +32,7 @@ async function main() {
   const config = await import(join(ROOT, 'config/index.js'))
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
   const patch = await readFile(join(ROOT, 'cordis.patch.yml'), 'utf8')
-  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
 
   await check('Config is a schemastery schema (callable)', () => {
     // schemastery exposes a callable schema, not a plain object.
@@ -40,7 +40,7 @@ async function main() {
   })
 
   await check('every editable Config field is .volatile()', async () => {
-    const source = await readFile(join(ROOT, 'config/index.js'), 'utf8')
+    const source = await readFile(join(ROOT, 'src/config/fields.ts'), 'utf8')
     // Strip comments first: a doc comment mentioning .volatile() must not inflate the count.
     const code = source.split('\n').filter(line => !line.trim().startsWith('*') && !line.trim().startsWith('//')).join('\n')
     const fields = code.match(/^\s{2}\w+: z\./gm) || []

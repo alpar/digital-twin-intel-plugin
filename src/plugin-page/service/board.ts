@@ -1,0 +1,85 @@
+/**
+ * Board service: the home page aggregates. `/summary` keeps its historical
+ * shape exactly; `/board` is the one-request aggregate that also carries the
+ * task, run and report lists so the board does not fan out to five endpoints.
+ */
+import type { ReportRow } from '../server/index.js'
+import { buildNotices, buildRunHealth, listReports, readRunHistory, summarize } from '../server/index.js'
+import type { PageContext, PageHandlers, PageRequest, PageTaskRow } from './context.js'
+
+interface BoardWindow {
+  reports: ReportRow[]
+  runs: ReturnType<typeof readRunHistory>
+}
+
+/** The shared `days` window: reports by mtime, runs by start time. */
+function collectWindow(ctx: PageContext, days: number): BoardWindow {
+  let reports = listReports(ctx.reportRoot)
+  let runs = readRunHistory(ctx.runRoot, ctx.maxRuns)
+  if (days > 0) {
+    // Same window rule as /reports: report files by mtime, runs by start.
+    const cutoff = Date.now() - days * 86400000
+    const isoCut = new Date(cutoff).toISOString().slice(0, 10)
+    reports = reports.filter(report => {
+      const at = Date.parse(report.createdAt)
+      return Number.isFinite(at) ? at >= cutoff : String(report.date || '') >= isoCut
+    })
+    runs = runs.filter(run => {
+      const at = Date.parse(run.startedAt)
+      return Number.isFinite(at) ? at >= cutoff : false
+    })
+  }
+  reports = reports.slice(0, ctx.maxReports)
+  return { reports, runs }
+}
+
+function reportCards(reports: readonly ReportRow[]): Array<{ date: string; title: string; items: number; bytes: number }> {
+  return reports.slice(0, 12).map(report => ({
+    date: report.date,
+    title: report.title,
+    items: report.items,
+    bytes: report.bytes,
+  }))
+}
+
+export function createBoardService(ctx: PageContext): PageHandlers {
+  return {
+    async 'board.notices'(request: PageRequest): Promise<void> {
+      const runs = readRunHistory(ctx.runRoot, 500)
+      const tasks = await ctx.listPageTasks()
+      request.json(200, { notices: buildNotices(runs, tasks) })
+    },
+
+    async 'board.summary'(request: PageRequest): Promise<void> {
+      const days = Number(request.url.searchParams.get('days')) || 0
+      const { reports, runs } = collectWindow(ctx, days)
+      let tasks: PageTaskRow[] = []
+      try { tasks = await ctx.listPageTasks() } catch { tasks = [] }
+      request.json(200, {
+        ...summarize(reports, runs, tasks),
+        // One aggregate so the board does not fan out to four endpoints.
+        health: buildRunHealth(runs, tasks),
+        cards: reportCards(reports),
+        notices: buildNotices(runs, tasks),
+      })
+    },
+
+    async 'board.aggregate'(request: PageRequest): Promise<void> {
+      const days = Number(request.url.searchParams.get('days')) || 0
+      const { reports, runs } = collectWindow(ctx, days)
+      let tasks: PageTaskRow[] = []
+      try { tasks = await ctx.listPageTasks() } catch { tasks = [] }
+      request.json(200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        summary: summarize(reports, runs, tasks),
+        health: buildRunHealth(runs, tasks),
+        notices: buildNotices(runs, tasks),
+        cards: reportCards(reports),
+        tasks,
+        runs,
+        reports,
+      })
+    },
+  }
+}

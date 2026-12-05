@@ -1,0 +1,272 @@
+/**
+ * DTI task service (refactor S7a).
+ *
+ * Owns the DTI task table directly: CRUD, state transitions, prompt assembly
+ * and serialized writes. Since S7 the host `schedule` service is no longer
+ * consulted — no carrier is created, edited, listed or run from here.
+ *
+ * Execution seams:
+ *   - `scheduler.js` scans the stored rows and reads their top-level `trigger`
+ *     (kept in sync with the effective trigger on every create/edit).
+ *   - `run(id)` delegates to an injected `runTask(task)` callback, so the
+ *     service stays free of DSH imports and testable with plain functions.
+ *
+ * Legacy `carrierId` values remain readable on old rows, but are never written
+ * or dereferenced by this module anymore.
+ */
+import { buildRunPrompt } from './prompt-builder.js'
+import { DtiError } from './errors.js'
+import {
+  STATES, LIMIT_DEFAULTS,
+  defaultCustomConfig, normalizeTrigger, validateWire,
+  resolveTask, buildStoredPatch, copyAsMine,
+} from './task-model.js'
+import type {
+  DefaultCustomConfig, ResolvedTask, TaskSettings, TaskTrigger,
+} from './task-model.js'
+import type { TaskRow, TaskStore } from './task-store.js'
+
+export const TASK_PREFIX = '[DTI] '
+
+/** Options accepted by the task service; the store is the only hard dependency. */
+export interface TaskServiceOptions {
+  store: TaskStore
+  definitions?: Map<string, unknown> | unknown
+  now?: () => number
+  settings?: unknown
+  profileName?: unknown
+  runTask?: (task: ResolvedTask) => unknown | Promise<unknown>
+}
+
+/** The service surface returned to tools and page handlers. */
+export interface TaskService {
+  list(): Promise<ResolvedTask[]>
+  get(id: unknown): Promise<ResolvedTask | undefined>
+  create(wire: unknown): Promise<ResolvedTask>
+  enableTemplate(builtinId: unknown): Promise<ResolvedTask>
+  copy(id: unknown): Promise<ResolvedTask>
+  patch(id: unknown, wire: unknown): Promise<ResolvedTask>
+  setState(id: unknown, state: unknown): Promise<ResolvedTask>
+  syncTemplate(id: unknown): Promise<ResolvedTask>
+  hibernate(id: unknown): Promise<ResolvedTask>
+  remove(id: unknown): Promise<boolean>
+  run(id: unknown): Promise<unknown>
+  promptFor(resolved: ResolvedTask, runId?: string): string
+  carrierPrefix: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+/** Strip the DTI prefix for display, without mutating the stored title. */
+export function displayTitle(carrier: unknown): string {
+  const raw = String((carrier as { title?: unknown } | null | undefined)?.title ?? '')
+  return raw.startsWith(TASK_PREFIX) ? raw.slice(TASK_PREFIX.length) : raw
+}
+
+export function createTaskService(options: TaskServiceOptions): TaskService {
+  const store = options.store
+  const definitions: Map<string, unknown> = options.definitions instanceof Map ? options.definitions : new Map()
+  const now = typeof options.now === 'function' ? options.now : () => Date.now()
+  const settings: TaskSettings = isRecord(options.settings) ? options.settings : {}
+  const profileName = String(options.profileName ?? 'desktop')
+  const runTask = typeof options.runTask === 'function' ? options.runTask : undefined
+
+  function fail(code: string, message: string): never {
+    throw new DtiError(code, message)
+  }
+
+  function definitionFor(id: unknown): unknown {
+    return definitions.get(String(id))
+  }
+
+  /** Attach pass-through row extras that the prompt builder understands. */
+  function withRowExtras(resolved: ResolvedTask, row: TaskRow | undefined): ResolvedTask {
+    if (row?.context !== undefined) resolved.context = String(row.context)
+    if (row?.templateVersion !== undefined) resolved.templateVersion = Number(row.templateVersion)
+    return resolved
+  }
+
+  /** Compose the layered prompt from a resolved task; one builder, every surface. */
+  function promptFor(resolved: ResolvedTask, runId?: string): string {
+    return buildRunPrompt({
+      id: resolved.id,
+      title: TASK_PREFIX + resolved.title,
+      description: resolved.description,
+      instruction: resolved.instruction,
+      workspace: resolved.workspace || '',
+      workspaceTitle: resolved.workspaceTitle || '',
+      mode: resolved.mode || 'digital-twin-intel',
+      category: resolved.category,
+      context: resolved.context,
+      templateVersion: resolved.templateVersion,
+      runId: runId || resolved.id,
+      occurrence: runId || resolved.id,
+      trigger: 'scheduled',
+      profileName,
+      now: now(),
+      timeZone: resolved.trigger.timeZone,
+      timeoutMinutes: (resolved.effectiveLimits ?? LIMIT_DEFAULTS).runTimeoutMinutes,
+      idleMinutes: (resolved.effectiveLimits ?? LIMIT_DEFAULTS).idleTimeoutMinutes,
+    })
+  }
+
+  /** Every stored task, resolved against its builtin definition when it has one. */
+  async function list(): Promise<ResolvedTask[]> {
+    const rows = await store.list()
+    // A dormant builtin is a template definition, not a task. Callers must see
+    // it in the template catalog, never in the task list.
+    return rows.filter(row => row.state !== 'dormant')
+      .map(row => withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row))
+  }
+
+  async function get(id: unknown): Promise<ResolvedTask | undefined> {
+    const row = await store.get(String(id))
+    if (row === undefined) return undefined
+    return withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row)
+  }
+
+  /** Create a task in the local table. `wire` is the user-editable wire shape. */
+  async function create(wire: unknown): Promise<ResolvedTask> {
+    const issues = validateWire(wire)
+    if (Object.keys(issues).length > 0) fail('INVALID_INPUT', JSON.stringify(issues))
+    const cfg: DefaultCustomConfig & Record<string, unknown> = {
+      ...defaultCustomConfig(settings),
+      ...(isRecord(wire) ? clone(wire) : {}),
+      origin: 'custom',
+      state: 'active',
+    }
+    cfg.trigger = normalizeTrigger(cfg.trigger)
+    const id = `dti_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+    const stored = await store.put({
+      id, origin: 'custom', state: 'active', category: cfg.category,
+      custom: cfg,
+      // Top-level mirror: the scheduler reads this field, and resolveTask keeps
+      // custom.trigger as the source of truth for the page/prompt.
+      trigger: cfg.trigger,
+      ownSchedule: true,
+    })
+    return store.resolvedFor(stored, null, settings)
+  }
+
+  /** Enable a builtin template: dormant -> active, no new custom record. */
+  async function enableTemplate(builtinId: unknown): Promise<ResolvedTask> {
+    const definition = definitionFor(builtinId)
+    if (definition === undefined) fail('NOT_FOUND', 'template not found: ' + builtinId)
+    const existing = (await store.list()).find(row => row.sourceBuiltinId === builtinId && row.origin === 'builtin')
+    if (existing !== undefined) {
+      const next = await store.patch(existing.id, row => ({ ...row, state: 'active' }))
+      return store.resolvedFor(next, definition, settings)
+    }
+    const id = `dti_builtin_${builtinId}`
+    const resolved = resolveTask({
+      id, origin: 'builtin', sourceBuiltinId: builtinId, state: 'active',
+    }, definition, settings)
+    const stored = await store.put({
+      id, origin: 'builtin', sourceBuiltinId: builtinId, state: 'active',
+      category: resolved.category, overrides: {},
+      trigger: normalizeTrigger((definition as { trigger?: unknown }).trigger),
+      ownSchedule: true,
+    })
+    return store.resolvedFor(stored, definition, settings)
+  }
+
+  /** Copy a builtin into an editable custom task (paused, suffixed title). */
+  async function copy(id: unknown): Promise<ResolvedTask> {
+    const row = await store.get(String(id))
+    if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
+    if (resolved.origin !== 'builtin') fail('INVALID_ORIGIN', 'only builtin tasks can be copied')
+    const newId = `dti_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+    const copyModel = copyAsMine(resolved, newId)
+    copyModel.trigger = clone(copyModel.custom.trigger) as TaskTrigger
+    copyModel.ownSchedule = true
+    copyModel.category = resolved.category
+    const stored = await store.put(copyModel)
+    return store.resolvedFor(stored, null, settings)
+  }
+
+  /** Patch a task: validate wire, write the stored patch, keep trigger mirrored. */
+  async function patch(id: unknown, wire: unknown): Promise<ResolvedTask> {
+    const row = await store.get(String(id))
+    if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
+    const merged = Object.assign({}, resolved as unknown as Record<string, unknown>, wire) as Record<string, unknown>
+    const issues = validateWire(merged)
+    if (Object.keys(issues).length > 0) fail('INVALID_INPUT', JSON.stringify(issues))
+    const patchBlock = buildStoredPatch(wire, resolved.origin, settings)
+    const wireProps = Object(wire) as Record<string, unknown>
+    const nextRow = await store.patch(String(id), current => {
+      const out: TaskRow = { ...current }
+      if (patchBlock.overrides) {
+        const currentOverrides = isRecord(current.overrides) ? current.overrides : {}
+        out.overrides = { ...currentOverrides, ...patchBlock.overrides }
+      }
+      if (patchBlock.custom) {
+        const currentCustom = isRecord(current.custom) ? current.custom : {}
+        out.custom = { ...currentCustom, ...patchBlock.custom }
+      }
+      if (wireProps.category !== undefined) out.category = wireProps.category
+      if (wireProps.trigger !== undefined) out.trigger = normalizeTrigger(wireProps.trigger)
+      return out
+    })
+    return store.resolvedFor(nextRow, definitionFor((nextRow as TaskRow).sourceBuiltinId), settings)
+  }
+
+  async function setState(id: unknown, state: unknown): Promise<ResolvedTask> {
+    if (typeof state !== 'string' || !STATES.includes(state)) fail('INVALID_INPUT', 'unknown state: ' + state)
+    const row = await store.get(String(id))
+    if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    const next = await store.patch(String(id), current => ({ ...current, state }))
+    return store.resolvedFor(next, definitionFor(next?.sourceBuiltinId), settings)
+  }
+
+  /**
+   * Re-apply the current template definition to a builtin task without changing
+   * its active/dormant state. Clearing overrides makes resolveTask fall back to
+   * the definition again, so a renamed or edited template flows into the task.
+   */
+  async function syncTemplate(id: unknown): Promise<ResolvedTask> {
+    const row = await store.get(String(id))
+    if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
+    if (resolved.origin !== 'builtin') fail('INVALID_ORIGIN', 'only builtin tasks can sync a template')
+    const next = await store.patch(String(id), current => ({ ...current, overrides: {} }))
+    return store.resolvedFor(next, definitionFor(next?.sourceBuiltinId), settings)
+  }
+
+  async function hibernate(id: unknown): Promise<ResolvedTask> {
+    const row = await store.get(String(id))
+    if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
+    if (resolved.origin !== 'builtin') fail('INVALID_ORIGIN', 'only builtin tasks can hibernate')
+    const next = await store.patch(String(id), current => ({ ...current, state: 'dormant', overrides: {} }))
+    return store.resolvedFor(next, definitionFor(next?.sourceBuiltinId), settings)
+  }
+
+  async function remove(id: unknown): Promise<boolean> {
+    const row = await store.get(String(id))
+    if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
+    if (resolved.origin === 'builtin') fail('INVALID_ORIGIN', 'builtin tasks cannot be deleted; hibernate instead')
+    await store.remove(String(id))
+    return true
+  }
+
+  async function run(id: unknown): Promise<unknown> {
+    const task = await get(id)
+    if (task === undefined) fail('NOT_FOUND', 'task not found: ' + id)
+    if (typeof runTask !== 'function') fail('UPSTREAM', 'runner unavailable')
+    return runTask(task)
+  }
+
+  return {
+    list, get, create, enableTemplate, copy, patch, setState, syncTemplate, hibernate, remove, run,
+    promptFor, carrierPrefix: TASK_PREFIX,
+  }
+}

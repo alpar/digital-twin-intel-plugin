@@ -69,7 +69,7 @@ test('translator binds one locale', () => {
 })
 
 test('the client bundle carries the same tables and lookup semantics', async () => {
-  const client = await readFile(join(ROOT, 'lib/client.js'), 'utf8')
+  const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(client.includes('LOCALE_TABLES'), 'client must embed locale tables')
   // The embedded copy must contain the same top-level sections as the files.
   for (const section of ['card', 'fields', 'secret', 'tools', 'errors', 'params', 'logs']) {
@@ -79,7 +79,7 @@ test('the client bundle carries the same tables and lookup semantics', async () 
 })
 
 test('tool descriptions and errors resolve through i18n', async () => {
-  const automation = await readFile(join(ROOT, 'automation/index.js'), 'utf8')
+  const automation = await readFile(join(ROOT, 'src/automation/index.ts'), 'utf8')
   assert.doesNotMatch(automation, /description: '[A-Z]/, 'literal English description still present')
   assert.ok(automation.includes("t('tools."), 'tool descriptions must use t()')
   assert.ok(automation.includes("t('errors."), 'error messages must use t()')

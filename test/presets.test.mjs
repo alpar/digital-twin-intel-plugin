@@ -79,7 +79,7 @@ test('the plugin list shows a Chinese alias', async () => {
 })
 
 test('the sidebar entry is named 数字孪生情报', async () => {
-  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes("panel: '数字孪生情报'"), 'sidebar label not renamed')
   assert.ok(page.includes("title: '数字孪生情报'"), 'page title not renamed')
   assert.equal(page.includes("'数字孪生日报'"), false, 'old sidebar label still present')
