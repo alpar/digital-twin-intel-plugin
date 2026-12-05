@@ -256,6 +256,31 @@ test('delivers a completed task to Feishu when the task switch is on', async () 
   }
 })
 
+test('subagent tree waiting keeps the service receiver', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-tree-'))
+  try {
+    const { ctx } = fakeContext()
+    const baseGet = ctx.get
+    let waited = 0
+    const subagents = {
+      manager: {
+        waitForTreeWork: async () => { waited += 1; return false },
+      },
+      async waitForTreeWork() {
+        if (!this.manager) throw new Error("Cannot read properties of undefined (reading 'manager')")
+        return await this.manager.waitForTreeWork()
+      },
+    }
+    ctx.get = key => (key === 'subagents' ? subagents : baseGet(key))
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-tree', title: '树等待', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.status, 'succeeded')
+    assert.equal(waited, 1)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('run records tool failures from subagent sessions with CapGen-shaped entries', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-session-tool-errors-'))
   try {
@@ -319,5 +344,38 @@ test('run records a delivery failure without failing the run', async () => {
     assert.equal(deliveryError.severity, 'warn')
     assert.equal(deliveryError.code, 'invalid_webhook')
     assert.match(deliveryError.message, /飞书推送失败/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('tool errors are recorded but a completed report run stays succeeded', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-tool-success-'))
+  try {
+    const { ctx } = fakeContext()
+    const listeners = new Map()
+    ctx.on = (event, handler) => { listeners.set(event, handler); return () => {} }
+    const originalGet = ctx.get
+    const controller = originalGet('sessionController')
+    controller.prompt = async (_request, signal) => {
+      signal.throwIfAborted()
+      const main = { id: 'session-1', header: { id: 'session-1' } }
+      listeners.get('session/event')(main, { type: 'tool/call', data: { callId: 'call-1', name: 'web_search' } })
+      listeners.get('session/event')(main, {
+        type: 'tool/result',
+        data: {
+          message: { isError: true, toolCallId: 'call-1', content: [{ type: 'text', text: 'web_search failed' }] },
+          error: { name: 'web_search', code: 'SEARCH_FAILED', reason: 'web_search failed' },
+        },
+      })
+      return { accepted: true }
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-tool-success', title: '正常日报', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.status, 'succeeded', 'a completed turn must not be downgraded by tool errors')
+    assert.equal(record.errorCount, 1)
+    assert.equal(record.errors[0].message, 'web_search failed')
+    assert.equal(record.errors[0].code, 'SEARCH_FAILED')
+    assert.equal(record.errors[0].phase, 'tool')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

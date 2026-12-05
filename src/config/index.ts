@@ -77,9 +77,20 @@ interface ProvideCapableContext {
  * lookup for hosts that support it; the module snapshot covers the preset-row
  * case where the config row is mounted under a different plugin context.
  */
+function plainValue(value: unknown): unknown {
+  // `.volatile()` fields arrive as stable references with `get()`; spreading
+  // the raw config would persist the wrapper object (serialized as `{}`) into
+  // run records and later read a non-string webhook.
+  if (value && typeof value === 'object' && typeof (value as { get?: unknown }).get === 'function') {
+    return (value as { get: () => unknown }).get()
+  }
+  return value
+}
+
 export function apply(ctx: ProvideCapableContext | undefined, config: Partial<DtiRuntimeConfig> | undefined): DtiRuntimeConfig {
-  const incoming = config && typeof config === 'object' ? config : {}
-  runtimeConfig = { ...DEFAULTS, ...incoming }
+  const raw = config && typeof config === 'object' ? config as Record<string, unknown> : {}
+  const incoming = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, plainValue(value)]))
+  runtimeConfig = { ...DEFAULTS, ...incoming } as DtiRuntimeConfig
   if (ctx && typeof ctx.provide === 'function') {
     try {
       ctx.provide('dtiConfig', getRuntimeConfig())

@@ -26,6 +26,17 @@ test('config.apply publishes the settings snapshot for execution consumers', () 
   apply(undefined, {})
 })
 
+test('config.apply unwraps volatile references before publishing', () => {
+  const webhook = { get: () => 'https://open.feishu.cn/open-apis/bot/v2/hook/abc' }
+  const channels = { get: () => ['feishu'] }
+  apply(undefined, { feishuWebhook: webhook, pushChannels: channels, pushTimeoutMs: { get: () => 9000 } })
+  const effective = getRuntimeConfig()
+  assert.equal(effective.feishuWebhook, 'https://open.feishu.cn/open-apis/bot/v2/hook/abc')
+  assert.deepEqual(effective.pushChannels, ['feishu'])
+  assert.equal(effective.pushTimeoutMs, 9000)
+  apply(undefined, {})
+})
+
 test('the runner reads ctx.config and stamps the effective values on the run', async () => {
   const root = tempRoot()
   try {

@@ -40,11 +40,6 @@ export declare function getRuntimeConfig(): DtiRuntimeConfig;
 interface ProvideCapableContext {
     provide?: (name: string, value: unknown) => void;
 }
-/**
- * Publish the settings for execution consumers. `ctx.provide` is the service
- * lookup for hosts that support it; the module snapshot covers the preset-row
- * case where the config row is mounted under a different plugin context.
- */
 export declare function apply(ctx: ProvideCapableContext | undefined, config: Partial<DtiRuntimeConfig> | undefined): DtiRuntimeConfig;
 /**
  * Merge a partial patch into the runtime snapshot. The settings card owns the

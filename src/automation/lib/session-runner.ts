@@ -259,20 +259,6 @@ export async function runTaskInNewSession(
       // session runs in its own workspace, so rewrite those paths too.
       prompt = remapToWorkspace(prompt)
 
-      const stopError = typeof ctx.on === 'function'
-        ? ctx.on('agent/error', (payload: unknown) => {
-          const { agent: subject, error } = payload as { agent?: unknown; error?: unknown }
-          const subjectSessionId = isObjectLike(subject) && isObjectLike(subject.session)
-            ? String(subject.session.id || '')
-            : ''
-          if (subject === agent
-            || (isObjectLike(subject) && isObjectLike(agent) && subject.id === agent.id)
-            || (subjectSessionId.length > 0 && trackedSessionIds.has(subjectSessionId))) {
-            failure = messageOf(error)
-            addError(messageOf(error), codeOf(error) || (isObjectLike(error) ? String(error.name || '') : ''))
-          }
-        })
-        : undefined
       try {
         await sessionController.prompt({
           requestId: 'dti-' + randomUUID(),
@@ -284,13 +270,15 @@ export async function runTaskInNewSession(
         await (agent.whenIdle as () => Promise<unknown>)()
         const subagents = serviceOf(ctx, 'subagents')
         if (isObjectLike(subagents) && typeof subagents.waitForTreeWork === 'function') {
-          const waitForTreeWork = subagents.waitForTreeWork as (subject: unknown) => unknown
-          while (await waitForTreeWork(agent)) await (agent.whenIdle as () => Promise<unknown>)()
+          // Keep the receiver: waitForTreeWork reads `this.manager`; a detached
+          // function call throws "Cannot read properties of undefined
+          // (reading 'manager')" even though the service is healthy.
+          const waitForTreeWork = subagents.waitForTreeWork as (subject: unknown) => Promise<boolean>
+          while (await waitForTreeWork.call(subagents, agent)) await (agent.whenIdle as () => Promise<unknown>)()
         }
         const sessions = serviceOf(ctx, 'sessions')
         try { await (sessions as { flush?: (subject: unknown) => unknown } | undefined)?.flush?.(agent.session) } catch { /* optional persistence flush */ }
       } finally {
-        if (typeof stopError === 'function') stopError()
         if (typeof stopSessionEvents === 'function') stopSessionEvents()
       }
     } catch (error) {
