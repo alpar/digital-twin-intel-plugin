@@ -14,9 +14,11 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
+from dti_paths import cache_file
+
 CST = timezone(timedelta(hours=8))
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-CACHE = "/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline/data/news-pipeline/cache.json"
+CACHE = cache_file()
 
 
 def host_of(url):

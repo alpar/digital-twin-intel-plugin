@@ -498,8 +498,10 @@
           - id: dti-automation
             name: '@dti/digital-twin-intel/automation'
             config:
-              pipelineRoot: '/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline'
-              defaultCwd: '/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline'
+              # Resolved at load time from the active home / DTI_PIPELINE_ROOT,
+              # never a literal user path. Mirrors lib/paths.js#defaultPipelineRoot.
+              pipelineRoot: !!js "(process.env.DTI_PIPELINE_ROOT || process.env.HERMES_HOME || require('node:path').join(require('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline'))"
+              defaultCwd: !!js "(process.env.DTI_PIPELINE_ROOT || process.env.HERMES_HOME || require('node:path').join(require('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline'))"
               defaultPreset: 'digital-twin-intel'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'

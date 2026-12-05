@@ -11,6 +11,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
+import { normalizePipelinePaths } from '../../lib/paths.js'
 import { buildCard, send as sendFeishu } from './feishu.js'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { outcomeOf } from './run-status.js'
@@ -278,9 +279,14 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       agent = resolved.agent
 
       const outputRoot = workspace.path || pipelineRoot || options.fallbackCwd
-      const context = pipelineRoot
-        ? String(task.context || '').replaceAll(pipelineRoot, outputRoot)
-        : String(task.context || '')
+      // First the exact current root (works for any custom root), then
+      // machine-specific roots from stored tasks and shipped placeholders.
+      const remapToWorkspace = value => {
+        let out = String(value ?? '')
+        if (pipelineRoot && pipelineRoot !== outputRoot) out = out.split(pipelineRoot).join(outputRoot)
+        return normalizePipelinePaths(out, outputRoot)
+      }
+      const context = remapToWorkspace(task.context || '')
       let prompt = buildRunPrompt({
         id: task.id,
         title: '[DTI] ' + String(task.title || task.id || ''),
@@ -296,6 +302,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
         mode: task.mode || 'digital-twin-intel',
         workspaceTitle: workspace.title,
         workspace: outputRoot,
+        pipelineRoot: pipelineRoot || outputRoot,
         now: Date.now(),
         timeZone: task.trigger?.timeZone || task.timeZone || 'Asia/Shanghai',
         timeoutMinutes: task.effectiveLimits?.runTimeoutMinutes || task.limits?.runTimeoutMinutes || 60,
@@ -303,7 +310,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       })
       // A task may carry an absolute pipeline path outside its order; the
       // session runs in its own workspace, so rewrite those paths too.
-      if (pipelineRoot && pipelineRoot !== outputRoot) prompt = prompt.replaceAll(pipelineRoot, outputRoot)
+      prompt = remapToWorkspace(prompt)
 
       const stopError = typeof ctx.on === 'function'
         ? ctx.on('agent/error', ({ agent: subject, error }) => {

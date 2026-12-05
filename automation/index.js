@@ -3,7 +3,6 @@
  * Registers template discovery, rendering and schedule creation tools.
  */
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -20,6 +19,7 @@ import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { invalidInput, notConfigured, guardUpstream } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
 import { getRuntimeConfig } from '../config/index.js'
+import { defaultPipelineRoot } from '../lib/paths.js'
 
 export const name = 'dti-automation'
 
@@ -32,7 +32,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 export const Config = z.object({
   templateDir: z.string().default(join(HERE, 'templates')),
   // Resolved at runtime so the plugin is portable across machines and users.
-  pipelineRoot: z.string().default(join(homedir(), '.dsh/automation/digital-twin-intel-pipeline')),
+  pipelineRoot: z.string().default(defaultPipelineRoot()),
   defaultCwd: z.string().default(process.cwd()),
   defaultPreset: z.string().default('digital-twin-intel'),
   timezone: z.string().default('Asia/Shanghai'),

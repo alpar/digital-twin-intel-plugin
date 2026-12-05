@@ -23,8 +23,9 @@ import { runTaskInNewSession } from '../automation/lib/session-runner.js'
 import { normalizeRunStatus } from '../automation/lib/run-status.js'
 import { notConfigured } from '../automation/lib/errors.js'
 import { getRuntimeConfig } from '../config/index.js'
+import { defaultPipelineRoot } from '../lib/paths.js'
 import { nextFireAt } from '../automation/lib/schedule-calc.js'
-import { homedir } from 'node:os'
+
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -60,7 +61,7 @@ export const PANEL_ID = 'dti-daily'
 export const PAGE_ROUTE = '/dti-page'
 
 /** Resolved once: the same value feeds the schema default and the handler fallback. */
-const DEFAULT_PIPELINE_ROOT = join(homedir(), '.dsh/automation/digital-twin-intel-pipeline')
+const DEFAULT_PIPELINE_ROOT = defaultPipelineRoot()
 
 /** Markdown templates shipped inside this package. */
 export const BUNDLED_TEMPLATE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation', 'templates')

@@ -10,7 +10,9 @@ import json
 import os
 import re
 
-CACHE = "/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline/data/news-pipeline/cache.json"
+from dti_paths import cache_file
+
+CACHE = cache_file()
 
 
 def norm(text):

@@ -15,8 +15,10 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
+from dti_paths import default_pipeline_root, feishu_state
+
 CST = timezone(timedelta(hours=8))
-PIPELINE = "/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline"
+PIPELINE = default_pipeline_root()
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -132,7 +134,7 @@ def main():
             checks["dedup"] = {"ok": False, "error": str(error)}
 
     # 6. Feishu delivery is a real side effect: report readiness only, never send here.
-    state_path = "/Users/alpar.wen/.dsh/feishu-im/state.json"
+    state_path = feishu_state()
     checks["feishu"] = {"ok": False, "sent": False}
     if os.path.exists(state_path):
         try:

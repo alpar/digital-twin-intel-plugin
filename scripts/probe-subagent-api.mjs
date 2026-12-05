@@ -205,7 +205,7 @@ const STATIC = {
   rc5CallSite: 'dsh-tool-subagent/lib/index.js:468 — ctx.subagents.startActivation({...})（app 0.2.2-rc.5）',
   upgradeNote: 'upgrade-guide/v0.2.1-rc.2/subagent-activation-options：rc.5 已移除嵌套 request 字段，rc.1 仍要求 request 嵌套。',
   scheduleEntryType: 'ScheduleCatalogEntry = ScheduleRecord & { target; involvedSessionIds; status; createdAt?; updatedAt?; executionActive?; deliveryFloorEndsAt?; lastDelivery? }（dsh-schedule/lib/typert.host.js:2316，app rc.5）',
-  desktopLink: '~/.dsh/profiles/desktop/package.json — "@dti/digital-twin-intel": "link:<workspace>/digital-twin-intel-plugin"；node_modules/@dti/digital-twin-intel 为指向本仓库的 symlink。',
+  desktopLink: '~/.dsh/profiles/<profile>/package.json — "@dti/digital-twin-intel": "link:<workspace>/digital-twin-intel-plugin"；node_modules/@dti/digital-twin-intel 为指向本仓库的 symlink。',
 }
 
 /* ── Report + doc ──────────────────────────────────────────────────────── */

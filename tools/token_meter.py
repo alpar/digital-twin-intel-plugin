@@ -13,7 +13,9 @@ import os
 import subprocess
 import sys
 
-DEFAULT_BASE = "/Users/alpar.wen/.dsh/sessions"
+from dti_paths import sessions_root
+
+DEFAULT_BASE = sessions_root()
 
 
 def decompress(path):
