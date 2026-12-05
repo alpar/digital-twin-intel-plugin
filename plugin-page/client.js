@@ -1144,7 +1144,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           type: 'button',
           className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
           title: report.title || report.date,
-          onClick: () => onOpen(report.date),
+          onClick: () => onOpen(report.key || report.date),
         },
           h('span', { className: 'dti-brief-top' },
             h(KindIcon, { category }),

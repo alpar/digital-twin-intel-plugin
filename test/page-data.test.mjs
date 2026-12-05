@@ -438,3 +438,26 @@ test('reportSummary produces a 150-200 character digest from highlights', () => 
   assert.ok(!summary.includes('来源'))
   assert.ok(!summary.includes('#'))
 })
+
+test('listReports includes weekly and monthly report kinds with openable keys', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-kinds-'))
+  try {
+    mkdirSync(join(root, 'reports'), { recursive: true })
+    for (const [name, body] of [
+      ['2026-12-05-digital-twin-intel.md', '# Daily\n共 10 条\n\n正文内容足够长用于摘要提取与验证。'],
+      ['2026-W02-research-brief.md', '# Weekly\n共 8 条\n\n周报正文内容足够长用于摘要提取与验证。'],
+      ['2026-12-deepdive.md', '# Monthly\n共 20 条\n\n月报正文内容足够长用于摘要提取与验证。'],
+    ]) writeFileSync(join(root, 'reports', name), body, 'utf8')
+    const rows = listReports(join(root, 'reports'))
+    assert.equal(rows.length, 3)
+    const kinds = Object.fromEntries(rows.map(r => [r.date, r]))
+    assert.equal(kinds['2026-12-05'].category, 'daily')
+    assert.equal(kinds['2026-W02'].category, 'weekly')
+    assert.equal(kinds['2026-12'].category, 'monthly')
+    for (const row of rows) {
+      assert.ok(row.key.endsWith('.md') === false)
+      assert.match(readReport(join(root, 'reports'), row.key), /^# /)
+    }
+    assert.match(readReport(join(root, 'reports'), '2026-12-05'), /Daily/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

@@ -48,8 +48,16 @@ export function runDetail(runs, key) {
   return rows.find(run => String(run.sessionId || '') === key || String(run.taskId || '') === key)
 }
 
-const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2})-.*\.md$/
+// Daily (YYYY-MM-DD-*), weekly (YYYY-Www-*) and monthly (YYYY-MM-*) reports.
+// The capture is the display key; each kind keeps its own date grammar.
+const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})-.+\.md$/
+const REPORT_KEY = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})/
 const MAX_LOG_BYTES = 512 * 1024
+
+/** Sortable stamp: weekly/monthly keys sort by their own period, not today. */
+export function reportSortKey(key) {
+  return String(key || '')
+}
 
 /** Title from the first markdown heading, falling back to the file name. */
 export function reportTitle(text, fallback) {
@@ -70,7 +78,7 @@ export function reportItemCount(text) {
  */
 export function reportCategory(file) {
   const name = String(file || '').toLowerCase()
-  if (/week|周报|weekly/.test(name)) return 'weekly'
+  if (/^\d{4}-w\d{2}-|week|周报|weekly/.test(name)) return 'weekly'
   if (/month|月报|deepdive|monthly/.test(name)) return 'monthly'
   if (/research|研究|brief/.test(name)) return 'research'
   if (/monitor|监控|核验/.test(name)) return 'monitor'
@@ -150,6 +158,9 @@ export function listReports(reportRoot) {
     }
     rows.push({
       date: match[1],
+      // Full stem is the stable detail key: `2026-W02-research-brief` and
+      // `2026-12-deepdive` cannot be opened by their period prefix alone.
+      key: name.replace(/\.md$/, ''),
       file: name,
       title: reportTitle(text, match[1]),
       items: reportItemCount(text),
@@ -159,19 +170,26 @@ export function listReports(reportRoot) {
       summary: reportSummary(text),
     })
   }
-  return rows.sort((a, b) => (a.date < b.date ? 1 : -1))
+  return rows.sort((a, b) => {
+    const at = Date.parse(b.createdAt) - Date.parse(a.createdAt)
+    return at !== 0 ? at : (a.date < b.date ? 1 : -1)
+  })
 }
 
-/** Full markdown for one dated report, or undefined when it does not exist. */
+/**
+ * Full markdown for one report. Accepts the stable stem key from listReports
+ * (`2026-W02-research-brief`) and the legacy date prefix (`2026-12-03`), so old
+ * deep links keep working while weekly/monthly reports become openable.
+ */
 export function readReport(reportRoot, date) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return undefined
-  const preferred = join(reportRoot, date + '-digital-twin-intel.md')
-  if (existsSync(preferred)) return readFileSync(preferred, 'utf8')
-  // listReports accepts every `YYYY-MM-DD-*.md`; the detail view must resolve
-  // the same set instead of showing a card that opens a misleading 404.
+  const requested = String(date || '')
+  if (!/^[0-9A-Za-z-]+$/.test(requested)) return undefined
+  if (!REPORT_KEY.test(requested) && !REPORT_PATTERN.test(requested + '-x.md')) return undefined
+  const exact = join(reportRoot, requested + '.md')
+  if (existsSync(exact)) return readFileSync(exact, 'utf8')
   try {
     const match = readdirSync(reportRoot)
-      .filter(name => name.startsWith(date + '-') && name.endsWith('.md'))
+      .filter(name => name.startsWith(requested + '-') && name.endsWith('.md'))
       .sort()[0]
     if (match) return readFileSync(join(reportRoot, match), 'utf8')
   } catch { /* missing/unreadable directory reads as no report */ }

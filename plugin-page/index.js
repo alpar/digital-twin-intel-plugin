@@ -371,19 +371,25 @@ export function createPageHandler(options) {
 
     try {
       if (sub === '/reports' || sub === '/reports/') {
-        const all = listReports(reportRoot).slice(0, maxReports)
+        const all = listReports(reportRoot)
         const days = Number(url.searchParams.get('days')) || 0
         const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
         const limit = Math.max(1, Math.min(120, Number(url.searchParams.get('limit')) || 20))
         let filtered = all
         if (days > 0) {
-          const cutoff = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)
-          filtered = all.filter(report => String(report.date || '') >= cutoff)
+          // Weekly/monthly keys are not calendar dates; filter by real mtime
+          // so every report kind obeys the same window.
+          const cutoff = Date.now() - days * 86400000
+          filtered = all.filter(report => {
+            const at = Date.parse(report.createdAt)
+            return Number.isFinite(at) ? at >= cutoff : String(report.date || '') >= new Date(cutoff).toISOString().slice(0, 10)
+          })
         }
-        const reports = filtered.slice(offset, offset + limit)
+        const capped = filtered.slice(0, maxReports)
+        const reports = capped.slice(offset, offset + limit)
         sendJson(res, 200, {
-          reports, reportRoot, total: filtered.length, offset, limit,
-          hasMore: offset + reports.length < filtered.length,
+          reports, reportRoot, total: capped.length, offset, limit,
+          hasMore: offset + reports.length < capped.length,
         })
         return
       }
