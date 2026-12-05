@@ -2386,18 +2386,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-tasks-page' }, pageParts);
   }
 
-  function runStatePill(run) {
-    const status = String(run.status || 'unknown').toLowerCase();
-    const canonical = ['success', 'passed', 'ok', 'done'].includes(status) ? 'succeeded'
-      : ['error', 'errored'].includes(status) ? 'failed'
-      : ['timeout'].includes(status) ? 'timed_out'
-      : ['cancelled'].includes(status) ? 'canceled' : status;
-    const label = (COPY[locale()].state || {})[canonical] || canonical;
-    const tone = ['succeeded'].includes(canonical) ? ' dti-pill-ok'
-      : ['failed', 'timed_out', 'blocked_requires_user'].includes(canonical) ? ' dti-pill-err'
-      : ['running', 'starting', 'queued'].includes(canonical) ? ' dti-pill-warn' : '';
-    return h('span', { className: 'dti-pill' + tone }, label);
-  }
 
   /** Saved deliveries for one task: the prompt each occurrence actually sent. */
   function DeliveryHistory({ taskId }) {

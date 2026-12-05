@@ -24,11 +24,11 @@ function ctxFor(claim, opts = {}) {
   }
 }
 
-test('role ids match the roster filter single source', async () => {
+test('role ids have one source shared by the roster filter and the guard', async () => {
   const lib = await readFile(join(ROOT, 'lib/index.js'), 'utf8')
-  for (const id of DTI_ROLE_PRESET_IDS) {
-    assert.ok(lib.includes(`'${id}'`), 'roster filter must also hide ' + id)
-  }
+  // The roster filter must consume the shared list, not keep its own copy.
+  assert.ok(lib.includes('DTI_ROLE_PRESET_IDS'), 'roster filter must import the shared role ids')
+  assert.ok(lib.includes('role-guard.js'), 'the shared list lives in role-guard.js')
   assert.equal(DTI_ROLE_PRESET_IDS.length, 6)
 })
 
