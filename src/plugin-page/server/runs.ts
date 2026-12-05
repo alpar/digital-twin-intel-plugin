@@ -27,9 +27,15 @@ export interface RunState {
 }
 
 export interface RunError {
+  /** ISO time the failure was observed. */
+  at: string
+  /** turn / tool / timeout / storage / session / delivery. */
+  phase: string
   severity: string
   message: string
   code: string
+  tool?: string
+  callId?: string
 }
 
 export interface RunRow {
@@ -233,9 +239,13 @@ function normalizeRun(row: RunLike): RunRow {
       ? (row.errors as unknown[]).map(item => {
           const error = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
           return {
+            at: String(error.at || ''),
+            phase: String(error.phase || ''),
             severity: String(error.severity || 'error'),
             message: String(error.message || ''),
             code: String(error.code || ''),
+            ...(typeof error.tool === 'string' && error.tool.length > 0 ? { tool: error.tool } : {}),
+            ...(typeof error.callId === 'string' && error.callId.length > 0 ? { callId: error.callId } : {}),
           }
         }).filter(item => item.message.length > 0)
       : [],

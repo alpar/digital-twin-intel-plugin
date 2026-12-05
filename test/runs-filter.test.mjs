@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, mkdtemp, writeFile } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { filterRuns, runCounts } from '../lib/plugin-page/server/index.js'
+import { filterRuns, runCounts, readRunHistory } from '../lib/plugin-page/server/index.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -41,13 +43,35 @@ test('filter result sizes equal the counts shown on each chip', () => {
   assert.equal(filterRuns(RUNS, { state: 'failed' }).length, counts.failed)
 })
 
-test('runs view owns one error selection and binds row props to it', async () => {
+test('each run row owns its error panel, while detail and errors never coexist', async () => {
   const source = await readFile(join(ROOT, 'plugin-page/client-src/60-runs.js'), 'utf8')
-  assert.ok(source.includes('const [openErrors, setOpenErrors] = React.useState(null)'), 'missing single error selection')
-  assert.ok(source.includes('errorsOpen: openErrors === rowKey'), 'row must receive derived open state')
-  assert.ok(source.includes('onToggleErrors'), 'row must delegate the toggle')
-  assert.ok(source.includes('setOpenErrors(null); }, [status, version])'), 'filter/version change must clear the old panel')
-  assert.equal(source.includes('const [errorsOpen, setErrorsOpen] = React.useState(false)'), false, 'row-local error state must be gone')
+  assert.ok(source.includes('const [errorsOpen, setErrorsOpen] = React.useState(false)'), 'each row needs its own error panel state')
+  assert.ok(source.includes('const next = !errorsOpen; setErrorsOpen(next); if (next) setOpen(false)'), 'opening errors must close the detail card')
+  assert.ok(source.includes('const next = !open; setOpen(next); if (next) setErrorsOpen(false)'), 'opening detail must close the error panel')
+})
+
+test('detail card never repeats a message already shown in the error panel', async () => {
+  const source = await readFile(join(ROOT, 'plugin-page/client-src/60-runs.js'), 'utf8')
+  assert.ok(source.includes('const errorMessages = new Set'), 'missing duplicate-message guard')
+  assert.ok(source.includes('const detailMessage = run.message && !(errorsOpen && errorMessages.has(String(run.message)))'), 'message must be filtered only while the error panel is open')
+  assert.ok(source.includes("detailMessage ? h('div', { className: 'dti-run-message' }"), 'detail must render only the unique message')
+})
+
+test('run history keeps CapGen error detail fields', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-runs-normalize-'))
+  try {
+    await writeFile(join(dir, 'runs.jsonl'), JSON.stringify({
+      runId: 'r-rich', taskId: 't-rich', status: 'failed', startedAt: '2026-12-06T00:00:00Z',
+      errorCount: 1,
+      errors: [{ at: '2026-12-06T00:00:01Z', phase: 'tool', severity: 'warn', code: 'SEARCH_TIMEOUT', message: 'provider timeout', tool: 'web_search', callId: 'call-1' }],
+    }) + '\n')
+    const [row] = readRunHistory(dir, 10)
+    assert.equal(row.errors[0].at, '2026-12-06T00:00:01Z')
+    assert.equal(row.errors[0].phase, 'tool')
+    assert.equal(row.errors[0].severity, 'warn')
+    assert.equal(row.errors[0].tool, 'web_search')
+    assert.equal(row.errors[0].callId, 'call-1')
+  } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
 test('page load error banner can be dismissed and re-arms after recovery', async () => {

@@ -17,11 +17,12 @@
 - **页面懒加载**：标签首次访问才取数、页面级缓存（回访先画缓存再校验）、六种页面骨架、`requestIdleCallback` 空闲预热、localStorage 快照（10 分钟 TTL / 200KB 上限 / 版本失效）、`window.__DTI_LAST_TIMING__` 首开耗时埋点
 - **工具族拆分**：`automation/index.ts` 585 → 61 行；模板 / 任务 / 密钥三族工具独立，`session-runner` 拆出 support 模块
 - **修复**：宿主 `apply` 误读 inject-gated 的 `ctx.credentials` / `ctx.dtiScheduler`，页面行启动即失败、路由不注册（重启后仍提示宿主未加载）；改为 `ctx.get()` 探测并补回归测试
-- **修复**：运行页「进行中」筛选按状态桶匹配（原 `active` 精确比较导致空列表）；「失败」同步覆盖全部失败状态；错误详情改为单一展开面板，切换筛选/刷新自动收起；页面加载错误横幅可关闭
+- **修复**：运行页「进行中」筛选按状态桶匹配（原 `active` 精确比较导致空列表）；「失败」同步覆盖全部失败状态；同一条运行记录的详情与错误面板互斥，跨记录可各自展开；页面加载错误横幅可关闭
+- **错误采集对齐 CapGen**：`errors[]` 增加 `at/phase/severity/tool/callId`，采集主会话与子代理会话的 `tool/result` 失败、工具调用错误和飞书投递失败；详情面板按工具名展示
 
 ### 验证
 
-503/503 测试、`check` 通过、compat 8/8、rubric 100%、pack 157 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
+507/507 测试、`check` 通过、compat 8/8、rubric 100%、pack 157 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
 
 ## [0.25.0] - 2026-12-05
 

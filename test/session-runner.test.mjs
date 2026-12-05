@@ -255,3 +255,69 @@ test('delivers a completed task to Feishu when the task switch is on', async () 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('run records tool failures from subagent sessions with CapGen-shaped entries', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-tool-errors-'))
+  try {
+    const { ctx } = fakeContext()
+    const listeners = new Map()
+    ctx.on = (event, handler) => { listeners.set(event, handler); return () => {} }
+    const originalGet = ctx.get
+    const controller = originalGet('sessionController')
+    controller.prompt = async (_request, signal) => {
+      signal.throwIfAborted()
+      const child = { id: 'child-1', header: { id: 'child-1', parentSession: 'session-1' } }
+      listeners.get('session/event')(child, { type: 'tool/call', data: { callId: 'call-1', name: 'web_search' } })
+      listeners.get('session/event')(child, {
+        type: 'tool/result',
+        data: {
+          message: { isError: true, toolCallId: 'call-1', content: [{ type: 'text', text: 'provider timeout' }] },
+          error: { name: 'web_search', code: 'SEARCH_TIMEOUT', reason: 'provider timeout' },
+        },
+      })
+      return { accepted: true }
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-tool-errors', title: '工具失败', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.status, 'succeeded')
+    assert.equal(record.errorCount, 1)
+    assert.equal(record.errors[0].phase, 'tool')
+    assert.equal(record.errors[0].severity, 'error')
+    assert.equal(record.errors[0].code, 'SEARCH_TIMEOUT')
+    assert.equal(record.errors[0].message, 'provider timeout')
+    assert.equal(record.errors[0].tool, 'web_search')
+    assert.equal(record.errors[0].callId, 'call-1')
+    assert.equal(typeof record.errors[0].at, 'string')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('run records a delivery failure without failing the run', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-delivery-errors-'))
+  try {
+    const { ctx } = fakeContext()
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-delivery', title: '推送失败', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+      notifications: { feishu: true },
+    }, {
+      runRoot: root,
+      trigger: 'manual',
+      runtime: {
+        pushEnabled: true,
+        autoPublish: true,
+        feishuWebhook: 'https://evil.example.com/hook',
+        pushTimeoutMs: 1000,
+        pushRetryCount: 0,
+      },
+    })
+    assert.equal(record.status, 'succeeded')
+    assert.equal(record.errorCount, 1)
+    const deliveryError = record.errors.find(item => item.phase === 'delivery')
+    assert.ok(deliveryError, 'delivery failure missing from errors')
+    assert.equal(deliveryError.severity, 'warn')
+    assert.equal(deliveryError.code, 'invalid_webhook')
+    assert.match(deliveryError.message, /飞书推送失败/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

@@ -78,7 +78,7 @@ export interface SessionControllerLike {
 export interface DshContext {
   [key: string]: unknown
   get?: (name: string) => unknown
-  on?: (event: string, handler: (payload: unknown) => void) => unknown
+  on?: (event: string, handler: (...args: unknown[]) => void) => unknown
 }
 
 export interface RunTaskOptions {
@@ -104,10 +104,30 @@ export interface RuntimeLike {
 }
 
 export interface RunErrorEntry {
-  severity: 'error'
-  message: string
+  /** ISO time the failure was observed. */
+  at: string
+  /** Where the failure happened: turn / tool / timeout / storage / session / delivery. */
+  phase: string
+  severity: 'error' | 'warn'
   code: string
+  message: string
+  /** Tool name for tool-phase failures. */
+  tool?: string
+  /** Tool call id for correlating a result with its call. */
+  callId?: string
 }
+
+export interface RunErrorInput {
+  message: unknown
+  code?: unknown
+  phase?: string
+  severity?: 'error' | 'warn'
+  tool?: string
+  callId?: string
+}
+
+/** CapGen parity: keep the newest 20 distinct failures per run. */
+export const MAX_ERRORS_PER_RUN = 20
 
 /** The record shape persisted for a session run (same keys the page reads). */
 export interface SessionRunRecord {
@@ -373,18 +393,63 @@ export function sessionTitle(task: TaskRecord | undefined, startedAt: Date, runI
   return (stamp + ' ' + name + ' ' + hash).slice(0, 120)
 }
 
-/** Append one deduplicated error entry to a run's error list. */
-export function appendError(errors: RunErrorEntry[], message: unknown, code: unknown): void {
-  const text = String(message || '').trim()
-  if (text) errors.push({ severity: 'error', message: text, code: String(code || '') })
+/** Push one CapGen-shaped failure entry, deduplicated by phase + code + message. */
+export function pushRunError(errors: RunErrorEntry[], input: RunErrorInput): void {
+  const message = String(input.message ?? '').trim().slice(0, 500)
+  if (message.length === 0) return
+  const phase = String(input.phase || 'turn')
+  const code = String(input.code || 'automation_error')
+  if (errors.some(item => item.phase === phase && item.code === code && item.message === message)) return
+  errors.push({
+    at: new Date().toISOString(),
+    phase,
+    severity: input.severity || 'error',
+    code,
+    message,
+    ...(input.tool === undefined ? {} : { tool: input.tool }),
+    ...(input.callId === undefined ? {} : { callId: input.callId }),
+  })
+  if (errors.length > MAX_ERRORS_PER_RUN) errors.splice(0, errors.length - MAX_ERRORS_PER_RUN)
 }
 
-/** Deduplicate by message, keep insertion order, cap the panel length. */
+/** Back-compat helper used by turn-level error paths. */
+export function appendError(
+  errors: RunErrorEntry[],
+  message: unknown,
+  code: unknown,
+  severity: 'error' | 'warn' = 'error',
+): void {
+  pushRunError(errors, { message, code, severity, phase: 'turn' })
+}
+
+/** Flatten a tool result's model-facing content blocks into one readable line. */
+export function toolResultText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  const parts: string[] = []
+  for (const block of content) {
+    if (typeof block === 'string') {
+      parts.push(block)
+      continue
+    }
+    if (!isObjectLike(block)) continue
+    const text = block.text ?? block.content
+    if (typeof text === 'string' && text.trim().length > 0) parts.push(text)
+  }
+  return parts.join('\n').trim()
+}
+
+/** Deduplicate by phase + code + message, keep insertion order, cap the panel length. */
 export function dedupeErrors(errors: readonly RunErrorEntry[]): RunErrorEntry[] {
   const seen = new Set<string>()
   return errors
-    .filter(item => { if (seen.has(item.message)) return false; seen.add(item.message); return true })
-    .slice(0, 50)
+    .filter(item => {
+      const key = item.phase + '\u0000' + item.code + '\u0000' + item.message
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(-MAX_ERRORS_PER_RUN)
 }
 
 /** Write the live (running) row plus its wave/agent placeholders. */

@@ -8,9 +8,15 @@ export interface RunState {
     label: string;
 }
 export interface RunError {
+    /** ISO time the failure was observed. */
+    at: string;
+    /** turn / tool / timeout / storage / session / delivery. */
+    phase: string;
     severity: string;
     message: string;
     code: string;
+    tool?: string;
+    callId?: string;
 }
 export interface RunRow {
     runId: string;

@@ -54,7 +54,7 @@ export interface SessionControllerLike {
 export interface DshContext {
     [key: string]: unknown;
     get?: (name: string) => unknown;
-    on?: (event: string, handler: (payload: unknown) => void) => unknown;
+    on?: (event: string, handler: (...args: unknown[]) => void) => unknown;
 }
 export interface RunTaskOptions {
     [key: string]: unknown;
@@ -77,10 +77,28 @@ export interface RuntimeLike {
     feishuAtAll?: boolean;
 }
 export interface RunErrorEntry {
-    severity: 'error';
-    message: string;
+    /** ISO time the failure was observed. */
+    at: string;
+    /** Where the failure happened: turn / tool / timeout / storage / session / delivery. */
+    phase: string;
+    severity: 'error' | 'warn';
     code: string;
+    message: string;
+    /** Tool name for tool-phase failures. */
+    tool?: string;
+    /** Tool call id for correlating a result with its call. */
+    callId?: string;
 }
+export interface RunErrorInput {
+    message: unknown;
+    code?: unknown;
+    phase?: string;
+    severity?: 'error' | 'warn';
+    tool?: string;
+    callId?: string;
+}
+/** CapGen parity: keep the newest 20 distinct failures per run. */
+export declare const MAX_ERRORS_PER_RUN = 20;
 /** The record shape persisted for a session run (same keys the page reads). */
 export interface SessionRunRecord {
     [key: string]: unknown;
@@ -143,9 +161,13 @@ export declare function deliverRun(task: TaskRecord, runtime: RuntimeLike, pipel
 export declare function sessionControllerOf(ctx: DshContext): SessionControllerLike;
 /** MM-DD + task name + a stable 8-hex run hash. */
 export declare function sessionTitle(task: TaskRecord | undefined, startedAt: Date, runId: string): string;
-/** Append one deduplicated error entry to a run's error list. */
-export declare function appendError(errors: RunErrorEntry[], message: unknown, code: unknown): void;
-/** Deduplicate by message, keep insertion order, cap the panel length. */
+/** Push one CapGen-shaped failure entry, deduplicated by phase + code + message. */
+export declare function pushRunError(errors: RunErrorEntry[], input: RunErrorInput): void;
+/** Back-compat helper used by turn-level error paths. */
+export declare function appendError(errors: RunErrorEntry[], message: unknown, code: unknown, severity?: 'error' | 'warn'): void;
+/** Flatten a tool result's model-facing content blocks into one readable line. */
+export declare function toolResultText(content: unknown): string;
+/** Deduplicate by phase + code + message, keep insertion order, cap the panel length. */
 export declare function dedupeErrors(errors: readonly RunErrorEntry[]): RunErrorEntry[];
 /** Write the live (running) row plus its wave/agent placeholders. */
 export declare function writeLiveRun(runRoot: string, record: Record<string, unknown>): void;

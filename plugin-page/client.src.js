@@ -2896,8 +2896,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-wave-block' }, parts);
   }
 
-  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession, errorsOpen, onToggleErrors }) {
+  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession }) {
     const [open, setOpen] = React.useState(false);
+    const [errorsOpen, setErrorsOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     const rawStatus = String(run.status || '').toLowerCase();
@@ -2908,8 +2909,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const statusLabel = (COPY[locale()].state || {})[status] || status;
     const isLive = ['running', 'starting', 'queued'].includes(status);
     const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
-    const toggle = () => setOpen(value => !value);
-    const toggleErrors = event => { if (event) event.stopPropagation(); if (onToggleErrors) onToggleErrors(); };
+    // A row may have its detail card or its error panel open, never both: the
+    // old detail card repeated the same message, so opening one closed the other.
+    const toggle = () => { const next = !open; setOpen(next); if (next) setErrorsOpen(false); };
+    const toggleErrors = event => { if (event) event.stopPropagation(); const next = !errorsOpen; setErrorsOpen(next); if (next) setOpen(false); };
     const cancel = async () => {
       setBusy(true); setError('');
       try {
@@ -2935,6 +2938,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const errorCount = Math.max(Number(run.errorCount) || 0, storedErrors.length);
     const errorList = storedErrors.length > 0 ? storedErrors
       : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
+    // Never print the same failure twice: the error panel owns it once opened.
+    const errorMessages = new Set(errorList.map(item => String(item.message || '')));
+    const detailMessage = run.message && !(errorsOpen && errorMessages.has(String(run.message))) ? run.message : '';
     const triggerRaw = String(run.trigger || '');
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
@@ -2978,7 +2984,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
         errorList.map((item, index) => h('div', { key: String(index), className: 'dti-run-error', 'data-severity': item.severity || 'error' },
           h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
-          h('span', { className: 'dti-run-errormessage' }, item.message),
+          h('span', { className: 'dti-run-errormessage' }, (item.tool ? '[' + item.tool + '] ' : '') + item.message),
           item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null))) : null,
       open ? h('div', { className: 'dti-run-detail' },
         h('div', { className: 'dti-run-facts' },
@@ -2995,9 +3001,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           waves.length ? fact(t('waveCount'), String(waves.length)) : null,
           roles.length ? fact(t('roleCount'), String(roles.length)) : null,
           delivery ? fact(t('delivery'), delivery.ok ? t('deliverySent') : t('deliveryFailed')) : null),
-        run.message ? h('div', { className: 'dti-run-message' },
+        detailMessage ? h('div', { className: 'dti-run-message' },
           h('div', { className: 'dti-run-fact-label' }, t('message')),
-          run.message) : null,
+          detailMessage) : null,
         h('div', { className: 'dti-run-actions' },
           isLive ? null : h(DeliveryHistory, { taskId: run.taskId }),
           h(RunWaves, { runId: run.runId || run.taskId })),
@@ -3086,11 +3092,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
     const tasksState = useEndpoint('/tasks', version);
     const [status, setStatus] = React.useState('all');
-    // One error panel at a time: rows used to own their own `errorsOpen`, so a
-    // second click could leave two boxes open, and a polled refresh could strand
-    // the old one. The list owns the selection and clears it on filter changes.
-    const [openErrors, setOpenErrors] = React.useState(null);
-    React.useEffect(() => { setOpenErrors(null); }, [status, version]);
     // The status chips are the only filter: no task or time dropdowns on the
     // runs page (the calendar above already narrows by day when one is picked).
     const baseQuery = '/runs?state=' + status;
@@ -3137,16 +3138,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       if (state.items.length === 0) {
         if (state.status !== 'error') parts.push(h(Empty, { title: t('noRunRecord'), hint: t('logsHint') }));
       } else {
-        const rows = state.items.map((run, index) => {
-          const rowKey = String(run.sessionId || run.runId || ((run.taskId || '') + '|' + (run.startedAt || '') + '|' + index));
-          return h(RunRow, {
-            key: rowKey, run,
-            onCancel: reload, onRetry: reload, onOpenSession,
-            canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
-            errorsOpen: openErrors === rowKey,
-            onToggleErrors: () => setOpenErrors(current => (current === rowKey ? null : rowKey)),
-          });
-        });
+        const rows = state.items.map((run, index) => h(RunRow, {
+          key: String(run.runId || run.sessionId || index), run,
+          onCancel: reload, onRetry: reload, onOpenSession,
+          canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
+        }));
         parts.push(h('div', { className: 'dti-page-body' }, rows));
         parts.push(h('div', { className: 'dti-pager' },
           h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),

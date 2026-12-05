@@ -27,11 +27,13 @@ import {
   makeRunId,
   markSchedulerFired,
   messageOf,
+  pushRunError,
   runWorkspaceFor,
   serviceOf,
   sessionControllerOf,
   sessionTitle,
   syncRunArtifacts,
+  toolResultText,
   writeLiveRun,
   writeTerminalRun,
 } from './session-runner-support.js'
@@ -120,11 +122,16 @@ export async function runTaskInNewSession(
   try {
     let sessionId = ''
     let failure = ''
+    let stopSessionEvents: unknown
     let agent: AgentLike | undefined
     // Collect each distinct error so the Runs page can expand a run into a
     // detail list (severity + message + code), the way CapGen records errors.
     const errors: RunErrorEntry[] = []
     const addError = (message: unknown, code: unknown): void => { appendError(errors, message, code) }
+    // Tool call names arrive on `tool/call`; `tool/result` carries only the
+    // callId. CapGen keeps the same correlation map so a failure names its tool.
+    const toolNames = new Map<string, string>()
+    const trackedSessionIds = new Set<string>()
 
     try {
       const created = await sessionController.create({
@@ -134,6 +141,56 @@ export async function runTaskInNewSession(
       const createdRecord = created as { sessionId?: unknown }
       sessionId = String(createdRecord.sessionId || '')
       if (!sessionId) throw upstream('sessionController.create returned no sessionId')
+      trackedSessionIds.add(sessionId)
+      // CapGen parity: collect failures from every session in this run's tree,
+      // not just the main session. A subagent's search/tool failure reaches the
+      // run record through `session/event` and the parentSession lineage.
+      const trackSession = (session: unknown): boolean => {
+        if (!isObjectLike(session)) return false
+        let cursor: Record<string, unknown> | undefined = session
+        const visited = new Set<string>()
+        for (let hops = 0; cursor !== undefined && hops < 32; hops += 1) {
+          const id = String(cursor.id || '')
+          if (id.length === 0) return false
+          if (id === sessionId || trackedSessionIds.has(id)) {
+            trackedSessionIds.add(id)
+            return true
+          }
+          if (visited.has(id)) return false
+          visited.add(id)
+          const header: Record<string, unknown> | undefined = isObjectLike(cursor.header) ? cursor.header : undefined
+          const parent: string = String(header?.parentSession || '')
+          if (parent.length === 0) return false
+          cursor = { id: parent }
+        }
+        return false
+      }
+      if (typeof ctx.on === 'function') {
+        stopSessionEvents = ctx.on('session/event', (...args: unknown[]) => {
+          const session = args[0]
+          const event = isObjectLike(args[1]) ? args[1] : undefined
+          if (!trackSession(session) || event === undefined) return
+          const data = isObjectLike(event.data) ? event.data : undefined
+          if ((event.type === 'tool/call' || event.type === 'tool/ptc-dispatch') && data !== undefined) {
+            const callId = String(data.callId || '')
+            const name = String(data.name || 'tool')
+            if (callId.length > 0) toolNames.set(callId, name)
+            return
+          }
+          if (event.type !== 'tool/result' || data === undefined) return
+          const message = isObjectLike(data.message) ? data.message : undefined
+          if (message?.isError !== true) return
+          const errorInfo = isObjectLike(data.error) ? data.error : undefined
+          const callId = String(message?.toolCallId || '')
+          pushRunError(errors, {
+            phase: 'tool',
+            code: errorInfo?.code || 'tool_error',
+            message: toolResultText(message?.content) || '工具调用失败。',
+            ...(toolNames.get(callId) === undefined ? {} : { tool: toolNames.get(callId)! }),
+            ...(callId.length === 0 ? {} : { callId }),
+          })
+        })
+      }
       // Publish the live phase before the prompt. The page dedupes by runId and
       // keeps the last row, so this enables live polling and the cancel action;
       // the terminal record appended below replaces it in the view.
@@ -205,7 +262,12 @@ export async function runTaskInNewSession(
       const stopError = typeof ctx.on === 'function'
         ? ctx.on('agent/error', (payload: unknown) => {
           const { agent: subject, error } = payload as { agent?: unknown; error?: unknown }
-          if (subject === agent || (isObjectLike(subject) && isObjectLike(agent) && subject.id === agent.id)) {
+          const subjectSessionId = isObjectLike(subject) && isObjectLike(subject.session)
+            ? String(subject.session.id || '')
+            : ''
+          if (subject === agent
+            || (isObjectLike(subject) && isObjectLike(agent) && subject.id === agent.id)
+            || (subjectSessionId.length > 0 && trackedSessionIds.has(subjectSessionId))) {
             failure = messageOf(error)
             addError(messageOf(error), codeOf(error) || (isObjectLike(error) ? String(error.name || '') : ''))
           }
@@ -229,6 +291,7 @@ export async function runTaskInNewSession(
         try { await (sessions as { flush?: (subject: unknown) => unknown } | undefined)?.flush?.(agent.session) } catch { /* optional persistence flush */ }
       } finally {
         if (typeof stopError === 'function') stopError()
+        if (typeof stopSessionEvents === 'function') stopSessionEvents()
       }
     } catch (error) {
       failure = messageOf(error)
@@ -255,8 +318,20 @@ export async function runTaskInNewSession(
       message = 'no turn boundary was recorded'
       addError(message, 'NO_TURN_BOUNDARY')
     }
-    const errorList = dedupeErrors(errors)
     const delivery = await deliverRun(task, runtime, pipelineRoot, status, runId, startedAt)
+    // A push failure is part of the run's evidence trail even when the run
+    // itself succeeded. Expected off-states (disabled/quiet/not configured)
+    // are preferences, not failures.
+    if (isObjectLike(delivery) && delivery.ok === false) {
+      const code = String(delivery.code || 'delivery_failed')
+      if (!['push_disabled', 'channel_disabled', 'quiet_hours', 'not_configured'].includes(code)) {
+        pushRunError(errors, {
+          phase: 'delivery', severity: 'warn', code,
+          message: '飞书推送失败：' + String(delivery.detail || code),
+        })
+      }
+    }
+    const errorList = dedupeErrors(errors)
     const record: SessionRunRecord = {
       runId,
       taskId: String(task.id || ''),
