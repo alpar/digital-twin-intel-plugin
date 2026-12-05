@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildRunHealth } from '../plugin-page/data.js'
@@ -70,6 +72,38 @@ test('/summary returns health and cards in one aggregate', async () => {
   assert.ok(data.health && typeof data.health === 'object', 'health aggregate present')
   assert.ok(Array.isArray(data.cards), 'cards aggregate present')
   assert.ok(Array.isArray(data.notices), 'notices folded in')
+})
+
+test('/summary?days narrows the report and run counters to the window', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-sum-'))
+  try {
+    mkdirSync(join(dir, 'reports'), { recursive: true })
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    const now = Date.now()
+    const day = 86400000
+    const putReport = (name, msAgo) => {
+      const file = join(dir, 'reports', name)
+      writeFileSync(file, '# T\n共 1 条\n\n正文内容足够长，用于摘要与统计验证。\n')
+      const at = new Date(now - msAgo)
+      utimesSync(file, at, at)
+    }
+    putReport('2026-12-05-recent.md', 1 * day)
+    putReport('2026-06-01-old.md', 200 * day)
+    const iso = msAgo => new Date(now - msAgo).toISOString()
+    writeFileSync(join(dir, 'runs', 'runs.jsonl'),
+      JSON.stringify({ runId: 'r1', startedAt: iso(1 * day), status: 'succeeded', errorCount: 0 }) + '\n' +
+      JSON.stringify({ runId: 'r2', startedAt: iso(200 * day), status: 'failed', errorCount: 3 }) + '\n')
+    const handler = createPageHandler({ pipelineRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
+    const get = async url => { const r = res(); await handler({ method: 'GET', url, headers: {} }, r); return JSON.parse(r.body) }
+    const all = await get('/dti-page/summary')
+    assert.equal(all.reportCount, 2, 'all reports counted without a window')
+    assert.equal(all.runCount, 2)
+    assert.equal(all.failureCount, 1)
+    const win = await get('/dti-page/summary?days=7')
+    assert.equal(win.reportCount, 1, 'only the recent report counts in the window')
+    assert.equal(win.runCount, 1, 'only the recent run counts in the window')
+    assert.equal(win.failureCount, 0, 'the old failed run falls outside the window')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('the board wires the health panel and skeleton loading', async () => {

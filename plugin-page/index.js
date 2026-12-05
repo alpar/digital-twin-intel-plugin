@@ -662,8 +662,23 @@ export function createPageHandler(options) {
         return
       }
       if (sub === '/summary' || sub === '/summary/') {
-        const reports = listReports(reportRoot).slice(0, maxReports)
-        const runs = readRunHistory(runRoot, maxRuns)
+        const days = Number(url.searchParams.get('days')) || 0
+        let reports = listReports(reportRoot)
+        let runs = readRunHistory(runRoot, maxRuns)
+        if (days > 0) {
+          // Same window rule as /reports: report files by mtime, runs by start.
+          const cutoff = Date.now() - days * 86400000
+          const isoCut = new Date(cutoff).toISOString().slice(0, 10)
+          reports = reports.filter(report => {
+            const at = Date.parse(report.createdAt)
+            return Number.isFinite(at) ? at >= cutoff : String(report.date || '') >= isoCut
+          })
+          runs = runs.filter(run => {
+            const at = Date.parse(run.startedAt)
+            return Number.isFinite(at) ? at >= cutoff : false
+          })
+        }
+        reports = reports.slice(0, maxReports)
         let tasks = []
         try { tasks = await listPageTasks() } catch { tasks = [] }
         sendJson(res, 200, {

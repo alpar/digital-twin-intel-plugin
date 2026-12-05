@@ -608,6 +608,19 @@ test('board stats strip spans full width above the split', async () => {
   assert.ok(statsAt >= 0 && mainAt > statsAt, 'stats must be composed before the split')
 })
 
+test('the board range filter sits above the stats and drives both', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes('function ReportsTab({ version, days, onOpen, onGotoTasks })'), 'reports tab takes the shared range')
+  assert.ok(page.includes('function BoardStats({ version, days, onGotoTasks })'), 'stats take the shared range')
+  assert.ok(page.includes("const [reportDays, setReportDays] = React.useState('0')"), 'board owns the range')
+  assert.ok(page.includes('const boardFilterRow = showRail'), 'a board filter row is built')
+  const renderFilter = page.indexOf('boardFilterRow,')
+  const renderStats = page.indexOf('statsRow,')
+  assert.ok(renderFilter > 0 && renderStats > renderFilter, 'filter renders above the stats strip in the page')
+  assert.ok(page.includes("'/summary' + (days && days !== '0' ? '?days=' + days : '')"), 'stats query carries the window')
+  assert.equal(page.includes("const [days, setDays] = React.useState('0');"), false, 'the reports tab no longer owns its own filter')
+})
+
 test('category icons are shared across reports, tasks, templates and details', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   assert.ok(page.includes('function KindIcon'), 'one shared icon component')

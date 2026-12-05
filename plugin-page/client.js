@@ -540,6 +540,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       color: var(--dti-text-dim); background: var(--dti-surface);
       border: 0.5px solid var(--dti-border); }
     .dti-filter-on { color: var(--dti-brand); border-color: var(--dti-brand); }
+    .dti-board-filter { margin: 0 0 10px; }
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
        stack of separate cards, so a long history reads as a timeline. */
@@ -1234,16 +1235,13 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return t('dateAgo', { date: String(report && report.date || '') })
   }
 
-  function ReportsTab({ version, onOpen, onGotoTasks }) {
-    const [days, setDays] = React.useState('0');
-    const { state, loadMore } = usePagedList('/reports' + '?days=' + days, version, 'reports', 20);
+  function ReportsTab({ version, days, onOpen, onGotoTasks }) {
+    const activeDays = days || '0';
+    const { state, loadMore } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
     const today = new Date().toISOString().slice(0, 10);
-    const parts = [
-      h('div', { className: 'dti-filter-row' },
-        h('button', { type: 'button', className: 'dti-filter' + (days === '7' ? ' dti-filter-on' : ''), onClick: () => setDays('7') }, t('days7')),
-        h('button', { type: 'button', className: 'dti-filter' + (days === '30' ? ' dti-filter-on' : ''), onClick: () => setDays('30') }, t('days30')),
-        h('button', { type: 'button', className: 'dti-filter' + (days === '0' ? ' dti-filter-on' : ''), onClick: () => setDays('0') }, t('daysAll'))),
-    ];
+    // The time-range filter lives above the stats strip in the page shell and is
+    // shared with the counters, so this tab only lists the reports.
+    const parts = [];
     if (state.status === 'loading') parts.push(h(Skeleton, { rows: 3 }));
     else if (state.status === 'error') {
       parts.push(h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: state.error }))));
@@ -1610,8 +1608,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** Full-width stat strip: six counters spanning the whole board page. */
-  function BoardStats({ version, onGotoTasks }) {
-    const state = useEndpoint('/summary', version);
+  function BoardStats({ version, days, onGotoTasks }) {
+    // A days window drives the counters; day 0 (all) shares the rail's cache.
+    const summaryUrl = '/summary' + (days && days !== '0' ? '?days=' + days : '');
+    const state = useEndpoint(summaryUrl, version);
     const dedup = useEndpoint('/dedup/stats', version);
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
       const dedupData = dedup.data || {};
@@ -1634,9 +1634,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   }
 
   /** Board: the report reading column; stats and rail live outside it. */
-  function BoardView({ version, onOpenReport, onGotoTasks }) {
+  function BoardView({ version, days, onOpenReport, onGotoTasks }) {
     return h('div', { className: 'dti-page-body' },
-      h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, onOpen: onOpenReport, onGotoTasks })));
+      h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
   }
 
   /** Compact per-row menu: the frequent actions without opening the detail page. */
@@ -3023,6 +3023,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     ];
 
     const [railCollapsed, setRailCollapsed] = usePersistedFlag('dti.rail.collapsed', false);
+    // Board time-range filter, lifted so the stats strip and the report list
+    // share one window; the filter sits above the stats.
+    const [reportDays, setReportDays] = React.useState('0');
 
     // The 12-month heatmap lives on the Runs page as a full-width panel above
     // the run list; a picked day narrows the list below it. The picked day is
@@ -3035,7 +3038,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       body = openDate
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
         : h(BoardView, {
-            version, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
+            version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
           });
     } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
     else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession });
@@ -3045,7 +3048,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     // Stats sit above the split so they span the full page width, independent
     // of the reading column / rail split below.
     const statsRow = showRail
-      ? h(BoardStats, { version, onGotoTasks: () => setTab('tasks') })
+      ? h(BoardStats, { version, days: reportDays, onGotoTasks: () => setTab('tasks') })
+      : null;
+    // The time-range filter that drives both the stats and the report list sits
+    // directly above the stats strip, board only.
+    const boardFilterRow = showRail
+      ? h('div', { className: 'dti-filter-row dti-board-filter' },
+          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '7' ? ' dti-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
+          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '30' ? ' dti-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
+          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '0' ? ' dti-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')))
       : null;
 
     const mainRow = showRail
@@ -3081,6 +3092,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
+      boardFilterRow,
       statsRow,
       mainRow,
       h(NewTaskModal, {
