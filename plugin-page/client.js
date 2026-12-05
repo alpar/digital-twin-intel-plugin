@@ -2459,10 +2459,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
     const tasksState = useEndpoint('/tasks', version);
-    const [taskId, setTaskId] = React.useState('');
     const [status, setStatus] = React.useState('all');
-    const [days, setDays] = React.useState('0');
-    const baseQuery = '/runs?state=' + status + '&days=' + days + (taskId ? '&taskId=' + encodeURIComponent(taskId) : '');
+    // The status chips are the only filter: no task or time dropdowns on the
+    // runs page (the calendar above already narrows by day when one is picked).
+    const baseQuery = '/runs?state=' + status;
     const { state, loadMore, reload } = usePagedList(baseQuery, version, 'runs', 40);
     // Live tracking: while any visible run is still active, poll so the row
     // settles without the user reloading the page.
@@ -2498,15 +2498,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           onClick: () => setStatus(id),
         }, h('span', { className: 'dti-run-filterlabel' }, label),
           count > 0 ? h('span', { className: 'dti-run-filtercount' }, String(count)) : null)))));
-    parts.push(
-      h('div', { className: 'dti-filter-row' },
-        h('select', { className: 'dti-select', value: taskId, onChange: e => setTaskId(e.target.value) },
-          h('option', { value: '' }, t('taskFilter') + ': ' + t('filterAll')),
-          tasks.map(task => h('option', { key: task.id, value: task.id }, task.title || task.id))),
-        h('select', { className: 'dti-select', value: days, onChange: e => setDays(e.target.value) },
-          h('option', { value: '0' }, t('daysAll')),
-          h('option', { value: '7' }, t('days7')),
-          h('option', { value: '30' }, t('days30')))));
     if (state.status === 'loading') parts.push(h(Skeleton, { rows: 3 }));
     else if (state.status === 'error') {
       parts.push(h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: state.error }))));
