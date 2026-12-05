@@ -212,9 +212,21 @@ test('client and host agree on the route prefix', async () => {
   assert.equal(host.PAGE_ROUTE, '/dti-page')
 })
 
+test('clicking a report opens a dedicated HTML detail page', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const start = page.indexOf('function ReportsTab')
+  const list = page.slice(start, page.indexOf('function ReportView', start))
+  assert.ok(list.includes('onClick: () => onOpen(report.key || report.date)'), 'a card opens the detail page')
+  assert.equal(list.includes('setPreview'), false, 'no inline preview on the list')
+  const rv = page.slice(page.indexOf('function ReportView'), page.indexOf('function TasksTab'))
+  assert.ok(rv.includes("'/report/html?date='"), 'detail fetches the HTML report')
+  assert.ok(rv.includes('srcDoc: html'), 'detail renders the HTML via srcDoc')
+  assert.ok(rv.includes('onClick: onBack'), 'detail has a back button')
+})
+
 test('the page fetches every tab from the host route', async () => {
   const client = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  for (const path of ["'/reports'", "'/tasks'", "'/logs'", "'/report?date='"]) {
+  for (const path of ["'/reports'", "'/tasks'", "'/logs'", "'/report/html?date='"]) {
     assert.ok(client.includes(path), 'client does not fetch ' + path)
   }
   assert.equal(client.includes('props.tasks'), false, 'page must not read injected props that nothing fills')

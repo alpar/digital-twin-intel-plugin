@@ -399,6 +399,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-report-preview-title { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--dti-text); }
     .dti-report-frame { width: 100%; height: 72vh; border: 0; border-radius: 10px; background: var(--dti-card); }
     .dti-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--dti-caption); }
+    .dti-report-detail { display: flex; flex-direction: column; gap: 10px; }
+    .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
+    .dti-report-frame-page { height: calc(100vh - 150px); }
     .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
       padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
@@ -1271,31 +1274,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
   function ReportsTab({ version, days, onOpen, onGotoTasks }) {
     const activeDays = days || '0';
-    const [preview, setPreview] = React.useState('');
-    const [previewHtml, setPreviewHtml] = React.useState('');
-    const frameRef = React.useRef(null);
-    React.useEffect(() => {
-      if (preview && frameRef.current && typeof frameRef.current.scrollIntoView === 'function') {
-        frameRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, [preview]);
-    // Fetch through the same authed channel as the rest of the page; an iframe
-    // src navigation would not carry the request the host expects.
-    const openReport = key => {
-      if (preview === key) { setPreview(''); setPreviewHtml(''); return; }
-      setPreview(key); setPreviewHtml('');
-      fetch(PAGE_ROUTE + '/report/html?date=' + encodeURIComponent(key), { headers: { accept: 'text/html' } })
-        .then(r => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
-        .then(text => setPreviewHtml(text))
-        .catch(() => setPreviewHtml('<!doctype html><meta charset="utf-8"><p style="font:14px sans-serif;color:#c00;padding:24px">报告加载失败，请稍后重试。</p>'));
-    };
-    const openHtmlTab = html => {
-      if (!html) return;
-      try {
-        const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-        window.open(url, '_blank');
-      } catch { /* popup blocked */ }
-    };
     const { state, loadMore } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
     const today = new Date().toISOString().slice(0, 10);
     // The time-range filter lives above the stats strip in the page shell and is
@@ -1325,7 +1303,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           type: 'button',
           className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
           title: report.title || report.date,
-          onClick: () => openReport(report.key || report.date),
+          onClick: () => onOpen(report.key || report.date),
         },
           h('span', { className: 'dti-brief-top' },
             h(KindIcon, { category }),
@@ -1345,27 +1323,36 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
           : null));
     }
-    if (preview) {
-      parts.push(h('div', { className: 'dti-report-preview', ref: frameRef },
-        h('div', { className: 'dti-report-preview-head' },
-          h('span', { className: 'dti-report-preview-title' }, t('reportPreview')),
-          h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => openHtmlTab(previewHtml) }, t('openHtml')),
-          h('button', { className: 'dti-banner-close', type: 'button', 'aria-label': t('closePreview'), title: t('closePreview'), onClick: () => { setPreview(''); setPreviewHtml('') } }, '×')),
-        previewHtml
-          ? h('iframe', { className: 'dti-report-frame', srcDoc: previewHtml, title: t('reportPreview') })
-          : h('div', { className: 'dti-report-loading' }, t('loading'))));
-    }
     return h('div', { className: 'dti-reports-page' }, parts);
   }
 
   function ReportView({ date, onBack }) {
-    const state = useEndpoint('/report?date=' + encodeURIComponent(date), 0);
-    return h('div', { className: 'dti-detail' },
-      h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
-      h(StateBlock, { state, onRetry: () => location.reload() }, data =>
-        data && data.markdown
-          ? h('div', { className: 'dti-detail-body dti-md' }, renderMarkdown(data.markdown))
-          : h(Empty, { title: t('noPreview') })));
+    // A dedicated detail page: fetch the report's HTML through the page's authed
+    // channel and render it full-height (an iframe src navigation would 401).
+    const [html, setHtml] = React.useState('');
+    const [error, setError] = React.useState('');
+    React.useEffect(() => {
+      let alive = true;
+      setHtml(''); setError('');
+      fetch(PAGE_ROUTE + '/report/html?date=' + encodeURIComponent(date), { headers: { accept: 'text/html' } })
+        .then(r => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
+        .then(text => { if (alive) setHtml(text); })
+        .catch(err => { if (alive) setError(err && err.message ? err.message : String(err)); });
+      return () => { alive = false; };
+    }, [date]);
+    const openTab = () => {
+      if (!html) return;
+      try { window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); } catch { /* blocked */ }
+    };
+    return h('div', { className: 'dti-report-detail' },
+      h('div', { className: 'dti-report-detail-bar' },
+        h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
+        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab }, t('openHtml'))),
+      error
+        ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))
+        : html
+          ? h('iframe', { className: 'dti-report-frame dti-report-frame-page', srcDoc: html, title: date })
+          : h('div', { className: 'dti-report-loading' }, t('loading')));
   }
 
   function TasksTab({ version }) {
