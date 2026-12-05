@@ -20,10 +20,11 @@
 - **修复**：运行页「进行中」筛选按状态桶匹配（原 `active` 精确比较导致空列表）；「失败」同步覆盖全部失败状态；移除运行行点击详情卡（已有 ↗ 打开 Session）；错误面板按记录独立，页面加载错误横幅可关闭
 - **错误采集对齐 CapGen**：`errors[]` 增加 `at/phase/severity/tool/callId`，采集主会话与子代理会话的 `tool/result` 失败、工具调用错误和飞书投递失败；错误面板按工具名展示
 - **运行状态/错误复盘**：`waitForTreeWork` 保持 service receiver，修复正常日报被误判失败（`Cannot read properties of undefined (reading 'manager')`）；运行结论只由 `turn/end` 决定，工具/投递错误只记入 `errors[]` 不改变成功状态；`config.apply` 解包 volatile 值后再写入运行快照
+- **报告写作提示词升级**：写作 Agent 增加「去 AI 味」声线（先事实后判断、禁套话、具体数字、证据分级）与「视觉层级」规范（H2/H3/H4、`>` 引用/旁注、`**关键数字**` 高亮、分类 emoji）；日报/研究/月度模板与 `dti-report-templates` 技能同步，分类 emoji 与 report-gate 对齐
 
 ### 验证
 
-510/510 测试、`check` 通过、compat 8/8、rubric 100%、pack 157 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
+513/513 测试、`check` 通过、compat 8/8、rubric 100%、pack 157 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
 
 ## [0.25.0] - 2026-12-05
 
