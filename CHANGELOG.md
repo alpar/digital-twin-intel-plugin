@@ -19,7 +19,7 @@
 
 ### 验证
 
-495/495 测试、`check` 通过、compat 8/8、rubric 100%、pack 155 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
+496/496 测试、`check` 通过、compat 8/8、rubric 100%、pack 157 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
 
 ## [0.25.0] - 2026-12-05
 

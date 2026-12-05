@@ -44,9 +44,9 @@
 | 首开骨架 | ≤50ms 出现 | ✅ 同步首渲染 |
 | 回访绘制 | 快照 ≤100ms | ✅ 同步缓存 |
 | 未访问标签请求 | 0 | ✅ 按 tab 挂载 |
-| 测试 | ≥490 | ✅ 495/495 |
+| 测试 | ≥490 | ✅ 496/496 |
 | rubric | 100% | ✅ 111/111 |
-| pack | 0 forbidden | ✅ 155 文件 / 16 required / 0 forbidden |
+| pack | 0 forbidden | ✅ 157 文件 / 16 required / 0 forbidden |
 
 > 包文件数从 67 增至 155 的原因：TS 声明产物（`.d.ts`）与客户端 bundle 纳入发布包；`files` 已剔除源码与迁移 shim，只保留运行时产物。`0 forbidden` 门禁不变。
 

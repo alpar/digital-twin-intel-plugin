@@ -100,6 +100,18 @@ window.__ModuleLoader__.load({id: '@dti/digital-twin-intel', factory: require =>
     }
     return payload;
   }
+  function validateQuietHours(start, end) {
+    const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const daily = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const weekly = /^(MON|TUE|WED|THU|FRI|SAT|SUN) ([01]\d|2[0-3]):[0-5]\d$/;
+    if (!HHMM.test(String(start || '')) || !HHMM.test(String(end || ''))) return '时间格式无效，应为 HH:mm';
+    if (String(start) === String(end)) return '安静时段起止不能相同';
+    if (!daily.test(String(draftTimeGuard.daily || '08:00'))) return '日报时间格式无效，应为 HH:mm';
+    if (!weekly.test(String(draftTimeGuard.weekly || 'MON 09:00'))) return '周报时间格式无效，应为 WEEKDAY HH:mm';
+    return '';
+  }
+  // Set by saveAll so the pure validator can also check the two schedule fields.
+  const draftTimeGuard = { daily: '08:00', weekly: 'MON 09:00' };
   function validateConnection(mode, values, secretConfigured) {
     if (mode === 'webhook') {
       if (!/^https:\/\/open\.(feishu\.cn|larksuite\.com)\/open-apis\/bot\/v2\/hook\//.test(String(values.webhook || '').trim())) return ct('invalidWebhook');
@@ -283,6 +295,10 @@ window.__ModuleLoader__.load({id: '@dti/digital-twin-intel', factory: require =>
     const channels = Array.isArray(draft.pushChannels) ? draft.pushChannels.join(',') : String(draft.pushChannels || '');
 
     const saveAll = async () => {
+      draftTimeGuard.daily = draft.dailySchedule || '08:00';
+      draftTimeGuard.weekly = draft.weeklySchedule || 'MON 09:00';
+      const quietError = validateQuietHours(draft.quietHoursStart || '22:00', draft.quietHoursEnd || '08:00');
+      if (quietError) { setMessage({ text: quietError, tone: 'error' }); return; }
       setBusy(true);
       setMessage({ text: '', tone: 'plain' });
       try {
@@ -604,7 +620,7 @@ window.__ModuleLoader__.load({id: '@dti/digital-twin-intel', factory: require =>
   exports.apply = apply;
   // Exported for the render harness: connection validation is a pure function
   // of the mode and draft, so it can be checked without driving the whole card.
-  exports.__test__ = { validateConnection, CONNECT_COPY };
+  exports.__test__ = { validateConnection, validateQuietHours, CONNECT_COPY };
   exports.inject = ['slots', 'configForms', 'remote', 'remote.credentials', 'locale'];
   return module.exports;
 } });

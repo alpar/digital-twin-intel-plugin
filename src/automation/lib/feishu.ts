@@ -175,7 +175,7 @@ export async function send(webhook: unknown, payload: unknown, options: SendOpti
     return { ok: false, code: 'invalid_webhook', detail: 'webhook 必须是飞书机器人地址' }
   }
   const fetchImpl = (options.fetch || globalThis.fetch) as unknown
-  if (typeof fetchImpl !== 'function') return { ok: false, code: 'no_fetch', detail: '当前环境无 fetch' }
+  if (typeof fetchImpl !== 'function') return { ok: false, code: 'network', detail: '当前环境无 fetch' }
   const timeoutMs = Number.isFinite(Number(config.pushTimeoutMs)) && Number(config.pushTimeoutMs) > 0
     ? Math.min(30000, Math.max(1000, Number(config.pushTimeoutMs)))
     : 10000

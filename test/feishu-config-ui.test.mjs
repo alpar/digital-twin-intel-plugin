@@ -38,6 +38,14 @@ test('connection validation enforces the documented rules', async () => {
   assert.equal(validate('app', { appId: 'cli_abc', appSecret: '', chatId: 'oc_x' }, true), '')
 })
 
+test('quiet-hours validation rejects malformed or equal endpoints', async () => {
+  const mod = runFactory(loadFactory('config-ui/client.js'))
+  const validate = mod.__test__.validateQuietHours
+  assert.equal(validate('22:00', '08:00'), '')
+  assert.match(validate('25:00', '08:00'), /HH:mm/)
+  assert.match(validate('22:00', '22:00'), /不能相同/)
+})
+
 test('config card has the four tabs in the new order', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   const order = ["value: 'connect'", "value: 'push'", "value: 'report'", "value: 'quiet'"]
