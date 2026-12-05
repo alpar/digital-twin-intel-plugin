@@ -80,10 +80,12 @@ export function reportCategory(file) {
 }
 
 /**
- * One-line digest for the card body. Skips the heading, badges and the
- * "共 N 条" meta line, and never emits raw HTML or markdown markers.
+ * Card digest, 150–200 characters: enough to read as a summary instead of a
+ * teaser. Prefers the report's 当日要点 bullets, joined at sentence boundary;
+ * falls back to the first body paragraphs. Skips headings, quotes, tables and
+ * metadata lines such as "来源 / 链接 / 共 N 条". No raw markdown survives.
  */
-export function reportSummary(text, limit = 140) {
+export function reportSummary(text, limit = 190) {
   const lines = String(text || '').split('\n')
   const tidy = line => line
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -91,32 +93,40 @@ export function reportSummary(text, limit = 140) {
     .replace(/\s+/g, ' ')
     .trim()
   const eligible = line => {
-    const raw = line.trim()
+    const raw = String(line || '').trim()
     if (!raw || raw.startsWith('#') || raw.startsWith('>') || raw.startsWith('|')) return false
-    // Tidy before classifying: "- **来源：** x" is metadata, not a digest.
     const clean = tidy(raw).replace(/^[-*•]\s*/, '')
     if (/^(共\s*\d+\s*条|生成时间|数据来源|日期[:：]|今日五条主线)/.test(clean)) return false
     if (/^(来源|链接|共)\s*[:：]/.test(clean)) return false
     if (/^[-*]{2,}$/.test(clean)) return false
     return clean.length >= 12
   }
-  // Best digest: the first bold lead under 当日要点, which the report writer
-  // already condenses into a single judgement with evidence.
-  const highlightsAt = lines.findIndex(line => /^#{2,3}\s*当日要点/.test(line.trim()))
-  if (highlightsAt >= 0) {
-    for (const line of lines.slice(highlightsAt + 1)) {
-      if (/^#{2,3}\s/.test(line.trim())) break
-      if (!eligible(line)) continue
-      const prose = tidy(line).replace(/^[-*•]\s*/, '')
-      return prose.length > limit ? prose.slice(0, limit) + '…' : prose
-    }
+  const proseOf = line => tidy(line).replace(/^[-*•]\s*/, '')
+  const cut = parts => {
+    const joined = parts.join(' ')
+    if (joined.length <= limit) return joined
+    const head = joined.slice(0, limit)
+    const stop = Math.max(head.lastIndexOf('。'), head.lastIndexOf('；'), head.lastIndexOf('，'))
+    return (stop >= limit * 0.6 ? head.slice(0, stop + 1) : head) + '…'
   }
+  const highlightsAt = lines.findIndex(line => /^#{2,3}\s*当日要点/.test(String(line).trim()))
+  if (highlightsAt >= 0) {
+    const parts = []
+    for (const line of lines.slice(highlightsAt + 1)) {
+      if (/^#{2,3}\s/.test(String(line).trim())) break
+      if (!eligible(line)) continue
+      parts.push(proseOf(line))
+      if (parts.join(' ').length >= 150) break
+    }
+    if (parts.length > 0) return cut(parts)
+  }
+  const parts = []
   for (const line of lines) {
     if (!eligible(line)) continue
-    const prose = tidy(line).replace(/^[-*•]\s*/, '')
-    return prose.length > limit ? prose.slice(0, limit) + '…' : prose
+    parts.push(proseOf(line))
+    if (parts.join(' ').length >= 150) break
   }
-  return ''
+  return cut(parts)
 }
 
 /** Newest first. Only files that look like a dated report are listed. */

@@ -583,11 +583,17 @@ test('board report list uses timed brief cards like the host session list', asyn
   const section = page.slice(start, end)
   assert.ok(section.includes("className: 'dti-brief-list'"), 'reports must render as a brief card list')
   assert.ok(section.includes("className: 'dti-brief-card'"), 'one card per report')
-  for (const cls of ['dti-brief-icon', 'dti-brief-kind', 'dti-cat', 'dti-brief-time', 'dti-brief-title', 'dti-brief-summary']) {
+  for (const cls of ['dti-brief-kind', 'dti-cat', 'dti-brief-time', 'dti-brief-title', 'dti-brief-summary']) {
     assert.ok(section.includes(cls), 'brief card must show ' + cls)
   }
+  assert.ok(section.includes('h(KindIcon'), 'card must use the shared SVG icon')
   assert.ok(section.includes('briefTime(report)'), 'card must show a relative time')
   assert.ok(page.includes('.dti-brief-card {'), 'brief card styles must be present')
+  // The same icon family must reach tasks, templates and details.
+  assert.ok(page.includes('h(KindIcon, { category: task.category'), 'task rows use the shared icon')
+  assert.ok(page.includes('h(KindIcon, { category: tpl.category'), 'template cards use the shared icon')
+  assert.ok(page.includes('KIND_GLYPHS'), 'one glyph table drives every surface')
+  assert.equal(section.includes('briefIcon'), false, 'emoji icon table removed')
   assert.equal(section.includes("className: 'dti-report-row"), false, 'flat table rows must be gone')
 })
 
@@ -599,4 +605,17 @@ test('board stats strip spans full width above the split', async () => {
   const statsAt = page.indexOf('const statsRow = showRail')
   const mainAt = page.indexOf('const mainRow = showRail')
   assert.ok(statsAt >= 0 && mainAt > statsAt, 'stats must be composed before the split')
+})
+
+test('category icons are shared across reports, tasks, templates and details', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  assert.ok(page.includes('function KindIcon'), 'one shared icon component')
+  assert.ok(page.includes('const KIND_GLYPHS'), 'one glyph table')
+  assert.ok(page.includes('h(KindIcon, { category }'), 'report cards')
+  assert.ok(page.includes('h(KindIcon, { category: task.category'), 'task rows and task detail')
+  assert.ok(page.includes('h(KindIcon, { category: tpl.category'), 'template cards')
+  assert.ok(page.includes('h(KindIcon, { category: categoryOf()'), 'template detail')
+  assert.ok(page.includes('h(KindIcon, { category, size: \'lg\' })'), 'new task dialog')
+  assert.equal(page.includes('briefIcon'), false, 'emoji table gone')
+  assert.equal((page.match(/'◷'/g) || []).length, 1, 'only the empty-state glyph remains')
 })

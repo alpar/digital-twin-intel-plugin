@@ -106,7 +106,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       autosaveInvalid: '填写完整后自动保存', invalidLimitRange: '请输入有效范围',
       categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
       briefKind: { daily: '日报', market: '行情', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
-      briefIcon: { daily: '📰', market: '📈', weekly: '🗂', monthly: '📅', research: '🔍', monitor: '⚙', review: '✅' },
       scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前', dateAgo: '{date}', notTimed: '手动',
       filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选',
@@ -191,7 +190,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       autosaveInvalid: 'Complete the fields to save', invalidLimitRange: 'Enter a valid range',
       categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
       briefKind: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
-      briefIcon: { daily: '📰', market: '📈', weekly: '🗂', monthly: '📅', research: '🔍', monitor: '⚙', review: '✅' },
       scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
       daysAgo: '{n}d ago', dateAgo: '{date}', notTimed: 'Manual',
       filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter',
@@ -222,6 +220,27 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return text.replace(/\{(\w+)\}/g, (whole, name) =>
       vars[name] === undefined || vars[name] === null ? whole : String(vars[name]));
   };
+
+  /** Line glyphs for each task category, shared by reports/tasks/templates. */
+  const KIND_GLYPHS = {
+    daily: 'M4 5h13a2 2 0 0 1 2 2v12H6a2 2 0 0 1-2-2V5Zm2 4h9M6 13h9M6 16h6',
+    weekly: 'M4 6h14v13H4V6Zm0 4h14M8 4v4M14 4v4M8 13h3v3H8z',
+    monthly: 'M4 5h14v14H4V5Zm0 4h14M9 3v4M13 3v4M7 13h2m2 0h2m-6 3h2m2 0h2',
+    research: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 13 4 4',
+    monitor: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4l3 2',
+    review: 'M4 5h14v14H4V5Zm3 7 2 2 4-4M8 16h6',
+    market: 'M4 18h14M6 15V9m4 6V5m4 10v-4m4 4V7',
+  };
+
+  /** The single icon renderer for every category surface. */
+  function KindIcon({ category, size }) {
+    const kind = Object.prototype.hasOwnProperty.call(KIND_GLYPHS, category) ? category : 'daily';
+    const cls = 'dti-kind-icon ' + kind + (size ? ' ' + size : '');
+    return h('span', { className: cls, 'aria-hidden': 'true' },
+      h('svg', { viewBox: '0 0 22 22', fill: 'none', stroke: 'currentColor',
+        'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        h('path', { d: KIND_GLYPHS[kind] })));
+  }
 
   /**
    * Same design language as the settings card: 0.5px separators, 10px card
@@ -360,16 +379,29 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-brief-card:hover { background: var(--dti-hover); border-color: var(--dti-line); transform: translateY(-1px); }
     .dti-brief-card:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
     .dti-brief-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .dti-brief-icon { display: grid; place-items: center; flex: none;
-      width: 26px; height: 26px; border-radius: 8px; font-size: 14px;
-      background: color-mix(in srgb, var(--dti-business) 14%, var(--dti-card));
-      color: var(--dti-business); }
-    .dti-brief-icon.weekly, .dti-brief-icon.review {
-      background: color-mix(in srgb, var(--dti-ok) 16%, var(--dti-card)); color: var(--dti-ok); }
-    .dti-brief-icon.monthly, .dti-brief-icon.research {
-      background: color-mix(in srgb, var(--dti-heat-4) 22%, var(--dti-card)); color: var(--dti-text); }
-    .dti-brief-icon.monitor, .dti-brief-icon.market {
-      background: color-mix(in srgb, var(--dti-warn) 16%, var(--dti-card)); color: var(--dti-warn); }
+    /* One icon family for reports, tasks, templates and details. A soft
+       coloured tile carries a 15px line glyph; colour comes from the task
+       token so every surface reads the same category the same way. */
+    .dti-kind-icon { display: inline-grid; place-items: center; flex: none;
+      width: 30px; height: 30px; border-radius: 9px; color: var(--dti-surface);
+      background: linear-gradient(145deg, var(--kind-a, var(--dti-business)), var(--kind-b, var(--dti-business)));
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .08); }
+    .dti-kind-icon svg { width: 16px; height: 16px; display: block; }
+    .dti-kind-icon.sm { width: 22px; height: 22px; border-radius: 7px; }
+    .dti-kind-icon.sm svg { width: 13px; height: 13px; }
+    .dti-kind-icon.lg { width: 40px; height: 40px; border-radius: 12px; }
+    .dti-kind-icon.lg svg { width: 21px; height: 21px; }
+    /* Category hue comes from existing semantic tokens; a second stop mixes
+       in the surface to keep the tile soft without hard-coded colours. */
+    .dti-kind-icon.daily    { --kind-a: var(--dti-business); --kind-b: color-mix(in srgb, var(--dti-business) 68%, var(--dti-text)); }
+    .dti-kind-icon.weekly   { --kind-a: var(--dti-ok); --kind-b: color-mix(in srgb, var(--dti-ok) 68%, var(--dti-text)); }
+    .dti-kind-icon.monthly  { --kind-a: var(--dti-warn); --kind-b: color-mix(in srgb, var(--dti-warn) 68%, var(--dti-text)); }
+    .dti-kind-icon.research { --kind-a: var(--dti-brand); --kind-b: color-mix(in srgb, var(--dti-brand) 68%, var(--dti-text)); }
+    .dti-kind-icon.monitor  { --kind-a: var(--dti-warn); --kind-b: color-mix(in srgb, var(--dti-warn) 68%, var(--dti-text)); }
+    .dti-kind-icon.review   { --kind-a: var(--dti-ok); --kind-b: color-mix(in srgb, var(--dti-ok) 68%, var(--dti-text)); }
+    .dti-kind-icon.market   { --kind-a: var(--dti-err); --kind-b: color-mix(in srgb, var(--dti-err) 68%, var(--dti-text)); }
+    .dti-title-with-icon { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dti-title-with-icon .dti-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-brief-kind { font-size: 12px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
     .dti-brief-spacer { flex: 1 1 auto; min-width: 0; }
     .dti-brief-time { font-size: 11px; color: var(--dti-caption); white-space: nowrap;
@@ -381,9 +413,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-brief-title { font-size: 15px; font-weight: 650; line-height: 21px;
       color: var(--dti-text); overflow: hidden; text-overflow: ellipsis;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-    .dti-brief-summary { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
+    .dti-brief-summary { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim);
       overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
-      -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+      -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
     @media (max-width: 640px) {
       .dti-brief-card { padding: 10px 12px 12px; }
       .dti-brief-title { font-size: 14px; }
@@ -1104,9 +1136,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       // Timed-brief cards: icon + kind + schedule + relative time on top,
       // then the headline and a short digest from the report body. The whole
       // card is the click target, so mouse and keyboard share one affordance.
-      const copy = COPY[locale()] || COPY.zh
-      const icons = copy.briefIcon || {}
-      const kinds = copy.briefKind || {}
+      const kinds = (COPY[locale()] || COPY.zh).briefKind || {}
       const rows = state.items.map(report => {
         const category = report.category || 'daily'
         return h('button', {
@@ -1117,7 +1147,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           onClick: () => onOpen(report.date),
         },
           h('span', { className: 'dti-brief-top' },
-            h('span', { className: 'dti-brief-icon ' + category, 'aria-hidden': 'true' }, icons[category] || icons.daily || '📰'),
+            h(KindIcon, { category }),
             h('span', { className: 'dti-brief-kind' }, kinds[category] || category),
             h('span', { className: 'dti-cat' }, t('scheduled')),
             h('span', { className: 'dti-brief-spacer' }),
@@ -1463,7 +1493,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('div', { className: 'dti-card-main dti-task-main', role: 'button', tabIndex: 0,
         onClick: () => onOpen(task),
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(task); } } },
-        h('div', { className: 'dti-card-title' }, task.title || task.id),
+        h('div', { className: 'dti-card-title dti-title-with-icon' },
+          h(KindIcon, { category: task.category, size: 'sm' }),
+          h('span', { className: 'dti-title-text' }, task.title || task.id)),
         h('div', { className: 'dti-card-meta' },
           task.category ? h('span', { className: 'dti-cat dti-cat-' + String(task.category) },
             (COPY[locale()].categories || {})[task.category] || task.category) : null,
@@ -1843,7 +1875,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       h('div', { className: 'dti-detail-head' },
         h('div', { className: 'dti-detail-titlerow' },
           h('div', { className: 'dti-detail-identity' },
-            h('div', { className: 'dti-detail-icon' }, (COPY[locale()].categories || {})[task.category] ? '◷' : '◷'),
+            h(KindIcon, { category: task.category, size: 'lg' }),
             h('div', { className: 'dti-detail-heading' },
               h('div', { className: 'dti-detail-namerow' },
                 h('h2', { className: 'dti-detail-title' }, task.title || task.id),
@@ -2392,7 +2424,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('h2', { className: 'dti-detail-title' }, t('newTaskTitle')),
         h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
       h('div', { className: 'dti-modal-headline' },
-        h('span', { className: 'dti-detail-icon' }, '◷'),
+        h(KindIcon, { category, size: 'lg' }),
         h('input', {
           className: 'dti-input dti-modal-title', value: title, maxLength: 120,
           placeholder: t('titlePlaceholder'), 'aria-label': t('taskTitle'),
@@ -2556,7 +2588,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const head = h('div', { className: 'dti-detail-head' },
       h('div', { className: 'dti-detail-titlerow' },
         h('div', { className: 'dti-detail-identity' },
-          h('div', { className: 'dti-detail-icon' }, '◷'),
+          h(KindIcon, { category: categoryOf(), size: 'lg' }),
           h('div', { className: 'dti-detail-heading' },
             h('div', { className: 'dti-detail-namerow' },
               h('h2', { className: 'dti-detail-title' }, template.title || template.id),
@@ -2637,6 +2669,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
               'aria-label': tpl.title,
             },
               h('div', { className: 'dti-tpl-head' },
+                h(KindIcon, { category: tpl.category || tpl.cadence || 'daily', size: 'sm' }),
                 h('span', { className: 'dti-tpl-title' }, tpl.title),
                 tpl.category ? h('span', { className: 'dti-pill' }, tpl.category) : null),
               h('div', { className: 'dti-tpl-summary' }, tpl.summary || '—')),

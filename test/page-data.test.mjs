@@ -419,3 +419,22 @@ test('reportCategory classifies known names and defaults to daily', () => {
   assert.equal(reportSummary('# T\n- **来源：** 媒体 A · 2026-12-04\n这是一段真正的正文摘要，长度足够被采纳。'),
     '这是一段真正的正文摘要，长度足够被采纳。')
 })
+
+test('reportSummary produces a 150-200 character digest from highlights', () => {
+  const text = [
+    '# Report',
+    '共 20 条',
+    '## 当日要点',
+    '- **主线一：具身智能资本转向核心部件**：头部整机融资退潮，大脑与传感器环节逆势获投，份额向少数公司集中，交付里程碑成为新的分水岭。',
+    '- **主线二：仿真资产向 Physical AI 迁移**：既有数字孪生平台把场景库与真值数据打包为训练底座，跨行业复用成为主要变现路径。',
+    '- **主线三：世界模型开源化**：多模态训练成本下降，开源权重与评测基准同时推进，研究门槛进一步降低。',
+    '## 数字孪生（6 条）',
+    '### 1. 某公司在深圳发布新平台',
+    '- **来源：** 媒体 A · 2026-12-05',
+  ].join('\n')
+  const summary = reportSummary(text)
+  assert.ok(summary.length >= 150 && summary.length <= 200, 'digest length was ' + summary.length)
+  assert.ok(summary.includes('主线一'))
+  assert.ok(!summary.includes('来源'))
+  assert.ok(!summary.includes('#'))
+})
