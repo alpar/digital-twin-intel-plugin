@@ -616,18 +616,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
     .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
-    .dti-run-detail { display: flex; flex-direction: column; gap: 12px; margin: 0 14px 12px; width: auto; align-self: stretch; box-sizing: border-box;
-      padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-panel); background: var(--dti-card); }
-    .dti-run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px 16px; }
-    .dti-run-fact { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-    .dti-run-fact-label { font-size: 10.5px; color: var(--dti-caption); }
-    .dti-run-fact-value { font-size: 12px; line-height: 17px; color: var(--dti-text);
-      overflow-wrap: anywhere; }
-    .dti-run-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-      gap: 12px; align-items: start; }
-    .dti-run-message { font-size: 12px; color: var(--dti-text-dim); padding: 8px 0; white-space: pre-wrap; }
     .dti-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
       border: 0.5px solid var(--dti-warn); border-radius: 8px;
       font-size: 12.5px; color: var(--dti-text); }
@@ -2896,8 +2884,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-wave-block' }, parts);
   }
 
-  function RunRow({ run, onCancel, onRetry, canRetry, onOpenSession }) {
-    const [open, setOpen] = React.useState(false);
+  function RunRow({ run, onCancel, onOpenSession }) {
     const [errorsOpen, setErrorsOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
@@ -2909,10 +2896,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const statusLabel = (COPY[locale()].state || {})[status] || status;
     const isLive = ['running', 'starting', 'queued'].includes(status);
     const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
-    // A row may have its detail card or its error panel open, never both: the
-    // old detail card repeated the same message, so opening one closed the other.
-    const toggle = () => { const next = !open; setOpen(next); if (next) setErrorsOpen(false); };
-    const toggleErrors = event => { if (event) event.stopPropagation(); const next = !errorsOpen; setErrorsOpen(next); if (next) setOpen(false); };
+    const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };
     const cancel = async () => {
       setBusy(true); setError('');
       try {
@@ -2921,32 +2905,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       } catch (e) { setError(e.message || t('cancelFailed')); }
       finally { setBusy(false); }
     };
-    const retry = async () => {
-      setBusy(true); setError('');
-      try {
-        await postJson('/task/action', { id: run.taskId, action: 'run' });
-        onRetry && onRetry();
-      } catch (e) { setError(e.message || t('actionFailed')); }
-      finally { setBusy(false); }
-    };
-    const fact = (label, value) => h('div', { className: 'dti-run-fact' },
-      h('div', { className: 'dti-run-fact-label' }, label),
-      h('div', { className: 'dti-run-fact-value' }, value || '—'));
     // Structured errors from the runner; fall back to the summary message so a
     // failed run always has at least one expandable line.
     const storedErrors = Array.isArray(run.errors) ? run.errors.filter(item => item && item.message) : [];
     const errorCount = Math.max(Number(run.errorCount) || 0, storedErrors.length);
     const errorList = storedErrors.length > 0 ? storedErrors
       : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
-    // Never print the same failure twice: the error panel owns it once opened.
-    const errorMessages = new Set(errorList.map(item => String(item.message || '')));
-    const detailMessage = run.message && !(errorsOpen && errorMessages.has(String(run.message))) ? run.message : '';
     const triggerRaw = String(run.trigger || '');
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
-    const waves = Array.isArray(run.waves) ? run.waves : [];
-    const roles = Array.isArray(run.roles) ? run.roles : [];
-    const delivery = run.delivery && typeof run.delivery === 'object' ? run.delivery : undefined;
     const errorBadge = errorCount > 0 ? h('button', {
       type: 'button', className: 'dti-run-errorbadge', 'data-tone': isFailure ? 'error' : 'warn',
       'aria-expanded': errorsOpen ? 'true' : 'false',
@@ -2965,11 +2932,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           }, '↗ ' + t('openSession'))
         : null);
     return h('div', { className: 'dti-card dti-run-row' },
-      h('div', {
-        className: 'dti-run-summary', role: 'button', tabIndex: 0,
-        onClick: toggle,
-        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } },
-      },
+      h('div', { className: 'dti-run-summary' },
         h('div', { className: 'dti-run-main' },
           h('div', { className: 'dti-run-titleline' },
             h('span', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
@@ -2986,36 +2949,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
           h('span', { className: 'dti-run-errormessage' }, (item.tool ? '[' + item.tool + '] ' : '') + item.message),
           item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null))) : null,
-      open ? h('div', { className: 'dti-run-detail' },
-        h('div', { className: 'dti-run-facts' },
-          fact(t('taskId'), run.taskId),
-          fact(t('runId'), run.runId),
-          fact(t('sessionId'), run.sessionId),
-          fact(t('trigger'), run.trigger),
-          fact(t('startedAt'), formatTime(run.startedAt)),
-          fact(t('finishedAt'), formatTime(run.finishedAt)),
-          fact(t('duration'), formatDuration(run.durationMs)),
-          fact(t('steps'), String(run.steps || 0)),
-          fact(t('toolCalls'), String(run.toolCalls || 0)),
-          fact(t('errorCount'), String(run.errorCount || 0)),
-          waves.length ? fact(t('waveCount'), String(waves.length)) : null,
-          roles.length ? fact(t('roleCount'), String(roles.length)) : null,
-          delivery ? fact(t('delivery'), delivery.ok ? t('deliverySent') : t('deliveryFailed')) : null),
-        detailMessage ? h('div', { className: 'dti-run-message' },
-          h('div', { className: 'dti-run-fact-label' }, t('message')),
-          detailMessage) : null,
-        h('div', { className: 'dti-run-actions' },
-          isLive ? null : h(DeliveryHistory, { taskId: run.taskId }),
-          h(RunWaves, { runId: run.runId || run.taskId })),
-        h('div', { className: 'dti-row-gap' },
-          isLive && run.sessionId ? h('button', {
-            className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy,
-            onClick: () => { if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
-          }, busy ? '…' : t('runCancel')) : null,
-          isFailure && canRetry ? h('button', {
-            className: 'dti-btn dti-btn-sm', type: 'button', disabled: busy, onClick: retry,
-          }, busy ? '…' : t('retry')) : null,
-          error ? h('span', { className: 'dti-action-error' }, error) : null)) : null);
+      error ? h('div', { className: 'dti-action-error' }, error) : null);
   }
 
   /** Paged list state derived from one payload; keeps the page cache shape stable. */
@@ -3090,7 +3024,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
 
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
-    const tasksState = useEndpoint('/tasks', version);
     const [status, setStatus] = React.useState('all');
     // The status chips are the only filter: no task or time dropdowns on the
     // runs page (the calendar above already narrows by day when one is picked).
@@ -3104,7 +3037,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       const timer = setInterval(() => reload && reload(), 5000);
       return () => clearInterval(timer);
     }, [hasLive, reload]);
-    const tasks = tasksState.data && Array.isArray(tasksState.data.tasks) ? tasksState.data.tasks : [];
     const counts = state.counts || { all: state.total || 0, active: 0, succeeded: 0, failed: 0 };
     const filters = [
       ['all', t('runFilterAll'), counts.all],
@@ -3140,8 +3072,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       } else {
         const rows = state.items.map((run, index) => h(RunRow, {
           key: String(run.runId || run.sessionId || index), run,
-          onCancel: reload, onRetry: reload, onOpenSession,
-          canRetry: tasks.some(task => String(task.id || '') === String(run.taskId || '')),
+          onCancel: reload, onOpenSession,
         }));
         parts.push(h('div', { className: 'dti-page-body' }, rows));
         parts.push(h('div', { className: 'dti-pager' },

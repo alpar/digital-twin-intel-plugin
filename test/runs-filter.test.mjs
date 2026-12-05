@@ -43,18 +43,20 @@ test('filter result sizes equal the counts shown on each chip', () => {
   assert.equal(filterRuns(RUNS, { state: 'failed' }).length, counts.failed)
 })
 
-test('each run row owns its error panel, while detail and errors never coexist', async () => {
+test('each run row owns its error panel', async () => {
   const source = await readFile(join(ROOT, 'plugin-page/client-src/60-runs.js'), 'utf8')
-  assert.ok(source.includes('const [errorsOpen, setErrorsOpen] = React.useState(false)'), 'each row needs its own error panel state')
-  assert.ok(source.includes('const next = !errorsOpen; setErrorsOpen(next); if (next) setOpen(false)'), 'opening errors must close the detail card')
-  assert.ok(source.includes('const next = !open; setOpen(next); if (next) setErrorsOpen(false)'), 'opening detail must close the error panel')
+  const runRow = source.slice(source.indexOf('function RunRow'), source.indexOf('/** Paged list state'))
+  assert.ok(runRow.includes('const [errorsOpen, setErrorsOpen] = React.useState(false)'), 'each row needs its own error panel state')
+  assert.ok(runRow.includes('const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };'), 'error panel must toggle independently')
+  assert.equal(runRow.includes('setOpen'), false, 'there is no detail card state to coordinate with')
 })
 
-test('detail card never repeats a message already shown in the error panel', async () => {
+test('run detail card is gone; the row summary is not interactive', async () => {
   const source = await readFile(join(ROOT, 'plugin-page/client-src/60-runs.js'), 'utf8')
-  assert.ok(source.includes('const errorMessages = new Set'), 'missing duplicate-message guard')
-  assert.ok(source.includes('const detailMessage = run.message && !(errorsOpen && errorMessages.has(String(run.message)))'), 'message must be filtered only while the error panel is open')
-  assert.ok(source.includes("detailMessage ? h('div', { className: 'dti-run-message' }"), 'detail must render only the unique message')
+  assert.equal(source.includes('dti-run-detail'), false, 'detail card markup must be removed')
+  assert.equal(source.includes('dti-run-facts'), false, 'detail facts must be removed')
+  assert.equal(source.includes('dti-run-message'), false, 'duplicate message block must be removed')
+  assert.equal(source.includes('role: \'button\', tabIndex: 0'), false, 'summary must not act as a detail toggle')
 })
 
 test('run history keeps CapGen error detail fields', async () => {

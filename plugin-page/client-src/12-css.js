@@ -354,18 +354,6 @@
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
     .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
-    .dti-run-detail { display: flex; flex-direction: column; gap: 12px; margin: 0 14px 12px; width: auto; align-self: stretch; box-sizing: border-box;
-      padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-panel); background: var(--dti-card); }
-    .dti-run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px 16px; }
-    .dti-run-fact { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-    .dti-run-fact-label { font-size: 10.5px; color: var(--dti-caption); }
-    .dti-run-fact-value { font-size: 12px; line-height: 17px; color: var(--dti-text);
-      overflow-wrap: anywhere; }
-    .dti-run-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-      gap: 12px; align-items: start; }
-    .dti-run-message { font-size: 12px; color: var(--dti-text-dim); padding: 8px 0; white-space: pre-wrap; }
     .dti-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
       border: 0.5px solid var(--dti-warn); border-radius: 8px;
       font-size: 12.5px; color: var(--dti-text); }

@@ -231,12 +231,14 @@ test('/scheduler/status reports the persisted scheduler snapshot', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the runs page exposes full run facts and a structured detail panel', async () => {
+test('the runs page exposes a row summary and a structured error panel, without a detail card', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const marker of ['dti-run-summary', 'dti-run-facts', 'dti-run-statusdot', 'dti-run-errorbadge', 'dti-run-errors', 'dti-run-errorcode', 'dti-run-actions',
-    "fact(t('runId')", "fact(t('startedAt')", "fact(t('finishedAt')", "fact(t('errorCount')"]) {
+  for (const marker of ['dti-run-summary', 'dti-run-statusdot', 'dti-run-errorbadge', 'dti-run-errors', 'dti-run-errorcode']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
+  }
+  for (const removed of ["className: 'dti-run-facts'", "className: 'dti-run-detail'", "className: 'dti-run-message'", "className: 'dti-run-actions'"]) {
+    assert.equal(client.includes(removed), false, 'detail UI should be gone: ' + removed)
   }
 })
 
@@ -267,7 +269,7 @@ test('/runs preserves runner execution fields for the expanded view', async () =
 test('the runs page differentiates live, failed and succeeded actions', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const marker of ['isLive', 'isFailure', 'canRetry', "t('retry')", 'dti-run-actions']) {
+  for (const marker of ['isLive', 'isFailure', "t('runCancel')", "t('openSession')", 'dti-run-errorbadge']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
 })
