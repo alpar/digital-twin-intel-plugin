@@ -302,7 +302,7 @@ const REPORT_HTML_STYLE = [
   ':root{color-scheme:light dark}',
   '*{box-sizing:border-box}',
   'body{margin:0;background:#f5f6f8;color:#1f2328;font:16px/1.75 -apple-system,"Segoe UI",Roboto,"PingFang SC",sans-serif}',
-  'article.report{max-width:760px;margin:0 auto;padding:44px 26px 80px;background:#fff;min-height:100vh}',
+  'article.report{width:100%;max-width:none;margin:0;padding:44px clamp(24px,4vw,72px) 90px;background:#fff;min-height:100vh}',
   'h2{font-size:24px;font-weight:700;margin:0 0 6px;letter-spacing:.1px}',
   'h3{font-size:18px;font-weight:650;margin:30px 0 8px;padding-left:12px;border-left:3px solid #2f63d6;line-height:1.5}',
   'h4{font-size:15px;margin:16px 0 6px;color:#57606a}',

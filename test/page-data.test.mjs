@@ -548,6 +548,7 @@ test('reportDigest pulls a summary and item titles from a daily report', () => {
 test('renderReportHtml wraps markdown into a readable html document', () => {
   const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n### 条目\n- **来源：** 媒体 A', date: '2026-12-05' })
   assert.match(html, /<article class="report">/)
+  assert.match(html, /max-width:none/, 'report page must be full width')
   assert.match(html, /<h2>标题<\/h2>/)
   assert.match(html, /<strong>来源：<\/strong>/)
   assert.match(markdownToHtml('- a\n- b'), /<ul>\n<li>a<\/li>\n<li>b<\/li>\n<\/ul>/)
