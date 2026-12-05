@@ -16,10 +16,11 @@
 - **客户端构建**：页面与配置两条 esbuild 管线，产物压缩（页面 bundle 体积 -31%）；页面源码拆为 13 个分片（每片 ≤600 行）
 - **页面懒加载**：标签首次访问才取数、页面级缓存（回访先画缓存再校验）、六种页面骨架、`requestIdleCallback` 空闲预热、localStorage 快照（10 分钟 TTL / 200KB 上限 / 版本失效）、`window.__DTI_LAST_TIMING__` 首开耗时埋点
 - **工具族拆分**：`automation/index.ts` 585 → 61 行；模板 / 任务 / 密钥三族工具独立，`session-runner` 拆出 support 模块
+- **修复**：宿主 `apply` 误读 inject-gated 的 `ctx.credentials` / `ctx.dtiScheduler`，页面行启动即失败、路由不注册（重启后仍提示宿主未加载）；改为 `ctx.get()` 探测并补回归测试
 
 ### 验证
 
-496/496 测试、`check` 通过、compat 8/8、rubric 100%、pack 157 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
+498/498 测试、`check` 通过、compat 8/8、rubric 100%、pack 157 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
 
 ## [0.25.0] - 2026-12-05
 

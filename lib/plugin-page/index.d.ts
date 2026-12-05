@@ -17,7 +17,5 @@ interface PagePluginContext {
     logger?: {
         info?: (message: string) => void;
     };
-    credentials?: unknown;
-    dtiScheduler?: unknown;
 }
 export declare function apply(ctx: PagePluginContext, config?: Record<string, unknown>): void;

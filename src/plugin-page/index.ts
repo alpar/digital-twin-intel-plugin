@@ -85,8 +85,6 @@ interface PagePluginContext {
   get(name: string): unknown
   inject(deps: string[], fn: (ctx: PagePluginContext) => void): unknown
   logger?: { info?: (message: string) => void }
-  credentials?: unknown
-  dtiScheduler?: unknown
 }
 
 interface WebServerLike {
@@ -190,7 +188,9 @@ function isCredentialStore(value: unknown): value is CredentialStore {
 
 /** Prefer the injected service; a missing provider is a normal headless state. */
 function resolveCredentials(ctx: PagePluginContext): CredentialStore | undefined {
-  if (isCredentialStore(ctx.credentials)) return ctx.credentials
+  // Cordis context properties are inject-gated: reading `ctx.credentials`
+  // directly throws "cannot get property without inject" and takes the whole
+  // page row down. `ctx.get` is the safe service lookup used everywhere else.
   try {
     const found = ctx.get('credentials')
     if (isCredentialStore(found)) return found
@@ -295,7 +295,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         actorSessionId: readSetting(settings, 'actorSessionId', undefined),
         getSchedulerStatus: () => {
           try {
-            const scheduler = ctx.dtiScheduler as { status?: () => unknown } | undefined
+            const scheduler = ctx.get('dtiScheduler') as { status?: () => unknown } | undefined
             return scheduler && typeof scheduler.status === 'function' ? scheduler.status() : undefined
           } catch { return undefined }
         },
