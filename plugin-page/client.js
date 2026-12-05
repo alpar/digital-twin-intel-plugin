@@ -545,7 +545,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-k { font-size: 12px; color: var(--dti-text-mute); width: 96px; flex: none; }
     .dti-v { font-size: 13px; color: var(--dti-text); word-break: break-word; }
     .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
-    .dti-task-toolbar { display: flex; }
+    .dti-task-toolbar { display: flex; margin-bottom: 8px; }
     .dti-task-toolbar .dti-input { flex: 1; }
     .dti-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
     /* Same chip language as the runs page filter (.dti-run-filter): a transparent
