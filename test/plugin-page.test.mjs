@@ -642,22 +642,20 @@ test('stat cards share the panel family rule, radius and padding', async () => {
   assert.ok(stat.includes('padding: 12px 14px'), 'stat padding must match the panels')
 })
 
-test('the heatmap keeps small square cells inside the narrow rail', async () => {
+test('the heatmap renders a 12-month calendar of week columns', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   const grid = css.slice(css.indexOf('.dti-heat-grid {'), css.indexOf('}', css.indexOf('.dti-heat-grid {')))
-  // Three shapes were tried: 28 fixed columns (~6.8px, unreadable), auto-fill
-  // with 1fr (cells stretched into bars), and finally fixed-size cells that
-  // flow. Pin the third: a fixed track, never 1fr.
-  assert.equal(/repeat\(\s*28\s*,/.test(grid), false, '28 columns cannot fit the rail')
-  assert.equal(/minmax\([^)]*1fr/.test(grid), false, 'a 1fr track stretches the cells into bars')
-  const track = grid.match(/repeat\(auto-fill,\s*(\d+)px\)/)
-  assert.ok(track, 'cells must flow at a fixed size')
-  const size = Number(track[1])
-  assert.ok(size >= 10 && size <= 14, 'expected a small cell, got ' + size + 'px')
+  // A GitHub-style calendar: seven weekday rows filled column by column, one
+  // column per week. Never a fixed day-count row that cannot span 12 months.
+  assert.ok(grid.includes('grid-auto-flow: column'), 'weeks must fill by column')
+  assert.ok(/grid-template-rows:\s*repeat\(7,/.test(grid), 'exactly seven weekday rows')
+  assert.equal(/repeat\(\s*31\s*,/.test(grid), false, 'a fixed 31-day row cannot hold a year')
+  // The component asks for a 12-month window, not the old 28-day strip.
+  assert.ok(page.includes("useEndpoint('/heatmap?months=12'"), 'heatmap must request 12 months')
   const cell = css.slice(css.indexOf('.dti-heat-cell {'), css.indexOf('}', css.indexOf('.dti-heat-cell {')))
-  assert.ok(cell.includes('width: ' + size + 'px'), 'the cell width must match the track')
-  assert.ok(cell.includes('height: ' + size + 'px'), 'the cell height must match the track')
+  assert.ok(cell.includes('width: var(--dti-heat-cell)'), 'cells size from the shared token')
+  assert.ok(css.includes('--dti-heat-cell: 13px'), 'cell size token is defined')
 })
 
 
@@ -673,7 +671,7 @@ test('the heatmap is built in the page render, not handed up by the board', asyn
   assert.ok(parentStart > 0, 'the page must build the heatmap node itself')
   const parentBlock = page.slice(parentStart, page.indexOf('const mainRow =', parentStart))
   assert.ok(parentBlock.includes("id: 'dti-anchor-heatmap'"), 'the node is built in the page render body')
-  assert.ok(page.includes('const railExtra = showRail ? onHeatmap() : null'), 'the rail gets a call result, not a later assignment')
+  assert.ok(page.includes('const heatmapRow = showRail ? onHeatmap() : null'), 'the page gets a call result, not a later assignment')
   // Exactly one heatmap is rendered, or the rail and the column would both show one.
   const renders = page.match(/h\(HeatmapSection/g) || []
   assert.equal(renders.length, 1, 'the heatmap must render exactly once, found ' + renders.length)
@@ -693,4 +691,26 @@ test('no stylesheet selector is declared twice', async () => {
   }
   const dups = [...counts].filter(([, n]) => n > 1).map(([sel]) => sel).sort()
   assert.deepEqual(dups, [], 'selectors declared more than once: ' + dups.join(', '))
+})
+
+test('the heatmap endpoint serves a 12-month window with summary and range', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    const d = new Date()
+    const p2 = n => String(n).padStart(2, '0')
+    const at = hh => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + hh + ':00:00+08:00'
+    writeFileSync(join(dir, 'runs/runs.jsonl'),
+      JSON.stringify({ runId: 'r1', startedAt: at('08'), status: 'success', errorCount: 0 }) + '\n' +
+      JSON.stringify({ runId: 'r2', startedAt: at('09'), status: 'failed', errorCount: 2 }) + '\n')
+    const handler = host.createPageHandler({ pipelineRoot: dir })
+    const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
+    await handler({ method: 'GET', url: '/dti-page/heatmap?months=12' }, res)
+    assert.equal(res.statusCode, 200)
+    assert.ok(res.body.cells.length >= 360, 'a full year should hold at least 360 day cells')
+    assert.equal(res.body.summary.total, 2)
+    assert.equal(res.body.summary.success, 1)
+    assert.equal(res.body.summary.failed, 1)
+    assert.equal(res.body.range.end, res.body.cells[res.body.cells.length - 1].date)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

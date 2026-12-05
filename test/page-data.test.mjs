@@ -20,6 +20,7 @@ import {
   normalizeClock,
   normalizeTiming,
   buildHeatmap,
+  summarizeHeatmap,
   buildNotices,
   dayOfMonthFromTrigger,
   compareTemplates,
@@ -460,4 +461,21 @@ test('listReports includes weekly and monthly report kinds with openable keys', 
     }
     assert.match(readReport(join(root, 'reports'), '2026-12-05'), /Daily/)
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('buildHeatmap with months spans the first of the month 12 months back', () => {
+  const cells = buildHeatmap([], { months: 12, today: new Date('2026-12-05T12:00:00+08:00') })
+  assert.equal(cells[0].date, '2025-12-01', 'window starts on the first of the month, 12 months back')
+  assert.equal(cells[cells.length - 1].date, '2026-12-05', 'window ends today')
+  assert.equal(cells.length, 370, 'Dec 1 2025 through Dec 5 2026 is 370 days')
+})
+
+test('summarizeHeatmap sums every count across cells', () => {
+  const cells = [
+    { total: 2, success: 1, failed: 1, errors: 3 },
+    { total: 0, success: 0, failed: 0, errors: 0 },
+    { total: 5, success: 5, failed: 0, errors: 0 },
+  ]
+  assert.deepEqual(summarizeHeatmap(cells), { total: 7, success: 6, failed: 1, errors: 3 })
+  assert.deepEqual(summarizeHeatmap([]), { total: 0, success: 0, failed: 0, errors: 0 })
 })

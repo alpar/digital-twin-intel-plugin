@@ -54,9 +54,25 @@ const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})-.+\.md$/
 const REPORT_KEY = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})/
 const MAX_LOG_BYTES = 512 * 1024
 
-/** Sortable stamp: weekly/monthly keys sort by their own period, not today. */
+/**
+ * Calendar position of a report key as epoch ms, so daily, weekly and monthly
+ * keys sort on one axis. Daily uses its date, weekly its ISO week start,
+ * monthly the first of the month. Invalid keys sort to the bottom.
+ */
 export function reportSortKey(key) {
-  return String(key || '')
+  const text = String(key || '')
+  // Match the leading period token; a report key carries a trailing slug.
+  let match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text)
+  if (match) return Date.UTC(+match[1], +match[2] - 1, +match[3])
+  match = /^(\d{4})-W(\d{2})/.exec(text)
+  if (match) {
+    const jan4 = Date.UTC(+match[1], 0, 4)
+    const weekMs = 7 * 86400000
+    return jan4 + (+match[2] - 1) * weekMs - ((new Date(jan4).getUTCDay() + 6) % 7) * 86400000
+  }
+  match = /^(\d{4})-(\d{2})(?:-|$)/.exec(text)
+  if (match) return Date.UTC(+match[1], +match[2] - 1, 1)
+  return -Infinity
 }
 
 /** Title from the first markdown heading, falling back to the file name. */
@@ -171,8 +187,10 @@ export function listReports(reportRoot) {
     })
   }
   return rows.sort((a, b) => {
-    const at = Date.parse(b.createdAt) - Date.parse(a.createdAt)
-    return at !== 0 ? at : (a.date < b.date ? 1 : -1)
+    const byPeriod = reportSortKey(b.key) - reportSortKey(a.key)
+    if (byPeriod !== 0 && Number.isFinite(byPeriod)) return byPeriod
+    const byCreated = Date.parse(b.createdAt) - Date.parse(a.createdAt)
+    return byCreated !== 0 ? byCreated : (a.key < b.key ? 1 : -1)
   })
 }
 
@@ -722,9 +740,22 @@ export function normalizeClock(value) {
  * real run record; days with no record are zero, never interpolated.
  */
 export function buildHeatmap(runs, options = {}) {
-  const days = Math.max(1, Math.min(120, Number(options.days) || 28))
   const today = options.today ? new Date(options.today) : new Date()
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  // Two windows: a trailing day count (small rail strip) and a trailing month
+  // count (the 12-month year view). `months` wins when both are passed.
+  const months = Number(options.months)
+  let start
+  if (months > 0) {
+    // The last `months` months, ending on the current month: start on the first
+    // of the month `months` back (Dec 2025 → Dec 2026 for a 12-month view, as
+    // the reference calendar shows both endpoint months).
+    const span = Math.max(1, Math.min(24, months))
+    start = new Date(end.getFullYear(), end.getMonth() - span, 1)
+  } else {
+    const days = Math.max(1, Math.min(400, Number(options.days) || 28))
+    start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (days - 1))
+  }
   const cells = []
   const byDate = new Map()
   const taskId = String(options.taskId || '')
@@ -741,13 +772,24 @@ export function buildHeatmap(runs, options = {}) {
     bucket.errors += Number(run.errorCount) || 0
     byDate.set(date, bucket)
   }
-  for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const day = new Date(end.getFullYear(), end.getMonth(), end.getDate() - offset)
+  for (let day = new Date(start); day <= end; day.setDate(day.getDate() + 1)) {
     const date = day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate())
     const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
     cells.push({ date, weekday: day.getDay(), ...bucket })
   }
   return cells
+}
+
+/** Totals over a heatmap window: every number derives from the cells. */
+export function summarizeHeatmap(cells) {
+  const rows = Array.isArray(cells) ? cells : []
+  return rows.reduce((acc, cell) => {
+    acc.total += Number(cell.total) || 0
+    acc.success += Number(cell.success) || 0
+    acc.failed += Number(cell.failed) || 0
+    acc.errors += Number(cell.errors) || 0
+    return acc
+  }, { total: 0, success: 0, failed: 0, errors: 0 })
 }
 /**
  * Run health aggregate (CapGen healthOf parity): counts per canonical state,
