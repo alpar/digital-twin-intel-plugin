@@ -887,7 +887,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 28%, transparent); }
     /* Hovering a day draws a dark frame around the point (kept outside the cell
        so a failed day's red inset ring still shows). */
-    .dti-heat-cell:hover:not(.dti-heat-future) { outline: 1.5px solid var(--dti-text); outline-offset: 1px; }
+    .dti-heat-cell:hover { outline: 1.5px solid var(--dti-text); outline-offset: 1px; }
     .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dti-text); }
     .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap;
       color: var(--dti-caption); font-size: 11px; line-height: 16px; }
