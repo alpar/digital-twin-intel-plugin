@@ -66,7 +66,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       notAdded: '未添加', noRunYet: '尚未运行', noRunHint: '添加后开始调度',
       heatmap: '运行历史', heatmapHint: '近 28 天每日运行次数', heatmapEmpty: '还没有运行记录',
       heatmapRange: '最近 12 个月', heatmapYear: '{year} 全年', monthsShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
-      heatWeekdays: ['周一','','周三','','周五','',''], hasFailure: '有失败', less: '少', more: '多',
+      heatWeekdays: ['周一','','周三','','周五','',''], hasFailure: '有失败', less: '少', heatMore: '多',
       notices: '通知中心', noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
       dayRuns: '{date} 的运行', dayEmpty: '当天没有运行记录',
@@ -175,7 +175,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       sectionTemplates: 'Templates',
       heatmap: 'Run history', heatmapHint: 'Runs per day, last 28 days', heatmapEmpty: 'No runs yet',
       heatmapRange: 'Last 12 months', heatmapYear: '{year} full year', monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
-      heatWeekdays: ['Mon','','Wed','','Fri','',''], hasFailure: 'Has failure', less: 'Less', more: 'More',
+      heatWeekdays: ['Mon','','Wed','','Fri','',''], hasFailure: 'Has failure', less: 'Less', heatMore: 'More',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
       noticeStale: 'Stale', noticeNever: 'Never run',
       dayRuns: 'Runs on {date}', dayEmpty: 'No runs that day',
@@ -306,11 +306,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
          hue with low activity. Keeping the mix here lets the dark override
          re-point one surface token instead of every ramp step. */
       --dti-heat-0: var(--dti-surface-alt);
-      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 32%, var(--dti-surface-alt));
-      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 56%, var(--dti-surface-alt));
-      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 80%, var(--dti-surface-alt));
+      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 24%, var(--dti-card));
+      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 46%, var(--dti-card));
+      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 70%, var(--dti-card));
       --dti-heat-4: var(--dti-ok);
-      --dti-heat-fail: color-mix(in srgb, var(--dti-err) 55%, var(--dti-surface-alt));
       --dti-radius-card: 16px;
       --dti-radius-panel: 12px;
       --dti-radius-pill: 999px;
@@ -820,6 +819,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     /* 12-month activity calendar: a wide panel with a weekday gutter on the
        left and a horizontally scrollable grid of week columns on the right.
        Dots ride a green ramp by volume; a failed day is a red-outlined cell. */
+    /* Full-year activity calendar modelled on the CapGen run-history panel:
+       a weekday gutter, a month row and a column-major week grid. Cells ride a
+       white-to-green ramp by daily volume; a failed day keeps that volume colour
+       and gains a red inset ring, so the ring never hides how busy it was. */
     .dti-heat { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card);
       --dti-heat-gap: 3px; --dti-heat-month-h: 16px; }
@@ -835,34 +838,34 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-heat-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
     .dti-heat-dot-ok { background: var(--dti-ok); }
     .dti-heat-dot-err { background: var(--dti-err); }
-    .dti-heat-body { min-width: 0; }
-    /* A single grid: column 1 is the weekday gutter, the rest are week columns;
-       row 1 is the month header, rows 2-8 are the seven weekdays. Cells size to
-       the column (aspect-ratio 1) so every week fills the width as squares. */
-    .dti-heat-cal { display: grid; gap: var(--dti-heat-gap);
-      grid-template-rows: var(--dti-heat-month-h) repeat(7, auto); }
-    .dti-heat-month { font-size: 10.5px; line-height: 1; color: var(--dti-caption);
-      white-space: nowrap; justify-self: start; align-self: end; }
-    .dti-heat-weekday { font-size: 10.5px; color: var(--dti-caption);
-      white-space: nowrap; justify-self: end; align-self: center; }
-    .dti-heat-cell { aspect-ratio: 1 / 1; width: 100%; height: auto; border-radius: 3px; box-sizing: border-box;
-      background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 55%, transparent); }
+    .dti-heat-body { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+    .dti-heat-weekdays { flex: none; display: grid; grid-template-rows: repeat(7, 1fr); gap: var(--dti-heat-gap);
+      width: 26px; align-self: stretch; padding-top: calc(var(--dti-heat-month-h) + 6px);
+      color: var(--dti-caption); font-size: 10.5px; line-height: 1; }
+    .dti-heat-weekday { display: flex; align-items: center; justify-content: flex-end; padding-right: 2px; }
+    .dti-heat-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
+    .dti-heat-canvas { min-width: 620px; }
+    .dti-heat-months { display: grid; gap: var(--dti-heat-gap); height: var(--dti-heat-month-h); margin-bottom: 6px; }
+    .dti-heat-month { color: var(--dti-caption); font-size: 10.5px; line-height: var(--dti-heat-month-h);
+      white-space: nowrap; justify-self: start; letter-spacing: .01em; }
+    .dti-heat-grid { display: grid; grid-template-rows: repeat(7, auto); gap: var(--dti-heat-gap); }
+    .dti-heat-cell { display: block; min-width: 0; aspect-ratio: 1 / 1; border-radius: 2.5px; box-sizing: border-box;
+      background: var(--dti-heat-0); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 30%, transparent);
+      transition: background .12s, box-shadow .12s, outline-color .12s; }
     .dti-heat-l0 { background: var(--dti-heat-0); }
     .dti-heat-l1 { background: var(--dti-heat-1); }
     .dti-heat-l2 { background: var(--dti-heat-2); }
     .dti-heat-l3 { background: var(--dti-heat-3); }
     .dti-heat-l4 { background: var(--dti-heat-4); }
-    .dti-heat-fail { background: color-mix(in srgb, var(--dti-err) 16%, var(--dti-card));
-      box-shadow: inset 0 0 0 1.5px var(--dti-err); }
-    .dti-heat-pad { background: transparent; box-shadow: none; }
-    /* Days after today: keep the year's shape without pretending they are
-       quiet days — a near-empty cell with a fainter hairline. */
-    .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 30%, transparent); }
+    .dti-heat-fail { box-shadow: inset 0 0 0 1.5px var(--dti-err); }
+    /* Days after today: keep the year's shape without pretending they are quiet. */
+    .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 22%, transparent); }
     .dti-heat-cell[role="button"] { cursor: pointer; }
     .dti-heat-cell[role="button"]:hover { outline: 1px solid var(--dti-text); outline-offset: 1px; }
     .dti-heat-sel { box-shadow: inset 0 0 0 1.5px var(--dti-text); }
-    .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .dti-heat-range { font-size: 11.5px; color: var(--dti-caption); font-variant-numeric: tabular-nums; }
+    .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap;
+      color: var(--dti-caption); font-size: 11px; line-height: 16px; }
+    .dti-heat-range { font-variant-numeric: tabular-nums; }
     .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-notices-inrail { padding: 0; border: 0; background: transparent; }
@@ -882,10 +885,13 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-notice-row .dti-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
     .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
-    .dti-heat-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .dti-heat-legend .dti-heat-swatch { width: 11px; height: 11px; flex: none; aspect-ratio: auto; border-radius: 3px; }
-    .dti-heat-legend .dti-card-meta { font-size: 11px; color: var(--dti-caption); }
-    .dti-heat-scale-label { margin-left: 8px; }
+    .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
+    .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
+    .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }
+    .dti-heat-sample { width: 10px; height: 10px; flex: none; border-radius: 2px;
+      box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 30%, transparent); }
+    .dti-heat-failbox { width: 10px; height: 10px; flex: none; border-radius: 2px;
+      background: var(--dti-heat-0); box-shadow: inset 0 0 0 1.5px var(--dti-err); }
     .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
     .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
     .dti-tpl-main { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0;
@@ -1391,9 +1397,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
    * interpolated.
    */
   function HeatmapSection({ version, onPick, selected }) {
-    // A 12-month, GitHub-style calendar: week columns of seven weekday rows.
-    // Dots are green on the intensity ramp, and any day with a failure is a
-    // red-outlined cell so it can never pass for a quiet day.
+    // A full-year activity calendar modelled on CapGen's run-history panel: a
+    // weekday gutter, a month row and a column-major week grid. Cells ride a
+    // white-to-green ramp by daily volume; a failed day keeps that volume colour
+    // and gains a red inset ring, so the ring never hides how busy the day was.
     const state = useEndpoint('/heatmap?year=1', version);
     if (state.status !== 'ready') return null;
     const cells = Array.isArray(state.data?.cells) ? state.data.cells : [];
@@ -1402,29 +1409,28 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       acc.total += cell.total || 0; acc.success += cell.success || 0; acc.failed += cell.failed || 0;
       return acc;
     }, { total: 0, success: 0, failed: 0 });
-    // Absolute levels, not a share of the peak: a single run must read as
-    // green, not vanish because one busy day dwarfs it. 1→l1, 2→l2, 3-4→l3, 5+→l4.
+    // Absolute levels, not a share of the peak: a single run must read as green.
+    // 1→l1, 2→l2, 3-4→l3, 5+→l4, matching CapGen's heatLevel.
     const level = total => (total <= 0 ? 0 : total === 1 ? 1 : total === 2 ? 2 : total <= 4 ? 3 : 4);
-    // A day with any failed run reads as a failure first, so it can never be
-    // mistaken for a quiet-but-healthy day. The intensity ramp only applies to
-    // days without a failed run.
-    const cellClass = cell => (cell.future && cell.total === 0
-      ? 'dti-heat-future'
-      : (cell.failed > 0 ? 'dti-heat-fail' : 'dti-heat-l' + level(cell.total)));
+    // A failed day keeps its volume colour and gains the fail ring on top, so it
+    // shows both how busy it was and that something failed.
+    const cellClass = cell => 'dti-heat-cell dti-heat-l' + level(cell.total)
+      + (cell.failed > 0 ? ' dti-heat-fail' : '')
+      + (cell.future && cell.total === 0 ? ' dti-heat-future' : '')
+      + (selected === cell.date ? ' dti-heat-sel' : '');
     // Monday = row 0 ... Sunday = row 6, matching the weekday gutter.
     const weekdayIndex = date => (new Date(date + 'T00:00:00').getDay() + 6) % 7;
     const pad = weekdayIndex(cells[0].date);
-    const slots = []
-    for (let index = 0; index < pad; index += 1) slots.push(null)
-    cells.forEach(cell => slots.push(cell))
+    const slots = [];
+    for (let index = 0; index < pad; index += 1) slots.push(null);
+    cells.forEach(cell => slots.push(cell));
     const weeks = Math.ceil(slots.length / 7);
     const firstDate = new Date(cells[0].date + 'T00:00:00');
     const startMonday = new Date(firstDate); startMonday.setDate(firstDate.getDate() - pad);
     const monthsShort = COPY[locale()].monthsShort || [];
-    // Label a week column when its Monday opens a new month, but skip a leading
-    // partial month (the first column can spill over from the previous month)
-    // and keep labels at least three weeks apart so they never overlap.
-    const firstCellMonth = new Date(cells[0].date + 'T00:00:00').getMonth();
+    const firstCellMonth = firstDate.getMonth();
+    // Label a week column that opens a new month, skip a leading partial month,
+    // and keep labels at least three weeks apart so they never collide.
     const monthCells = [];
     let lastMonth = -1;
     let lastLabelWeek = -99;
@@ -1445,33 +1451,43 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       const fmt = date => date.slice(0, 4) + '.' + date.slice(5, 7);
       return fmt(start) + ' – ' + fmt(end);
     })();
-    // One grid holds the month header row, the weekday gutter and every week
-    // column, so the weeks fill the full width with square cells and the labels
-    // line up by construction (no separate gutter to drift).
-    const calStyle = { gridTemplateColumns: '24px repeat(' + weeks + ', minmax(0, 1fr))' };
-    const gridItems = [];
+    // Month labels and cells are placed by explicit grid track, so the separate
+    // weekday gutter lines up by construction without sharing the grid.
+    const weeksStyle = { gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))' };
+    const monthRow = [];
     monthCells.forEach(cell => {
-      if (cell.label) gridItems.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 2, gridRow: 1 } }, cell.label));
+      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
     });
+    const gutter = [];
     weekdays.forEach((label, index) => {
-      if (label) gridItems.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridColumn: 1, gridRow: index + 2 } }, label));
+      if (label) gutter.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridRow: index + 1 } }, label));
     });
-    slots.forEach((cell, index) => {
-      if (cell === null) return;
-      const week = Math.floor(index / 7);
-      const row = index % 7;
-      gridItems.push(h('div', {
-        key: cell.date,
-        className: 'dti-heat-cell ' + cellClass(cell) + (selected === cell.date ? ' dti-heat-sel' : ''),
-        style: { gridColumn: week + 2, gridRow: row + 2 },
-        role: onPick ? 'button' : undefined,
-        tabIndex: onPick ? 0 : undefined,
-        onClick: onPick ? () => onPick(cell.date) : undefined,
-        onKeyDown: onPick ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPick(cell.date); } } : undefined,
-        title: cell.date + ' · ' + cell.total + ' · ' + t('success') + ' ' + cell.success + ' · ' + t('failed') + ' ' + cell.failed,
-        'aria-label': cell.date,
-      }));
-    });
+    const gridCells = [];
+    for (let week = 0; week < weeks; week += 1) {
+      for (let day = 0; day < 7; day += 1) {
+        const cell = slots[week * 7 + day];
+        if (!cell) continue;
+        gridCells.push(h('div', {
+          key: cell.date,
+          className: cellClass(cell),
+          style: { gridColumn: week + 1, gridRow: day + 1 },
+          role: onPick ? 'button' : undefined,
+          tabIndex: onPick ? 0 : undefined,
+          onClick: onPick ? () => onPick(cell.date) : undefined,
+          onKeyDown: onPick ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPick(cell.date); } } : undefined,
+          title: cell.date + ' · ' + cell.total + ' · ' + t('success') + ' ' + cell.success + ' · ' + t('failed') + ' ' + cell.failed,
+          'aria-label': cell.date,
+        }));
+      }
+    }
+    const legend = [];
+    if (summary.failed > 0) {
+      legend.push(h('span', { key: 'fk', className: 'dti-heat-key' },
+        h('span', { className: 'dti-heat-failbox' }), t('hasFailure')));
+    }
+    legend.push(h('span', { key: 'll', className: 'dti-heat-legendlabel' }, t('less')));
+    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', { key: 'l' + l, className: 'dti-heat-sample dti-heat-l' + l })));
+    legend.push(h('span', { key: 'lm', className: 'dti-heat-legendlabel' }, t('heatMore')));
     return h('div', { className: 'dti-heat' },
       h('div', { className: 'dti-heat-head' },
         h('div', { className: 'dti-heat-headtit' },
@@ -1487,16 +1503,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           h('span', { className: 'dti-heat-stat dti-heat-stat-total' },
             h('b', null, String(summary.total)), t('totalRuns')))),
       h('div', { className: 'dti-heat-body' },
-        h('div', { className: 'dti-heat-cal', style: calStyle }, gridItems)),
+        h('div', { className: 'dti-heat-weekdays', 'aria-hidden': 'true' }, gutter),
+        h('div', { className: 'dti-heat-scroll' },
+          h('div', { className: 'dti-heat-canvas' },
+            h('div', { className: 'dti-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
+            h('div', { className: 'dti-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap') }, gridCells)))),
       h('div', { className: 'dti-heat-foot' },
         h('span', { className: 'dti-heat-range' }, rangeLabel),
-        h('span', { className: 'dti-heat-legend' },
-          h('span', { className: 'dti-heat-cell dti-heat-fail dti-heat-swatch' }),
-          h('span', { className: 'dti-card-meta' }, t('hasFailure')),
-          h('span', { className: 'dti-card-meta dti-heat-scale-label' }, t('less')),
-          [0, 1, 2, 3, 4].map(l => h('span', { key: l, className: 'dti-heat-cell dti-heat-l' + l + ' dti-heat-swatch' })),
-          h('span', { className: 'dti-card-meta' }, t('more')))));
+        h('span', { className: 'dti-heat-legend' }, legend)));
   }
+
 
   /** Runs for one picked day; the list is a filter over real records, not a new query. */
   function DayRuns({ date, version }) {

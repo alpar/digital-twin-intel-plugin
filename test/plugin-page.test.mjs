@@ -273,11 +273,12 @@ test('the page reuses the same design tokens as the settings card', async () => 
   assert.ok(page.includes('SegmentedControl'), 'page tabs should reuse the host SegmentedControl')
 })
 
-test('a failed heatmap day renders the fail class ahead of the intensity ramp', async () => {
+test('a failed heatmap day keeps its volume ramp and adds the fail ring', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
-  // The class decision keys on the failed count and gives it priority over the
-  // intensity level, so a failed day can never be mistaken for a quiet one.
-  assert.ok(page.includes("cell.failed > 0 ? 'dti-heat-fail' : 'dti-heat-l'"), 'failed cells must take the fail class over the level ramp')
+  // The level class is always present by volume, and a failed day adds the fail
+  // class on top, so it shows both how busy it was and that it failed.
+  assert.ok(page.includes("'dti-heat-cell dti-heat-l' + level(cell.total)"), 'cells ride the level ramp by volume')
+  assert.ok(page.includes("(cell.failed > 0 ? ' dti-heat-fail' : '')"), 'failed cells add the fail ring over the ramp')
 })
 
 test('the settings card hides the host rows it replaces', async () => {
@@ -642,20 +643,27 @@ test('stat cards share the panel family rule, radius and padding', async () => {
   assert.ok(stat.includes('padding: 12px 14px'), 'stat padding must match the panels')
 })
 
-test('the heatmap is a full-width single-grid year calendar', async () => {
+test('the heatmap is a full-width year calendar with a CapGen-style grid', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
-  const cal = css.slice(css.indexOf('.dti-heat-cal {'), css.indexOf('}', css.indexOf('.dti-heat-cal {')))
-  // One grid holds month row + seven weekday rows; columns fill the width.
-  assert.ok(/grid-template-rows:\s*var\(--dti-heat-month-h\) repeat\(7,/.test(cal), 'month row plus seven weekday rows')
-  assert.ok(page.includes("gridTemplateColumns: '24px repeat(' + weeks + ', minmax(0, 1fr))'"), 'week columns fill the width')
+  const grid = css.slice(css.indexOf('.dti-heat-grid {'), css.indexOf('}', css.indexOf('.dti-heat-grid {')))
+  assert.ok(!grid.includes('grid-auto-flow'), 'cells are placed by explicit grid track, not auto-flow')
+  assert.ok(grid.includes('grid-template-rows: repeat(7, auto)'), 'seven weekday rows')
+  const gutter = css.slice(css.indexOf('.dti-heat-weekdays {'), css.indexOf('}', css.indexOf('.dti-heat-weekdays {')))
+  assert.ok(gutter.includes('grid-template-rows: repeat(7, 1fr)'), 'weekday gutter has seven rows')
+  assert.ok(page.includes("gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))'"), 'week columns fill the width')
   // Square cells that grow with the column, so the grid reads as a calendar.
   const cell = css.slice(css.indexOf('.dti-heat-cell {'), css.indexOf('}', css.indexOf('.dti-heat-cell {')))
   assert.ok(cell.includes('aspect-ratio: 1 / 1'), 'cells are square')
-  assert.ok(cell.includes('width: 100%'), 'cells fill their week column')
   assert.ok(page.includes("useEndpoint('/heatmap?year=1'"), 'heatmap must request the full year')
+  // A failed day keeps its volume fill and only gains a red inset ring.
+  const fail = css.slice(css.indexOf('.dti-heat-fail {'), css.indexOf('}', css.indexOf('.dti-heat-fail {')))
+  assert.ok(fail.includes('inset 0 0 0 1.5px var(--dti-err)'), 'fail day draws a red ring')
+  assert.ok(!fail.includes('background'), 'fail day must not flood the cell red')
   // Absolute intensity levels so a single run is visibly green.
   assert.ok(page.includes('const level = total => (total <= 0 ? 0 : total === 1 ? 1'), 'intensity uses absolute thresholds, not a share of the peak')
+  // The volume scale keeps a dedicated label key, never the task-menu "more".
+  assert.ok(page.includes("t('heatMore')"), 'legend scale label uses the heat-only key')
 })
 
 
