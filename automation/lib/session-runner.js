@@ -236,6 +236,13 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
     let sessionId = ''
     let failure = ''
     let agent
+    // Collect each distinct error so the Runs page can expand a run into a
+    // detail list (severity + message + code), the way CapGen records errors.
+    const errors = []
+    const addError = (message, code) => {
+      const text = String(message || '').trim()
+      if (text) errors.push({ severity: 'error', message: text, code: String(code || '') })
+    }
 
     try {
       const created = await sessionController.create({
@@ -314,7 +321,10 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
 
       const stopError = typeof ctx.on === 'function'
         ? ctx.on('agent/error', ({ agent: subject, error }) => {
-          if (subject === agent || subject?.id === agent?.id) failure = String(error?.message || error)
+          if (subject === agent || subject?.id === agent?.id) {
+            failure = String(error?.message || error)
+            addError(error?.message || error, error?.code || error?.name)
+          }
         })
         : undefined
       try {
@@ -336,6 +346,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       }
     } catch (error) {
       failure = String(error?.message || error)
+      addError(failure, error?.code)
     }
 
     const finishedAt = new Date()
@@ -352,11 +363,17 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
     } else if (turnEnd) {
       status = outcomeOf({ kind: turnReason?.kind, hasTurnBoundary: true, timeout: turnReason?.timeout === true })
       if (status === 'canceled') message = '运行已取消（' + String(turnReason?.reason?.kind || 'user') + '）'
-      else if (status === 'failed') message = String(turnReason?.error?.message || 'agent turn failed')
+      else if (status === 'failed') { message = String(turnReason?.error?.message || 'agent turn failed'); addError(message, turnReason?.error?.code) }
     } else {
       status = 'unknown_after_restart'
       message = 'no turn boundary was recorded'
+      addError(message, 'NO_TURN_BOUNDARY')
     }
+    // Deduplicate by message, keep insertion order, cap the panel length.
+    const seenError = new Set()
+    const errorList = errors
+      .filter(item => { if (seenError.has(item.message)) return false; seenError.add(item.message); return true })
+      .slice(0, 50)
     const delivery = await deliverRun(task, runtime, pipelineRoot, status, runId, startedAt)
     const record = {
       runId,
@@ -367,7 +384,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
       durationMs: finishedAt.getTime() - startedAt.getTime(),
-      errorCount: status === 'failed' ? 1 : 0,
+      errorCount: status === 'failed' ? Math.max(1, errorList.length) : errorList.length,
       sessionId,
       workspace: workspace.id,
       workspaceTitle: workspace.title,
@@ -375,6 +392,7 @@ export async function runTaskInNewSession(ctx, task, options = {}) {
       roles: [{ id: 'main', wave: 1, status }],
       waves: [{ wave: 1, status, roles: ['main'] }],
       runtime,
+      ...(errorList.length > 0 ? { errors: errorList } : {}),
       ...(delivery === undefined ? {} : { delivery }),
     }
     if (message) record.message = message

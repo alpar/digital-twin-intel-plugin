@@ -37,6 +37,7 @@ import {
   readWaveHistory,
   readSchedulerState,
   filterRuns,
+  runCounts,
   runDetail,
   listTemplates,
   summarize,
@@ -424,8 +425,10 @@ export function createPageHandler(options) {
         const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
         const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit')) || 40))
         const runs = filtered.slice(offset, offset + limit)
+        // Counts ignore the state filter so every chip shows its own total.
+        const counts = runCounts(all, { taskId, days })
         sendJson(res, 200, {
-          runs, total: filtered.length, offset, limit,
+          runs, total: filtered.length, offset, limit, counts,
           hasMore: offset + runs.length < filtered.length,
         })
         return

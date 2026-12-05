@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterRuns, runStateOf, runDetail, RUN_STATE_LABELS } from '../plugin-page/data.js'
+import { filterRuns, runStateOf, runDetail, runCounts, readRunHistory, RUN_STATE_LABELS } from '../plugin-page/data.js'
 import { createPageHandler } from '../plugin-page/index.js'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -234,7 +234,7 @@ test('/scheduler/status reports the persisted scheduler snapshot', async () => {
 test('the runs page exposes full run facts and a structured detail panel', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.js', import.meta.url), 'utf8')
-  for (const marker of ['dti-run-summary', 'dti-run-facts', 'dti-run-chip', 'dti-run-actions',
+  for (const marker of ['dti-run-summary', 'dti-run-facts', 'dti-run-statusdot', 'dti-run-errorbadge', 'dti-run-errors', 'dti-run-errorcode', 'dti-run-actions',
     "fact(t('runId')", "fact(t('startedAt')", "fact(t('finishedAt')", "fact(t('errorCount')"]) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
@@ -290,5 +290,47 @@ test('/run/cancel delegates through the injected sessionController accessor', as
     await h(req, r)
     assert.equal(r.statusCode, 200)
     assert.deepEqual(cancelled, [{ sessionId: 's1' }])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+
+test('/runs returns per-state filter counts over the whole window', async () => {
+  const dir = fixture()
+  try {
+    const h = handlerFor(dir)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?limit=1', headers: {} }, r)
+    const body = JSON.parse(r.body)
+    assert.deepEqual(body.counts, { all: 3, active: 1, succeeded: 1, failed: 1 })
+    assert.equal(body.runs.length, 1, 'counts are over all runs, not the page')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('runCounts buckets canonical states', () => {
+  const runs = [
+    { status: 'success', startedAt: '2026-12-03T08:00:00Z' },
+    { status: 'failed', startedAt: '2026-12-03T09:00:00Z' },
+    { status: 'running', startedAt: '2026-12-03T10:00:00Z' },
+    { status: 'timed_out', startedAt: '2026-12-03T11:00:00Z' },
+    { status: 'queued', startedAt: '2026-12-03T12:00:00Z' },
+  ]
+  assert.deepEqual(runCounts(runs), { all: 5, active: 2, succeeded: 1, failed: 2 })
+})
+
+test('readRunHistory keeps the structured errors array for the expanded view', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-err-'))
+  try {
+    mkdirSync(join(dir, 'runs'), { recursive: true })
+    writeFileSync(join(dir, 'runs/runs.jsonl'), JSON.stringify({
+      runId: 'r1', taskId: 't1', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 2,
+      errors: [
+        { severity: 'error', message: 'unknown tool "ticker_search"', code: 'UNKNOWN_TOOL' },
+        { severity: 'error', message: 'code run failed', code: 'CODE_RUN_FAILED' },
+      ],
+    }) + '\n', 'utf8')
+    const rows = readRunHistory(join(dir, 'runs'), 10)
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].errors.length, 2)
+    assert.equal(rows[0].errors[0].code, 'UNKNOWN_TOOL')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

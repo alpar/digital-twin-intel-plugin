@@ -42,6 +42,30 @@ export function filterRuns(runs, options = {}) {
   })
 }
 
+/**
+ * Per-state counts over a task/day window, for the Runs page filter chips.
+ * State is the normalized canonical state, so aliases never split a bucket.
+ */
+export function runCounts(runs, options = {}) {
+  const requestedDays = Number(options.days) || 0
+  const days = requestedDays > 0 ? Math.max(1, Math.min(120, requestedDays)) : 0
+  const taskId = String(options.taskId || '')
+  const now = options.now ? new Date(options.now) : new Date()
+  const cutoff = days > 0 ? now.getTime() - days * 86400000 : -Infinity
+  const counts = { all: 0, active: 0, succeeded: 0, failed: 0 }
+  for (const run of canonRuns(runs)) {
+    if (taskId && String(run.taskId || '') !== taskId) continue
+    const at = Date.parse(run.startedAt)
+    if (days > 0 && Number.isFinite(at) && at < cutoff) continue
+    const { status } = runStateOf(run)
+    counts.all += 1
+    if (['queued', 'starting', 'running'].includes(status)) counts.active += 1
+    else if (status === 'succeeded') counts.succeeded += 1
+    else if (['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status)) counts.failed += 1
+  }
+  return counts
+}
+
 /** Detail projection for one run: every stored field, normalized once. */
 export function runDetail(runs, key) {
   const rows = canonRuns(runs)
@@ -435,6 +459,15 @@ function normalizeRun(row) {
     trigger: String(row.trigger ?? ''),
     sessionId: String(row.sessionId ?? ''),
     message: String(row.message ?? ''),
+    // Per-error detail (severity + message + code) the runner captures, so the
+    // Runs page can expand a run into an error list instead of one summary line.
+    errors: Array.isArray(row.errors)
+      ? row.errors.map(item => ({
+        severity: String(item?.severity || 'error'),
+        message: String(item?.message || ''),
+        code: String(item?.code || ''),
+      })).filter(item => item.message.length > 0)
+      : [],
     // The runner records these richer fields; keep them for the expanded view
     // instead of throwing away useful execution facts in normalization.
     waves: Array.isArray(row.waves) ? row.waves : [],

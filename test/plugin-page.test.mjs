@@ -672,7 +672,7 @@ test('the heatmap is built in the page render, not handed up by the board', asyn
   const parentBlock = page.slice(parentStart, page.indexOf('const mainRow =', parentStart))
   assert.ok(parentBlock.includes("id: 'dti-anchor-heatmap'"), 'the node is built in the page render body')
   // The heatmap now lives on the Runs page, handed to RunsView as a node.
-  assert.ok(page.includes('h(RunsView, { version, heatmap: onHeatmap(), pickedDay })'), 'the runs page receives the heatmap node')
+  assert.ok(page.includes('h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession })'), 'the runs page receives the heatmap node')
   // Exactly one heatmap is rendered, or two pages would each show one.
   const renders = page.match(/h\(HeatmapSection/g) || []
   assert.equal(renders.length, 1, 'the heatmap must render exactly once, found ' + renders.length)
