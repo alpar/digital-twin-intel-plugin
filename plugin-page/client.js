@@ -547,11 +547,15 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
     .dti-task-toolbar { display: flex; }
     .dti-task-toolbar .dti-input { flex: 1; }
-    .dti-filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .dti-filter { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 999px; cursor: pointer;
-      color: var(--dti-text-dim); background: var(--dti-surface);
-      border: 0.5px solid var(--dti-border); }
-    .dti-filter-on { color: var(--dti-brand); border-color: var(--dti-brand); }
+    .dti-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    /* Same chip language as the runs page filter (.dti-run-filter): a transparent
+       pill that tints on hover and reads as a filled accent when active. */
+    .dti-filter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px;
+      border: 0; border-radius: 999px; background: transparent; color: var(--dti-text-mute); font: inherit;
+      font-size: 12px; line-height: 28px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+    .dti-filter:hover { background: var(--dti-hover); color: var(--dti-text); }
+    .dti-filter-on, .dti-filter[aria-pressed="true"] { background: color-mix(in srgb, var(--dti-business) 11%, var(--dti-card));
+      box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dti-business) 28%, transparent); color: var(--dti-business); font-weight: 600; }
     .dti-board-filter { margin: 0 0 10px; }
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
