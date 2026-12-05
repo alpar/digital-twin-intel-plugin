@@ -8,8 +8,37 @@
 - 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
 - 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
 - 角色为叶子节点，maxDepth 1，不允许再创建子代理
-- 自动任务模板：automation/templates/daily-news.md、weekly-research.md、monthly-deepdive.md
+- 自动任务模板：`automation/templates/daily-news.md`、`weekly-research.md`、`monthly-deepdive.md`
 - 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
+
+## 工程结构（3.1 重构后）
+
+宿主代码全部是 `src/` 下的 TypeScript，`tsc` 产出 `lib/`（js + `.d.ts`）；两个客户端保持 JS，由 esbuild 生成 bundle。
+
+~~~text
+src/                       TypeScript 宿主源码
+  index.ts                 插件入口
+  paths.ts                 路径解析
+  config/                  配置 schema（连接 / 偏好两块）
+  automation/              工具族、调度、执行、存储、通知
+  feishu/                  纯 fetch 客户端、0600 状态文件、连接服务
+  plugin-page/             路由契约、dispatcher、service/*、server/* 内核
+lib/                       tsc 构建产物（不手改）
+config-ui/src/client.js    配置卡源码 → config-ui/client.js
+plugin-page/client-src/    页面客户端分片 → client.src.js → client.js
+scripts/build-*.mjs        server / page / config 三条构建管线
+~~~
+
+构建与验收：
+
+~~~bash
+npm install
+npm run build     # clean + tsc + copy assets + esbuild 两条客户端管线
+npm test          # build 后跑全量测试
+npm run check:pack
+npm run rubric
+~~~
+
 
 ## 安装
 
@@ -52,13 +81,15 @@ dti_task_create({ id: "weekly-research" })
 ~~~text
 digital-twin-intel-plugin/
   package.json
-  lib/index.js
+  tsconfig.json
+  src/                      TypeScript 宿主源码
+  lib/                      构建产物
   preset/digital-twin-intel/agent.patch.yml
   preset/digital-twin-intel/skills/
-  automation/index.js
-  automation/lib/template-engine.js
-  automation/templates/
-  config/default.json
+  automation/templates/     运行时模板资产（构建时复制到 lib/automation/templates）
+  config/plugin-config.schema.json
+  config-ui/                配置卡源码与产物
+  plugin-page/              页面宿主 shim、客户端分片与产物
   test/
 ~~~
 

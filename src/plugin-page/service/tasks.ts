@@ -155,7 +155,9 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           category: template.category || template.cadence || 'daily',
           trigger: {
             cadence: template.cadence || 'daily',
-            time: template.time || '08:00',
+            time: template.time || (template.cadence === 'weekly'
+              ? (String(ctx.defaultSchedule.weekly).split(' ').pop() || '09:00')
+              : ctx.defaultSchedule.daily),
             timeZone: template.timeZone || 'Asia/Shanghai',
             weekdays: template.weekdays || [],
           },

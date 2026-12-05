@@ -1,6 +1,6 @@
 {
   "name": "@dti/digital-twin-intel",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "数字孪生情报（DTI）：数字孪生 / 物理AI / 世界模型情报插件，多角色编排、日报与周期性研究模板",
   "type": "module",
   "main": "./lib/index.js",
@@ -11,7 +11,7 @@
       "import": "./lib/index.js",
       "default": "./lib/index.js"
     },
-    "./automation": "./automation/index.js",
+    "./automation": "./lib/automation/index.js",
     "./package.json": "./package.json",
     "./config": "./config/index.js",
     "./client": "./config-ui/client.js",
@@ -21,9 +21,8 @@
   "files": [
     "lib",
     "preset",
-    "automation",
     "config",
-    "config-ui",
+    "config-ui/client.js",
     "schemas",
     "tools",
     "scripts",
@@ -31,7 +30,11 @@
     "cordis.patch.yml",
     "README.md",
     "CHANGELOG.md",
-    "plugin-page"
+    "plugin-page/index.js",
+    "plugin-page/client.js",
+    "plugin-page/package.json",
+    "plugin-page/README.zh.md",
+    "plugin-page/README.en.md"
   ],
   "dsh": {
     "bundle": {

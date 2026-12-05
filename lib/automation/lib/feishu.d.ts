@@ -24,6 +24,7 @@ export interface CardInput {
     date?: unknown;
     url?: unknown;
     title?: unknown;
+    atAll?: unknown;
 }
 /** The interactive card payload Feishu accepts. */
 export interface FeishuCard {

@@ -602,6 +602,9 @@ window.__ModuleLoader__.load({id: '@dti/digital-twin-intel', factory: require =>
     ), 'dti-config: page');
   }
   exports.apply = apply;
+  // Exported for the render harness: connection validation is a pure function
+  // of the mode and draft, so it can be checked without driving the whole card.
+  exports.__test__ = { validateConnection, CONNECT_COPY };
   exports.inject = ['slots', 'configForms', 'remote', 'remote.credentials', 'locale'];
   return module.exports;
 } });

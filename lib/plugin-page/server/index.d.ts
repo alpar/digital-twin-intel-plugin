@@ -6,3 +6,4 @@ export * from './reports.js';
 export * from './runs.js';
 export * from './tasks.js';
 export * from './templates.js';
+export * from './insights.js';

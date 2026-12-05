@@ -2,6 +2,9 @@
 /**
  * Build the config card bundle and mirror it to the historical `lib/client.js`
  * path used by the host patch and compatibility checks.
+ *
+ * P7 minifies this bundle too: its text tests read `config-ui/src/client.js`
+ * (the source), never the built output.
  */
 import { build } from 'esbuild'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -20,7 +23,7 @@ const result = await build({
   bundle: false,
   format: 'iife',
   target: ['chrome110'],
-  minify: false,
+  minify: true,
   legalComments: 'none',
 })
 const code = result.outputFiles[0].text

@@ -656,6 +656,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-skeleton-lg { width: 42%; }
     .dti-skeleton-sm { width: 68%; height: 8px; }
     @keyframes dti-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
+
     /* P6 page skeletons: full-layout placeholders painted synchronously before
        the first fetch resolves. The base Skeleton above remains the small atom. */
     .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
@@ -1519,6 +1520,177 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hint ? h('div', { className: 'dti-empty-hint' }, hint) : null);
   }
 
+  /** Small stat tile used by the board and the task overview. */
+  function Stat({ label, value, hint, tone, onClick }) {
+    const body = h('div', { className: 'dti-stat' + (onClick ? ' dti-stat-link' : '') },
+      h('div', { className: 'dti-stat-label' }, label),
+      h('div', { className: 'dti-stat-value' + (tone ? ' dti-stat-' + tone : '') }, String(value)),
+      hint ? h('div', { className: 'dti-stat-hint' }, hint) : null);
+    if (!onClick) return body;
+    return h('button', { type: 'button', className: 'dti-stat-btn', onClick }, body);
+  }
+
+  function jumpTo(anchor) {
+    try {
+      const node = typeof document !== 'undefined' && document.getElementById('dti-anchor-' + anchor);
+      if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch {}
+  }
+
+  function formatDuration(ms) {
+    const value = Number(ms) || 0;
+    if (value <= 0) return '—';
+    if (value < 1000) return value + 'ms';
+    const seconds = Math.round(value / 1000);
+    if (seconds < 60) return seconds + 's';
+    const minutes = Math.floor(seconds / 60);
+    return minutes + 'm ' + (seconds % 60) + 's';
+  }
+
+  /**
+   * Alerts built from real run records and task state. Severity decides the
+   * colour; an empty list is a real answer, not a placeholder.
+   */
+  /** A label that names the actual condition, not a generic severity word. */
+  function noticeLabel(notice) {
+    if (notice.kind === 'failed') return t('failed');
+    if (notice.kind === 'stale') return t('noticeStale');
+    if (notice.kind === 'never') return t('noticeNever');
+    if (notice.kind === 'paused') return t('paused');
+    if (notice.kind === 'ended') return t('ended');
+    return t('status');
+  }
+
+  /** Skeleton placeholder so a slow endpoint does not show an empty page. */
+  function Skeleton({ rows }) {
+    const count = Number(rows) || 3;
+    const parts = [];
+    for (let index = 0; index < count; index += 1) {
+      parts.push(h('div', { key: String(index), className: 'dti-skeleton-row' },
+        h('div', { className: 'dti-skeleton-bar dti-skeleton-lg' }),
+        h('div', { className: 'dti-skeleton-bar dti-skeleton-sm' })));
+    }
+    return h('div', { className: 'dti-skeleton' }, parts);
+  }
+
+  // ---------------------------------------------------------------------------
+  // P6 page skeletons. Each mirrors the layout it replaces, so the first paint
+  // (synchronous, before any fetch resolves) already has the page's shape.
+  // The base Skeleton above stays as the low-level atom used by small panels.
+  // ---------------------------------------------------------------------------
+  function SkeletonBar({ width, height }) {
+    const style = {};
+    if (width) style.width = width;
+    if (height) style.height = height;
+    return h('div', { className: 'dti-skel-bar', style: Object.keys(style).length ? style : undefined });
+  }
+
+  function BoardSkeleton() {
+    const stats = [];
+    for (let index = 0; index < 6; index += 1) {
+      stats.push(h('div', { key: 'stat' + index, className: 'dti-skel-stat' },
+        h(SkeletonBar, { width: '44%' }),
+        h(SkeletonBar, { width: '70%', height: 8 })));
+    }
+    const cards = [];
+    for (let index = 0; index < 4; index += 1) {
+      cards.push(h('div', { key: 'card' + index, className: 'dti-skel-card' },
+        h('div', { className: 'dti-skel-card-head' },
+          h('span', { className: 'dti-skel-chip' }),
+          h(SkeletonBar, { width: '28%', height: 8 })),
+        h(SkeletonBar, { width: '74%' }),
+        h(SkeletonBar, { width: '94%', height: 8 })));
+    }
+    const side = [];
+    for (let index = 0; index < 3; index += 1) {
+      side.push(h('div', { key: 'side' + index, className: 'dti-skel-card' },
+        h(SkeletonBar, { width: '54%' }),
+        h(SkeletonBar, { width: '82%', height: 8 }),
+        h(SkeletonBar, { width: '66%', height: 8 })));
+    }
+    return h('div', { className: 'dti-skel dti-board-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'dti-skel-stats' }, stats),
+      h('div', { className: 'dti-skel-split' },
+        h('div', { className: 'dti-skel-main' }, cards),
+        h('div', { className: 'dti-skel-side' }, side)));
+  }
+
+  function TasksSkeleton() {
+    const filters = h('div', { className: 'dti-skel-filters' },
+      [0, 1, 2].map(index => h('span', { key: 'f' + index, className: 'dti-skel-filter' })),
+      h('span', { className: 'dti-skel-search' }));
+    const rows = [];
+    for (let index = 0; index < 6; index += 1) {
+      rows.push(h('div', { key: 'row' + index, className: 'dti-skel-trow' },
+        h('span', { className: 'dti-skel-chip' }),
+        h('span', { className: 'dti-skel-chip' }),
+        h(SkeletonBar, { width: '82%' }),
+        h(SkeletonBar, { width: '64%', height: 8 }),
+        h(SkeletonBar, { width: '58%', height: 8 }),
+        h('span', { className: 'dti-skel-chip' })));
+    }
+    return h('div', { className: 'dti-skel dti-tasks-skeleton', role: 'status', 'aria-label': t('loading') },
+      filters,
+      h('div', { className: 'dti-skel-thead' }),
+      rows);
+  }
+
+  function RunsSkeleton() {
+    const rows = [];
+    for (let index = 0; index < 5; index += 1) {
+      rows.push(h('div', { key: 'run' + index, className: 'dti-skel-run' },
+        h('div', { className: 'dti-skel-card-head' },
+          h(SkeletonBar, { width: '26%' }),
+          h('span', { className: 'dti-skel-chip' })),
+        h(SkeletonBar, { width: '88%', height: 8 })));
+    }
+    return h('div', { className: 'dti-skel dti-runs-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'dti-skel-heat' }),
+      rows);
+  }
+
+  function ReportsSkeleton() {
+    const cards = [];
+    for (let index = 0; index < 4; index += 1) {
+      cards.push(h('div', { key: 'report' + index, className: 'dti-skel-card' },
+        h('div', { className: 'dti-skel-card-head' },
+          h('span', { className: 'dti-skel-chip' }),
+          h(SkeletonBar, { width: '22%', height: 8 })),
+        h(SkeletonBar, { width: '68%', height: 12 }),
+        h(SkeletonBar, { width: '96%', height: 8 }),
+        h(SkeletonBar, { width: '84%', height: 8 })));
+    }
+    return h('div', { className: 'dti-skel dti-reports-skeleton', role: 'status', 'aria-label': t('loading') }, cards);
+  }
+
+  function DetailSkeleton() {
+    const lines = [];
+    for (let index = 0; index < 4; index += 1) {
+      lines.push(h('div', { key: 'line' + index, className: 'dti-skel-line-row' },
+        h(SkeletonBar, { width: '18%', height: 8 }),
+        h(SkeletonBar, { width: index % 2 === 0 ? '72%' : '58%', height: 8 })));
+    }
+    return h('div', { className: 'dti-skel dti-detail-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'dti-skel-detail-head' },
+        h(SkeletonBar, { width: '16%', height: 8 }),
+        h(SkeletonBar, { width: '48%', height: 16 }),
+        h(SkeletonBar, { width: '64%', height: 8 })),
+      h('div', { className: 'dti-skel-card dti-skel-body' }, lines));
+  }
+
+  function ReportViewSkeleton() {
+    const lines = [];
+    const widths = ['96%', '92%', '88%', '94%', '70%', '90%', '54%'];
+    for (let index = 0; index < widths.length; index += 1) {
+      lines.push(h(SkeletonBar, { key: 'p' + index, width: widths[index], height: 9 }));
+    }
+    return h('div', { className: 'dti-skel dti-reportview-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'dti-skel-article' },
+        h(SkeletonBar, { width: '58%', height: 18 }),
+        h(SkeletonBar, { width: '28%', height: 8 }),
+        h('div', { className: 'dti-skel-article-body' }, lines)));
+  }
+
   /** Timed-brief style relative time; falls back to the report date. */
   function briefTime(report) {
     const stamp = Date.parse(report && report.createdAt) || Date.parse(String(report && report.date || '') + 'T08:00:00')
@@ -1655,48 +1827,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             h('div', { className: 'dti-card-title' }, file.name),
             h('div', { className: 'dti-card-meta' }, (file.bytes / 1024).toFixed(1) + ' KB · ' + formatTime(file.modifiedAt)))))); 
     });
-  }
-
-
-  /** Small stat tile used by the board and the task overview. */
-  function Stat({ label, value, hint, tone, onClick }) {
-    const body = h('div', { className: 'dti-stat' + (onClick ? ' dti-stat-link' : '') },
-      h('div', { className: 'dti-stat-label' }, label),
-      h('div', { className: 'dti-stat-value' + (tone ? ' dti-stat-' + tone : '') }, String(value)),
-      hint ? h('div', { className: 'dti-stat-hint' }, hint) : null);
-    if (!onClick) return body;
-    return h('button', { type: 'button', className: 'dti-stat-btn', onClick }, body);
-  }
-
-  function jumpTo(anchor) {
-    try {
-      const node = typeof document !== 'undefined' && document.getElementById('dti-anchor-' + anchor);
-      if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch {}
-  }
-
-  function formatDuration(ms) {
-    const value = Number(ms) || 0;
-    if (value <= 0) return '—';
-    if (value < 1000) return value + 'ms';
-    const seconds = Math.round(value / 1000);
-    if (seconds < 60) return seconds + 's';
-    const minutes = Math.floor(seconds / 60);
-    return minutes + 'm ' + (seconds % 60) + 's';
-  }
-
-  /**
-   * Alerts built from real run records and task state. Severity decides the
-   * colour; an empty list is a real answer, not a placeholder.
-   */
-  /** A label that names the actual condition, not a generic severity word. */
-  function noticeLabel(notice) {
-    if (notice.kind === 'failed') return t('failed');
-    if (notice.kind === 'stale') return t('noticeStale');
-    if (notice.kind === 'never') return t('noticeNever');
-    if (notice.kind === 'paused') return t('paused');
-    if (notice.kind === 'ended') return t('ended');
-    return t('status');
   }
 
   function NoticesSection({ version, inRail }) {
@@ -1880,135 +2010,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             h("span", { className: "dti-pill" + (run.status === "success" ? " dti-pill-ok" : " dti-pill-err") },
               run.status === "success" ? t("success") : t("failed"))))));
   }
-  /** Skeleton placeholder so a slow endpoint does not show an empty page. */
-  function Skeleton({ rows }) {
-    const count = Number(rows) || 3;
-    const parts = [];
-    for (let index = 0; index < count; index += 1) {
-      parts.push(h('div', { key: String(index), className: 'dti-skeleton-row' },
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-lg' }),
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-sm' })));
-    }
-    return h('div', { className: 'dti-skeleton' }, parts);
-  }
-
-  // ---------------------------------------------------------------------------
-  // P6 page skeletons. Each mirrors the layout it replaces, so the first paint
-  // (synchronous, before any fetch resolves) already has the page's shape.
-  // The base Skeleton above stays as the low-level atom used by small panels.
-  // ---------------------------------------------------------------------------
-  function SkeletonBar({ width, height }) {
-    const style = {};
-    if (width) style.width = width;
-    if (height) style.height = height;
-    return h('div', { className: 'dti-skel-bar', style: Object.keys(style).length ? style : undefined });
-  }
-
-  function BoardSkeleton() {
-    const stats = [];
-    for (let index = 0; index < 6; index += 1) {
-      stats.push(h('div', { key: 'stat' + index, className: 'dti-skel-stat' },
-        h(SkeletonBar, { width: '44%' }),
-        h(SkeletonBar, { width: '70%', height: 8 })));
-    }
-    const cards = [];
-    for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'card' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
-          h(SkeletonBar, { width: '28%', height: 8 })),
-        h(SkeletonBar, { width: '74%' }),
-        h(SkeletonBar, { width: '94%', height: 8 })));
-    }
-    const side = [];
-    for (let index = 0; index < 3; index += 1) {
-      side.push(h('div', { key: 'side' + index, className: 'dti-skel-card' },
-        h(SkeletonBar, { width: '54%' }),
-        h(SkeletonBar, { width: '82%', height: 8 }),
-        h(SkeletonBar, { width: '66%', height: 8 })));
-    }
-    return h('div', { className: 'dti-skel dti-board-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-stats' }, stats),
-      h('div', { className: 'dti-skel-split' },
-        h('div', { className: 'dti-skel-main' }, cards),
-        h('div', { className: 'dti-skel-side' }, side)));
-  }
-
-  function TasksSkeleton() {
-    const filters = h('div', { className: 'dti-skel-filters' },
-      [0, 1, 2].map(index => h('span', { key: 'f' + index, className: 'dti-skel-filter' })),
-      h('span', { className: 'dti-skel-search' }));
-    const rows = [];
-    for (let index = 0; index < 6; index += 1) {
-      rows.push(h('div', { key: 'row' + index, className: 'dti-skel-trow' },
-        h('span', { className: 'dti-skel-chip' }),
-        h('span', { className: 'dti-skel-chip' }),
-        h(SkeletonBar, { width: '82%' }),
-        h(SkeletonBar, { width: '64%', height: 8 }),
-        h(SkeletonBar, { width: '58%', height: 8 }),
-        h('span', { className: 'dti-skel-chip' })));
-    }
-    return h('div', { className: 'dti-skel dti-tasks-skeleton', role: 'status', 'aria-label': t('loading') },
-      filters,
-      h('div', { className: 'dti-skel-thead' }),
-      rows);
-  }
-
-  function RunsSkeleton() {
-    const rows = [];
-    for (let index = 0; index < 5; index += 1) {
-      rows.push(h('div', { key: 'run' + index, className: 'dti-skel-run' },
-        h('div', { className: 'dti-skel-card-head' },
-          h(SkeletonBar, { width: '26%' }),
-          h('span', { className: 'dti-skel-chip' })),
-        h(SkeletonBar, { width: '88%', height: 8 })));
-    }
-    return h('div', { className: 'dti-skel dti-runs-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-heat' }),
-      rows);
-  }
-
-  function ReportsSkeleton() {
-    const cards = [];
-    for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'report' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
-          h(SkeletonBar, { width: '22%', height: 8 })),
-        h(SkeletonBar, { width: '68%', height: 12 }),
-        h(SkeletonBar, { width: '96%', height: 8 }),
-        h(SkeletonBar, { width: '84%', height: 8 })));
-    }
-    return h('div', { className: 'dti-skel dti-reports-skeleton', role: 'status', 'aria-label': t('loading') }, cards);
-  }
-
-  function DetailSkeleton() {
-    const lines = [];
-    for (let index = 0; index < 4; index += 1) {
-      lines.push(h('div', { key: 'line' + index, className: 'dti-skel-line-row' },
-        h(SkeletonBar, { width: '18%', height: 8 }),
-        h(SkeletonBar, { width: index % 2 === 0 ? '72%' : '58%', height: 8 })));
-    }
-    return h('div', { className: 'dti-skel dti-detail-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-detail-head' },
-        h(SkeletonBar, { width: '16%', height: 8 }),
-        h(SkeletonBar, { width: '48%', height: 16 }),
-        h(SkeletonBar, { width: '64%', height: 8 })),
-      h('div', { className: 'dti-skel-card dti-skel-body' }, lines));
-  }
-
-  function ReportViewSkeleton() {
-    const lines = [];
-    const widths = ['96%', '92%', '88%', '94%', '70%', '90%', '54%'];
-    for (let index = 0; index < widths.length; index += 1) {
-      lines.push(h(SkeletonBar, { key: 'p' + index, width: widths[index], height: 9 }));
-    }
-    return h('div', { className: 'dti-skel dti-reportview-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-article' },
-        h(SkeletonBar, { width: '58%', height: 18 }),
-        h(SkeletonBar, { width: '28%', height: 8 }),
-        h('div', { className: 'dti-skel-article-body' }, lines)));
-  }
 
   /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
   function RunHealthPanel({ health, inRail }) {
@@ -2076,6 +2077,51 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function BoardView({ version, days, onOpenReport, onGotoTasks }) {
     return h('div', { className: 'dti-page-body' },
       h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
+  }
+
+  /** Persisted boolean: a preference the user sets should survive a reload. */
+  function usePersistedFlag(key, fallback) {
+    const [value, setValue] = React.useState(() => {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+        return raw === null ? fallback : raw === '1';
+      } catch { return fallback; }
+    });
+    const set = next => {
+      setValue(next);
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
+    };
+    return [value, set];
+  }
+
+  /** Right rail: run health at a glance plus jump targets. Collapsible, persisted. */
+  function BoardRail({ version, onGotoTasks, onGotoRuns, collapsed, onToggle }) {
+    const state = useEndpoint('/summary', version);
+    if (collapsed) {
+      return h('button', {
+        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
+        onClick: onToggle,
+      }, '‹');
+    }
+    const health = state.data && state.data.health ? state.data.health : null;
+    const parts = [
+      h('div', { className: 'dti-rail-head' },
+        h('span', { className: 'dti-section-label' }, t('runHealth')),
+        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
+    ];
+    if (!health) {
+      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
+    } else {
+      // The full health panel (counts, recent issues, next runs) lives here;
+      // the reading column stays focused on stats and reports.
+      parts.push(h(RunHealthPanel, { health, inRail: true }));
+    }
+    // Notices move to the rail too. The anchor stays here so the "累计错误"
+    // stat card can still scroll to it.
+    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
+      h('div', { className: 'dti-section-label' }, t('notices')),
+      h(NoticesSection, { version, inRail: true })));
+    return h('aside', { className: 'dti-rail' }, parts);
   }
 
   /** Compact per-row menu: the frequent actions without opening the detail page. */
@@ -2753,7 +2799,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-tasks-page' }, pageParts);
   }
 
-
   /** Saved deliveries for one task: the prompt each occurrence actually sent. */
   function DeliveryHistory({ taskId }) {
     const [state, setState] = React.useState({ status: 'idle', records: [], error: '' });
@@ -3427,51 +3472,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
                 disabled: !tpl.timing,
                 onClick: () => onOpen && onOpen(tpl),
               }, '+ ' + t('addTemplate')))))));
-  }
-
-  /** Persisted boolean: a preference the user sets should survive a reload. */
-  function usePersistedFlag(key, fallback) {
-    const [value, setValue] = React.useState(() => {
-      try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-        return raw === null ? fallback : raw === '1';
-      } catch { return fallback; }
-    });
-    const set = next => {
-      setValue(next);
-      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
-    };
-    return [value, set];
-  }
-
-  /** Right rail: run health at a glance plus jump targets. Collapsible, persisted. */
-  function BoardRail({ version, onGotoTasks, onGotoRuns, collapsed, onToggle }) {
-    const state = useEndpoint('/summary', version);
-    if (collapsed) {
-      return h('button', {
-        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
-        onClick: onToggle,
-      }, '‹');
-    }
-    const health = state.data && state.data.health ? state.data.health : null;
-    const parts = [
-      h('div', { className: 'dti-rail-head' },
-        h('span', { className: 'dti-section-label' }, t('runHealth')),
-        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
-    ];
-    if (!health) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-    } else {
-      // The full health panel (counts, recent issues, next runs) lives here;
-      // the reading column stays focused on stats and reports.
-      parts.push(h(RunHealthPanel, { health, inRail: true }));
-    }
-    // Notices move to the rail too. The anchor stays here so the "累计错误"
-    // stat card can still scroll to it.
-    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
-      h('div', { className: 'dti-section-label' }, t('notices')),
-      h(NoticesSection, { version, inRail: true })));
-    return h('aside', { className: 'dti-rail' }, parts);
   }
 
   function DtiDailyPage(props) {

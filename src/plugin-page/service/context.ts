@@ -122,6 +122,8 @@ export interface PageContext {
   listModes(): Promise<unknown[]>
   getSessionController(): SessionControllerLike | undefined
   getSchedulerStatus?(): unknown
+  getDefaultSchedule?(): { daily: string; weekly: string }
+  readonly defaultSchedule: { daily: string; weekly: string }
   appendRun(row: unknown): void
 }
 
@@ -219,6 +221,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const maxReports = Number(options.maxReports) || 60
   const maxRuns = Number(options.maxRuns) || 40
   const profileName = String(options.profileName || 'desktop')
+  const defaultSchedule = typeof options.getDefaultSchedule === 'function'
+    ? options.getDefaultSchedule()
+    : { daily: '08:00', weekly: 'MON 09:00' }
   const reportRoot = join(pipelineRoot, 'reports')
   const logRoot = join(pipelineRoot, 'logs')
   const runRoot = join(pipelineRoot, 'runs')
@@ -275,7 +280,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
           instruction: row.body ? renderTemplateBody(row.body, buildTemplateVars(row, Date.now())) : (row.prompt || row.summary || row.title),
           trigger: {
             cadence: row.cadence || 'daily',
-            time: row.time || '08:00',
+            time: row.time || (row.cadence === 'weekly'
+              ? (String(defaultSchedule.weekly).split(' ').pop() || '09:00')
+              : defaultSchedule.daily),
             timeZone: row.timeZone || 'Asia/Shanghai',
             weekdays: row.weekdays || [],
           },
@@ -339,6 +346,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     maxReports,
     maxRuns,
     profileName,
+    defaultSchedule,
     feishuWebhook: String(options.feishuWebhook || ''),
     feishuTitlePrefix: String(options.feishuTitlePrefix || ''),
     ...(options.feishuService === undefined ? {} : { feishuService: options.feishuService }),

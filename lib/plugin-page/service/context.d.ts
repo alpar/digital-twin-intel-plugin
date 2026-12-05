@@ -102,6 +102,14 @@ export interface PageContext {
     listModes(): Promise<unknown[]>;
     getSessionController(): SessionControllerLike | undefined;
     getSchedulerStatus?(): unknown;
+    getDefaultSchedule?(): {
+        daily: string;
+        weekly: string;
+    };
+    readonly defaultSchedule: {
+        daily: string;
+        weekly: string;
+    };
     appendRun(row: unknown): void;
 }
 /** Assemble the page context once; services never re-derive these paths. */

@@ -2,6 +2,25 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.26.0] - 2026-12-06
+
+### 3.1 全面重构：TypeScript 宿主 + 懒加载预载 + 飞书推送配置
+
+- **TS 宿主化**：`src/` 全 TypeScript（ES2022 / NodeNext / strict），`tsc` 产出 `lib/` 与 115+ `.d.ts`；`lib/` 改为纯构建产物，禁止手改
+- **工程基线**：新增 `tsconfig.json`、`scripts/build-server.mjs`，`npm run build` 一条命令完成 clean → tsc → copy assets → page client → config client
+- **配置拆分**：`config/` 拆为连接字段（webhook / App ID / Secret Ref / chat_id / domain / @全体）与偏好字段两块，对外仍是同一个 18 字段 `Config`
+- **plugin-page 拆分**：1135 行单体拆为 `contract.ts` / `errors.ts` / `route.ts` / `dispatcher.ts` / `service/*` / `server/*`；`createPageHandler` 只剩组装（≤120 行）
+- **新聚合端点**：`GET /dti-page/board` 一次返回 summary / health / notices / cards / tasks / runs / reports，看板不再五连发
+- **飞书连接服务**：新增 `src/feishu/{client,state,service}.ts`：纯 fetch 租户令牌 + IM 发送、`<pipelineRoot>/state/feishu.json` 0600 状态文件、App ID / Secret / webhook / chat_id / domain / 安静时段校验、一键测试与断开、密钥永不回显
+- **配置卡重构**：四个分区改为「连接 / 推送 / 报告 / 安静时段」；连接页含状态卡（状态点 / 模式 / 机器人 / App ID / domain / 最近校验）、SegmentedControl 双模式、掩码 webhook、应用表单、发送测试 / 重新校验 / 断开
+- **客户端构建**：页面与配置两条 esbuild 管线，产物压缩（页面 bundle 体积 -31%）；页面源码拆为 13 个分片（每片 ≤600 行）
+- **页面懒加载**：标签首次访问才取数、页面级缓存（回访先画缓存再校验）、六种页面骨架、`requestIdleCallback` 空闲预热、localStorage 快照（10 分钟 TTL / 200KB 上限 / 版本失效）、`window.__DTI_LAST_TIMING__` 首开耗时埋点
+- **工具族拆分**：`automation/index.ts` 585 → 61 行；模板 / 任务 / 密钥三族工具独立，`session-runner` 拆出 support 模块
+
+### 验证
+
+495/495 测试、`check` 通过、compat 8/8、rubric 100%、pack 155 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
+
 ## [0.25.0] - 2026-12-05
 
 ### 页面向 CapGen 看齐（看板 / 任务 / 运行 / 热力图）

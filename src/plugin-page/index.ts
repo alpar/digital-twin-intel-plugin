@@ -255,6 +255,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
       handler: createPageHandler({
         pipelineRoot,
         maxReports: readSetting(settings, 'maxReports', 60),
+        getDefaultSchedule: () => ({ daily: getRuntimeConfig().dailySchedule, weekly: getRuntimeConfig().weeklySchedule }),
         bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
         profileName: readSetting(settings, 'profileName', 'desktop'),
         authorize,

@@ -29,6 +29,7 @@ export interface CardInput {
   date?: unknown
   url?: unknown
   title?: unknown
+  atAll?: unknown
 }
 
 /** The interactive card payload Feishu accepts. */
@@ -110,6 +111,9 @@ export function buildCard(input: CardInput = {}): FeishuCard {
   }
   const note = o.subtitle || o.date
   if (note) elements.push({ tag: 'note', elements: [{ tag: 'plain_text', content: String(note) }] })
+  if (o.atAll === true) {
+    elements.push({ tag: 'div', text: { tag: 'lark_md', content: '<at id=all></at>' } })
+  }
   if (o.url) {
     elements.push({
       tag: 'action',

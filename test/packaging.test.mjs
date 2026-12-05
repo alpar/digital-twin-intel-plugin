@@ -12,10 +12,13 @@ test('published files list covers every runtime directory', async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
   const files = pkg.files || []
   // scripts/ holds check-dsh-compat and check-pack; shipping without it breaks the published checks.
-  for (const need of ['lib', 'preset', 'automation', 'config', 'schemas', 'tools', 'scripts']) {
+  // automation/ is now compiled into lib/automation; the top-level folder is a
+  // migration shim and is intentionally not packed.
+  for (const need of ['lib', 'preset', 'config', 'schemas', 'tools', 'scripts', 'config-ui/client.js']) {
     assert.ok(files.includes(need), 'package.json files missing: ' + need)
   }
   assert.ok(files.includes('CHANGELOG.md'), 'package.json files missing CHANGELOG.md')
+  assert.ok(existsSync(join(ROOT, 'lib/automation/index.js')), 'compiled automation entry missing')
 })
 
 test('pack check reports no forbidden or missing entries', () => {
@@ -51,12 +54,12 @@ test('automation code uses typed errors only', async () => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) { await walk(full); continue }
-      if (!entry.name.endsWith('.js')) continue
+      if (!entry.name.endsWith('.ts') || entry.name.endsWith('.d.ts')) continue
       const text = await readFile(full, 'utf8')
       if (/throw new Error\(/.test(text)) offenders.push(full.replace(ROOT + '/', ''))
     }
   }
-  await walk(join(ROOT, 'automation'))
+  await walk(join(ROOT, 'src', 'automation'))
   assert.deepEqual(offenders, [], 'bare throws found: ' + offenders.join(', '))
 })
 
