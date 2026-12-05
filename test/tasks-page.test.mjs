@@ -188,7 +188,7 @@ test('the task list supports multi-select with a bulk bar', async () => {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
   // The checkbox is the first grid child, so the row grid must reserve its column.
-  assert.ok(page.includes('grid-template-columns: 24px minmax(0,1.8fr)'), 'row grid needs the pick column')
+  assert.ok(page.includes('grid-template-columns: 24px 38px minmax(0,1.8fr)'), 'row grid needs the pick column')
   // The header must reuse the row's tracks; a different ratio drifts every label.
   const rowT = page.match(/\.dti-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
   const headT = page.match(/\.dti-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
@@ -213,8 +213,8 @@ test('the table header lines up with the five row columns', async () => {
   // The row grid reserves a 24px pick column first; the header needs the same
   // empty cell or every label sits one column left of its data.
   const cells = (head.match(/h\('span'/g) || []).length
-  assert.equal(cells, 5, 'header must declare five cells, found ' + cells)
-  assert.ok(page.includes('grid-template-columns: 24px minmax(0,1.8fr)'), 'row grid has the pick column')
+  assert.equal(cells, 6, 'header must declare six cells, found ' + cells)
+  assert.ok(page.includes('grid-template-columns: 24px 38px minmax(0,1.8fr)'), 'row grid has the pick column')
   const rowTracks = page.match(/\.dti-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
   const headTracks = page.match(/\.dti-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
   assert.equal(headTracks.trim(), rowTracks.trim(), 'header tracks must equal row tracks')
@@ -232,7 +232,8 @@ test('a task can be deleted from its row menu, with a confirmation', async () =>
 test('rows show the category and the next run', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
   assert.ok(page.includes("'dti-cat dti-cat-'"), 'the row needs a category chip')
-  assert.ok(page.includes("t('nextRun') + ' ' + formatTime(task.nextRunAt)"), 'the row should show the next run')
+  assert.ok(page.includes("className: 'dti-task-next-at'"), 'the row shows the next run time')
+  assert.ok(page.includes('relativeDay(task.nextRunAt)'), 'the row shows a relative next-run label')
 })
 
 test('the table headers double as the sort control', async () => {
@@ -644,5 +645,17 @@ test('task row menu is an icon menu and the row has no inline pause button', asy
   const row = page.slice(page.indexOf('function TaskRow('), page.indexOf('const WEEKDAYS = ['))
   assert.equal(row.includes("t('pause')"), false, 'the row must not render an inline pause button')
   assert.equal(row.includes('onToggle'), false, 'the row no longer toggles state inline')
-  assert.ok(row.includes('dti-task-actions') && row.includes('TaskRowMenu'), 'actions are just the menu')
+  assert.ok(row.includes('dti-task-statuscell') && row.includes('TaskRowMenu'), 'status cell holds the menu')
+})
+
+test('task list mirrors the reference columns: task, schedule, next run, status', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.js'), 'utf8')
+  const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks)'))
+  assert.ok(head.includes("t('taskCol')") && head.includes("t('scheduleCol')") && head.includes("t('nextRunCol')") && head.includes("t('status')"),
+    'header must label task / schedule / next run / status')
+  assert.ok(page.includes("className: 'dti-task-iconcell'"), 'each row leads with a category icon tile')
+  assert.ok(page.includes("className: 'dti-task-desc'"), 'the task cell carries the description')
+  assert.ok(page.includes("t('builtin')"), 'builtin tasks carry a tag')
+  assert.ok(page.includes("className: 'dti-task-sched-zone'"), 'the schedule cell shows the timezone')
+  assert.ok(page.includes("className: 'dti-task-statuscell'"), 'status pill and menu share the last cell')
 })

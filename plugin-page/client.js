@@ -117,6 +117,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选',
       runDetail: '详情', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败',
       stateAll: '全部状态', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间', taskFilter: '按任务筛选',
+      tasksTitle: '任务', tasksHint: '点击任务行查看详情、运行记录和配置。', scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
+      relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relHours: '{n} 小时后', relDaysAgo: '{n} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
       newTask: '新建任务', newTaskTitle: '新建投研任务', newTaskDefaultTitle: '我的投研任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日数字孪生、物理 AI 与世界模型相关技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       instructionField: '任务指令', descriptionField: '任务说明',
@@ -207,6 +209,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter',
       runDetail: 'Details', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed',
       stateAll: 'All states', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', taskFilter: 'Filter by task',
+      tasksTitle: 'Tasks', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
+      relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relHours: 'in {n}h', relDaysAgo: '{n} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
       newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s digital twin, physical AI and world model releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       instructionField: 'Task instruction', descriptionField: 'Description',
@@ -438,10 +442,10 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       /* A fixed 96px label leaves no room for the value on a phone. */
       .dti-kv { flex-direction: column; gap: 2px; }
       .dti-k { width: auto; }
-      .dti-task-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; }
-      .dti-task-time, .dti-task-row > .dti-pill { display: none; }
-      .dti-table-head { grid-template-columns: 24px minmax(0, 1fr) auto; }
-      .dti-table-head > span:nth-child(3), .dti-table-head > span:nth-child(4) { display: none; }
+      .dti-task-row { grid-template-columns: 24px 38px minmax(0, 1fr) auto; gap: 10px; }
+      .dti-task-sched, .dti-task-next { display: none; }
+      .dti-table-head { grid-template-columns: 24px 38px minmax(0, 1fr) auto; }
+      .dti-table-head > span:nth-child(4), .dti-table-head > span:nth-child(5) { display: none; }
     }
     /* Stats are panels, so they share the panel family's rule, radius and
        padding; only the type scale differs. */
@@ -470,7 +474,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-cat-market, .dti-cat-monitor { background: color-mix(in srgb, var(--dti-warn) 12%, var(--dti-card)); color: var(--dti-warn); }
     .dti-cat-weekly, .dti-cat-review { background: color-mix(in srgb, var(--dti-ok) 12%, var(--dti-card)); color: var(--dti-ok); }
     .dti-cat-monthly, .dti-cat-research { background: color-mix(in srgb, var(--dti-heat-4) 22%, var(--dti-card)); color: var(--dti-text); }
-    .dti-task-row { display: grid; grid-template-columns: 24px minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
+    .dti-task-row { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
       position: relative;
       border-top: 0.5px solid var(--dti-line-soft);
@@ -489,6 +493,19 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-task-actions { display: flex; align-items: center; justify-content: flex-end;
       gap: 8px; min-width: 0; }
     .dti-task-time { justify-self: start; font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
+    .dti-task-iconcell { display: flex; align-items: center; justify-content: center; }
+    .dti-task-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; cursor: pointer; }
+    .dti-task-namerow { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+    .dti-task-namerow .dti-card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .dti-tag { display: inline-flex; align-items: center; height: 17px; padding: 0 6px; border-radius: 6px;
+      font-size: 10.5px; color: var(--dti-text-mute); background: var(--dti-surface-alt); border: 0.5px solid var(--dti-line-soft); }
+    .dti-task-desc { font-size: 12px; line-height: 17px; color: var(--dti-text-dim);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dti-task-sched, .dti-task-next { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .dti-task-sched-trigger, .dti-task-next-at { font-size: 12px; color: var(--dti-text);
+      font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dti-task-sched-zone, .dti-task-next-rel { font-size: 11px; color: var(--dti-caption); }
+    .dti-task-statuscell { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .dti-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
     .dti-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
     .dti-detail { display: flex; flex-direction: column; gap: 12px; }
@@ -686,7 +703,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-th-on::after { content: ' ↓'; font-size: 10px; }
     /* These tracks must match .dti-task-row exactly: the header labels sit over
        the row cells, so a different ratio drifts every label off its column. */
-    .dti-table-head { display: grid; grid-template-columns: 24px minmax(0,1.8fr) minmax(110px,.85fr) minmax(128px,.95fr) 88px;
+    .dti-table-head { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
       align-items: center; gap: 14px; padding: 8px 16px; font-size: 11.5px; color: var(--dti-caption);
       border-bottom: 0.5px solid var(--dti-line-soft); }
     /* Page-level banner: a host-wide problem (storage down, load failed) has to
@@ -1051,6 +1068,23 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const pad = n => String(n).padStart(2, '0');
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  /** Relative day label for "next run": today / tomorrow / in N days / in Nh. */
+  function relativeDay(value) {
+    if (!value) return '';
+    const when = new Date(value);
+    if (Number.isNaN(when.getTime())) return '';
+    const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+    const startTarget = new Date(when); startTarget.setHours(0, 0, 0, 0);
+    const days = Math.round((startTarget.getTime() - startToday.getTime()) / 86400000);
+    if (days === 0) return t('relToday');
+    if (days === 1) return t('relTomorrow');
+    if (days === 2) return t('relAfterTomorrow');
+    if (days > 2) return t('relDays', { n: days });
+    if (days === -1) return t('relDaysAgo', { n: 1 });
+    if (days < -1) return t('relDaysAgo', { n: Math.abs(days) });
+    return '';
   }
 
   function ensureStyle() {
@@ -1644,6 +1678,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
   function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
     const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
+    const open = () => onOpen(task);
     return h('div', { className: 'dti-task-row' + (picked ? ' dti-row-picked' : '') },
       h('input', {
         className: 'dti-pick', type: 'checkbox', checked: picked === true,
@@ -1651,20 +1686,23 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         onChange: () => onPick && onPick(),
         onClick: event => event.stopPropagation(),
       }),
-      h('div', { className: 'dti-card-main dti-task-main', role: 'button', tabIndex: 0,
-        onClick: () => onOpen(task),
-        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(task); } } },
-        h('div', { className: 'dti-card-title dti-title-with-icon' },
-          h(KindIcon, { category: task.category, size: 'sm' }),
-          h('span', { className: 'dti-title-text' }, task.title || task.id)),
-        h('div', { className: 'dti-card-meta' },
+      h('div', { className: 'dti-task-iconcell' }, h(KindIcon, { category: task.category })),
+      h('div', { className: 'dti-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
+        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } },
+        h('div', { className: 'dti-task-namerow' },
+          h('span', { className: 'dti-card-title' }, task.title || task.id),
           task.category ? h('span', { className: 'dti-cat dti-cat-' + String(task.category) },
             (COPY[locale()].categories || {})[task.category] || task.category) : null,
-          h('span', null, task.trigger || '—'),
-          task.nextRunAt ? h('span', null, t('nextRun') + ' ' + formatTime(task.nextRunAt)) : null)),
-      h('span', { className: 'dti-task-time' }, task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : '—'),
-      h('span', { className: 'dti-pill' + pillClass }, statusLabel),
-      h('div', { className: 'dti-task-actions' },
+          task.origin === 'builtin' ? h('span', { className: 'dti-tag' }, t('builtin')) : null),
+        task.description ? h('div', { className: 'dti-task-desc' }, task.description) : null),
+      h('div', { className: 'dti-task-sched' },
+        h('div', { className: 'dti-task-sched-trigger' }, task.trigger || '—'),
+        task.timeZone ? h('div', { className: 'dti-task-sched-zone' }, task.timeZone) : null),
+      h('div', { className: 'dti-task-next' },
+        h('div', { className: 'dti-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
+        task.nextRunAt ? h('div', { className: 'dti-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
+      h('div', { className: 'dti-task-statuscell' },
+        h('span', { className: 'dti-pill' + pillClass }, statusLabel),
         h(TaskRowMenu, { task, onOpen, onRefresh })));
   }
 
@@ -2205,10 +2243,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           // so a trigger header would push every later label one column right.
           const tableParts = [h('div', { className: 'dti-table-head' },
             h('span', null, ''),
-            h('span', null, sortHead(t('taskTitle'), 'title')),
-            h('span', null, sortHead(t('lastRun'), 'recent')),
-            h('span', null, sortHead(t('status'), 'status')),
-            h('span', null, ''))];
+            h('span', null, ''),
+            h('span', null, sortHead(t('taskCol'), 'title')),
+            h('span', null, t('scheduleCol')),
+            h('span', null, t('nextRunCol')),
+            h('span', null, sortHead(t('status'), 'status')))];
           for (const task of tasks) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
               picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
