@@ -45,7 +45,7 @@
 
 ### 文档
 
-- 新增 `CONTRIBUTING.md` 开发者指南：本地搭建、日常命令、目录落点、硬性约束、常见改法、数据布局、调试验证、已知的坑、测试与发布流程；README 加入口
+- 新增 `CONTRIBUTING.md` 开发者指南：本地搭建、日常命令、目录落点、硬性约束、常见改法、任务模板（两种格式、校验、六角色、占位符）、数据布局、调试验证、已知的坑、测试与发布流程；README 加入口
 
 - 新增 [docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)：格式契约、Markdown 形状、渲染层级、运行错误管线、历史回溯与改规则的步骤
 - README 补 `report-contract.ts` / `operation-log.ts` / `scripts/` 说明与回溯命令

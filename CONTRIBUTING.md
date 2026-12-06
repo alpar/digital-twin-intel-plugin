@@ -77,6 +77,7 @@ test/                    node:test 用例
 | 自动化工具 | `src/automation/tools/*.ts` |
 | 写作人设 / 技能 | `preset/digital-twin-intel/agent.patch.yml`、`preset/.../skills/` |
 | 页面交互 | `plugin-page/client-src/*.js` |
+| 任务模板 | `automation/templates/<id>.md` 或 `<pipelineRoot>/templates/<id>.json`（见第 6 节） |
 
 ---
 
@@ -118,7 +119,99 @@ test/                    node:test 用例
 
 ---
 
-## 6. 数据与存储
+## 6. 任务模板
+
+任务模板是「一个等待被创建的任务」：有对应任务后模板从列表消失，删掉任务后又出现。页面「从模板创建」的列表来自两处——`<pipelineRoot>/templates/*.json`（用户模板）与打包的 `automation/templates/*.md`（内置富模板）。
+
+### 两种模板怎么选
+
+| 类型 | 路径 | 能力 | 是否要改代码/测试 |
+| :-- | :-- | :-- | :-- |
+| 用户 JSON 模板 | `<pipelineRoot>/templates/<id>.json` | 单波单 agent，字段少 | 否 |
+| 打包 Markdown 富模板 | `automation/templates/<id>.md` | 多波 roles/waves、完整正文 | 是，需更新测试期望的内置 id |
+
+自定义快捷任务用 JSON；只有需要像日报、周报那样分波编排，才加打包 Markdown。
+
+### JSON 模板
+
+必填 `title`、`prompt`；可选 `summary`、`category`、`timeZone` 与计时字段。计时二选一：人读串（`"trigger": "每天 09:00"`），或结构化（`cadence` + `time` + `weekdays` / `dayOfMonth`）。
+
+运行期按单波 `[{ id: 'main', wave: 1 }]` 执行，不解析 `roles`。
+
+### 打包 Markdown 模板
+
+路径 `automation/templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`。
+
+~~~markdown
+---
+id: my-research
+version: 1
+title: 数字孪生 · 我的研究
+description: 一句话说明频率与产出
+category: weekly
+cadence: weekly            # daily | weekly | monthly
+time: "09:00"
+timezone: Asia/Shanghai
+weekdays: [1]              # weekly 必填 1..7；其余用 []
+output: reports/{{week}}-my-research.md
+roles:
+  - id: dti-collector-cn
+    wave: 1
+    output: candidates_zh.json
+  - id: dti-verifier
+    wave: 2
+    output: verified_items.json
+  - id: dti-analyst
+    wave: 3
+    output: analysis.json
+  - id: dti-research-writer
+    wave: 4
+    output: reports/{{week}}-my-research.md
+instruction: 页面「改为我的任务」时展示的一句话说明
+variables: [week, runId, pipelineRoot]
+---
+
+【数字孪生 · 我的研究 · 自动任务】
+
+周：{{week}}
+run_id：{{runId}}
+流水线根目录：{{pipelineRoot}}
+
+（正文写执行步骤、验收标准、报告格式与边界。）
+~~~
+
+### 校验要点
+
+| 规则 | 说明 |
+| :-- | :-- |
+| `roles[].id` | 只能取六个内置角色，缺失会抛错 |
+| `wave` | 从 1 起，波间串行、波内并行 |
+| 占位符 | 只能用在 `variables` 声明过的，且运行时会被替换 |
+| 新增打包模板 | 必须同步 `test/templates.test.mjs` 的内置 id 列表，否则数量断言失败 |
+
+### 六个角色
+
+| 角色 | 波次 | 产出 |
+| :-- | :-- | :-- |
+| `dti-collector-cn` | 1 | 中文候选 |
+| `dti-collector-en` | 1 | 英文候选 |
+| `dti-verifier` | 2 | `verified_items.json` |
+| `dti-analyst` | 3 | `analysis.json` |
+| `dti-daily-writer` | 4 | 日报 |
+| `dti-research-writer` | 4 | 研究 / 周报 / 月报 |
+
+### 可用占位符
+
+`date`（YYYY-MM-DD）、`runId`、`week`（YYYY-Www）、`month`（YYYY-MM）、`pipelineRoot`、`reportRoot`。
+
+### 相关代码
+
+- 解析与渲染：`src/automation/lib/template-engine.ts`（`loadTemplates`、`renderTemplate`、`unresolvedVars`、`nextStart`、`buildRrule`、`defaultVars`）
+- 列表合并：`src/plugin-page/service/context.ts`
+- 模板工具：`src/automation/tools/template.ts`
+- 写作指引：`preset/digital-twin-intel/skills/dti-task-template/SKILL.md`（完整字段与示例）
+
+## 7. 数据与存储
 
 流水线根目录由运行环境配置，默认布局：
 
@@ -138,7 +231,7 @@ test/                    node:test 用例
 
 ---
 
-## 7. 调试与验证
+## 8. 调试与验证
 
 自建一个页面实例（不干扰正在用的 DSH）：
 
@@ -152,7 +245,7 @@ DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile dti-web --host 127.0.0.1 --port 5
 
 ---
 
-## 8. 已知的坑
+## 9. 已知的坑
 
 | 坑 | 规避 |
 | :-- | :-- |
@@ -166,7 +259,7 @@ DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile dti-web --host 127.0.0.1 --port 5
 
 ---
 
-## 9. 测试怎么写
+## 10. 测试怎么写
 
 - 用 `node:test` + `node:assert/strict`，文件放 `test/*.test.mjs`
 - 一个真实 bug 修复至少配一条回归用例，用例名写清「什么条件下不该发生什么」
@@ -176,7 +269,7 @@ DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile dti-web --host 127.0.0.1 --port 5
 
 ---
 
-## 10. 提交与发布
+## 11. 提交与发布
 
 **提交前检查**：`npm run build && npm test`，再跑 compat / pack / rubric。
 
@@ -195,7 +288,7 @@ DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile dti-web --host 127.0.0.1 --port 5
 
 ---
 
-## 11. 求助顺序
+## 12. 求助顺序
 
 1. 先看 `test/architecture.test.mjs` 与 `scripts/check-dsh-compat.mjs` 的断言，它们记录了踩过的坑
 2. 再看 `docs/` 下对应规范
