@@ -400,16 +400,18 @@ const REPORT_HTML_STYLE = [
   /* Section label: a quiet rule above the block, not a second title bar. */
   'h4{font-size:var(--r-fs-small);font-weight:600;margin:20px 0 8px;color:var(--r-ink-3);letter-spacing:.08em;padding:0}',
   /* Section body sits one level in from the item title and lead. */
-  '.item-section{margin-left:16px;padding-left:14px;border-left:1px solid var(--r-line-2)}',
+  /* Secondary blocks add their own indent on top of the item indent (16px). */
+  '.item-section{margin-left:32px;padding-left:14px;border-left:1px solid var(--r-line-2)}',
   '.item-section h4:first-child{margin-top:14px}',
   'p{margin:9px 0}',
   /* The prose that belongs to one item: a step above body, still plain text. */
-  'p.item-body{font-size:var(--r-fs-item-body);line-height:1.8;margin:10px 0}',
+  /* Item prose sits one level in from its heading, so the heading stays the anchor. */
+  'p.item-body{font-size:var(--r-fs-item-body);line-height:1.8;margin:10px 0 10px 16px}',
   /* Conclusion: the only quote that earns a filled card. */
   /* The report's own conclusion: the only card, and clearly larger than prose. */
   'blockquote.q-lead{margin:0 0 20px;padding:14px 17px;background:var(--r-accent-bg);border-left:3px solid var(--r-accent);border-radius:8px;color:var(--r-ink-1);font-size:var(--r-fs-lead);line-height:1.75;font-weight:500}',
   /* Impact: one muted line, no fill, smaller than body. */
-  'blockquote.q-impact{margin:0 0 8px;padding:0 0 0 10px;border-left:2px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-text);line-height:1.65}',
+  'blockquote.q-impact{margin:0 0 8px 16px;padding:0 0 0 10px;border-left:2px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-text);line-height:1.65}',
   /* Note: dimmer again, dotted rule, smallest reading size. */
   'blockquote.q-note{margin:8px 0 0;padding:0 0 0 10px;border-left:2px dotted var(--r-line);color:var(--r-ink-3);font-size:var(--r-fs-small);line-height:1.6}',
   /* Meta: am-colophon parity — 11px mono, ink-3, no box. */

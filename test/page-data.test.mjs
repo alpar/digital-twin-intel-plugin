@@ -629,7 +629,9 @@ test('report typography: item title and prose are larger, sections are indented'
   assert.equal(/<blockquote[^>]*>[^<]*主题自己的结论/.test(html), false, 'topic lead must not be a quote')
   // h4 sections are nested in an indent container.
   assert.ok(html.includes('<div class="item-section">'), 'sections must be wrapped')
-  assert.match(html, /\.item-section\{margin-left:16px/, 'sections must be indented')
+  // Two levels: the item prose indents once, the section block indents again.
+  assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
+  assert.match(html, /\.item-section\{margin-left:32px/, 'sections indent on top of the item indent')
   // Item title and prose are one step larger than the section body.
   assert.match(html, /--r-fs-item-title:17px/)
   assert.match(html, /--r-fs-item-body:15px/)
