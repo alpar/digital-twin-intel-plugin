@@ -291,6 +291,19 @@ function quoteKind(text: string, beforeFirstItem: boolean): string {
   return 'quote'
 }
 
+/**
+ * Writers are told to put the category emoji before the title text, but a
+ * trailing emoji is the natural habit and it silently changes the look. Fix the
+ * position at render time so a mis-written heading cannot regress the layout.
+ */
+const CATEGORY_EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/u
+
+function normaliseHeading(text: string): string {
+  const m = /^(\d+)\.\s+(.*?)\s+([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]+)\s*$/u.exec(text)
+  if (!m) return text
+  return m[1] + '. ' + m[3] + ' ' + m[2].trim()
+}
+
 /** Minimal markdown → HTML for the report subset (headings, quote, list, links). */
 export function markdownToHtml(markdown: unknown): string {
   const lines = String(markdown || '').split('\n')
@@ -317,7 +330,7 @@ export function markdownToHtml(markdown: unknown): string {
       afterH3 = lvl === 3
       if (lvl === 3) seenItemHeading = true
       if (lvl === 4) openSection()
-      out.push('<h' + lvl + '>' + inlineMd(m[2]) + '</h' + lvl + '>')
+      out.push('<h' + lvl + '>' + inlineMd(lvl >= 3 ? normaliseHeading(m[2]) : m[2]) + '</h' + lvl + '>')
       continue
     }
     if (/^>\s?/.test(line)) {

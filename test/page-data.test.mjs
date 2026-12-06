@@ -635,3 +635,12 @@ test('report typography: item title and prose are larger, sections are indented'
   assert.match(html, /--r-fs-item-body:15px/)
   assert.match(html, /p\.item-body\{font-size:var\(--r-fs-item-body\)/)
 })
+
+test('a trailing category emoji is moved before the title at render time', () => {
+  const html = renderReportHtml({ title: 'T', markdown: '### 1. 标题文字 🤖', date: '2026-12-06' })
+  assert.ok(html.includes('<h3>1. 🤖 标题文字</h3>'), 'emoji must render before the title text')
+  assert.equal(html.includes('标题文字 🤖'), false, 'trailing emoji must not survive')
+  // A heading without an emoji is left exactly as written.
+  const plain = renderReportHtml({ title: 'T', markdown: '### 2. 没有表情的标题', date: '2026-12-06' })
+  assert.ok(plain.includes('<h3>2. 没有表情的标题</h3>'))
+})
