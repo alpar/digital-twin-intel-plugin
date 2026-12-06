@@ -584,3 +584,10 @@ test('report html has no duplicate meta header and keeps quote hierarchy', () =>
   assert.match(html, /--r-ink-3:#8b929e/, 'must expose an ink-3 muted level')
   assert.equal(/blockquote\{margin:0 0 20px[^}]*background:#f1f5ff/.test(html), false, 'impact/note must not share the conclusion card style')
 })
+
+test('report html drops empty bullets and keeps section headings readable', () => {
+  const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n#### 事件链\n- \n-  -\n- 真实条目', date: '2026-12-06' })
+  assert.equal((html.match(/<li>/g) || []).length, 1, 'empty bullets must not render')
+  assert.ok(html.includes('<li>真实条目</li>'))
+  assert.match(html, /h4\{[^}]*var\(--r-fs-text\)/, 'h4 must use body-text size, not the label size')
+})

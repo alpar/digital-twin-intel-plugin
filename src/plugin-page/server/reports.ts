@@ -288,8 +288,11 @@ export function markdownToHtml(markdown: unknown): string {
       continue
     }
     if (/^[-*]\s+/.test(line)) {
+      const item = line.replace(/^[-*]\s+/, '').trim()
+      // A bullet whose body is empty or a lone dash is generation noise, not content.
+      if (!item || /^[-—–]+$/.test(item)) continue
       if (!listOpen) { out.push('<ul>'); listOpen = true }
-      out.push('<li>' + inlineMd(line.replace(/^[-*]\s+/, '')) + '</li>'); continue
+      out.push('<li>' + inlineMd(item) + '</li>'); continue
     }
     if (/^-{3,}$/.test(line)) { closeList(); out.push('<hr>'); continue }
     closeList()
@@ -321,7 +324,8 @@ const REPORT_HTML_STYLE = [
   /* Title block: the document title carries the hierarchy, nothing above it. */
   'h2{font-size:var(--r-fs-title);font-weight:700;margin:0 0 18px;letter-spacing:.1px;line-height:1.35}',
   'h3{font-size:var(--r-fs-heading);font-weight:650;margin:34px 0 8px;padding-left:10px;border-left:3px solid var(--r-accent);line-height:1.5}',
-  'h4{font-size:var(--r-fs-label);font-weight:600;margin:18px 0 4px;color:var(--r-ink-3);letter-spacing:.06em;text-transform:none}',
+  /* Section marker inside a topic: readable, not a footnote. am uses fs-text here. */
+  'h4{font-size:var(--r-fs-text);font-weight:600;margin:22px 0 6px;color:var(--r-ink-2);letter-spacing:.02em;padding-bottom:4px;border-bottom:1px solid var(--r-line-2)}',
   'p{margin:9px 0}',
   /* Conclusion: the only quote that earns a filled card. */
   'blockquote.q-lead{margin:0 0 18px;padding:12px 15px;background:var(--r-accent-bg);border-left:3px solid var(--r-accent);border-radius:8px;color:var(--r-ink-1);font-size:var(--r-fs-body);line-height:1.7}',
