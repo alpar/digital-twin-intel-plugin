@@ -597,3 +597,39 @@ test('report html drops empty bullets and keeps section headings readable', () =
   assert.equal(/h3\{[^}]*border-left/.test(html), false, 'the coloured rail must be gone')
   assert.equal(html.includes('▷'), false, 'no triangle marker anywhere')
 })
+
+test('report typography: item title and prose are larger, sections are indented', () => {
+  const md = [
+    '## 标题',
+    '',
+    '> 报告结论一句话。',
+    '',
+    '> 2026-W49 · 共 2 个主题',
+    '',
+    '### 1. 🏭 主题标题',
+    '主题自己的结论，应是正文。',
+    '#### 事件链',
+    '- 12-04 某事件（[来源](https://example.com/a)，2026-12-04）',
+    '#### 影响判断',
+    '影响正文。',
+  ].join('\n')
+  const html = renderReportHtml({ title: 'T', markdown: md, date: '2026-W49' })
+  // Report lead keeps the card; the data line is meta, not a second card.
+  // Count rendered elements, not CSS mentions: the stylesheet also names the class.
+  assert.equal((html.match(/<blockquote class="q-lead">/g) || []).length, 1, 'exactly one report lead card')
+  assert.match(html, /--r-fs-lead:17px/, 'the lead must be two steps above body text')
+  assert.ok(html.includes('q-meta'), 'the data line is a colophon')
+  // The topic's own conclusion is prose, not a callout.
+  assert.equal(html.includes('q-topic-lead'), false, 'topic lead must not be a callout')
+  // A topic lead written as plain markdown prose renders as the item's own
+  // paragraph (larger body), never as a callout.
+  assert.ok(html.includes('主题自己的结论，应是正文。'))
+  assert.equal(/<blockquote[^>]*>[^<]*主题自己的结论/.test(html), false, 'topic lead must not be a quote')
+  // h4 sections are nested in an indent container.
+  assert.ok(html.includes('<div class="item-section">'), 'sections must be wrapped')
+  assert.match(html, /\.item-section\{margin-left:16px/, 'sections must be indented')
+  // Item title and prose are one step larger than the section body.
+  assert.match(html, /--r-fs-item-title:17px/)
+  assert.match(html, /--r-fs-item-body:15px/)
+  assert.match(html, /p\.item-body\{font-size:var\(--r-fs-item-body\)/)
+})
