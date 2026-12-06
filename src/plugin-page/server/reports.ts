@@ -399,6 +399,8 @@ const REPORT_HTML_STYLE = [
   /* Section marker inside a topic: readable, not a footnote. am uses fs-text here. */
   /* Section label: a quiet rule above the block, not a second title bar. */
   'h4{font-size:var(--r-fs-small);font-weight:600;margin:20px 0 8px;color:var(--r-ink-3);letter-spacing:.08em;padding:0}',
+  /* Inside a nested section the label is one step larger so it stays readable. */
+  '.item-section h4{font-size:var(--r-fs-text);color:var(--r-ink-2)}',
   /* Section body sits one level in from the item title and lead. */
   /* Secondary blocks add their own indent on top of the item indent (16px). */
   '.item-section{margin-left:32px;padding-left:14px;border-left:1px solid var(--r-line-2)}',
