@@ -213,3 +213,19 @@ npm run backfill:runs            # 写入
 5. `npm run build && npm test`
 
 不要只改其中一处：三处各自为政正是历史上排版反复返工的根因。
+
+---
+
+## 八、会话工具配对失衡的修复
+
+Compaction 要求 surface 上每个 `tool/result` 都有对应的 `tool/call`。若一次 `compaction/prune` 把携带 tool-call 的 assistant 消息收走、却留下它的结果，surface 就会出现孤儿结果，compaction 报
+`tool-pairing balance: tool/result at surface seq N has no matching tool-call (corrupt surface)`。
+
+日志是追加式的，修复方式是追加一条 `compaction/prune` 把孤儿结果一并 shadow，与 pruner 自身的做法一致。
+
+~~~bash
+# 只在 DSH 关闭（或该会话未打开）时执行；脚本会拒绝写入 120 秒内改动过的文件
+node scripts/repair-session-pairing.mjs ~/.dsh/sessions/<group>/<session-id> --apply
+~~~
+
+脚本会先备份 `.bak-<时间戳>`，修完自动复算并报告是否平衡。尾部的单个未完成调用属于正在执行的调用，不算失衡。

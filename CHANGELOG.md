@@ -34,6 +34,11 @@
 - **报告阅读版排版重构（对齐 am 设计体系）**：复用 answer-me-with-html 的 token（label 11 / small 12 / text 13 / body 14 / heading 15 / title 24、ink-1..3 三级灰、accent 语义色）重写报告样式；去掉页首重复的「日期 + 报告类型」块；引用块按语义分档——结论卡片 > 影响单线 > 旁注点线 > 数据行 am-colophon 式等宽小字；来源改为正文末尾内联括号引用，来源名与链接合并
 - **报告写作提示词升级**：写作 Agent 增加「去 AI 味」声线（先事实后判断、禁套话、具体数字、证据分级）与「视觉层级」规范（H2/H3/H4、`>` 引用/旁注、`**关键数字**` 高亮、分类 emoji）；日报/研究/月度模板与 `dti-report-templates` 技能同步，分类 emoji 与 report-gate 对齐
 
+### 运维
+
+- 新增 `scripts/repair-session-pairing.mjs`（`npm run repair:session`）：修复 compaction 因 prune 切断工具配对而产生的 `corrupt surface` 报错，追加一条 prune 收走孤儿结果，带备份与自动复算
+- 文档补充该故障的成因与修复步骤
+
 ### 界面
 
 - 报告详情栏「新标签打开」改为「外部浏览器打开」，并移到工具栏最右侧，与「返回列表」分居两端
