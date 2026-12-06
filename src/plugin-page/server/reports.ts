@@ -296,10 +296,10 @@ function quoteKind(text: string, beforeFirstItem: boolean): string {
  * trailing emoji is the natural habit and it silently changes the look. Fix the
  * position at render time so a mis-written heading cannot regress the layout.
  */
-const CATEGORY_EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/u
+const EMOJI_CLASS = '[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]'
 
 function normaliseHeading(text: string): string {
-  const m = /^(\d+)\.\s+(.*?)\s+([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]+)\s*$/u.exec(text)
+  const m = new RegExp('^(\\d+)\\.\\s+(.*?)\\s+(' + EMOJI_CLASS + '+)\\s*$', 'u').exec(text)
   if (!m) return text
   return m[1] + '. ' + m[3] + ' ' + m[2].trim()
 }
