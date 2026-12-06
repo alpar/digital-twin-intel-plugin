@@ -37,11 +37,14 @@ export type ReportKind = 'daily' | 'weekly' | 'monthly' | 'research'
 
 /** The title each kind of report must carry, with the period filled in. */
 export const REPORT_TITLE_TEMPLATES: Readonly<Record<ReportKind, string>> = {
-  daily: '数字孪生·物理AI·世界模型 行业情报 {period} 📰',
-  weekly: '数字孪生·物理AI·世界模型 研究报告 {period} 📰',
-  monthly: '数字孪生·物理AI·世界模型 研究报告 {period} 📰',
-  research: '数字孪生·物理AI·世界模型 研究报告 {period} 📰',
+  daily: '📰 数字孪生·物理AI·世界模型 行业情报 {period}',
+  weekly: '📰 数字孪生·物理AI·世界模型 研究报告 {period}',
+  monthly: '📰 数字孪生·物理AI·世界模型 研究报告 {period}',
+  research: '📰 数字孪生·物理AI·世界模型 研究报告 {period}',
 }
+
+/** The emoji a document title may open with; kept beside the templates. */
+export const TITLE_EMOJI: readonly string[] = ['📰', '📊']
 
 /** The section names a research topic must carry, in order. */
 export const RESEARCH_SECTIONS: readonly string[] = [

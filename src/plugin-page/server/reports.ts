@@ -11,6 +11,7 @@ import {
   EMOJI_CLASS,
   REPORT_CATEGORIES,
   SECONDARY_PREFIXES,
+  TITLE_EMOJI,
   hasLeadPrefix,
   reportKindOf,
   stripLeadPrefix,
@@ -86,11 +87,19 @@ export function reportSortKey(key: unknown): number {
   return -Infinity
 }
 
-/** Title from the first markdown heading, falling back to the file name. */
+/**
+ * Title from the first markdown heading, falling back to the file name.
+ *
+ * The emoji that opens a document title ("📰 行业情报 …") is decoration, not
+ * part of the title: strip it so a page <title>, a card header and a list row all
+ * show the same words whether the writer put it first or last.
+ */
 export function reportTitle(text: unknown, fallback: string): string {
   const line = String(text || '').split('\n').find(row => row.startsWith('#'))
   if (!line) return fallback
-  return line.replace(/^#+\s*/, '').replace(/[📰📊]/g, '').trim() || fallback
+  const cleaned = line.replace(/^#+\s*/, '')
+  const trimmed = TITLE_EMOJI.reduce((acc, emoji) => acc.split(emoji).join(''), cleaned)
+  return trimmed.replace(/\s+/g, ' ').trim() || fallback
 }
 
 /** Item count from the "共 N 条" summary line; 0 when the line is absent. */
@@ -301,6 +310,23 @@ function quoteKind(text: string, beforeFirstItem: boolean): string {
  * trailing emoji is the natural habit and it silently changes the look. Fix the
  * position at render time so a mis-written heading cannot regress the layout.
  */
+/**
+ * A document title's emoji belongs at the front ("📰 行业情报 …"), the same rule
+ * entries follow. A trailing one is the natural habit, so move it instead of
+ * rejecting the report.
+ */
+function normaliseTitleEmoji(text: string): string {
+  let out = text.trim()
+  for (const emoji of TITLE_EMOJI) {
+    if (out.startsWith(emoji)) return out
+    if (out.endsWith(emoji)) {
+      out = (emoji + ' ' + out.slice(0, -emoji.length).trim()).trim()
+      return out
+    }
+  }
+  return out
+}
+
 function normaliseHeading(text: string): string {
   const m = new RegExp('^(\\d+)\\.\\s+(.*?)\\s+(' + EMOJI_CLASS + '+)\\s*$', 'u').exec(text)
   if (!m) return text
@@ -333,7 +359,8 @@ export function markdownToHtml(markdown: unknown): string {
       afterH3 = lvl === 3
       if (lvl === 3) seenItemHeading = true
       if (lvl === 4) openSection()
-      out.push('<h' + lvl + '>' + inlineMd(lvl >= 3 ? normaliseHeading(m[2]) : m[2]) + '</h' + lvl + '>')
+      const headingText = lvl <= 2 ? normaliseTitleEmoji(m[2]) : normaliseHeading(m[2])
+      out.push('<h' + lvl + '>' + inlineMd(headingText) + '</h' + lvl + '>')
       continue
     }
     if (/^>\s?/.test(line)) {

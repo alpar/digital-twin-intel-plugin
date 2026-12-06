@@ -12,6 +12,7 @@ import {
   listReports,
   reportDigest,
   renderReportHtml,
+  reportTitle,
   reportPeriod,
   markdownToHtml,
   reportCategory,
@@ -663,4 +664,14 @@ test('digest reads an inline citation when the report no longer has a 来源 lin
   const d = reportDigest(md)
   assert.equal(d.items[0].source, '36氪', 'inline citation must yield the link label')
   assert.equal(d.items[1].source, '媒体 B', 'legacy 来源 line must still work')
+})
+
+test('a document title emoji moves to the front, entries keep their own rule', () => {
+  const trailing = renderReportHtml({ title: 't', markdown: '## 行业情报 2026-12-06 📰', date: '2026-12-06' })
+  assert.ok(trailing.includes('<h2>📰 行业情报 2026-12-06</h2>'), 'trailing title emoji must move to the front')
+  const leading = renderReportHtml({ title: 't', markdown: '## 📰 行业情报 2026-12-06', date: '2026-12-06' })
+  assert.ok(leading.includes('<h2>📰 行业情报 2026-12-06</h2>'), 'a leading title emoji stays put')
+  // The page <title> and list rows carry the words only, never the decoration.
+  assert.equal(reportTitle('## 📰 行业情报 2026-12-06', 'x'), '行业情报 2026-12-06')
+  assert.equal(reportTitle('## 行业情报 2026-12-06 📰', 'x'), '行业情报 2026-12-06')
 })

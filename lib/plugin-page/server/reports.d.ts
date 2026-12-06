@@ -44,7 +44,13 @@ export interface ReportHtmlInput {
  * monthly the first of the month. Invalid keys sort to the bottom.
  */
 export declare function reportSortKey(key: unknown): number;
-/** Title from the first markdown heading, falling back to the file name. */
+/**
+ * Title from the first markdown heading, falling back to the file name.
+ *
+ * The emoji that opens a document title ("📰 行业情报 …") is decoration, not
+ * part of the title: strip it so a page <title>, a card header and a list row all
+ * show the same words whether the writer put it first or last.
+ */
 export declare function reportTitle(text: unknown, fallback: string): string;
 /** Item count from the "共 N 条" summary line; 0 when the line is absent. */
 export declare function reportItemCount(text: unknown): number;

@@ -27,6 +27,8 @@ export declare const DAILY_MAX_ITEMS = 25;
 export type ReportKind = 'daily' | 'weekly' | 'monthly' | 'research';
 /** The title each kind of report must carry, with the period filled in. */
 export declare const REPORT_TITLE_TEMPLATES: Readonly<Record<ReportKind, string>>;
+/** The emoji a document title may open with; kept beside the templates. */
+export declare const TITLE_EMOJI: readonly string[];
 /** The section names a research topic must carry, in order. */
 export declare const RESEARCH_SECTIONS: readonly string[];
 /**
