@@ -58,7 +58,7 @@ test('the gate only counts entries that carry a dated source', () => {
 test('the gate understands numbered entries with separate source and link bullets', () => {
   const lines = ['## 行业情报']
   const add = (emoji, i) => lines.push(
-    `### ${i}. 条目${i} ${emoji}`,
+    `### ${i}. ${emoji} 条目${i}`,
     `- **来源：** 来源 ${i}`,
     `- **链接：** [阅读原文](https://example.com/${i})`,
   )

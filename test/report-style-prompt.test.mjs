@@ -50,3 +50,10 @@ test('report template skill defines the style, hierarchy and citation protocol',
   }
 })
 
+
+test('report skill puts the category emoji before the title text', async () => {
+  const skill = await readFile(SKILL, 'utf8')
+  assert.ok(skill.includes('### N. 🏭 标题文字'), 'skill example must show the emoji before the title')
+  assert.equal(skill.includes('### N. 标题文字 🏭'), false, 'skill must not keep the trailing-emoji example')
+  assert.ok(/emoji 放在序号之后、标题文字之前/.test(skill), 'skill must state the placement rule')
+})
