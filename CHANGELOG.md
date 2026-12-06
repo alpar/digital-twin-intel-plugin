@@ -21,6 +21,7 @@
 - **错误采集对齐 CapGen**：`errors[]` 增加 `at/phase/severity/tool/callId`，采集主会话与子代理会话的 `tool/result` 失败、工具调用错误和飞书投递失败；错误面板按工具名展示
 - **运行状态/错误复盘**：`waitForTreeWork` 保持 service receiver，修复正常日报被误判失败（`Cannot read properties of undefined (reading 'manager')`）；运行结论只由 `turn/end` 决定，工具/投递错误只记入 `errors[]` 不改变成功状态；`config.apply` 解包 volatile 值后再写入运行快照
 - **三档报告实渲染验证**：用现成 verified_items/analysis 生成日报（21 条）、周报（5 主题）、月报（8 主题）并截图分析，据此修掉空列表项、`h4` 过小、事件链与证据重复、内部标记外泄、日期重复五类问题；写作技能补排版禁忌清单
+- **历史运行错误回溯**：新增 `scripts/backfill-run-errors.mjs`（`npm run backfill:runs`），从会话树重读工具失败并回填 runs.jsonl；21 次运行补出 4 次、10 条错误，旧记录补齐 phase/severity/code
 - **错误信息量对齐 CapGen**：消息上限 500 → 2000 字符，新增脱敏（密钥/绝对路径，保留堆栈文件名与行号）；记录调用目标 `call` 与传输层 `reason`；页面展示工具名、调用目标、多行消息与展开/收起
 - **子代理错误采集修复**：`session/event` 的 session 把 header 扁平暴露（`parentSession` 在顶层而非 `.header` 内），原 lineage 判断恒为 false，导致子代理的工具失败（如 web_fetch SSRF 拦截）不进运行记录；改为两种形态都读，并补回归测试
 - **看板摘要取自全篇结论**：`reportSummary` 原来跳过引用块，导致摘要误取首个条目的主内容；改为优先读标题下的结论段，08:00 版补齐「共 N 条」数据行

@@ -55,6 +55,7 @@
     }
   },
   "scripts": {
+    "backfill:runs": "node scripts/backfill-run-errors.mjs",
     "clean": "node -e \"import('node:fs').then(({ rmSync }) => rmSync('lib', { recursive: true, force: true }))\"",
     "build": "npm run clean && node scripts/build-server.mjs && npm run build:client && npm run build:config-client",
     "build:server": "node scripts/build-server.mjs",
