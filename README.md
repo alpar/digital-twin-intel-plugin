@@ -21,8 +21,13 @@ src/                       TypeScript 宿主源码
   paths.ts                 路径解析
   config/                  配置 schema（连接 / 偏好两块）
   automation/              工具族、调度、执行、存储、通知
+    lib/report-contract.ts 报告格式契约（分类、标题模板、层级名的唯一来源）
+    lib/report-gate.ts     报告验收闸门（按报告类型校验）
   feishu/                  纯 fetch 客户端、0600 状态文件、连接服务
   plugin-page/             路由契约、dispatcher、service/*、server/* 内核
+    server/reports.ts      报告渲染器（md → HTML，唯一渲染来源）
+    server/operation-log.ts 运维日志读取
+  scripts/                 构建管线与运维脚本（含 backfill-run-errors.mjs）
 lib/                       tsc 构建产物（不手改）
 config-ui/src/client.js    配置卡源码 → config-ui/client.js
 plugin-page/client-src/    页面客户端分片 → client.src.js → client.js
@@ -90,7 +95,24 @@ digital-twin-intel-plugin/
   config/plugin-config.schema.json
   config-ui/                配置卡源码与产物
   plugin-page/              页面宿主 shim、客户端分片与产物
+  scripts/                  构建与运维脚本
+  docs/                     设计与规范文档
   test/
+~~~
+
+## 报告格式与错误管线
+
+报告的格式规则、渲染层级，以及运行错误的采集—脱敏—存储—展示链路，见
+[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)。
+
+格式规则的唯一来源是 `src/automation/lib/report-contract.ts`；改规则时三处（契约、
+渲染器、写作技能）必须同步。
+
+历史运行的工具失败可从会话日志回溯：
+
+~~~bash
+npm run backfill:runs -- --dry   # 预览
+npm run backfill:runs            # 写入
 ~~~
 
 ## 测试
