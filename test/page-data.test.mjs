@@ -686,3 +686,35 @@ test('an item main line is indented prose, not a quote, and drops its prefix', (
   // A daily item has no h4 sections, so nothing may be wrapped in a section box.
   assert.equal(html.includes('class="item-section"'), false, 'daily items carry no section wrapper')
 })
+
+test('every paragraph before the first h4 belongs to the item main content', () => {
+  const daily = renderReportHtml({
+    title: 't',
+    markdown: '### 1. 🤖 标题\n主内容第一段。\n主内容第二段。\n> 旁注：注。',
+    date: '2026-12-06',
+  })
+  assert.equal((daily.match(/class="item-body"/g) || []).length, 2, 'both main paragraphs indent')
+  // A topic report stops the lead at its first section heading.
+  const weekly = renderReportHtml({
+    title: 't',
+    markdown: '### 1. 🤖 主题\n结论段。\n#### 事件链\n- 条目',
+    date: '2026-12-06',
+  })
+  assert.equal((weekly.match(/class="item-body"/g) || []).length, 1, 'only the lead paragraph sizes up')
+})
+
+test('every item paragraph is indented prose, and a note indents with it', () => {
+  const md = ['### 1. 🤖 标题', '主内容第一段。', '主内容第二段。', '> 旁注：注。'].join('\n')
+  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
+  assert.equal((html.match(/class="item-body"/g) || []).length, 2, 'both item paragraphs take the prose size')
+  assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
+  assert.match(html, /blockquote\.q-note\{margin:8px 0 0 16px/, 'the note starts at the prose indent')
+})
+
+test('section content indents deeper than the item prose', () => {
+  const md = ['### 1. 🤖 主题', '结论段。', '#### 事件链', '- 条目'].join('\n')
+  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
+  assert.ok(html.includes('<div class="item-section">'), 'an h4 opens a section wrapper')
+  assert.match(html, /\.item-section\{margin-left:32px/, 'sections indent beyond the item prose')
+  assert.match(html, /\.item-section blockquote\.q-note\{margin-left:0/, 'a note inside a section does not double-indent')
+})

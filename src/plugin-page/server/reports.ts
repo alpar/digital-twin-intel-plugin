@@ -338,7 +338,9 @@ export function markdownToHtml(markdown: unknown): string {
   const lines = String(markdown || '').split('\n')
   const out: string[] = []
   let listOpen = false
-  let afterH3 = false
+  // True from an item heading until its first h4: every paragraph in that span
+  // belongs to the item's main content, so all of them indent and size up.
+  let inItemLead = false
   let seenItemHeading = false
   // Content under an h4 (事件链 / 影响判断 / 反例 / 观察指标) is nested one
   // level deeper than the item's own title and lead, so it is wrapped in a
@@ -356,9 +358,9 @@ export function markdownToHtml(markdown: unknown): string {
       const lvl = m[1].length
       // Any heading closes the previous section; an h4 opens a new one.
       closeSection()
-      afterH3 = lvl === 3
-      if (lvl === 3) seenItemHeading = true
-      if (lvl === 4) openSection()
+      if (lvl === 3) { inItemLead = true; seenItemHeading = true }
+      else if (lvl === 4) { inItemLead = false; openSection() }
+      else { inItemLead = false }
       const headingText = lvl <= 2 ? normaliseTitleEmoji(m[2]) : normaliseHeading(m[2])
       out.push('<h' + lvl + '>' + inlineMd(headingText) + '</h' + lvl + '>')
       continue
@@ -393,11 +395,9 @@ export function markdownToHtml(markdown: unknown): string {
     }
     if (/^-{3,}$/.test(line)) { closeList(); out.push('<hr>'); continue }
     closeList()
-    // The first paragraph directly under an item heading is that item's prose,
-    // so it takes the larger reading size; anything under an h4 section keeps
-    // the normal body size.
-    out.push('<p' + (afterH3 ? ' class="item-body"' : '') + '>' + inlineMd(line) + '</p>')
-    afterH3 = false
+    // Every paragraph that belongs to the item (not to an h4 section) is the
+    // item's own prose: same indent and size, however many paragraphs it has.
+    out.push('<p' + (inItemLead ? ' class="item-body"' : '') + '>' + inlineMd(line) + '</p>')
   }
   closeList()
   closeSection()
@@ -441,6 +441,7 @@ const REPORT_HTML_STYLE = [
   '.item-section h4:first-child{margin-top:14px}',
   /* Inside a nested block the text is secondary: tighter leading than the item prose. */
   '.item-section p{line-height:1.6;margin:6px 0}',
+  '.item-section blockquote.q-note{margin-left:0}',
   '.item-section li{line-height:1.6;margin:4px 0}',
   '.item-section ul{margin:6px 0}',
   'p{margin:9px 0}',
@@ -454,7 +455,8 @@ const REPORT_HTML_STYLE = [
   /* Legacy: an older md may still carry 影响 in a quote; it renders as prose now. */
   'blockquote.q-impact{margin:0 0 8px 16px;padding:0 0 0 10px;border-left:2px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-item-body);line-height:1.75}',
   /* Note: dimmer again, dotted rule, smallest reading size. */
-  'blockquote.q-note{margin:8px 0 0;padding:0 0 0 10px;border-left:2px dotted var(--r-line);color:var(--r-ink-3);font-size:var(--r-fs-small);line-height:1.6}',
+  /* The note is subordinate to the item prose, so it starts where the prose does. */
+  'blockquote.q-note{margin:8px 0 0 16px;padding:0 0 0 10px;border-left:2px dotted var(--r-line);color:var(--r-ink-3);font-size:var(--r-fs-small);line-height:1.6}',
   /* Meta: am-colophon parity — 11px mono, ink-3, no box. */
   'blockquote.q-meta{margin:0 0 16px;padding:0;border:0;color:var(--r-ink-3);font:var(--r-fs-label)/1.55 var(--r-font-mono)}',
   'blockquote.q-quote{margin:0 0 14px;padding:2px 12px;border-left:3px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-text)}',
