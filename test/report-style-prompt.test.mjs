@@ -29,7 +29,7 @@ test('daily writer persona carries the de-AI writing voice and visual hierarchy'
 test('research writer persona carries the report hierarchy and citation rules', async () => {
   const text = await readFile(PATCH, 'utf8')
   const block = blockFor(text, 'dti-research-writer')
-  for (const marker of ['# WRITING VOICE', '禁止套话', '# LAYOUT', '研究报告格式（视觉层级）', '反例与不确定性', '下周观察指标', '来源名 · YYYY-MM-DD']) {
+  for (const marker of ['# WRITING VOICE', '禁止套话', '# LAYOUT', '研究报告格式（视觉层级）', '反例与不确定性', '观察指标', '# CITATION & HIERARCHY', '（[来源名](url)，YYYY-MM-DD，一手/二手）']) {
     assert.ok(block.includes(marker), 'research writer missing ' + marker)
   }
 })

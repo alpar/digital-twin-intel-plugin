@@ -648,3 +648,19 @@ test('a trailing category emoji is moved before the title at render time', () =>
   const plain = renderReportHtml({ title: 'T', markdown: '### 2. 没有表情的标题', date: '2026-12-06' })
   assert.ok(plain.includes('<h3>2. 没有表情的标题</h3>'))
 })
+
+test('digest reads an inline citation when the report no longer has a 来源 line', () => {
+  const md = [
+    '## 数字孪生·物理AI·世界模型 行业情报 2026-12-06 📰',
+    '',
+    '### 1. 🤖 某公司发布新平台',
+    '正文一句话（[36氪](https://example.com/a)，2026-12-04，一手）。',
+    '',
+    '### 2. 🌍 旧格式条目',
+    '- **来源：** 媒体 B · 2026-12-05',
+    '旧格式正文。',
+  ].join('\n')
+  const d = reportDigest(md)
+  assert.equal(d.items[0].source, '36氪', 'inline citation must yield the link label')
+  assert.equal(d.items[1].source, '媒体 B', 'legacy 来源 line must still work')
+})

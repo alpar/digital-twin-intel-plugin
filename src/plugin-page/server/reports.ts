@@ -458,10 +458,17 @@ export function reportDigest(text: unknown): ReportDigest {
     const m = /^###\s+(.*)$/.exec(lines[i].trim())
     if (!m) continue
     const itemTitle = m[1].replace(/^[0-9]+[.、)]\s*/, '').replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '').trim()
+    // Citations are inline now: "…（[来源名](url)，2026-12-04，一手）". Read the
+    // link label from the item body; fall back to a legacy "来源：" line so an
+    // older report still yields a source instead of an empty string.
     let source = ''
-    for (let j = i + 1; j < Math.min(i + 6, lines.length); j += 1) {
-      if (/来源/.test(lines[j])) {
-        const clean = lines[j].replace(/[*>#]/g, '')
+    for (let j = i + 1; j < Math.min(i + 8, lines.length); j += 1) {
+      const line = lines[j]
+      if (/^###\s/.test(line.trim())) break
+      const inline = /\[\(?([^\]]+)\]\([^)]+\)/.exec(line) || /（\[([^\]]+)\]\([^)]+\)/.exec(line)
+      if (inline) { source = inline[1].trim(); break }
+      if (/来源/.test(line)) {
+        const clean = line.replace(/[*>#]/g, '')
         const idx = clean.indexOf('来源')
         source = clean.slice(idx + 2).replace(/^[:：]\s*/, '').split('·')[0].trim()
         break

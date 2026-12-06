@@ -38,6 +38,24 @@ const FORBIDDEN_MARKUP: readonly MarkupRule[] = [
   { name: 'rule', test: text => /^\s*---+\s*$/m.test(text.replace(/^---[\s\S]*?---/, '')), reason: '报告不得使用 --- 分隔线' },
 ]
 
+/**
+ * A trailing category emoji ("### 1. 标题 🏭") is the natural writing habit and
+ * the renderer normalises it, but the md should be right on its own: catching it
+ * here means the writer learns the rule instead of relying on the fallback.
+ */
+function trailingEmojiHeadings(text: string): string[] {
+  const emoji = '[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]'
+  const re = new RegExp('^#{2,4}\\s+\\d+[.、]\\s+.*\\s+' + emoji + '+\\s*$', 'u')
+  return text.split('\n').filter(line => re.test(line)).map(line => line.trim().slice(0, 80))
+}
+
+/** A lead prefix ("核心判断：") is no longer part of the format; it is stripped. */
+function leadPrefixedQuotes(text: string): string[] {
+  return text.split('\n')
+    .filter(line => /^>\s*(今日判断|核心判断|结论先行|一句话结论)\s*[:：]/.test(line))
+    .map(line => line.trim().slice(0, 80))
+}
+
 export interface ReportFailure {
   code: string
   detail: string
@@ -143,6 +161,17 @@ export function checkDailyReport(markdown: unknown, options: ReportGateOptions =
 
   for (const rule of FORBIDDEN_MARKUP) {
     if (rule.test(text)) failures.push({ code: 'forbidden_markup', detail: rule.reason })
+  }
+
+  // Layout rules the renderer would silently repair: report them as warnings so
+  // the writer fixes the md, without rejecting an otherwise valid report.
+  const trailing = trailingEmojiHeadings(text)
+  if (trailing.length > 0) {
+    warnings.push(`${trailing.length} 个条目的 emoji 在标题末尾，应放在序号之后`)
+  }
+  const prefixed = leadPrefixedQuotes(text)
+  if (prefixed.length > 0) {
+    warnings.push(`${prefixed.length} 处引用仍带「判断」前缀，应直接写结论正文`)
   }
 
   return {
