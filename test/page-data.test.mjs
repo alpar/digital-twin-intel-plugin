@@ -549,6 +549,8 @@ test('renderReportHtml wraps markdown into a readable html document', () => {
   const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n### 条目\n- **来源：** 媒体 A', date: '2026-12-05' })
   assert.match(html, /<article class="report">/)
   assert.match(html, /max-width:none/, 'report page must be full width')
+  // The page is embedded in the board panel, so its own chrome must stay tight.
+  assert.match(html, /article\.report\{[^}]*padding:14px 12px/, 'report padding must stay small')
   assert.match(html, /<h2>标题<\/h2>/)
   assert.match(html, /<strong>来源：<\/strong>/)
   assert.match(markdownToHtml('- a\n- b'), /<ul>\n<li>a<\/li>\n<li>b<\/li>\n<\/ul>/)
