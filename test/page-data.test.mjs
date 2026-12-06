@@ -633,6 +633,7 @@ test('report typography: item title and prose are larger, sections are indented'
   assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
   assert.match(html, /\.item-section\{margin-left:32px/, 'sections indent on top of the item indent')
   assert.match(html, /\.item-section h4\{font-size:var\(--r-fs-text\)/, 'section labels are one step larger')
+  assert.match(html, /\.item-section p\{line-height:1\.6/, 'section prose uses tighter leading')
   // Item title and prose are one step larger than the section body.
   assert.match(html, /--r-fs-item-title:17px/)
   assert.match(html, /--r-fs-item-body:15px/)
