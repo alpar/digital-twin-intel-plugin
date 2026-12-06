@@ -675,3 +675,14 @@ test('a document title emoji moves to the front, entries keep their own rule', (
   assert.equal(reportTitle('## 📰 行业情报 2026-12-06', 'x'), '行业情报 2026-12-06')
   assert.equal(reportTitle('## 行业情报 2026-12-06 📰', 'x'), '行业情报 2026-12-06')
 })
+
+test('an item main line is indented prose, not a quote, and drops its prefix', () => {
+  const md = ['### 1. 🤖 标题', '> 影响：为什么重要', '正文段落。', '> 旁注：注。'].join('\n')
+  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
+  assert.equal(html.includes('影响：'), false, 'the 影响 prefix must be gone')
+  assert.equal(/<blockquote class="q-impact">/.test(html), false, 'the main line must not be a quote')
+  assert.ok(html.includes('<p class="item-body">为什么重要</p>'), 'the main line is indented prose')
+  assert.match(html, /p\.item-body\{[^}]*font-size:var\(--r-fs-item-body\)/, 'main line is larger than section text')
+  // A daily item has no h4 sections, so nothing may be wrapped in a section box.
+  assert.equal(html.includes('class="item-section"'), false, 'daily items carry no section wrapper')
+})

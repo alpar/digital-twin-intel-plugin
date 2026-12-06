@@ -365,7 +365,6 @@ export function markdownToHtml(markdown: unknown): string {
     }
     if (/^>\s?/.test(line)) {
       closeList()
-      if (!afterH3 && seenItemHeading) openSection()
       const body = line.replace(/^>\s?/, '')
       const kind = quoteKind(body, !seenItemHeading)
       const shown = kind === 'lead' || kind === 'topic-lead' ? stripLeadLabel(body) : body
@@ -375,11 +374,17 @@ export function markdownToHtml(markdown: unknown): string {
         out.push('<p class="item-body">' + inlineMd(shown) + '</p>')
         continue
       }
+      // The item's main line ("影响：…") is prose too: indented, larger than the
+      // section text, and never wrapped in a quote box. Only 旁注 stays a quote.
+      if (kind === 'impact') {
+        out.push('<p class="item-body">' + inlineMd(shown.replace(/^影响[:：]\s*/, '')) + '</p>')
+        continue
+      }
       out.push('<blockquote class="q-' + kind + '">' + inlineMd(shown) + '</blockquote>')
       continue
     }
     if (/^[-*]\s+/.test(line)) {
-      if (!afterH3 && seenItemHeading) openSection()
+      if (sectionOpen) { /* stays inside the current section */ }
       const item = line.replace(/^[-*]\s+/, '').trim()
       // A bullet whose body is empty or a lone dash is generation noise, not content.
       if (!item || /^[-—–]+$/.test(item)) continue
@@ -388,7 +393,6 @@ export function markdownToHtml(markdown: unknown): string {
     }
     if (/^-{3,}$/.test(line)) { closeList(); out.push('<hr>'); continue }
     closeList()
-    if (!afterH3 && seenItemHeading) openSection()
     // The first paragraph directly under an item heading is that item's prose,
     // so it takes the larger reading size; anything under an h4 section keeps
     // the normal body size.
@@ -447,7 +451,8 @@ const REPORT_HTML_STYLE = [
   /* The report's own conclusion: the only card, and clearly larger than prose. */
   'blockquote.q-lead{margin:0 0 20px;padding:14px 17px;background:var(--r-accent-bg);border-left:3px solid var(--r-accent);border-radius:8px;color:var(--r-ink-1);font-size:var(--r-fs-lead);line-height:1.75;font-weight:500}',
   /* Impact: one muted line, no fill, smaller than body. */
-  'blockquote.q-impact{margin:0 0 8px 16px;padding:0 0 0 10px;border-left:2px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-text);line-height:1.65}',
+  /* Legacy: an older md may still carry 影响 in a quote; it renders as prose now. */
+  'blockquote.q-impact{margin:0 0 8px 16px;padding:0 0 0 10px;border-left:2px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-item-body);line-height:1.75}',
   /* Note: dimmer again, dotted rule, smallest reading size. */
   'blockquote.q-note{margin:8px 0 0;padding:0 0 0 10px;border-left:2px dotted var(--r-line);color:var(--r-ink-3);font-size:var(--r-fs-small);line-height:1.6}',
   /* Meta: am-colophon parity — 11px mono, ink-3, no box. */

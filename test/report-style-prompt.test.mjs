@@ -41,9 +41,11 @@ test('report template skill defines the style, hierarchy and citation protocol',
   }
   // The renderer keys off these prefixes; a renamed prefix would silently
   // collapse the hierarchy back into one flat quote style.
-  for (const prefix of ['> 今日判断：', '> 影响：', '> 旁注：']) {
-    assert.ok(skill.includes(prefix), 'report skill missing quote prefix ' + prefix)
-  }
+  // Only the note keeps a quote prefix; the main line is prose and the report
+  // lead is identified by position, so neither may be documented as a prefix.
+  assert.ok(skill.includes('> 旁注：'), 'report skill must document the note prefix')
+  assert.equal(skill.includes('> 影响：'), false, 'the 影响 prefix is retired')
+  assert.ok(skill.includes('不要写「影响：」前缀'), 'skill must state the prefix is retired')
   for (const category of DAILY_CATEGORIES) {
     assert.ok(skill.includes(category.emoji), `skill missing category emoji ${category.emoji}`)
     assert.ok(skill.includes(category.label), `skill missing category label ${category.label}`)
