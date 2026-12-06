@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -141,11 +141,16 @@ test('/report/html renders HTML and prefers a sibling .html file', async () => {
     assert.equal(a.statusCode, 200)
     assert.match(String(a.body), /<article class="report">/)
     assert.match(String(a.body), /数字孪生/)
-    // A sibling HTML (produced by answer-me-with-html) wins over the fallback.
-    writeFileSync(join(dir, 'reports', '2026-12-05-demo.html'), '<!doctype html><h1>SIBLING-MARK</h1>')
+    // One renderer owns the reading view: a stale sibling .html left by an
+    // older pipeline is ignored and rewritten, never served as a second style.
+    const stale = join(dir, 'reports', '2026-12-05-demo.html')
+    writeFileSync(stale, '<!doctype html><h1>SIBLING-MARK</h1>')
     const b = res()
     await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-demo', headers: {} }, b)
-    assert.match(String(b.body), /SIBLING-MARK/)
+    assert.equal(b.statusCode, 200)
+    assert.equal(String(b.body).includes('SIBLING-MARK'), false, 'stale sibling html must not be served')
+    assert.match(String(b.body), /<article class="report">/)
+    assert.equal(readFileSync(stale, 'utf8').includes('SIBLING-MARK'), false, 'the stale file is rewritten')
     const c = res()
     await handler({ method: 'GET', url: '/dti-page/report/html?date=1999-01-01', headers: {} }, c)
     assert.equal(c.statusCode, 404)

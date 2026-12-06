@@ -3,7 +3,7 @@
  * All paging/window rules are the ones the page shipped with; only the
  * plumbing moved out of the monolith.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { checkDailyReport } from '../../automation/lib/report-gate.js'
 import { ERROR_CODES } from '../contract.js'
 import { badRequest } from '../errors.js'
@@ -50,16 +50,18 @@ export function createReportsService(ctx: PageContext): PageHandlers {
         request.html(404, '<!doctype html><meta charset="utf-8"><h1>报告不存在</h1>')
         return
       }
-      // Prefer a sibling HTML produced by the writer (answer-me-with-html);
-      // fall back to the plugin's own styled render so the board always has one.
-      const htmlFile = file.replace(/\.md$/, '.html')
-      if (existsSync(htmlFile)) {
-        request.html(200, readFileSync(htmlFile, 'utf8'))
-        return
-      }
+      // The plugin owns the reading view: one renderer means one look. A writer
+      // may still leave a sibling .html from an older pipeline, but serving it
+      // would show a second, drifting style, so the markdown is always rendered
+      // here and the stale file is rewritten to match.
       const md = readFileSync(file, 'utf8')
       const digest = reportDigest(md)
-      request.html(200, renderReportHtml({ title: digest.title, markdown: md, date: reportPeriod(date) || date }))
+      const html = renderReportHtml({ title: digest.title, markdown: md, date: reportPeriod(date) || date })
+      const htmlFile = file.replace(/\.md$/, '.html')
+      try {
+        writeFileSync(htmlFile, html, 'utf8')
+      } catch { /* a read-only reports folder must not break the page */ }
+      request.html(200, html)
     },
 
     'reports.read'(request: PageRequest): void {

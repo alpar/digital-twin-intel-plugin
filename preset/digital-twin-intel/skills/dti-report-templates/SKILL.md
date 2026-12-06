@@ -106,10 +106,9 @@ description: 数字孪生情报报告模板：日报格式、研究报告格式�
 - 只有搜索摘要的写“据…报道”。
 - 无来源的不写。
 
-## 5. HTML 阅读版（尽力而为）
+## 5. HTML 阅读版（由插件生成）
 
-写完 `reports/<stem>.md` 后，若当前环境提供 `answer-me-with-html` 技能，调用它把同一份内容渲染为 `reports/<stem>.html`（与 md 同 stem 的美化阅读版）。渲染时用 `template: doc`，命令行加 `--theme dsh`：标题用 `callout` 做结论，来源/口径用 `annot` 或引用块，主题用 H3 分节。字号与色彩由 dsh 主题和标题/引用层级呈现，不写裸 HTML/CSS；不要在 HTML 里新增事实。
-
-- 环境不提供该技能、或渲染失败时直接跳过，不要因此阻塞发布。
-- 插件会在缺少 html 时从 md 兜底生成，所以看板始终有 HTML 版。
-- html 只做呈现，事实与 md 保持一致，不新增内容。
+- writer 只写 `reports/<stem>.md`，不要自己渲染 HTML。
+- 阅读版由插件按统一模板生成，样式由 `src/plugin-page/server/reports.ts` 负责。
+- 这样同一份 md 永远得到同一种观感，不会因为出图路径不同而出现两套样式。
+- 历史遗留的 `<stem>.html` 会在下次打开报告时被插件按 md 重新生成覆盖。
