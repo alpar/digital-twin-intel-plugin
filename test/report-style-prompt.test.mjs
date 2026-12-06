@@ -36,8 +36,13 @@ test('research writer persona carries the report hierarchy and citation rules', 
 
 test('report template skill defines the style, hierarchy and citation protocol', async () => {
   const skill = await readFile(SKILL, 'utf8')
-  for (const marker of ['去 AI 味', '禁止套话', '视觉层级', '今日判断', '旁注', '关键数字用 **加粗**', '来源名 · YYYY-MM-DD']) {
+  for (const marker of ['去 AI 味', '禁止套话', '视觉层级', '今日判断', '旁注', '关键数字用 **加粗**', '（[来源名](url)，YYYY-MM-DD）']) {
     assert.ok(skill.includes(marker), 'report skill missing ' + marker)
+  }
+  // The renderer keys off these prefixes; a renamed prefix would silently
+  // collapse the hierarchy back into one flat quote style.
+  for (const prefix of ['> 今日判断：', '> 影响：', '> 旁注：']) {
+    assert.ok(skill.includes(prefix), 'report skill missing quote prefix ' + prefix)
   }
   for (const category of DAILY_CATEGORIES) {
     assert.ok(skill.includes(category.emoji), `skill missing category emoji ${category.emoji}`)
