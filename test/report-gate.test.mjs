@@ -69,3 +69,16 @@ test('the gate understands numbered entries with separate source and link bullet
   assert.equal(verdict.entries, 19)
   assert.deepEqual(verdict.categories.sort(), ['cross', 'digital-twin', 'physical-ai', 'world-model'])
 })
+
+test('a topic report is not held to the daily entry bounds', () => {
+  // Five topics with sources: valid as a research brief, invalid as a news list.
+  const lines = ['## 数字孪生·物理AI·世界模型 研究报告 2026-W02 📰', '', '> 核心判断一句话。', '']
+  for (let i = 1; i <= 5; i += 1) {
+    lines.push(`### ${i}. 🏭 主题${i}`)
+    lines.push(`正文（[来源](https://example.com/${i})，2026-12-0${i}）。`)
+    lines.push('')
+  }
+  const md = lines.join('\n')
+  assert.equal(checkDailyReport(md).ok, false, 'daily rules must still reject five entries')
+  assert.equal(checkDailyReport(md, { kind: 'weekly' }).ok, true, 'a topic report is valid with five sections')
+})

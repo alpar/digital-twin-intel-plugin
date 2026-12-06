@@ -31,6 +31,8 @@ export interface ReportVerdict {
 export interface ReportGateOptions {
     min?: unknown;
     max?: unknown;
+    /** Report kind: `daily` enforces the news-list bounds; others do not. */
+    kind?: unknown;
 }
 export interface NumberedEntryBlock {
     heading: string;

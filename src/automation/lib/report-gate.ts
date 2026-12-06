@@ -71,6 +71,8 @@ export interface ReportVerdict {
 export interface ReportGateOptions {
   min?: unknown
   max?: unknown
+  /** Report kind: `daily` enforces the news-list bounds; others do not. */
+  kind?: unknown
 }
 
 export interface NumberedEntryBlock {
@@ -146,16 +148,26 @@ export function checkDailyReport(markdown: unknown, options: ReportGateOptions =
   const failures: ReportFailure[] = []
   const warnings: string[] = []
 
+  // A research or monthly brief carries a handful of topics, not a news list, so
+  // the daily entry bounds and the four-category rule do not apply to it. The
+  // shape check (sections, citations, markup) still does.
+  const kind = String(options.kind || 'daily')
+  const isTopicReport = kind !== 'daily'
+
   const entries = countEntries(text)
-  if (entries < min) failures.push({ code: 'too_few_entries', detail: `条目 ${entries} 少于 ${min}` })
-  if (entries > max) failures.push({ code: 'too_many_entries', detail: `条目 ${entries} 多于 ${max}` })
+  if (!isTopicReport) {
+    if (entries < min) failures.push({ code: 'too_few_entries', detail: `条目 ${entries} 少于 ${min}` })
+    if (entries > max) failures.push({ code: 'too_many_entries', detail: `条目 ${entries} 多于 ${max}` })
+  }
 
   const missing = entriesMissingSource(text)
   if (missing.length > 0) failures.push({ code: 'missing_source', detail: `${missing.length} 条缺来源链接`, samples: missing.slice(0, 3) })
 
   const present = categoriesPresent(text)
-  const absent = DAILY_CATEGORIES.filter(cat => !present.includes(cat.key)).map(cat => cat.label)
-  if (absent.length > 0) failures.push({ code: 'missing_category', detail: `缺分类：${absent.join('、')}` })
+  if (!isTopicReport) {
+    const absent = DAILY_CATEGORIES.filter(cat => !present.includes(cat.key)).map(cat => cat.label)
+    if (absent.length > 0) failures.push({ code: 'missing_category', detail: `缺分类：${absent.join('、')}` })
+  }
 
   for (const rule of FORBIDDEN_MARKUP) {
     if (rule.test(text)) failures.push({ code: 'forbidden_markup', detail: rule.reason })
