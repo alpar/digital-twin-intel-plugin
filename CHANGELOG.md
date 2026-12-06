@@ -21,7 +21,7 @@
 - **错误采集对齐 CapGen**：`errors[]` 增加 `at/phase/severity/tool/callId`，采集主会话与子代理会话的 `tool/result` 失败、工具调用错误和飞书投递失败；错误面板按工具名展示
 - **运行状态/错误复盘**：`waitForTreeWork` 保持 service receiver，修复正常日报被误判失败（`Cannot read properties of undefined (reading 'manager')`）；运行结论只由 `turn/end` 决定，工具/投递错误只记入 `errors[]` 不改变成功状态；`config.apply` 解包 volatile 值后再写入运行快照
 - **三档报告实渲染验证**：用现成 verified_items/analysis 生成日报（21 条）、周报（5 主题）、月报（8 主题）并截图分析，据此修掉空列表项、`h4` 过小、事件链与证据重复、内部标记外泄、日期重复五类问题；写作技能补排版禁忌清单
-- **列表标记与 emoji 位置**：条目标题左侧蓝色竖条改为浅色小三角 `▷`，不再与正文抢视觉；分类 emoji 由标题末尾移到序号之后、标题文字之前（`### 3. 🏭 标题`），技能、人设、report-gate 测试与 8 份历史报告同步
+- **列表标记与 emoji 位置**：条目标题去掉左侧竖条与小三角，只保留序号与 emoji 作为起始标记；分类 emoji 由标题末尾移到序号之后、标题文字之前（`### 3. 🏭 标题`），技能、人设、report-gate 测试与 8 份历史报告同步
 - **报告阅读版排版重构（对齐 am 设计体系）**：复用 answer-me-with-html 的 token（label 11 / small 12 / text 13 / body 14 / heading 15 / title 24、ink-1..3 三级灰、accent 语义色）重写报告样式；去掉页首重复的「日期 + 报告类型」块；引用块按语义分档——结论卡片 > 影响单线 > 旁注点线 > 数据行 am-colophon 式等宽小字；来源改为正文末尾内联括号引用，来源名与链接合并
 - **报告写作提示词升级**：写作 Agent 增加「去 AI 味」声线（先事实后判断、禁套话、具体数字、证据分级）与「视觉层级」规范（H2/H3/H4、`>` 引用/旁注、`**关键数字**` 高亮、分类 emoji）；日报/研究/月度模板与 `dti-report-templates` 技能同步，分类 emoji 与 report-gate 对齐
 

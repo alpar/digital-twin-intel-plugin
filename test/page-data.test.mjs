@@ -590,6 +590,7 @@ test('report html drops empty bullets and keeps section headings readable', () =
   assert.equal((html.match(/<li>/g) || []).length, 1, 'empty bullets must not render')
   assert.ok(html.includes('<li>真实条目</li>'))
   assert.match(html, /h4\{[^}]*var\(--r-fs-text\)/, 'h4 must use body-text size, not the label size')
-  assert.match(html, /h3::before\{content:"▷"/, 'h3 must mark with a light triangle')
+  assert.equal(html.includes('h3::before'), false, 'h3 must carry no marker glyph')
   assert.equal(/h3\{[^}]*border-left/.test(html), false, 'the coloured rail must be gone')
+  assert.equal(html.includes('▷'), false, 'no triangle marker anywhere')
 })
