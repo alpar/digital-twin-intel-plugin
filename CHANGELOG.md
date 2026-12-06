@@ -36,8 +36,8 @@
 
 ### 运维
 
-- 新增 `scripts/repair-session-pairing.mjs`（`npm run repair:session`）：修复 compaction 因 prune 切断工具配对而产生的 `corrupt surface` 报错，追加一条 prune 收走孤儿结果，带备份与自动复算
-- 文档补充该故障的成因与修复步骤
+- 新增 `scripts/repair-session-pairing.mjs`（`npm run repair:session`）：诊断 compaction 检查点切断工具配对导致的 `corrupt surface`，列出缺陷区间与孤儿结果（只诊断，不改日志）
+- 文档补充该故障的成因与处置方式
 
 ### 界面
 

@@ -1,145 +1,103 @@
 /**
- * Repair tool-pairing imbalance in one session log.
+ * Diagnose tool-pairing imbalance in a session log.
  *
- * Compaction refuses to run when the visible surface holds a `tool/result`
- * whose `tool/call` (an assistant message block) was pruned away. The log is
- * append-only, so the fix is to append one corrective `compaction/prune` record
- * that shadows the orphan results — the same move the pruner itself makes.
+ * Compaction requires every `tool/result` on the surface to have its issuing
+ * `tool/call` (an assistant-message block). When a checkpoint's `surfaceOp`
+ * range ends on an assistant message that issued tool calls, the matching
+ * results stay on the surface and the next compaction throws:
  *
- * Must be run while the session is NOT open: the host appends events with its
- * own sequence counter, so writing to a live file races.
+ *   tool-pairing balance: tool/result at surface seq N has no matching tool-call
+ *
+ * This script reports the defective checkpoint spans so the cause is visible.
+ * It deliberately does NOT rewrite the log: rebuilding DSH's exact surface
+ * ordering from the raw events is not reliable enough to write back safely, and
+ * a wrong edit to a live session can lose events.
+ *
+ * Resolution for an affected session: start a new conversation (its surface is
+ * clean and compaction works), or keep using the session without compacting it.
+ * History is not lost either way.
  *
  * Usage:
- *   node scripts/repair-session-pairing.mjs <session-dir-or-file> [--apply]
- *
- * Without --apply it only reports; with --apply it rewrites the .zstd in place
- * after keeping a .bak copy.
+ *   node scripts/repair-session-pairing.mjs <session-dir-or-file>
  */
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, readdirSync, statSync, writeFileSync, mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const arg = process.argv[2]
-const APPLY = process.argv.includes('--apply')
 if (!arg) {
-  console.error('usage: node repair-session-pairing.mjs <session-dir-or-file> [--apply]')
+  console.error('usage: node repair-session-pairing.mjs <session-dir-or-file>')
   process.exit(2)
 }
 
-/** Resolve a directory to its .zstd session file. */
 function resolveFile(target) {
   if (statSync(target).isFile()) return target
   const files = readdirSync(target).filter(f => f.endsWith('.zstd'))
-  if (files.length === 0) throw new Error('no .zstd file in ' + target)
+  if (!files.length) throw new Error('no .zstd file in ' + target)
   return join(target, files[0])
 }
 
-const file = resolveFile(arg)
-
-// A live session is appended by the host with its own sequence counter. Writing
-// to it concurrently races and can lose events, so refuse unless the file has
-// been quiet for a while or the operator forces it.
-const ageSec = (Date.now() - statSync(file).mtimeMs) / 1000
-if (ageSec < 120 && !process.argv.includes('--force')) {
-  console.error(`refusing: session file was modified ${Math.round(ageSec)}s ago.`)
-  console.error('Close DSH (or at least end this session) first, then rerun. Use --force only if you are certain it is not open.')
-  process.exit(3)
-}
-const text = execFileSync('zstd', ['-dc', file], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 })
-const events = []
-for (const line of text.split('\n')) {
-  if (!line.trim()) continue
-  try { events.push(JSON.parse(line)) } catch { /* keep going; torn tail */ }
-}
-
-const shadowed = new Set()
-for (const e of events) {
-  if (e.type !== 'compaction/prune') continue
-  for (const s of (e.data && e.data.shadowedSeqs) || []) shadowed.add(Number(s))
-}
-
-// Which assistant message issued each tool call.
-const callOwner = new Map()
-for (const e of events) {
-  if (e.type !== 'assistant/message') continue
-  const content = (e.data && e.data.message && e.data.message.content) || []
-  for (const block of content) {
-    if (block && block.type === 'tool-call' && block.id) callOwner.set(String(block.id), e.seq)
+function readEvents(file) {
+  const text = execFileSync('zstd', ['-dc', file], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 })
+  const events = []
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    try { events.push(JSON.parse(line)) } catch { /* torn tail */ }
   }
+  return events
 }
 
-const orphans = []
-for (const e of events) {
-  if (e.type !== 'tool/result' || typeof e.seq !== 'number') continue
-  if (shadowed.has(e.seq)) continue
-  const callId = String(((e.data && e.data.message) || {}).toolCallId || '')
-  const owner = callOwner.get(callId)
-  if (owner === undefined || shadowed.has(owner)) orphans.push(e.seq)
+/**
+ * Replace ranges that end on an assistant message whose tool results fall
+ * outside the range. A later replace that covers an earlier one supersedes it,
+ * so only effective cuts are reported.
+ */
+export function findBadSpans(events) {
+  const bySeq = new Map()
+  for (const e of events) if (typeof e.seq === 'number') bySeq.set(e.seq, e)
+  const resultOf = new Map()
+  for (const e of events) {
+    if (e.type !== 'tool/result') continue
+    const cid = String(((e.data && e.data.message) || {}).toolCallId || '')
+    if (cid && !resultOf.has(cid)) resultOf.set(cid, e.seq)
+  }
+
+  const replaces = events.filter(e => e.surfaceOp && e.surfaceOp.op === 'replace')
+  const superseded = new Set()
+  for (let i = 0; i < replaces.length; i += 1) {
+    const a = replaces[i].surfaceOp
+    for (let j = i + 1; j < replaces.length; j += 1) {
+      const b = replaces[j].surfaceOp
+      if (b.startSeq <= a.startSeq && b.endSeq >= a.endSeq) { superseded.add(i); break }
+    }
+  }
+
+  const bad = []
+  replaces.forEach((e, i) => {
+    if (superseded.has(i)) return
+    const op = e.surfaceOp
+    const endEvent = bySeq.get(op.endSeq)
+    if (!endEvent || endEvent.type !== 'assistant/message') return
+    const ids = ((endEvent.data.message.content) || [])
+      .filter(b => b && b.type === 'tool-call' && b.id)
+      .map(b => String(b.id))
+    if (!ids.length) return
+    const missed = ids.map(id => resultOf.get(id)).filter(seq => seq !== undefined && seq > op.endSeq)
+    if (!missed.length) return
+    bad.push({ checkpointSeq: e.seq, startSeq: op.startSeq, endSeq: op.endSeq, missed: missed.sort((x, y) => x - y) })
+  })
+  return bad
 }
+
+const file = resolveFile(arg)
+const events = readEvents(file)
+const bad = findBadSpans(events)
 
 console.log('file:', file)
-console.log('events:', events.length, '| shadowed:', shadowed.size)
-console.log('orphan tool/result in surface:', orphans.length, orphans.join(','))
-
-if (orphans.length === 0) {
-  console.log('nothing to repair')
-  process.exit(0)
+console.log('events:', events.length)
+console.log('defective compaction spans:', bad.length)
+for (const b of bad) {
+  console.log(`  checkpoint ${b.checkpointSeq}: range ${b.startSeq}..${b.endSeq} left tool results ${b.missed.join(',')} without their call on the surface`)
 }
-
-const maxSeq = events.reduce((m, e) => (typeof e.seq === 'number' && e.seq > m ? e.seq : m), 0)
-const range = { start: Math.min(...orphans), end: Math.max(...orphans) }
-const record = {
-  type: 'compaction/prune',
-  seq: maxSeq + 1,
-  time: Date.now(),
-  data: {
-    shadowedRange: range,
-    shadowedSeqs: orphans.slice().sort((a, b) => a - b),
-    shadowedTokenCount: 0,
-    reason: 'repair: orphan tool/result without a surface tool-call',
-  },
-}
-
-console.log('would append:', JSON.stringify(record))
-if (!APPLY) {
-  console.log('\n[dry] pass --apply to write. The session must be closed first.')
-  process.exit(0)
-}
-
-const backup = file + '.bak-' + Date.now()
-copyFileSync(file, backup)
-const next = text.replace(/\n$/, '') + '\n' + JSON.stringify(record) + '\n'
-const dir = mkdtempSync(join(tmpdir(), 'dti-repair-'))
-const plain = join(dir, 'session.jsonl')
-writeFileSync(plain, next, 'utf8')
-execFileSync('zstd', ['-q', '-f', plain, '-o', file])
-console.log('rewrote', file, '(backup:', backup + ')')
-
-// Verify balance over the repaired surface.
-const verify = execFileSync('zstd', ['-dc', file], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 })
-const ve = verify.trim().split('\n').map(l => { try { return JSON.parse(l) } catch { return null } }).filter(Boolean)
-const sh2 = new Set()
-for (const e of ve) if (e.type === 'compaction/prune') for (const s of (e.data.shadowedSeqs || [])) sh2.add(Number(s))
-// Recompute, then set aside a trailing call that is still running (a live
-// session's newest call has no result yet; that is not corruption).
-const owners2 = new Map()
-for (const e of ve) {
-  if (e.type !== 'assistant/message') continue
-  for (const b of (e.data.message.content) || []) if (b && b.type === 'tool-call' && b.id) owners2.set(String(b.id), e.seq)
-}
-const results2 = new Set()
-for (const e of ve) if (e.type === 'tool/result') results2.add(String((e.data.message || {}).toolCallId || ''))
-const openCalls = []
-for (const [id, seq] of owners2) if (!sh2.has(seq) && !results2.has(id)) openCalls.push({ id, seq })
-
-let pending = 0, firstBad = -1
-for (const e of ve) {
-  if (typeof e.seq !== 'number' || sh2.has(e.seq)) continue
-  if (e.type === 'assistant/message') pending += ((e.data.message.content) || []).filter(b => b && b.type === 'tool-call').length
-  else if (e.type === 'tool/result') { pending -= 1; if (pending < 0 && firstBad < 0) firstBad = e.seq }
-}
-console.log('after repair -> firstBad:', firstBad, '| final pending:', pending)
-if (openCalls.length > 0) console.log('open (in-flight) calls, not counted as corruption:', JSON.stringify(openCalls))
-const ok = firstBad < 0 && pending === openCalls.length
-console.log(ok ? 'BALANCED (any trailing delta is an in-flight call)' : 'STILL IMBALANCED')
+if (bad.length === 0) console.log('no tool-pairing defect detected')
+else console.log('\nThis session cannot be compacted. Start a new conversation, or keep using it without compacting.')

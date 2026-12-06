@@ -216,16 +216,15 @@ npm run backfill:runs            # 写入
 
 ---
 
-## 八、会话工具配对失衡的修复
+## 八、会话工具配对失衡的诊断
 
-Compaction 要求 surface 上每个 `tool/result` 都有对应的 `tool/call`。若一次 `compaction/prune` 把携带 tool-call 的 assistant 消息收走、却留下它的结果，surface 就会出现孤儿结果，compaction 报
+Compaction 要求 surface 上每个 `tool/result` 都有对应的工具调用。若一次检查点的替换区间收尾落在「发起工具调用的 assistant 消息」上，它的结果会留在 surface，下一次 compaction 报
 `tool-pairing balance: tool/result at surface seq N has no matching tool-call (corrupt surface)`。
 
-日志是追加式的，修复方式是追加一条 `compaction/prune` 把孤儿结果一并 shadow，与 pruner 自身的做法一致。
-
 ~~~bash
-# 只在 DSH 关闭（或该会话未打开）时执行；脚本会拒绝写入 120 秒内改动过的文件
-node scripts/repair-session-pairing.mjs ~/.dsh/sessions/<group>/<session-id> --apply
+node scripts/repair-session-pairing.mjs ~/.dsh/sessions/<group>/<session-id>
 ~~~
 
-脚本会先备份 `.bak-<时间戳>`，修完自动复算并报告是否平衡。尾部的单个未完成调用属于正在执行的调用，不算失衡。
+脚本只做诊断，列出缺陷的检查点区间与孤儿结果，不修改日志。从原始事件重建 DSH 的精确 surface 顺序并不可靠，写回有丢事件风险，因此不做自动修复。
+
+受影响会话的处理：新建会话（surface 干净，compaction 正常），或继续使用但不压缩。两种情况都不丢历史。
