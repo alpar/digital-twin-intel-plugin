@@ -589,7 +589,10 @@ test('report html drops empty bullets and keeps section headings readable', () =
   const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n#### 事件链\n- \n-  -\n- 真实条目', date: '2026-12-06' })
   assert.equal((html.match(/<li>/g) || []).length, 1, 'empty bullets must not render')
   assert.ok(html.includes('<li>真实条目</li>'))
-  assert.match(html, /h4\{[^}]*var\(--r-fs-text\)/, 'h4 must use body-text size, not the label size')
+  // Section labels sit below body text and carry no rule: they must not read as
+  // a second title bar under the item heading.
+  assert.match(html, /h4\{[^}]*var\(--r-fs-small\)/, 'h4 must use the small section size')
+  assert.equal(/h4\{[^}]*border-bottom/.test(html), false, 'h4 must not draw a rule')
   assert.equal(html.includes('h3::before'), false, 'h3 must carry no marker glyph')
   assert.equal(/h3\{[^}]*border-left/.test(html), false, 'the coloured rail must be gone')
   assert.equal(html.includes('▷'), false, 'no triangle marker anywhere')

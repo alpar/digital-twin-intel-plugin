@@ -326,7 +326,8 @@ const REPORT_HTML_STYLE = [
   /* No marker: the emoji already opens each item, so any extra glyph is noise. */
   'h3{font-size:var(--r-fs-heading);font-weight:650;margin:34px 0 8px;line-height:1.5}',
   /* Section marker inside a topic: readable, not a footnote. am uses fs-text here. */
-  'h4{font-size:var(--r-fs-text);font-weight:600;margin:22px 0 6px;color:var(--r-ink-2);letter-spacing:.02em;padding-bottom:4px;border-bottom:1px solid var(--r-line-2)}',
+  /* Section label: a quiet rule above the block, not a second title bar. */
+  'h4{font-size:var(--r-fs-small);font-weight:600;margin:20px 0 8px;color:var(--r-ink-3);letter-spacing:.08em;padding:0}',
   'p{margin:9px 0}',
   /* Conclusion: the only quote that earns a filled card. */
   'blockquote.q-lead{margin:0 0 18px;padding:12px 15px;background:var(--r-accent-bg);border-left:3px solid var(--r-accent);border-radius:8px;color:var(--r-ink-1);font-size:var(--r-fs-body);line-height:1.7}',
