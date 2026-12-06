@@ -87,6 +87,29 @@ export function isTaskRunning(taskId: unknown): boolean {
 }
 
 /**
+ * A one-line summary of what a tool call was asked to do. The point is to let a
+ * reader judge a failure without opening the session: which URL, which query,
+ * which file. Never the whole payload.
+ */
+function callSummaryOf(data: Record<string, unknown>): string {
+  const args = isObjectLike(data.arguments) ? data.arguments : isObjectLike(data.args) ? data.args : undefined
+  if (args === undefined) return ''
+  const pick = (key: string): string => {
+    const value = args[key]
+    if (typeof value === 'string') return value.trim()
+    if (Array.isArray(value)) return value.map(item => String(item)).join(', ')
+    return ''
+  }
+  const parts: string[] = []
+  for (const key of ['url', 'query', 'queries', 'path', 'file_path', 'command', 'name']) {
+    const value = pick(key)
+    if (value) parts.push(value.length > 120 ? value.slice(0, 117) + '...' : value)
+    if (parts.length >= 2) break
+  }
+  return parts.join(' · ')
+}
+
+/**
  * Create and drive one run. Returns the same record shape as the wave runner.
  * `trigger` is `scheduled` for scheduler runs and `manual` for page actions.
  */
@@ -131,6 +154,9 @@ export async function runTaskInNewSession(
     // Tool call names arrive on `tool/call`; `tool/result` carries only the
     // callId. CapGen keeps the same correlation map so a failure names its tool.
     const toolNames = new Map<string, string>()
+    // What each call was asked to do. A bare error message ("SSRF blocked") is
+    // not actionable; knowing the call targeted 36kr.com is.
+    const toolCalls = new Map<string, string>()
     const trackedSessionIds = new Set<string>()
 
     try {
@@ -179,7 +205,11 @@ export async function runTaskInNewSession(
           if ((event.type === 'tool/call' || event.type === 'tool/ptc-dispatch') && data !== undefined) {
             const callId = String(data.callId || '')
             const name = String(data.name || 'tool')
-            if (callId.length > 0) toolNames.set(callId, name)
+            if (callId.length > 0) {
+              toolNames.set(callId, name)
+              const summary = callSummaryOf(data)
+              if (summary) toolCalls.set(callId, summary)
+            }
             return
           }
           if (event.type !== 'tool/result' || data === undefined) return
@@ -187,12 +217,18 @@ export async function runTaskInNewSession(
           if (message?.isError !== true) return
           const errorInfo = isObjectLike(data.error) ? data.error : undefined
           const callId = String(message?.toolCallId || '')
+          const failureText = toolResultText(message?.content)
+          const reason = String(errorInfo?.reason || errorInfo?.message || '').trim()
           pushRunError(errors, {
             phase: 'tool',
-            code: errorInfo?.code || 'tool_error',
-            message: toolResultText(message?.content) || '工具调用失败。',
+            code: errorInfo?.code || errorInfo?.name || 'tool_error',
+            // Keep the tool's own message and the transport reason: either alone
+            // can be uninformative.
+            message: [failureText, reason && !failureText.includes(reason) ? reason : '']
+              .filter(Boolean).join(' — ') || '工具调用失败。',
             ...(toolNames.get(callId) === undefined ? {} : { tool: toolNames.get(callId)! }),
             ...(callId.length === 0 ? {} : { callId }),
+            ...(toolCalls.get(callId) === undefined ? {} : { call: toolCalls.get(callId)! }),
           })
         })
       }

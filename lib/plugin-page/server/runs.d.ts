@@ -17,6 +17,8 @@ export interface RunError {
     code: string;
     tool?: string;
     callId?: string;
+    /** What the failing call targeted (url / query / path). */
+    call?: string;
 }
 export interface RunRow {
     runId: string;

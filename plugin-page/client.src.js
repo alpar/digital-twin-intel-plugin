@@ -83,7 +83,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       duration: '耗时', steps: '步骤', toolCalls: '工具调用', errors: '{count} 条错误',
       runsTitle: '运行', runsHint: '每次运行都使用新的 session；终态后才能打开 session。',
       runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录',
-      active: '进行中', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情',
+      active: '进行中', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情', expandError: '展开全文', collapseError: '收起',
       triggerManual: '手动', triggerScheduled: '定时',
       templateHint: '内置模板，添加后可改为我的任务',
       builtin: '内置模板', manual: '手动',
@@ -168,7 +168,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       duration: 'Duration', steps: 'Steps', toolCalls: 'Tool calls', errors: '{count} errors',
       runsTitle: 'Runs', runsHint: 'Each run uses a new session; open it only after it finishes.',
       runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs',
-      active: 'Active', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details',
+      active: 'Active', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details', expandError: 'Show full text', collapseError: 'Collapse',
       triggerManual: 'Manual', triggerScheduled: 'Scheduled',
       templateHint: 'Built-in template; add it, then edit as your own task',
       builtin: 'Built-in', manual: 'Manual',
@@ -608,11 +608,17 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-run-errorbadge:hover { background: color-mix(in srgb, currentColor 14%, var(--dti-card)); }
     .dti-run-errorbadge[data-tone="error"] { color: var(--dti-err); }
     .dti-run-errorchev { font-size: 9px; }
-    .dti-run-errors { display: flex; flex-direction: column; gap: 6px; margin: 0 14px 12px; padding: 9px 11px; border: 0.5px solid var(--dti-line-soft); border-radius: 10px; background: var(--dti-surface-alt); max-height: 260px; overflow: auto; }
+    .dti-run-errors { display: flex; flex-direction: column; gap: 8px; margin: 0 14px 12px; padding: 9px 11px; border: 0.5px solid var(--dti-line-soft); border-radius: 10px; background: var(--dti-surface-alt); max-height: 420px; overflow: auto; }
     .dti-run-error { display: grid; grid-template-columns: 6px minmax(0,1fr) auto; align-items: start; gap: 8px; color: var(--dti-text-dim); font-size: 11.5px; line-height: 17px; }
     .dti-run-errordot { width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--dti-warn); flex: none; }
     .dti-run-error[data-severity="error"] .dti-run-errordot { background: var(--dti-err); }
-    .dti-run-errormessage { min-width: 0; overflow-wrap: anywhere; }
+    .dti-run-errorbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .dti-run-errorhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+    .dti-run-errortool { color: var(--dti-text); font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .dti-run-errorcall { color: var(--dti-caption); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .dti-run-errormessage { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    .dti-run-errormore { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
     .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
@@ -2884,6 +2890,32 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-wave-block' }, parts);
   }
 
+  /**
+   * One recorded failure. A message long enough to explain the failure is worth
+   * showing in full, but it must not push the list apart: it collapses to two
+   * lines and expands on click. The call target names what the run tried to do.
+   */
+  function ErrorRow({ item }) {
+    const [open, setOpen] = React.useState(false)
+    const message = String(item.message || '')
+    const long = message.length > 160 || message.includes('\n')
+    return h('div', { className: 'dti-run-error', 'data-severity': item.severity || 'error' },
+      h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
+      h('span', { className: 'dti-run-errorbody' },
+        h('span', { className: 'dti-run-errorhead' },
+          item.tool ? h('span', { className: 'dti-run-errortool' }, item.tool) : null,
+          item.call ? h('span', { className: 'dti-run-errorcall', title: item.call }, item.call) : null),
+        h('span', {
+          className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
+          onClick: long ? () => setOpen(value => !value) : undefined,
+          title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
+        }, message),
+        long ? h('button', {
+          className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
+        }, open ? t('collapseError') : t('expandError')) : null),
+      item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
+  }
+
   function RunRow({ run, onCancel, onOpenSession }) {
     const [errorsOpen, setErrorsOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
@@ -2945,10 +2977,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
             errorBadge)),
         h('div', { className: 'dti-run-headactions' }, actionButton)),
       errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
-        errorList.map((item, index) => h('div', { key: String(index), className: 'dti-run-error', 'data-severity': item.severity || 'error' },
-          h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
-          h('span', { className: 'dti-run-errormessage' }, (item.tool ? '[' + item.tool + '] ' : '') + item.message),
-          item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null))) : null,
+        errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
       error ? h('div', { className: 'dti-action-error' }, error) : null);
   }
 

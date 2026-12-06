@@ -86,6 +86,32 @@
     return h('div', { className: 'dti-wave-block' }, parts);
   }
 
+  /**
+   * One recorded failure. A message long enough to explain the failure is worth
+   * showing in full, but it must not push the list apart: it collapses to two
+   * lines and expands on click. The call target names what the run tried to do.
+   */
+  function ErrorRow({ item }) {
+    const [open, setOpen] = React.useState(false)
+    const message = String(item.message || '')
+    const long = message.length > 160 || message.includes('\n')
+    return h('div', { className: 'dti-run-error', 'data-severity': item.severity || 'error' },
+      h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
+      h('span', { className: 'dti-run-errorbody' },
+        h('span', { className: 'dti-run-errorhead' },
+          item.tool ? h('span', { className: 'dti-run-errortool' }, item.tool) : null,
+          item.call ? h('span', { className: 'dti-run-errorcall', title: item.call }, item.call) : null),
+        h('span', {
+          className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
+          onClick: long ? () => setOpen(value => !value) : undefined,
+          title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
+        }, message),
+        long ? h('button', {
+          className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
+        }, open ? t('collapseError') : t('expandError')) : null),
+      item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
+  }
+
   function RunRow({ run, onCancel, onOpenSession }) {
     const [errorsOpen, setErrorsOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
@@ -147,10 +173,7 @@
             errorBadge)),
         h('div', { className: 'dti-run-headactions' }, actionButton)),
       errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
-        errorList.map((item, index) => h('div', { key: String(index), className: 'dti-run-error', 'data-severity': item.severity || 'error' },
-          h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
-          h('span', { className: 'dti-run-errormessage' }, (item.tool ? '[' + item.tool + '] ' : '') + item.message),
-          item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null))) : null,
+        errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
       error ? h('div', { className: 'dti-action-error' }, error) : null);
   }
 

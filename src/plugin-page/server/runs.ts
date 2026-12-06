@@ -36,6 +36,8 @@ export interface RunError {
   code: string
   tool?: string
   callId?: string
+  /** What the failing call targeted (url / query / path). */
+  call?: string
 }
 
 export interface RunRow {
@@ -246,6 +248,7 @@ function normalizeRun(row: RunLike): RunRow {
             code: String(error.code || ''),
             ...(typeof error.tool === 'string' && error.tool.length > 0 ? { tool: error.tool } : {}),
             ...(typeof error.callId === 'string' && error.callId.length > 0 ? { callId: error.callId } : {}),
+            ...(typeof error.call === 'string' && error.call.length > 0 ? { call: error.call } : {}),
           }
         }).filter(item => item.message.length > 0)
       : [],

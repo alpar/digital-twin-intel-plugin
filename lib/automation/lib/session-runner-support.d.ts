@@ -88,6 +88,8 @@ export interface RunErrorEntry {
     tool?: string;
     /** Tool call id for correlating a result with its call. */
     callId?: string;
+    /** What the failing call was asked to do, so the reader can judge the failure. */
+    call?: string;
 }
 export interface RunErrorInput {
     message: unknown;
@@ -96,6 +98,8 @@ export interface RunErrorInput {
     severity?: 'error' | 'warn';
     tool?: string;
     callId?: string;
+    /** Short summary of the call arguments (never the full payload). */
+    call?: string;
 }
 /** CapGen parity: keep the newest 20 distinct failures per run. */
 export declare const MAX_ERRORS_PER_RUN = 20;
@@ -161,6 +165,14 @@ export declare function deliverRun(task: TaskRecord, runtime: RuntimeLike, pipel
 export declare function sessionControllerOf(ctx: DshContext): SessionControllerLike;
 /** MM-DD + task name + a stable 8-hex run hash. */
 export declare function sessionTitle(task: TaskRecord | undefined, startedAt: Date, runId: string): string;
+/** How much of a failure message is kept; CapGen keeps 2000, so long stack traces survive. */
+export declare const MAX_ERROR_MESSAGE_CHARS = 2000;
+/**
+ * Error text crossing the storage boundary. Keep the readable cause, drop
+ * credentials, control bytes and host paths. A short message tells the reader
+ * nothing about what the run actually did, so the cap is generous.
+ */
+export declare function sanitizeRunMessage(value: unknown): string;
 /** Push one CapGen-shaped failure entry, deduplicated by phase + code + message. */
 export declare function pushRunError(errors: RunErrorEntry[], input: RunErrorInput): void;
 /** Back-compat helper used by turn-level error paths. */

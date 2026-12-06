@@ -409,3 +409,40 @@ test('a subagent whose header is flattened still reports its tool failures', asy
     assert.equal(record.status, 'succeeded', 'a recorded tool failure does not fail the run')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('a failure keeps the call target, the reason and a long message', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-rich-error-'))
+  try {
+    const { ctx } = fakeContext()
+    const listeners = new Map()
+    ctx.on = (event, handler) => { listeners.set(event, handler); return () => {} }
+    const controller = ctx.get('sessionController')
+    controller.prompt = async (_request, signal) => {
+      signal.throwIfAborted()
+      const main = { id: 'session-1' }
+      listeners.get('session/event')(main, {
+        type: 'tool/call',
+        data: { callId: 'c1', name: 'web_fetch', arguments: { url: 'https://36kr.com/p/1' } },
+      })
+      const long = 'Error: SSRF blocked: 36kr.com resolves to private address 198.18.6.237\n' + 'x'.repeat(900)
+      listeners.get('session/event')(main, {
+        type: 'tool/result',
+        data: {
+          message: { isError: true, toolCallId: 'c1', content: [{ type: 'text', text: long }] },
+          error: { name: 'web_fetch', reason: 'upstream refused before the request left the host' },
+        },
+      })
+      return { accepted: true }
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-rich', title: '富信息', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    const err = record.errors[0]
+    assert.equal(err.tool, 'web_fetch')
+    assert.equal(err.call, 'https://36kr.com/p/1', 'the call target must be recorded')
+    assert.ok(err.message.length > 500, 'a long failure message must not be cut to 500 chars')
+    assert.ok(err.message.includes('upstream refused'), 'the transport reason is kept')
+    assert.ok(err.message.includes('198.18.6.237'), 'the cause survives')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
