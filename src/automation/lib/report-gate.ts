@@ -8,23 +8,22 @@
  * trusted to the prompt.
  */
 
-/** One of the four categories the daily report must cover. */
-export interface DailyCategory {
-  key: string
-  emoji: string
-  label: string
-}
+import {
+  DAILY_MAX_ITEMS,
+  DAILY_MIN_ITEMS,
+  EMOJI_CLASS,
+  REPORT_CATEGORIES,
+  hasLeadPrefix,
+} from './report-contract.js'
+import type { ReportCategory } from './report-contract.js'
 
-/** The four categories the daily report must cover, with their emoji markers. */
-export const DAILY_CATEGORIES: readonly DailyCategory[] = [
-  { key: 'digital-twin', emoji: '🏭', label: '数字孪生' },
-  { key: 'physical-ai', emoji: '🤖', label: '物理 AI' },
-  { key: 'world-model', emoji: '🌍', label: '世界模型' },
-  { key: 'cross', emoji: '🔗', label: '跨主题' },
-]
-
-export const DAILY_MIN_ITEMS = 15
-export const DAILY_MAX_ITEMS = 25
+/**
+ * The gate reads the shared contract; these aliases keep the historical export
+ * names so callers and tests do not have to change.
+ */
+export type DailyCategory = ReportCategory
+export const DAILY_CATEGORIES: readonly ReportCategory[] = REPORT_CATEGORIES
+export { DAILY_MIN_ITEMS, DAILY_MAX_ITEMS }
 
 interface MarkupRule {
   name: string
@@ -44,15 +43,14 @@ const FORBIDDEN_MARKUP: readonly MarkupRule[] = [
  * here means the writer learns the rule instead of relying on the fallback.
  */
 function trailingEmojiHeadings(text: string): string[] {
-  const emoji = '[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]'
-  const re = new RegExp('^#{2,4}\\s+\\d+[.、]\\s+.*\\s+' + emoji + '+\\s*$', 'u')
+  const re = new RegExp('^#{2,4}\\s+\\d+[.、]\\s+.*\\s+' + EMOJI_CLASS + '+\\s*$', 'u')
   return text.split('\n').filter(line => re.test(line)).map(line => line.trim().slice(0, 80))
 }
 
 /** A lead prefix ("核心判断：") is no longer part of the format; it is stripped. */
 function leadPrefixedQuotes(text: string): string[] {
   return text.split('\n')
-    .filter(line => /^>\s*(今日判断|核心判断|结论先行|一句话结论)\s*[:：]/.test(line))
+    .filter(line => hasLeadPrefix(line))
     .map(line => line.trim().slice(0, 80))
 }
 

@@ -7,12 +7,19 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  EMOJI_CLASS,
+  REPORT_CATEGORIES,
+  SECONDARY_PREFIXES,
+  hasLeadPrefix,
+  reportKindOf,
+  stripLeadPrefix,
+} from '../../automation/lib/report-contract.js'
 
 // Daily (YYYY-MM-DD-*), weekly (YYYY-Www-*) and monthly (YYYY-MM-*) reports.
 // The capture is the display key; each kind keeps its own date grammar.
 const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})-.+\.md$/
 const REPORT_KEY = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})/
-const MAX_LOG_BYTES = 512 * 1024
 
 export interface ReportRow {
   date: string
@@ -29,28 +36,26 @@ export interface ReportRow {
 export interface ReportDigestItem {
   title: string
   source: string
+  /** The item's own one-line impact, when the report carries one. */
+  impact?: string
+  /** A caveat/scope note for the item. */
+  note?: string
+  /** Event date shown with the source. */
+  date?: string
+  /** One-step evidence grade: 一手 / 二手 / 聚合 / 转述. */
+  grade?: string
+  /** The item's body text without its heading, for card rendering. */
+  text?: string
 }
 
 export interface ReportDigest {
   title: string
   summary: string
   items: ReportDigestItem[]
-}
-
-export interface OperationLogEntry {
-  heading: string
-  details: string[]
-}
-
-export interface OperationLog {
-  entries: OperationLogEntry[]
-  bytes: number
-}
-
-export interface LogFileRow {
-  name: string
-  bytes: number
-  modifiedAt: string
+  /** Meta line under the title (period, count, sources). */
+  meta?: string
+  /** Report kind label for the card subtitle. */
+  kind?: string
 }
 
 export interface ReportHtmlInput {
@@ -100,13 +105,12 @@ export function reportItemCount(text: unknown): number {
  */
 export function reportCategory(file: unknown): string {
   const name = String(file || '').toLowerCase()
-  if (/^\d{4}-w\d{2}-|week|周报|weekly/.test(name)) return 'weekly'
-  if (/month|月报|deepdive|monthly/.test(name)) return 'monthly'
-  if (/research|研究|brief/.test(name)) return 'research'
+  // The contract owns the four report kinds; monitor/review/market stay here as
+  // page-only display categories that no pipeline produces today.
   if (/monitor|监控|核验/.test(name)) return 'monitor'
   if (/review|复盘/.test(name)) return 'review'
   if (/market|行情|港股|a股/.test(name)) return 'market'
-  return 'daily'
+  return reportKindOf(file)
 }
 
 /**
@@ -267,7 +271,7 @@ function inlineMd(text: unknown): string {
  * position already says what it is, so the label is redundant chrome.
  */
 function stripLeadLabel(text: string): string {
-  return text.replace(/^(?:今日判断|核心判断|结论先行|一句话结论)\s*[:：]\s*/, '').trim()
+  return stripLeadPrefix(text)
 }
 
 function quoteKind(text: string, beforeFirstItem: boolean): string {
@@ -279,8 +283,9 @@ function quoteKind(text: string, beforeFirstItem: boolean): string {
   // so a bare lead sentence must still be recognised by its position.
   if (/^(今日判断|核心判断)[:：]/.test(body)) return 'lead'
   if (/^(结论先行|一句话结论)[:：]/.test(body)) return 'topic-lead'
-  if (/^影响[:：]/.test(body)) return 'impact'
-  if (/^旁注[:：]/.test(body)) return 'note'
+  for (const [prefix, kind] of Object.entries(SECONDARY_PREFIXES)) {
+    if (new RegExp('^' + prefix + '[:：]').test(body)) return kind
+  }
   if (/^数据(?:说明)?[:：]/.test(body) || /数据源[:：]/.test(body) || /共\s*\d+\s*(条|个主题)/.test(body)) return 'meta'
   // A leading date/count line ("2026-W49 · 共 5 个主题 · 覆盖 …") is meta too,
   // even without the word 数据源.
@@ -296,8 +301,6 @@ function quoteKind(text: string, beforeFirstItem: boolean): string {
  * trailing emoji is the natural habit and it silently changes the look. Fix the
  * position at render time so a mis-written heading cannot regress the layout.
  */
-const EMOJI_CLASS = '[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]'
-
 function normaliseHeading(text: string): string {
   const m = new RegExp('^(\\d+)\\.\\s+(.*?)\\s+(' + EMOJI_CLASS + '+)\\s*$', 'u').exec(text)
   if (!m) return text
@@ -447,6 +450,66 @@ export function renderReportHtml({ title, markdown, date, kind }: ReportHtmlInpu
     + '</article></body></html>'
 }
 
+/**
+ * One scan over an item's block yields everything a consumer needs. Before this
+ * helper the digest walked the same block three times (source, quotes, date) and
+ * a change to the citation format broke one walk while the others kept working —
+ * which is exactly how the Feishu source field silently went empty.
+ */
+interface ParsedItemBlock {
+  title: string
+  source: string
+  impact: string
+  note: string
+  date: string
+  grade: string
+  text: string
+}
+
+const INLINE_CITE = /\[\(?([^\]]+)\]\(([^)]+)\)/
+const CITE_TAIL = /[（(]\s*\[[^\]]+\]\([^)]+\)\s*[，,]\s*(\d{4}-\d{2}-\d{2})\s*(?:[，,]\s*([^）)]+))?[）)]/
+const HEADING_EMOJI = new RegExp(EMOJI_CLASS, 'gu')
+
+function parseItemBlock(lines: string[], headingIndex: number): ParsedItemBlock {
+  const heading = /^###\s+(.*)$/.exec(lines[headingIndex].trim())
+  const title = (heading ? heading[1] : '')
+    .replace(/^[0-9]+[.、)]\s*/, '')
+    .replace(HEADING_EMOJI, '')
+    .trim()
+  const block: ParsedItemBlock = { title, source: '', impact: '', note: '', date: '', grade: '', text: '' }
+  const body: string[] = []
+  for (let j = headingIndex + 1; j < lines.length; j += 1) {
+    const raw = lines[j]
+    const line = raw.trim()
+    if (/^###\s/.test(line)) break
+    body.push(raw)
+    const quote = /^>\s*(.+)$/.exec(line)
+    if (quote) {
+      const content = quote[1].trim()
+      if (!block.impact && /^影响[:：]/.test(content)) block.impact = content.replace(/^影响[:：]\s*/, '')
+      else if (!block.note && /^旁注[:：]/.test(content)) block.note = content.replace(/^旁注[:：]\s*/, '')
+    }
+    if (!block.source) {
+      const inline = INLINE_CITE.exec(line)
+      if (inline) block.source = inline[1].trim()
+      else if (/来源/.test(line)) {
+        const clean = line.replace(/[*>#]/g, '')
+        const idx = clean.indexOf('来源')
+        block.source = clean.slice(idx + 2).replace(/^[:：]\s*/, '').split('·')[0].trim()
+      }
+    }
+    if (!block.date) {
+      const tail = CITE_TAIL.exec(line)
+      if (tail) {
+        block.date = tail[1]
+        block.grade = (tail[2] || '').trim()
+      }
+    }
+  }
+  block.text = body.join('\n').trim()
+  return block
+}
+
 /** Parse a report markdown into a Feishu digest: summary plus top item titles. */
 export function reportDigest(text: unknown): ReportDigest {
   const md = String(text || '')
@@ -454,88 +517,22 @@ export function reportDigest(text: unknown): ReportDigest {
   const summary = reportSummary(md, 120)
   const lines = md.split('\n')
   const items: ReportDigestItem[] = []
+  // The meta line is the quote right under the title that carries the period,
+  // count and source list; the lead quote is the conclusion.
+  const meta = lines.find(line => /^>\s*/.test(line) && /(共\s*\d+\s*(条|个主题)|数据源)/.test(line))
   for (let i = 0; i < lines.length; i += 1) {
-    const m = /^###\s+(.*)$/.exec(lines[i].trim())
-    if (!m) continue
-    const itemTitle = m[1].replace(/^[0-9]+[.、)]\s*/, '').replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '').trim()
-    // Citations are inline now: "…（[来源名](url)，2026-12-04，一手）". Read the
-    // link label from the item body; fall back to a legacy "来源：" line so an
-    // older report still yields a source instead of an empty string.
-    let source = ''
-    for (let j = i + 1; j < Math.min(i + 8, lines.length); j += 1) {
-      const line = lines[j]
-      if (/^###\s/.test(line.trim())) break
-      const inline = /\[\(?([^\]]+)\]\([^)]+\)/.exec(line) || /（\[([^\]]+)\]\([^)]+\)/.exec(line)
-      if (inline) { source = inline[1].trim(); break }
-      if (/来源/.test(line)) {
-        const clean = line.replace(/[*>#]/g, '')
-        const idx = clean.indexOf('来源')
-        source = clean.slice(idx + 2).replace(/^[:：]\s*/, '').split('·')[0].trim()
-        break
-      }
-    }
-    items.push({ title: itemTitle, source })
+    if (!/^###\s+/.test(lines[i].trim())) continue
+    const block = parseItemBlock(lines, i)
+    items.push({
+      title: block.title,
+      source: block.source,
+      ...(block.impact ? { impact: block.impact } : {}),
+      ...(block.note ? { note: block.note } : {}),
+      ...(block.date ? { date: block.date } : {}),
+      ...(block.grade ? { grade: block.grade } : {}),
+      ...(block.text ? { text: block.text } : {}),
+    })
     if (items.length >= 8) break
   }
-  return { title, summary, items }
-}
-
-/**
- * Split the operation log into entries. Headings start a new entry; bullet
- * lines become its details. The file is append-only, so newest last — the page
- * shows newest first.
- */
-export function parseOperationLog(text: unknown): OperationLogEntry[] {
-  const lines = String(text || '').split('\n')
-  const entries: OperationLogEntry[] = []
-  let current: OperationLogEntry | undefined
-  for (const raw of lines) {
-    const line = raw.trimEnd()
-    if (/^##\s+/.test(line)) {
-      current = { heading: line.replace(/^##\s*/, '').trim(), details: [] }
-      entries.push(current)
-      continue
-    }
-    if (/^#\s+/.test(line)) continue
-    if (!current) continue
-    if (/^[-*]\s+/.test(line)) current.details.push(line.replace(/^[-*]\s*/, '').trim())
-    else if (line.trim() && current.details.length > 0) {
-      // Continuation of the previous bullet (the log wraps long entries).
-      current.details[current.details.length - 1] += ' ' + line.trim()
-    }
-  }
-  // Also surface the single-line "date | action | change" rows that follow a heading.
-  for (const entry of entries) {
-    const single = entry.details.filter(row => /^\d{4}-\d{2}-\d{2}\s*\|/.test(row))
-    if (single.length > 0) entry.details = single
-  }
-  return entries.reverse()
-}
-
-export function readOperationLog(logRoot: string): OperationLog {
-  const full = join(logRoot, 'operation-log.md')
-  if (!existsSync(full)) return { entries: [], bytes: 0 }
-  const size = statSync(full).size
-  // Guard against a runaway log: read the tail, not the whole file.
-  const text = size > MAX_LOG_BYTES
-    ? readFileSync(full, 'utf8').slice(-MAX_LOG_BYTES)
-    : readFileSync(full, 'utf8')
-  return { entries: parseOperationLog(text), bytes: size }
-}
-
-/** Collect files in the log directory with their sizes, newest first. */
-export function listLogFiles(logRoot: string): LogFileRow[] {
-  if (!existsSync(logRoot)) return []
-  const rows: LogFileRow[] = []
-  for (const name of readdirSync(logRoot)) {
-    const full = join(logRoot, name)
-    try {
-      const info = statSync(full)
-      if (!info.isFile()) continue
-      rows.push({ name, bytes: info.size, modifiedAt: info.mtime.toISOString() })
-    } catch {
-      continue
-    }
-  }
-  return rows.sort((a, b) => (a.modifiedAt < b.modifiedAt ? 1 : -1))
+  return { title, summary, items, ...(meta ? { meta: meta.replace(/^>\s*/, '').trim() } : {}) }
 }

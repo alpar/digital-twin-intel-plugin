@@ -7,16 +7,15 @@
  * source links are all observable in the produced file, so they must not be
  * trusted to the prompt.
  */
-/** One of the four categories the daily report must cover. */
-export interface DailyCategory {
-    key: string;
-    emoji: string;
-    label: string;
-}
-/** The four categories the daily report must cover, with their emoji markers. */
-export declare const DAILY_CATEGORIES: readonly DailyCategory[];
-export declare const DAILY_MIN_ITEMS = 15;
-export declare const DAILY_MAX_ITEMS = 25;
+import { DAILY_MAX_ITEMS, DAILY_MIN_ITEMS } from './report-contract.js';
+import type { ReportCategory } from './report-contract.js';
+/**
+ * The gate reads the shared contract; these aliases keep the historical export
+ * names so callers and tests do not have to change.
+ */
+export type DailyCategory = ReportCategory;
+export declare const DAILY_CATEGORIES: readonly ReportCategory[];
+export { DAILY_MIN_ITEMS, DAILY_MAX_ITEMS };
 export interface ReportFailure {
     code: string;
     detail: string;

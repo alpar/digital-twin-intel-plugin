@@ -11,11 +11,22 @@
 /** Feishu's webhook rejects bodies over 20 KB, so long reports are truncated. */
 const MAX_TEXT = 12000
 
-/** One card bullet; unknown collector fields are ignored. */
+/**
+ * One card bullet. The fields mirror the report digest, so the card shows the
+ * same hierarchy the HTML page does instead of a flat list of titles.
+ */
 export interface CardItem {
   [key: string]: unknown
   title?: unknown
   source?: unknown
+  /** One-line impact: why the item matters. */
+  impact?: unknown
+  /** Caveat or scope note. */
+  note?: unknown
+  /** Event date shown next to the source. */
+  date?: unknown
+  /** Evidence grade: 一手 / 二手 / 聚合 / 转述. */
+  grade?: unknown
 }
 
 /** Input accepted by `buildCard`; every field is normalized below. */
@@ -101,16 +112,33 @@ export function buildCard(input: CardInput = {}): FeishuCard {
   }
   if (Array.isArray(o.items) && o.items.length > 0) {
     if (o.summary) elements.push({ tag: 'hr' })
-    const lines = o.items.slice(0, 5).map((it, i) => {
+    // Same weight order as the HTML renderer: title, then impact, then the
+    // citation line. A card that only lists titles loses the reason to read it.
+    const blocks = o.items.slice(0, 5).map((it, i) => {
       const item: CardItem = isRecord(it) ? it : {}
       const name = String(item.title || '').trim()
+      const impact = String(item.impact || '').trim()
       const source = String(item.source || '').trim()
-      return (i + 1) + '. **' + name + '**' + (source ? ' · ' + source : '')
-    }).join('\n')
-    elements.push({ tag: 'div', text: { tag: 'lark_md', content: '**要点**\n' + lines } })
+      const date = String(item.date || '').trim()
+      const grade = String(item.grade || '').trim()
+      const cite = [source, date, grade].filter(Boolean).join(' · ')
+      const lines = [(i + 1) + '. **' + name + '**']
+      if (impact) lines.push('　' + impact)
+      if (cite) lines.push('　— ' + cite)
+      return lines.join('\n')
+    })
+    elements.push({ tag: 'div', text: { tag: 'lark_md', content: '**要点**\n' + blocks.join('\n') } })
+    // A note that belongs to an item, not to the whole report: fold it into a
+    // single subdued line so it never competes with the titles.
+    const notes = o.items.slice(0, 5)
+      .map(it => String((isRecord(it) ? (it as CardItem).note : '') || '').trim())
+      .filter(Boolean)
+    if (notes.length > 0) {
+      elements.push({ tag: 'note', elements: [{ tag: 'plain_text', content: '旁注：' + notes.slice(0, 3).join('；') }] })
+    }
   }
-  const note = o.subtitle || o.date
-  if (note) elements.push({ tag: 'note', elements: [{ tag: 'plain_text', content: String(note) }] })
+  const meta = o.subtitle || o.date
+  if (meta) elements.push({ tag: 'note', elements: [{ tag: 'plain_text', content: String(meta) }] })
   if (o.atAll === true) {
     elements.push({ tag: 'div', text: { tag: 'lark_md', content: '<at id=all></at>' } })
   }

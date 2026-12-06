@@ -7,11 +7,22 @@
  *
  * The webhook is called from the host process; nothing here writes to disk.
  */
-/** One card bullet; unknown collector fields are ignored. */
+/**
+ * One card bullet. The fields mirror the report digest, so the card shows the
+ * same hierarchy the HTML page does instead of a flat list of titles.
+ */
 export interface CardItem {
     [key: string]: unknown;
     title?: unknown;
     source?: unknown;
+    /** One-line impact: why the item matters. */
+    impact?: unknown;
+    /** Caveat or scope note. */
+    note?: unknown;
+    /** Event date shown next to the source. */
+    date?: unknown;
+    /** Evidence grade: 一手 / 二手 / 聚合 / 转述. */
+    grade?: unknown;
 }
 /** Input accepted by `buildCard`; every field is normalized below. */
 export interface CardInput {

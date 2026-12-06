@@ -12,24 +12,25 @@ export interface ReportRow {
 export interface ReportDigestItem {
     title: string;
     source: string;
+    /** The item's own one-line impact, when the report carries one. */
+    impact?: string;
+    /** A caveat/scope note for the item. */
+    note?: string;
+    /** Event date shown with the source. */
+    date?: string;
+    /** One-step evidence grade: 一手 / 二手 / 聚合 / 转述. */
+    grade?: string;
+    /** The item's body text without its heading, for card rendering. */
+    text?: string;
 }
 export interface ReportDigest {
     title: string;
     summary: string;
     items: ReportDigestItem[];
-}
-export interface OperationLogEntry {
-    heading: string;
-    details: string[];
-}
-export interface OperationLog {
-    entries: OperationLogEntry[];
-    bytes: number;
-}
-export interface LogFileRow {
-    name: string;
-    bytes: number;
-    modifiedAt: string;
+    /** Meta line under the title (period, count, sources). */
+    meta?: string;
+    /** Report kind label for the card subtitle. */
+    kind?: string;
 }
 export interface ReportHtmlInput {
     title?: unknown;
@@ -76,12 +77,3 @@ export declare function markdownToHtml(markdown: unknown): string;
 export declare function renderReportHtml({ title, markdown, date, kind }?: ReportHtmlInput): string;
 /** Parse a report markdown into a Feishu digest: summary plus top item titles. */
 export declare function reportDigest(text: unknown): ReportDigest;
-/**
- * Split the operation log into entries. Headings start a new entry; bullet
- * lines become its details. The file is append-only, so newest last — the page
- * shows newest first.
- */
-export declare function parseOperationLog(text: unknown): OperationLogEntry[];
-export declare function readOperationLog(logRoot: string): OperationLog;
-/** Collect files in the log directory with their sizes, newest first. */
-export declare function listLogFiles(logRoot: string): LogFileRow[];

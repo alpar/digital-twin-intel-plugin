@@ -187,3 +187,28 @@ test('feishu.send honours retry count and quiet hours', async () => {
   assert.equal(quiet.code, 'quiet_hours')
   assert.equal(quietFetches, 0, 'quiet hours must not touch the network')
 })
+
+test('feishu card mirrors the report hierarchy: title, impact, citation, note', () => {
+  const card = buildCard({
+    title: '数字孪生日报',
+    status: 'succeeded',
+    summary: '一句话结论',
+    items: [
+      { title: '条目甲', impact: '为什么重要', source: '36氪', date: '2026-12-04', grade: '一手', note: '口径待核' },
+    ],
+    date: '2026-12-06',
+  })
+  const body = card.card.elements
+    .filter(el => el.tag === 'div')
+    .map(el => String((el.text && el.text.content) || ''))
+    .join('\n')
+  assert.ok(body.includes('**条目甲**'), 'item title must be bold')
+  assert.ok(body.includes('为什么重要'), 'impact line must be carried')
+  assert.ok(body.includes('— 36氪 · 2026-12-04 · 一手'), 'citation must join source, date and grade')
+  const notes = card.card.elements
+    .filter(el => el.tag === 'note')
+    .map(el => String((((el.elements || [])[0]) || {}).content || ''))
+    .join('\n')
+  assert.ok(notes.includes('旁注：口径待核'), 'item note must be folded into a single note line')
+  assert.ok(notes.includes('2026-12-06'), 'report meta must stay in a note')
+})
