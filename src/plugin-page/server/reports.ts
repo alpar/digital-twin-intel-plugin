@@ -152,6 +152,19 @@ export function reportSummary(text: unknown, limit = 190): string {
     const stop = Math.max(head.lastIndexOf('。'), head.lastIndexOf('；'), head.lastIndexOf('，'))
     return (stop >= limit * 0.6 ? head.slice(0, stop + 1) : head) + '…'
   }
+  // The report's own conclusion opens the document, before the first item
+  // heading. Prefer it: the first item's prose is not a summary of the report.
+  const firstItemAt = lines.findIndex(line => /^###\s/.test(String(line).trim()))
+  const leadEnd = firstItemAt < 0 ? lines.length : firstItemAt
+  for (const line of lines.slice(0, leadEnd)) {
+    const raw = String(line).trim()
+    if (!raw.startsWith('>')) continue
+    const body = raw.replace(/^>\s*/, '')
+    // Skip the data/coverage line; the lead is the prose one.
+    if (/^(共\s*\d+|数据源|\d{4}-\d{2})/.test(body) || /共\s*\d+\s*(条|个主题)/.test(body)) continue
+    const clean = tidy(body)
+    if (clean.length >= 12) return cut([clean])
+  }
   const highlightsAt = lines.findIndex(line => /^#{2,3}\s*当日要点/.test(String(line).trim()))
   if (highlightsAt >= 0) {
     const parts: string[] = []

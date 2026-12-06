@@ -17,6 +17,7 @@ import {
   markdownToHtml,
   reportCategory,
   reportSummary,
+  reportItemCount,
   listTemplates,
   summarize,
   shortTime,
@@ -718,4 +719,21 @@ test('section content indents deeper than the item prose', () => {
   // Secondary content sits at the same depth as a daily item's note (16px).
   assert.match(html, /\.item-section\{margin-left:16px/, 'sections use the shared secondary indent')
   assert.match(html, /\.item-section blockquote\.q-note\{margin-left:0/, 'a note inside a section does not double-indent')
+})
+
+test('the list summary comes from the report lead, not the first item', () => {
+  const md = [
+    '## 📰 行业情报 2026-12-06',
+    '> 全篇结论一句话，说明今天最值得记住的变化。',
+    '',
+    '> 2026-12-06 | 共 1 条 | 数据源：某媒体',
+    '',
+    '### 1. 🤖 某条目',
+    '这是该条目为何重要的说明文字，不应成为全篇摘要。',
+    '正文段落（[来源](https://example.com/a)，2026-12-04）。',
+  ].join('\n')
+  const summary = reportSummary(md)
+  assert.ok(summary.includes('全篇结论'), 'summary must use the report lead')
+  assert.equal(summary.includes('为何重要'), false, 'an item line must not become the summary')
+  assert.equal(reportItemCount(md), 1)
 })
