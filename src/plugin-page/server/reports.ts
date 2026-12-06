@@ -436,8 +436,9 @@ const REPORT_HTML_STYLE = [
   /* Inside a nested section the label is one step larger so it stays readable. */
   '.item-section h4{font-size:var(--r-fs-text);color:var(--r-ink-2)}',
   /* Section body sits one level in from the item title and lead. */
-  /* Secondary blocks add their own indent on top of the item indent (16px). */
-  '.item-section{margin-left:32px;padding-left:14px;border-left:1px solid var(--r-line-2)}',
+  /* Secondary content uses the same indent level as a daily item's note (16px),
+     so a weekly topic and a daily entry read at the same depth. */
+  '.item-section{margin-left:16px;padding-left:14px;border-left:1px solid var(--r-line-2)}',
   '.item-section h4:first-child{margin-top:14px}',
   /* Inside a nested block the text is secondary: tighter leading than the item prose. */
   '.item-section p{line-height:1.6;margin:6px 0}',

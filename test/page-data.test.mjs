@@ -632,7 +632,7 @@ test('report typography: item title and prose are larger, sections are indented'
   assert.ok(html.includes('<div class="item-section">'), 'sections must be wrapped')
   // Two levels: the item prose indents once, the section block indents again.
   assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
-  assert.match(html, /\.item-section\{margin-left:32px/, 'sections indent on top of the item indent')
+  assert.match(html, /\.item-section\{margin-left:16px/, 'sections share the secondary indent level')
   assert.match(html, /\.item-section h4\{font-size:var\(--r-fs-text\)/, 'section labels are one step larger')
   assert.match(html, /\.item-section p\{line-height:1\.6/, 'section prose uses tighter leading')
   // Item title and prose are one step larger than the section body.
@@ -715,6 +715,7 @@ test('section content indents deeper than the item prose', () => {
   const md = ['### 1. 🤖 主题', '结论段。', '#### 事件链', '- 条目'].join('\n')
   const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
   assert.ok(html.includes('<div class="item-section">'), 'an h4 opens a section wrapper')
-  assert.match(html, /\.item-section\{margin-left:32px/, 'sections indent beyond the item prose')
+  // Secondary content sits at the same depth as a daily item's note (16px).
+  assert.match(html, /\.item-section\{margin-left:16px/, 'sections use the shared secondary indent')
   assert.match(html, /\.item-section blockquote\.q-note\{margin-left:0/, 'a note inside a section does not double-indent')
 })
