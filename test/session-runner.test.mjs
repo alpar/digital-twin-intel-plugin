@@ -379,3 +379,33 @@ test('tool errors are recorded but a completed report run stays succeeded', asyn
     assert.equal(record.errors[0].phase, 'tool')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('a subagent whose header is flattened still reports its tool failures', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-subagent-flat-'))
+  try {
+    const { ctx } = fakeContext()
+    const listeners = new Map()
+    ctx.on = (event, handler) => { listeners.set(event, handler); return () => {} }
+    const controller = ctx.get('sessionController')
+    controller.prompt = async (_request, signal) => {
+      signal.throwIfAborted()
+      // The durable header is flattened onto the session object, as the host
+      // actually delivers it; `.header` is absent.
+      const child = { id: 'child-flat', parentSession: 'session-1', origin: 'subagent' }
+      listeners.get('session/event')(child, { type: 'tool/call', data: { callId: 'c9', name: 'web_fetch' } })
+      listeners.get('session/event')(child, {
+        type: 'tool/result',
+        data: { message: { isError: true, toolCallId: 'c9', content: [{ type: 'text', text: 'SSRF blocked: resolves to private address' }] } },
+      })
+      return { accepted: true }
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-flat', title: '扁平 header', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.errorCount, 1, 'a subagent failure must reach the run record')
+    assert.equal(record.errors[0].tool, 'web_fetch')
+    assert.match(record.errors[0].message, /SSRF blocked/)
+    assert.equal(record.status, 'succeeded', 'a recorded tool failure does not fail the run')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

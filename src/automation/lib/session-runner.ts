@@ -158,8 +158,13 @@ export async function runTaskInNewSession(
           }
           if (visited.has(id)) return false
           visited.add(id)
-          const header: Record<string, unknown> | undefined = isObjectLike(cursor.header) ? cursor.header : undefined
-          const parent: string = String(header?.parentSession || '')
+          // The durable header is exposed both flattened on the session and (on
+          // some hosts) under `.header`; read either, or a subagent's lineage is
+          // invisible and its failures never reach the run record.
+          const header: Record<string, unknown> | undefined = isObjectLike(cursor.header)
+            ? cursor.header
+            : undefined
+          const parent: string = String(header?.parentSession || cursor.parentSession || '')
           if (parent.length === 0) return false
           cursor = { id: parent }
         }
