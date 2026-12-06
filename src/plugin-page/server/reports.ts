@@ -256,6 +256,20 @@ function inlineMd(text: unknown): string {
       '<a href="' + href.replace(/"/g, '&quot;') + '" target="_blank" rel="noreferrer">' + label + '</a>')
 }
 
+/**
+ * Classify a blockquote so the stylesheet can keep the hierarchy honest:
+ * a conclusion leads, an impact/note is secondary, and a data line is meta.
+ * Everything shares one element, so the visual weight must come from here.
+ */
+function quoteKind(text: string): string {
+  const body = text.trim()
+  if (/^(今日判断|核心判断|结论先行|一句话结论)/.test(body)) return 'lead'
+  if (/^影响[:：]/.test(body)) return 'impact'
+  if (/^旁注[:：]/.test(body)) return 'note'
+  if (/^数据(?:说明)?[:：]/.test(body) || /数据源[:：]/.test(body) || /共\s*\d+\s*(条|个主题)/.test(body)) return 'meta'
+  return 'quote'
+}
+
 /** Minimal markdown → HTML for the report subset (headings, quote, list, links). */
 export function markdownToHtml(markdown: unknown): string {
   const lines = String(markdown || '').split('\n')
@@ -267,7 +281,12 @@ export function markdownToHtml(markdown: unknown): string {
     if (!line.trim()) { closeList(); continue }
     const m = /^(#{1,4})\s+(.*)$/.exec(line)
     if (m) { closeList(); const lvl = m[1].length; out.push('<h' + lvl + '>' + inlineMd(m[2]) + '</h' + lvl + '>'); continue }
-    if (/^>\s?/.test(line)) { closeList(); out.push('<blockquote>' + inlineMd(line.replace(/^>\s?/, '')) + '</blockquote>'); continue }
+    if (/^>\s?/.test(line)) {
+      closeList()
+      const body = line.replace(/^>\s?/, '')
+      out.push('<blockquote class="q-' + quoteKind(body) + '">' + inlineMd(body) + '</blockquote>')
+      continue
+    }
     if (/^[-*]\s+/.test(line)) {
       if (!listOpen) { out.push('<ul>'); listOpen = true }
       out.push('<li>' + inlineMd(line.replace(/^[-*]\s+/, '')) + '</li>'); continue
@@ -280,34 +299,59 @@ export function markdownToHtml(markdown: unknown): string {
   return out.join('\n')
 }
 
+/**
+ * Report stylesheet. Token names, the type scale and the muted greys mirror
+ * answer-me-with-html so a DTI report and an am page read as one product:
+ * label 11 / small 12 / text 13 / body 14 / heading 15 / title 24, ink-1..3
+ * for emphasis levels, and one accent per semantic role.
+ */
 const REPORT_HTML_STYLE = [
-  ':root{color-scheme:light dark}',
+  ':root{',
+  'color-scheme:light dark;',
+  '--r-ink-1:#1f2328;--r-ink-2:#4b5260;--r-ink-3:#8b929e;',
+  '--r-line:#e5e7eb;--r-line-2:#eff1f3;--r-fill:#f7f8fa;--r-paper:#ffffff;',
+  '--r-accent:#2563eb;--r-accent-bg:#eff6ff;--r-warn:#a8620a;--r-warn-bg:#fdf6ec;--r-ok:#2e6a3b;--r-err:#c62828;',
+  '--r-fs-label:11px;--r-fs-small:12px;--r-fs-text:13px;--r-fs-body:14px;--r-fs-heading:15px;--r-fs-title:24px;',
+  '--r-font-sans:-apple-system,"Segoe UI",Roboto,"PingFang SC",sans-serif;',
+  '--r-font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;',
+  '}',
   '*{box-sizing:border-box}',
-  'body{margin:0;background:#f5f6f8;color:#1f2328;font:16px/1.75 -apple-system,"Segoe UI",Roboto,"PingFang SC",sans-serif}',
-  'article.report{width:100%;max-width:none;margin:0;padding:44px clamp(24px,4vw,72px) 90px;background:#fff;min-height:100vh}',
-  'h2{font-size:24px;font-weight:700;margin:0 0 6px;letter-spacing:.1px}',
-  'h3{font-size:18px;font-weight:650;margin:30px 0 8px;padding-left:12px;border-left:3px solid #2f63d6;line-height:1.5}',
-  'h4{font-size:15px;margin:16px 0 6px;color:#57606a}',
-  'p{margin:10px 0}',
-  'blockquote{margin:0 0 20px;padding:10px 14px;background:#f1f5ff;border-left:3px solid #2f63d6;border-radius:8px;color:#4b5563;font-size:14px}',
+  'body{margin:0;background:var(--r-fill);color:var(--r-ink-1);font:var(--r-fs-body)/1.75 var(--r-font-sans)}',
+  'article.report{width:100%;max-width:none;margin:0;padding:40px clamp(24px,4vw,72px) 88px;background:var(--r-paper);min-height:100vh}',
+  /* Title block: the document title carries the hierarchy, nothing above it. */
+  'h2{font-size:var(--r-fs-title);font-weight:700;margin:0 0 18px;letter-spacing:.1px;line-height:1.35}',
+  'h3{font-size:var(--r-fs-heading);font-weight:650;margin:34px 0 8px;padding-left:10px;border-left:3px solid var(--r-accent);line-height:1.5}',
+  'h4{font-size:var(--r-fs-label);font-weight:600;margin:18px 0 4px;color:var(--r-ink-3);letter-spacing:.06em;text-transform:none}',
+  'p{margin:9px 0}',
+  /* Conclusion: the only quote that earns a filled card. */
+  'blockquote.q-lead{margin:0 0 18px;padding:12px 15px;background:var(--r-accent-bg);border-left:3px solid var(--r-accent);border-radius:8px;color:var(--r-ink-1);font-size:var(--r-fs-body);line-height:1.7}',
+  /* Impact: one muted line, no fill, smaller than body. */
+  'blockquote.q-impact{margin:0 0 8px;padding:0 0 0 10px;border-left:2px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-text);line-height:1.65}',
+  /* Note: dimmer again, dotted rule, smallest reading size. */
+  'blockquote.q-note{margin:8px 0 0;padding:0 0 0 10px;border-left:2px dotted var(--r-line);color:var(--r-ink-3);font-size:var(--r-fs-small);line-height:1.6}',
+  /* Meta: am-colophon parity — 11px mono, ink-3, no box. */
+  'blockquote.q-meta{margin:0 0 16px;padding:0;border:0;color:var(--r-ink-3);font:var(--r-fs-label)/1.55 var(--r-font-mono)}',
+  'blockquote.q-quote{margin:0 0 14px;padding:2px 12px;border-left:3px solid var(--r-line);color:var(--r-ink-2);font-size:var(--r-fs-text)}',
   'ul{margin:8px 0;padding-left:20px}',
-  'li{margin:4px 0}',
-  'a{color:#2f63d6;text-decoration:none}a:hover{text-decoration:underline}',
-  'strong{color:#111}',
-  'code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:.9em}',
-  'hr{border:0;border-top:1px solid #e6e8eb;margin:22px 0}',
-  '@media (prefers-color-scheme:dark){body{background:#0f1115;color:#e6e6e6}article.report{background:#16181d}h3{border-color:#4a8cff}blockquote{background:#1b2130;color:#aeb6c2}h4{color:#9aa3af}a{color:#6ea8ff}code{background:#22262e}strong{color:#fff}}',
+  'li{margin:5px 0}',
+  'a{color:var(--r-accent);text-decoration:none}a:hover{text-decoration:underline}',
+  'strong{color:var(--r-ink-1)}',
+  'code{background:var(--r-fill);padding:1px 5px;border-radius:4px;font-size:.9em;font-family:var(--r-font-mono)}',
+  'hr{border:0;border-top:1px solid var(--r-line-2);margin:22px 0}',
+  '@media (prefers-color-scheme:dark){',
+  ':root{--r-ink-1:#e6e6e6;--r-ink-2:#a9b1bc;--r-ink-3:#7f8894;--r-line:#2c323c;--r-line-2:#22272f;--r-fill:#16181d;--r-paper:#12141a;--r-accent:#6ea8ff;--r-accent-bg:#172554;--r-warn:#e3b866;--r-warn-bg:#2a2214;--r-ok:#8cc79a;--r-err:#f0928a}',
+  '}',
 ].join('')
 
 /** A self-contained, readable HTML page for one report (plugin fallback). */
 export function renderReportHtml({ title, markdown, date, kind }: ReportHtmlInput = {}): string {
   const heading = escapeHtml(title || date || '报告')
-  const meta = escapeHtml([date, kind].filter(Boolean).join(' · '))
+  // The date and report kind are already in the title and the document's own
+  // data line; a third copy above the title only pushed the content down.
   return '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>' + heading + '</title><style>' + REPORT_HTML_STYLE + '</style></head><body>'
     + '<article class="report">'
-    + (meta ? '<blockquote>' + meta + '</blockquote>' : '')
     + markdownToHtml(markdown)
     + '</article></body></html>'
 }

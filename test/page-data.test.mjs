@@ -559,3 +559,28 @@ test('reportPeriod extracts the period token from a report key', () => {
   assert.equal(reportPeriod('2026-W02-research-brief'), '2026-W02')
   assert.equal(reportPeriod('2026-12-deepdive'), '2026-12')
 })
+
+test('report html has no duplicate meta header and keeps quote hierarchy', () => {
+  const markdown = [
+    '## 标题',
+    '',
+    '> 今日判断：一句话结论。',
+    '',
+    '> 2026-12-06 | 共 21 条 | 数据源：A/B',
+    '',
+    '### 1. 条目 🏭',
+    '> 影响：次要说明。',
+    '正文（[来源](https://example.com/a)，2026-12-06）。',
+    '> 旁注：更次要。',
+  ].join('\n')
+  const html = renderReportHtml({ title: 'T', markdown, date: '2026-12-06', kind: '日报' })
+  assert.equal(/<blockquote>2026-12-06 · 日报<\/blockquote>/.test(html), false, 'no duplicate date/kind header')
+  assert.ok(html.includes('q-lead'), 'conclusion quote must be classified')
+  assert.ok(html.includes('q-impact'), 'impact quote must be classified')
+  assert.ok(html.includes('q-note'), 'note quote must be classified')
+  assert.ok(html.includes('q-meta'), 'data line must be a colophon')
+  assert.match(html, /--r-fs-label:11px/, 'type scale must mirror am (label 11px)')
+  assert.match(html, /q-meta\{[^}]*var\(--r-fs-label\)/, 'meta must use the smallest label size')
+  assert.match(html, /--r-ink-3:#8b929e/, 'must expose an ink-3 muted level')
+  assert.equal(/blockquote\{margin:0 0 20px[^}]*background:#f1f5ff/.test(html), false, 'impact/note must not share the conclusion card style')
+})
