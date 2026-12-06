@@ -59,7 +59,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hostNotReady: '页面宿主端还没有加载新版本的路由。重启 DSH 后即可读取数据。',
       updatedAt: '更新于 {time}',
       viewBoard: '看板', viewTasks: '任务', viewRuns: '运行',
-      reports: '日报', templates: '模板', addTemplate: '添加', reportPreview: '报告预览', openHtml: '新标签打开', closePreview: '关闭',
+      reports: '日报', templates: '模板', addTemplate: '添加', reportPreview: '报告预览', openHtml: '外部浏览器打开', closePreview: '关闭',
       overview: '概览', config: '配置', runs: '运行记录', notices: '通知',
       status: '状态', nextRun: '下次运行', lastResult: '上次结果', schedule: '日程',
       enabled: '已启用', paused: '已暂停', ended: '已结束',
@@ -152,7 +152,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hostNotReady: 'The page host has not loaded the new route yet. Restart DSH to read data.',
       updatedAt: 'Updated {time}',
       viewBoard: 'Board', viewTasks: 'Tasks', viewRuns: 'Runs',
-      reports: 'Reports', templates: 'Templates', addTemplate: 'Add', reportPreview: 'Report preview', openHtml: 'Open in new tab', closePreview: 'Close',
+      reports: 'Reports', templates: 'Templates', addTemplate: 'Add', reportPreview: 'Report preview', openHtml: 'Open in browser', closePreview: 'Close',
       overview: 'Overview', config: 'Config', runs: 'Runs', notices: 'Notices',
       status: 'Status', nextRun: 'Next run', lastResult: 'Last result', schedule: 'Schedule',
       enabled: 'Enabled', paused: 'Paused', ended: 'Ended',
@@ -397,6 +397,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--dti-caption); }
     .dti-report-detail { display: flex; flex-direction: column; gap: 10px; }
     .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
+    .dti-detail-spacer { flex: 1 1 auto; min-width: 0; }
     .dti-report-frame-page { height: calc(100vh - 150px); }
     .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
       padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
@@ -1787,7 +1788,8 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-report-detail' },
       h('div', { className: 'dti-report-detail-bar' },
         h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab }, t('openHtml'))),
+        h('span', { className: 'dti-detail-spacer', 'aria-hidden': 'true' }),
+        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
         ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))
         : state.status === 'loading'

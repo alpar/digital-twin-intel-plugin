@@ -135,6 +135,7 @@
     .dti-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--dti-caption); }
     .dti-report-detail { display: flex; flex-direction: column; gap: 10px; }
     .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
+    .dti-detail-spacer { flex: 1 1 auto; min-width: 0; }
     .dti-report-frame-page { height: calc(100vh - 150px); }
     .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
       padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;

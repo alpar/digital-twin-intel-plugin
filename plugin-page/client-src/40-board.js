@@ -91,7 +91,8 @@
     return h('div', { className: 'dti-report-detail' },
       h('div', { className: 'dti-report-detail-bar' },
         h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab }, t('openHtml'))),
+        h('span', { className: 'dti-detail-spacer', 'aria-hidden': 'true' }),
+        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
         ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))
         : state.status === 'loading'
