@@ -100,6 +100,10 @@ digital-twin-intel-plugin/
   test/
 ~~~
 
+## 参与开发
+
+新同学先读 [CONTRIBUTING.md](CONTRIBUTING.md)：本地搭建、命令、目录落点、硬性约束、常见改法与已知的坑。
+
 ## 报告格式与错误管线
 
 报告的格式规则、渲染层级，以及运行错误的采集—脱敏—存储—展示链路，见

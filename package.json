@@ -29,6 +29,7 @@
     "locale",
     "cordis.patch.yml",
     "README.md",
+    "CONTRIBUTING.md",
     "CHANGELOG.md",
     "plugin-page/index.js",
     "plugin-page/client.js",
