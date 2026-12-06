@@ -59,7 +59,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hostNotReady: '页面宿主端还没有加载新版本的路由。重启 DSH 后即可读取数据。',
       updatedAt: '更新于 {time}',
       viewBoard: '看板', viewTasks: '任务', viewRuns: '运行',
-      reports: '日报', templates: '模板', addTemplate: '添加', reportPreview: '报告预览', openHtml: '外部浏览器打开', closePreview: '关闭',
+      reports: '日报', templates: '模板', addTemplate: '添加', reportPreview: '报告预览', openHtml: '↗ 浏览器打开', closePreview: '关闭',
       overview: '概览', config: '配置', runs: '运行记录', notices: '通知',
       status: '状态', nextRun: '下次运行', lastResult: '上次结果', schedule: '日程',
       enabled: '已启用', paused: '已暂停', ended: '已结束',
@@ -152,7 +152,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       hostNotReady: 'The page host has not loaded the new route yet. Restart DSH to read data.',
       updatedAt: 'Updated {time}',
       viewBoard: 'Board', viewTasks: 'Tasks', viewRuns: 'Runs',
-      reports: 'Reports', templates: 'Templates', addTemplate: 'Add', reportPreview: 'Report preview', openHtml: 'Open in browser', closePreview: 'Close',
+      reports: 'Reports', templates: 'Templates', addTemplate: 'Add', reportPreview: 'Report preview', openHtml: '↗ Open in browser', closePreview: 'Close',
       overview: 'Overview', config: 'Config', runs: 'Runs', notices: 'Notices',
       status: 'Status', nextRun: 'Next run', lastResult: 'Last result', schedule: 'Schedule',
       enabled: 'Enabled', paused: 'Paused', ended: 'Ended',
@@ -1781,14 +1781,24 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     }, [date]);
     const html = state.html;
     const error = state.error;
-    const openTab = () => {
-      if (!html) return;
-      try { window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); } catch { /* blocked */ }
+    const [openError, setOpenError] = React.useState('');
+    // The desktop renderer drops a blob: popup and a tokenless http URL would
+    // fail the host auth gate, so ask the host to open the report's rendered
+    // .html file in the local browser. This is the only path that actually shows
+    // the report instead of silently doing nothing.
+    const openTab = async () => {
+      setOpenError('');
+      try {
+        await postJson('/report/open', { date });
+      } catch (err) {
+        setOpenError(err && err.message ? err.message : String(err));
+      }
     };
     return h('div', { className: 'dti-report-detail' },
       h('div', { className: 'dti-report-detail-bar' },
         h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
         h('span', { className: 'dti-detail-spacer', 'aria-hidden': 'true' }),
+        openError ? h('span', { className: 'dti-action-error' }, openError) : null,
         h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
         ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))

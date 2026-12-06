@@ -12,6 +12,7 @@ import { normalizeRunStatus } from '../../automation/lib/run-status.js'
 import { nextFireAt } from '../../automation/lib/schedule-calc.js'
 import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js'
 import type { FeishuService } from '../../feishu/service.js'
+import { openInDefaultBrowser } from '../open-path.js'
 import {
   compareTemplates,
   describeTrigger,
@@ -76,6 +77,8 @@ export interface PageHandlerOptions {
   actorSessionId?: unknown
   appendRun?: (row: unknown) => void
   authorize?: AuthorizeFn
+  /** Open one host file in its default application; tests inject a stub. */
+  openPath?: (filePath: string) => Promise<void> | void
   getSessionController?: () => SessionControllerLike | undefined
   getSchedulerStatus?: () => unknown
   feishuService?: FeishuService
@@ -121,6 +124,8 @@ export interface PageContext {
   getWorkspaceTitle(id: string): string
   listModes(): Promise<unknown[]>
   getSessionController(): SessionControllerLike | undefined
+  /** Hand one rendered report file to the OS default browser. */
+  openPath(filePath: string): Promise<void> | void
   getSchedulerStatus?(): unknown
   getDefaultSchedule?(): { daily: string; weekly: string }
   readonly defaultSchedule: { daily: string; weekly: string }
@@ -238,6 +243,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const getSessionController = typeof options.getSessionController === 'function'
     ? options.getSessionController
     : () => undefined
+  const openPathOption = typeof options.openPath === 'function'
+    ? options.openPath
+    : openInDefaultBrowser
 
   const buildTemplateVars = (template: TemplateRow, now: number): Record<string, string> => {
     const date = new Date(now)
@@ -371,6 +379,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
       return Array.isArray(modes) ? modes : []
     },
     getSessionController,
+    openPath: (filePath: string) => openPathOption(filePath),
     ...(typeof options.getSchedulerStatus === 'function' ? { getSchedulerStatus: options.getSchedulerStatus } : {}),
     appendRun: (row: unknown): void => { appendRunOption(row) },
   }

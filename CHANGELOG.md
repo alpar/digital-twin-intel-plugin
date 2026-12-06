@@ -2,6 +2,32 @@
 
 本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
 
+## [0.27.0] - 2026-12-06
+
+### 报告详情页
+
+- **修复**：右侧「浏览器打开」点击无响应。桌面渲染层（`dsh-app://app`）对 `window.open` 只放行外部 http(s)，`blob:` 一律丢弃；原实现用 `URL.createObjectURL(blob)` 新开标签页因此静默失败。改为客户端 `POST /dti-page/report/open`，由宿主把报告按单一渲染器生成同名 `.html` 并用系统默认浏览器打开（`open` / `start` / `xdg-open`）
+- 按钮文案改为「↗ 浏览器打开」（英文「↗ Open in browser」），并保持工具栏最右侧
+
+### 运行错误上下文
+
+- **修复（源头）**：工具类错误缺上下文。`tool/call` 的 `arguments` 实际是 JSON 字符串，采集器 `callSummaryOf` 与回填脚本按对象读取，导致 `call`（调用目标）恒为空，只剩「search timed out」这类无指向文本。改为统一解析字符串参数，抽取 query / queries / url / path / command / platform 等；未知工具给受限兜底摘要（跳过 prompt 等大字段）
+- **统一实现**：摘要收敛到 `session-runner-support.ts` 的 `toolArgumentsOf` / `summarizeToolCall`，`session-runner.ts` 与 `scripts/backfill-run-errors.mjs` 共用同一口径
+- **历史回填**：对 `runs.jsonl` 仅补缺失的 `call`，不改条数、严重度与消息
+- 回归测试：`tool/call` 传字符串参数时，错误记录仍带查询与平台上下文
+
+### 运维
+
+- 新增 `scripts/repair-session-pairing.mjs`（`npm run repair:session`）：诊断 compaction 检查点切断工具配对导致的 `corrupt surface`，列出缺陷区间与孤儿结果（只诊断，不改日志），并在文档补充成因与处置
+
+### 文档
+
+- 新增 `CONTRIBUTING.md` 开发者指南：本地搭建、日常命令、目录落点、硬性约束、常见改法、任务模板（两种格式、校验、六角色、占位符）、数据布局、调试验证、已知的坑、测试与发布流程；README 加入口
+
+### 验证
+
+531/531 测试、`check` 通过、compat 8/8、rubric 100%、pack 166 文件 / 0 forbidden。
+
 ## [0.26.0] - 2026-12-06
 
 ### 3.1 全面重构：TypeScript 宿主 + 懒加载预载 + 飞书推送配置
@@ -34,25 +60,14 @@
 - **报告阅读版排版重构（对齐 am 设计体系）**：复用 answer-me-with-html 的 token（label 11 / small 12 / text 13 / body 14 / heading 15 / title 24、ink-1..3 三级灰、accent 语义色）重写报告样式；去掉页首重复的「日期 + 报告类型」块；引用块按语义分档——结论卡片 > 影响单线 > 旁注点线 > 数据行 am-colophon 式等宽小字；来源改为正文末尾内联括号引用，来源名与链接合并
 - **报告写作提示词升级**：写作 Agent 增加「去 AI 味」声线（先事实后判断、禁套话、具体数字、证据分级）与「视觉层级」规范（H2/H3/H4、`>` 引用/旁注、`**关键数字**` 高亮、分类 emoji）；日报/研究/月度模板与 `dti-report-templates` 技能同步，分类 emoji 与 report-gate 对齐
 
-### 运维
-
-- 新增 `scripts/repair-session-pairing.mjs`（`npm run repair:session`）：诊断 compaction 检查点切断工具配对导致的 `corrupt surface`，列出缺陷区间与孤儿结果（只诊断，不改日志）
-- 文档补充该故障的成因与处置方式
-
-### 界面
-
-- 报告详情栏「新标签打开」改为「外部浏览器打开」，并移到工具栏最右侧，与「返回列表」分居两端
-
 ### 文档
-
-- 新增 `CONTRIBUTING.md` 开发者指南：本地搭建、日常命令、目录落点、硬性约束、常见改法、任务模板（两种格式、校验、六角色、占位符）、数据布局、调试验证、已知的坑、测试与发布流程；README 加入口
 
 - 新增 [docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)：格式契约、Markdown 形状、渲染层级、运行错误管线、历史回溯与改规则的步骤
 - README 补 `report-contract.ts` / `operation-log.ts` / `scripts/` 说明与回溯命令
 
 ### 验证
 
-530/530 测试、`check` 通过、compat 8/8、rubric 100%、pack 162 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
+529/529 测试、`check` 通过、compat 8/8、rubric 100%、pack 162 文件 / 0 forbidden；`tsc --noEmit` 0 error；源码模块全部 ≤600 行。
 
 ## [0.25.0] - 2026-12-05
 

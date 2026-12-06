@@ -222,6 +222,9 @@ test('clicking a report opens a dedicated HTML detail page', async () => {
   assert.ok(rv.includes("'/report/html?date='"), 'detail fetches the HTML report')
   assert.ok(rv.includes('srcDoc: html'), 'detail renders the HTML via srcDoc')
   assert.ok(rv.includes('onClick: onBack'), 'detail has a back button')
+  // The desktop drops a blob: popup, so the open action must go through the host.
+  assert.ok(rv.includes("postJson('/report/open'"), 'detail asks the host to open the report in the local browser')
+  assert.equal(rv.includes('URL.createObjectURL'), false, 'no blob: popup the desktop would deny')
 })
 
 test('the page fetches every tab from the host route', async () => {

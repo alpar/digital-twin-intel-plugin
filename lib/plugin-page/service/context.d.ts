@@ -59,6 +59,8 @@ export interface PageHandlerOptions {
     actorSessionId?: unknown;
     appendRun?: (row: unknown) => void;
     authorize?: AuthorizeFn;
+    /** Open one host file in its default application; tests inject a stub. */
+    openPath?: (filePath: string) => Promise<void> | void;
     getSessionController?: () => SessionControllerLike | undefined;
     getSchedulerStatus?: () => unknown;
     feishuService?: FeishuService;
@@ -101,6 +103,8 @@ export interface PageContext {
     getWorkspaceTitle(id: string): string;
     listModes(): Promise<unknown[]>;
     getSessionController(): SessionControllerLike | undefined;
+    /** Hand one rendered report file to the OS default browser. */
+    openPath(filePath: string): Promise<void> | void;
     getSchedulerStatus?(): unknown;
     getDefaultSchedule?(): {
         daily: string;

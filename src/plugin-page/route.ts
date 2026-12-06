@@ -61,6 +61,7 @@ const ROUTES: readonly RouteSpec[] = Object.freeze([
 
   // Writes
   { method: 'POST', path: '/run/cancel', handler: 'runs.cancel', write: true },
+  { method: 'POST', path: '/report/open', handler: 'reports.open', write: true },
   { method: 'POST', path: '/task/notifications', handler: 'tasks.notifications', write: true },
   { method: 'POST', path: '/task/save', handler: 'tasks.save', write: true },
   { method: 'POST', path: '/task/create', handler: 'tasks.create', write: true },

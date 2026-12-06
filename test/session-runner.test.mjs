@@ -292,13 +292,17 @@ test('run records tool failures from subagent sessions with CapGen-shaped entrie
     controller.prompt = async (_request, signal) => {
       signal.throwIfAborted()
       const child = { id: 'child-1', header: { id: 'child-1', parentSession: 'session-1' } }
-      listeners.get('session/event')(child, { type: 'tool/call', data: { callId: 'call-1', name: 'web_search' } })
-      listeners.get('session/event')(child, {
-        type: 'tool/result',
-        data: {
-          message: { isError: true, toolCallId: 'call-1', content: [{ type: 'text', text: 'provider timeout' }] },
-          error: { name: 'web_search', code: 'SEARCH_TIMEOUT', reason: 'provider timeout' },
-        },
+      const emit = (type, data) => listeners.get('session/event')(child, { type, data })
+      // The host serialises `arguments` as a JSON string; a summary must parse it.
+      emit('tool/call', { callId: 'call-1', name: 'advanced_search', arguments: JSON.stringify({ query: 'world model video generation', engine: 'bing', maxResults: 10 }) })
+      emit('tool/result', {
+        message: { isError: true, toolCallId: 'call-1', content: [{ type: 'text', text: 'provider timeout' }] },
+        error: { name: 'advanced_search', code: 'SEARCH_TIMEOUT', reason: 'provider timeout' },
+      })
+      emit('tool/call', { callId: 'call-2', name: 'platform_search', arguments: JSON.stringify({ platform: 'reddit', query: 'humanoid robots world model' }) })
+      emit('tool/result', {
+        message: { isError: true, toolCallId: 'call-2', content: [{ type: 'text', text: 'Reddit API error (HTTP 404)' }] },
+        error: { code: 'tool_error' },
       })
       return { accepted: true }
     }
@@ -307,14 +311,20 @@ test('run records tool failures from subagent sessions with CapGen-shaped entrie
       workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
     }, { runRoot: root, trigger: 'manual' })
     assert.equal(record.status, 'succeeded')
-    assert.equal(record.errorCount, 1)
-    assert.equal(record.errors[0].phase, 'tool')
-    assert.equal(record.errors[0].severity, 'error')
-    assert.equal(record.errors[0].code, 'SEARCH_TIMEOUT')
-    assert.equal(record.errors[0].message, 'provider timeout')
-    assert.equal(record.errors[0].tool, 'web_search')
-    assert.equal(record.errors[0].callId, 'call-1')
-    assert.equal(typeof record.errors[0].at, 'string')
+    assert.equal(record.errorCount, 2)
+    const first = record.errors.find(item => item.callId === 'call-1')
+    const second = record.errors.find(item => item.callId === 'call-2')
+    assert.ok(first && second, 'both failures are recorded')
+    assert.equal(first.phase, 'tool')
+    assert.equal(first.severity, 'error')
+    assert.equal(first.code, 'SEARCH_TIMEOUT')
+    assert.equal(first.message, 'provider timeout')
+    assert.equal(first.tool, 'advanced_search')
+    assert.equal(typeof first.at, 'string')
+    // Context survives: the reader sees WHAT the failing call asked for.
+    assert.match(first.call, /world model video generation/)
+    assert.match(second.call, /humanoid robots world model/)
+    assert.match(second.call, /reddit/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

@@ -75,6 +75,18 @@ function parentOf(events) {
   return header ? String(header.parentSession || '') : ''
 }
 
+/** Parse a tool call's arguments: the host sends a JSON string, not an object. */
+function parseArgs(raw) {
+  if (raw && typeof raw === 'object') return raw
+  if (typeof raw !== 'string' || raw.trim().length === 0) return undefined
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Tool failures observed in one session log. */
 function failuresOf(events) {
   const names = new Map()
@@ -86,14 +98,24 @@ function failuresOf(events) {
       const id = String(data.callId || '')
       if (!id) continue
       names.set(id, String(data.name || 'tool'))
-      const args = data.arguments || data.args
-      if (args && typeof args === 'object') {
+      const args = parseArgs(data.arguments !== undefined ? data.arguments : data.args)
+      if (args) {
         const parts = []
-        for (const key of ['url', 'query', 'queries', 'path', 'file_path', 'command', 'name']) {
+        for (const key of ['queries', 'query', 'q', 'url', 'path', 'file_path', 'command', 'repo', 'subreddit', 'platform', 'name', 'description']) {
           const v = args[key]
           const text = Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v.trim() : ''
           if (text) parts.push(text.length > 120 ? text.slice(0, 117) + '...' : text)
           if (parts.length >= 2) break
+        }
+        if (parts.length === 0) {
+          const small = {}
+          for (const [k, v] of Object.entries(args)) {
+            if (['prompt', 'instruction', 'content', 'body', 'html', 'text', 'markdown', 'messages', 'stack'].includes(k)) continue
+            small[k] = v
+          }
+          let json = ''
+          try { json = JSON.stringify(small) } catch { json = '' }
+          if (json && json !== '{}') parts.push(json.length > 120 ? json.slice(0, 117) + '...' : json)
         }
         if (parts.length) calls.set(id, parts.join(' · '))
       }

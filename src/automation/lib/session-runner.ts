@@ -32,6 +32,7 @@ import {
   serviceOf,
   sessionControllerOf,
   sessionTitle,
+  summarizeToolCall,
   syncRunArtifacts,
   toolResultText,
   writeLiveRun,
@@ -92,21 +93,9 @@ export function isTaskRunning(taskId: unknown): boolean {
  * which file. Never the whole payload.
  */
 function callSummaryOf(data: Record<string, unknown>): string {
-  const args = isObjectLike(data.arguments) ? data.arguments : isObjectLike(data.args) ? data.args : undefined
-  if (args === undefined) return ''
-  const pick = (key: string): string => {
-    const value = args[key]
-    if (typeof value === 'string') return value.trim()
-    if (Array.isArray(value)) return value.map(item => String(item)).join(', ')
-    return ''
-  }
-  const parts: string[] = []
-  for (const key of ['url', 'query', 'queries', 'path', 'file_path', 'command', 'name']) {
-    const value = pick(key)
-    if (value) parts.push(value.length > 120 ? value.slice(0, 117) + '...' : value)
-    if (parts.length >= 2) break
-  }
-  return parts.join(' · ')
+  // The host serialises `arguments` as a JSON string on `tool/call`; the shared
+  // summariser parses it so the failure records what the call targeted.
+  return summarizeToolCall(data.arguments ?? data.args)
 }
 
 /**

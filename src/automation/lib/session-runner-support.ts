@@ -180,6 +180,58 @@ export function isObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+/** Parse one tool call's arguments. The host sends a JSON string on `tool/call`,
+ * but some adapters hand over an object; accept either so a summary never dies
+ * on the wire format. */
+export function toolArgumentsOf(raw: unknown): Record<string, unknown> | undefined {
+  if (isObjectLike(raw)) return raw
+  if (typeof raw !== 'string' || raw.trim().length === 0) return undefined
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return isObjectLike(parsed) ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Argument fields that are large prose payloads, never worth showing as context. */
+const CALL_BULK_KEYS = new Set(['prompt', 'instruction', 'content', 'body', 'html', 'text', 'markdown', 'messages', 'stack'])
+
+/**
+ * One-line summary of what a tool call targeted: which query, url, path, command.
+ * The reader must be able to judge a failure ("search timed out") without opening
+ * the session, so the context lives on the error record itself.
+ */
+export function summarizeToolCall(rawArguments: unknown): string {
+  const args = toolArgumentsOf(rawArguments)
+  if (args === undefined) return ''
+  const pick = (key: string): string => {
+    const value = args[key]
+    if (typeof value === 'string') return value.trim()
+    if (Array.isArray(value)) return value.map(item => String(item)).join(', ')
+    return ''
+  }
+  const parts: string[] = []
+  for (const key of ['queries', 'query', 'q', 'url', 'path', 'file_path', 'command', 'repo', 'subreddit', 'platform', 'name', 'description']) {
+    const value = pick(key)
+    if (!value) continue
+    parts.push(value.length > 120 ? value.slice(0, 117) + '...' : value)
+    if (parts.length >= 2) break
+  }
+  if (parts.length === 0) {
+    // Unknown tool shape: keep a bounded, redacted excerpt so there is still some
+    // context instead of a bare error message.
+    const small: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(args)) {
+      if (!CALL_BULK_KEYS.has(key)) small[key] = value
+    }
+    let json = ''
+    try { json = JSON.stringify(small) } catch { json = '' }
+    if (json && json !== '{}') parts.push(json.length > 120 ? json.slice(0, 117) + '...' : json)
+  }
+  return parts.join(' · ')
+}
+
 export function messageOf(error: unknown): string {
   if (isObjectLike(error)) {
     const message = error.message

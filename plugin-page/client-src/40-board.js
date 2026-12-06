@@ -84,14 +84,24 @@
     }, [date]);
     const html = state.html;
     const error = state.error;
-    const openTab = () => {
-      if (!html) return;
-      try { window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); } catch { /* blocked */ }
+    const [openError, setOpenError] = React.useState('');
+    // The desktop renderer drops a blob: popup and a tokenless http URL would
+    // fail the host auth gate, so ask the host to open the report's rendered
+    // .html file in the local browser. This is the only path that actually shows
+    // the report instead of silently doing nothing.
+    const openTab = async () => {
+      setOpenError('');
+      try {
+        await postJson('/report/open', { date });
+      } catch (err) {
+        setOpenError(err && err.message ? err.message : String(err));
+      }
     };
     return h('div', { className: 'dti-report-detail' },
       h('div', { className: 'dti-report-detail-bar' },
         h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
         h('span', { className: 'dti-detail-spacer', 'aria-hidden': 'true' }),
+        openError ? h('span', { className: 'dti-action-error' }, openError) : null,
         h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
         ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))

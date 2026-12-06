@@ -144,6 +144,16 @@ export interface TurnEndEventLike {
     };
 }
 export declare function isObjectLike(value: unknown): value is Record<string, unknown>;
+/** Parse one tool call's arguments. The host sends a JSON string on `tool/call`,
+ * but some adapters hand over an object; accept either so a summary never dies
+ * on the wire format. */
+export declare function toolArgumentsOf(raw: unknown): Record<string, unknown> | undefined;
+/**
+ * One-line summary of what a tool call targeted: which query, url, path, command.
+ * The reader must be able to judge a failure ("search timed out") without opening
+ * the session, so the context lives on the error record itself.
+ */
+export declare function summarizeToolCall(rawArguments: unknown): string;
 export declare function messageOf(error: unknown): string;
 export declare function codeOf(error: unknown): string;
 /** Service lookup that also tolerates hosts where `ctx.get` is absent. */

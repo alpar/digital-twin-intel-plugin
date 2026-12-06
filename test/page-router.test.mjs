@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -171,6 +171,28 @@ test('authorizer fails closed and maps 401/403', async () => {
     const open = createPageHandler({ pipelineRoot: dir })
     const allowed = await call(open, 'GET', '/dti-page/reports')
     assert.equal(allowed.status, 200)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('opening a report hands the rendered .html to the host opener', async () => {
+  const dir = boardFixture()
+  const opened = []
+  try {
+    const handler = createPageHandler({ pipelineRoot: dir, openPath: path => { opened.push(path) } })
+    const openedRes = await call(handler, 'POST', '/dti-page/report/open', { date: '2026-12-05' })
+    assert.equal(openedRes.status, 200)
+    assert.equal(openedRes.body.ok, true)
+    assert.ok(openedRes.body.path.endsWith('2026-12-05-daily.html'), openedRes.body.path)
+    assert.deepEqual(opened, [openedRes.body.path], 'the host opener receives the html path')
+    assert.ok(existsSync(openedRes.body.path), 'the rendered html file must exist')
+    assert.ok(readFileSync(openedRes.body.path, 'utf8').includes('<html'), 'the opened file is an html document')
+
+    const missing = await call(handler, 'POST', '/dti-page/report/open', { date: '1999-01-01' })
+    assert.equal(missing.status, 404)
+    assert.equal(missing.body.error, 'report_not_found')
+
+    const wrongMethod = await call(handler, 'GET', '/dti-page/report/open?date=2026-12-05')
+    assert.equal(wrongMethod.status, 404)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

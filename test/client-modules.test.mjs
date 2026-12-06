@@ -169,8 +169,8 @@ test('the report detail bar puts the external-open button at the far right', asy
   const { readFile } = await import('node:fs/promises')
   const board = await readFile(new URL('../plugin-page/client-src/40-board.js', import.meta.url), 'utf8')
   const constants = await readFile(new URL('../plugin-page/client-src/10-constants.js', import.meta.url), 'utf8')
-  assert.ok(constants.includes("openHtml: '外部浏览器打开'"), 'the label must read 外部浏览器打开')
-  assert.equal(constants.includes("新标签打开"), false, 'the old label must be gone')
+  assert.ok(constants.includes("openHtml: '↗ 浏览器打开'"), 'the label must read ↗ 浏览器打开')
+  assert.equal(constants.includes("外部浏览器打开"), false, 'the old label must be gone')
   // A spacer between the back button and the action pushes it to the right edge.
   const bar = board.slice(board.indexOf('dti-report-detail-bar'), board.indexOf("h('iframe'"))
   assert.ok(bar.includes('dti-detail-spacer'), 'a spacer must separate back from the action')
