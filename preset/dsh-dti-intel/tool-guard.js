@@ -1,12 +1,12 @@
 /**
- * Tool guard for DTI leaf-role presets.
+ * Tool guard for DDI leaf-role presets.
  *
  * Agent presets inherit every profile-global tool. Leaf roles should not see
  * CodeBuddy, team orchestration, home automation or other unrelated tools;
  * without this guard daily-writer sees `codebuddy_ask` and may hand lint work
  * to CodeBuddy instead of using its own bash tool.
  */
-export const name = 'dti-tool-guard'
+export const name = 'ddi-tool-guard'
 export const inject = ['tools']
 
 const DEFAULT_DENY_PREFIXES = [
@@ -54,6 +54,6 @@ export function apply(ctx, config = {}) {
     .filter(name => name && (exact.has(name) || prefixes.some(prefix => name.startsWith(prefix)))))]
   if (deny.length === 0) return
   const install = () => ctx.tools.restrict({ deny })
-  if (typeof ctx.effect === 'function') ctx.effect(install, 'dti-tool-guard')
+  if (typeof ctx.effect === 'function') ctx.effect(install, 'ddi-tool-guard')
   else install()
 }

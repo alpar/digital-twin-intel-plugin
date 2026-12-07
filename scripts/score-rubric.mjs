@@ -39,7 +39,7 @@ function parseRows(text) {
       const id = cells[1].trim()
       if (!/^[BTRVF]\d+$/.test(id)) continue
       // The score column sits at index 4 for the page tables (id/项/来源/分/说明)
-      // and at index 5 for the visual table (id/项/capgen/DTI/分).
+      // and at index 5 for the visual table (id/项/capgen/DDI/分).
       const candidates = [cells[4], cells[5]].map(c => Number(String(c || '').trim()))
       const score = candidates.find(v => Number.isFinite(v) && v >= 0 && v <= 1)
       if (score === undefined) continue

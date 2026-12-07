@@ -12,8 +12,8 @@ import { ROUTE_TABLE, splitPagePath, matchRoute } from '../lib/plugin-page/route
 import { PageError, badRequest, errorResponse, invalidJson, bodyTooLarge } from '../lib/plugin-page/errors.js'
 
 test('page contract pins the prefix and panel id used by both halves', () => {
-  assert.equal(PAGE_ROUTE, '/dti-page')
-  assert.equal(PANEL_ID, 'dti-daily')
+  assert.equal(PAGE_ROUTE, '/ddi-page')
+  assert.equal(PANEL_ID, 'ddi-daily')
   assert.equal(MAX_BODY_BYTES, 64 * 1024)
 })
 
@@ -25,9 +25,9 @@ test('every error code has an HTTP status and every status is sane', () => {
 })
 
 test('route table matches reads, writes and parameterized paths', () => {
-  assert.equal(splitPagePath('/dti-page/reports/'), '/reports')
-  assert.equal(splitPagePath('/dti-page'), '/')
-  assert.equal(splitPagePath('/dti-page/'), '/')
+  assert.equal(splitPagePath('/ddi-page/reports/'), '/reports')
+  assert.equal(splitPagePath('/ddi-page'), '/')
+  assert.equal(splitPagePath('/ddi-page/'), '/')
 
   const reports = matchRoute('GET', '/reports')
   assert.equal(reports?.route.handler, 'reports.list')

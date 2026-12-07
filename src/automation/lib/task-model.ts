@@ -1,17 +1,17 @@
 /**
- * DTI task model. Pure functions, no DSH imports.
+ * DDI task model. Pure functions, no DSH imports.
  *
  * Structure follows CapGen's three-layer schema idea (wire / stored / resolved),
- * adapted to DTI's reality: the host `schedule` service owns the trigger and
- * execution carrier, while DTI keeps the richer task metadata in a sidecar.
+ * adapted to DDI's reality: the host `schedule` service owns the trigger and
+ * execution carrier, while DDI keeps the richer task metadata in a sidecar.
  *
  * A stored task therefore splits in two:
  *   - carrier  : host schedule entry (id/title/prompt/timing/target/status)
- *   - metadata : DTI sidecar record (origin/state/category/limits/overrides...)
+ *   - metadata : DDI sidecar record (origin/state/category/limits/overrides...)
  * `resolveTask` merges them into the single shape the page and prompt builder use.
  */
 
-/** DTI task classes. These select the generic output guidance in prompt-builder. */
+/** DDI task classes. These select the generic output guidance in prompt-builder. */
 export const CATEGORIES: readonly string[] = ['daily', 'market', 'weekly', 'monthly', 'research', 'monitor', 'review']
 export const DEFAULT_CATEGORY = 'research'
 
@@ -46,7 +46,7 @@ export const LIMIT_DEFAULTS: Readonly<TaskLimits> = {
 
 // `feishu` is a switch, not a target: the webhook comes from plugin config so a
 // task record never holds the credential.
-export const NOTIFICATION_DEFAULTS: Readonly<NotificationSettings> = { inApp: true, onFailure: true, onSuccess: false, feishu: true }
+export const NOTIFICATION_DEFAULTS: Readonly<NotificationSettings> = { inApp: true, onFailure: true, onSuccess: true, feishu: true }
 
 export const TITLE_MAX = 120
 export const DESCRIPTION_MAX = 500
@@ -207,7 +207,7 @@ export function limitsAreDefault(limits?: unknown, settings: TaskSettings = {}):
 }
 
 /**
- * Trigger shape accepted by the host schedule. Cadence is the DTI-level class;
+ * Trigger shape accepted by the host schedule. Cadence is the DDI-level class;
  * `timing` is the concrete host rule. We keep both so the model can render the
  * guidance and the carrier can be created without re-deriving the rule.
  */
@@ -298,8 +298,10 @@ export function resolveTask(stored?: unknown, definition?: unknown, settings: Ta
     ? undefined
     : limits
   const rawNotifications = pick('notifications')
+  const notifySetting = (settings as Record<string, unknown>).notifyInApp
   const notifications: NotificationSettings = {
     ...NOTIFICATION_DEFAULTS,
+    ...(notifySetting !== undefined ? { inApp: notifySetting === true || notifySetting === 'true' } : {}),
     ...(isRecord(rawNotifications) ? rawNotifications : {}),
   } as NotificationSettings
 

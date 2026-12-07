@@ -4,11 +4,11 @@
  * from here so a path or limit can never drift between the two halves.
  */
 /** Sidebar row id, shared with the browser half. */
-export declare const PANEL_ID = "dti-daily";
+export declare const PANEL_ID = "ddi-daily";
 /** Plugin entry name. */
-export declare const PLUGIN_NAME = "dti-daily-page";
+export declare const PLUGIN_NAME = "ddi-daily-page";
 /** URL prefix the browser half fetches; drift = the page never loads (test pins both). */
-export declare const PAGE_ROUTE = "/dti-page";
+export declare const PAGE_ROUTE = "/ddi-page";
 /** Request body cap. Refused before buffering so a huge body cannot exhaust memory. */
 export declare const MAX_BODY_BYTES: number;
 /** All machine-readable error codes the page host may return. */

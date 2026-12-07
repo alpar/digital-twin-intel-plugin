@@ -2,7 +2,7 @@ import { PANEL_ID, PAGE_ROUTE } from './contract.js';
 import { createDispatcher } from './dispatcher.js';
 import { type PageHandlerOptions } from './service/context.js';
 export { PANEL_ID, PAGE_ROUTE };
-export declare const name = "dti-daily-page";
+export declare const name = "ddi-daily-page";
 /** Markdown templates shipped inside this package (lib/automation/templates after build). */
 export declare const BUNDLED_TEMPLATE_DIR: string;
 export declare const Config: import("@deepseek-ai/schemastery").Schema<Record<string, unknown>>;

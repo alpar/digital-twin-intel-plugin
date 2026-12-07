@@ -69,9 +69,9 @@ export function toTaskRow(entry: ScheduleEntry | null | undefined): TaskRow {
 }
 
 /** Keep only tasks this plugin created; the title prefix is the only marker we own. */
-export const TASK_PREFIX = '[DTI] '
+export const TASK_PREFIX = '[DDI] '
 
-export function filterDtiTasks(items: unknown): TaskRow[] {
+export function filterDdiTasks(items: unknown): TaskRow[] {
   const rows = (Array.isArray(items) ? items : []) as ScheduleEntry[]
   return rows
     .filter(item => String(item?.title ?? '').startsWith(TASK_PREFIX))
@@ -152,7 +152,7 @@ export function toTaskRowDetailed(entry: ScheduleEntry | null | undefined): Task
 }
 
 /** Same filter, richer rows. */
-export function filterDtiTasksDetailed(items: unknown): TaskRowDetailed[] {
+export function filterDdiTasksDetailed(items: unknown): TaskRowDetailed[] {
   const rows = (Array.isArray(items) ? items : []) as ScheduleEntry[]
   return rows
     .filter(item => String(item?.title ?? '').startsWith(TASK_PREFIX))

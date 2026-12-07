@@ -25,12 +25,12 @@
       if (state.items.length === 0) {
         if (state.status !== 'error') {
           // Graded: no report yet means the user needs a task, not a blank list.
-          parts.push(h('div', { className: 'dti-empty' },
-            h('div', { className: 'dti-empty-icon' }, '◷'),
-            h('div', { className: 'dti-empty-title' }, t('listEmpty')),
-            h('div', { className: 'dti-empty-hint' }, t('listHint')),
-            h('div', { className: 'dti-empty-actions' },
-              h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
+          parts.push(h('div', { className: 'ddi-empty' },
+            h('div', { className: 'ddi-empty-icon' }, '◷'),
+            h('div', { className: 'ddi-empty-title' }, t('listEmpty')),
+            h('div', { className: 'ddi-empty-hint' }, t('listHint')),
+            h('div', { className: 'ddi-empty-actions' },
+              h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
                 t('viewTasks') + ' →'))));
         }
       } else {
@@ -43,30 +43,30 @@
           return h('button', {
             key: report.key || report.date,
             type: 'button',
-            className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
+            className: 'ddi-brief-card' + (report.date === today ? ' ddi-report-today' : ''),
             title: report.title || report.date,
             onClick: () => onOpen(report.key || report.date),
           },
-            h('span', { className: 'dti-brief-top' },
+            h('span', { className: 'ddi-brief-top' },
               h(KindIcon, { category }),
-              h('span', { className: 'dti-brief-kind' }, kinds[category] || category),
-              h('span', { className: 'dti-cat' }, t('scheduled')),
-              h('span', { className: 'dti-brief-spacer' }),
-              h('span', { className: 'dti-brief-time' }, briefTime(report)),
-              h('span', { className: 'dti-brief-open', 'aria-hidden': 'true' }, '↗')),
-            h('span', { className: 'dti-brief-title' }, report.title || report.date),
-            h('span', { className: 'dti-brief-summary' },
+              h('span', { className: 'ddi-brief-kind' }, kinds[category] || category),
+              h('span', { className: 'ddi-cat' }, t('scheduled')),
+              h('span', { className: 'ddi-brief-spacer' }),
+              h('span', { className: 'ddi-brief-time' }, briefTime(report)),
+              h('span', { className: 'ddi-brief-open', 'aria-hidden': 'true' }, '↗')),
+            h('span', { className: 'ddi-brief-title' }, report.title || report.date),
+            h('span', { className: 'ddi-brief-summary' },
               report.summary || t('items', { count: report.items })));
         });
-        parts.push(h('div', { className: 'dti-brief-list' }, ...rows));
-        parts.push(h('div', { className: 'dti-pager' },
-          h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
+        parts.push(h('div', { className: 'ddi-brief-list' }, ...rows));
+        parts.push(h('div', { className: 'ddi-pager' },
+          h('span', { className: 'ddi-card-meta' }, state.items.length + ' / ' + state.total),
           state.hasMore
-            ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
+            ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
             : null));
       }
     }
-    return h('div', { className: 'dti-reports-page' }, parts);
+    return h('div', { className: 'ddi-reports-page' }, parts);
   }
 
   function ReportView({ date, onBack }) {
@@ -97,17 +97,17 @@
         setOpenError(err && err.message ? err.message : String(err));
       }
     };
-    return h('div', { className: 'dti-report-detail' },
-      h('div', { className: 'dti-report-detail-bar' },
-        h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
-        h('span', { className: 'dti-detail-spacer', 'aria-hidden': 'true' }),
-        openError ? h('span', { className: 'dti-action-error' }, openError) : null,
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
+    return h('div', { className: 'ddi-report-detail' },
+      h('div', { className: 'ddi-report-detail-bar' },
+        h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
+        h('span', { className: 'ddi-detail-spacer', 'aria-hidden': 'true' }),
+        openError ? h('span', { className: 'ddi-action-error' }, openError) : null,
+        h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
-        ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))
+        ? h('div', { className: 'ddi-error' }, h('div', { className: 'ddi-error-text' }, t('loadFailed', { message: error })))
         : state.status === 'loading'
           ? h(ReportViewSkeleton)
-          : h('iframe', { className: 'dti-report-frame dti-report-frame-page', srcDoc: html, title: date }));
+          : h('iframe', { className: 'ddi-report-frame ddi-report-frame-page', srcDoc: html, title: date }));
   }
 
   function NoticesSection({ version, inRail }) {
@@ -116,19 +116,19 @@
     const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
     const shown = notices.slice(0, 4);
     const rest = notices.length - shown.length;
-    const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
-    return h('div', { className: inRail ? 'dti-notices dti-notices-inrail' : 'dti-notices' },
-      inRail ? null : h('div', { className: 'dti-section-label' }, t('notices')),
+    const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
+    return h('div', { className: inRail ? 'ddi-notices ddi-notices-inrail' : 'ddi-notices' },
+      inRail ? null : h('div', { className: 'ddi-section-label' }, t('notices')),
       shown.length === 0
-        ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
-        : h('div', { className: 'dti-notice-list' }, shown.map((notice, index) => h('div', {
+        ? h('div', { className: 'ddi-empty-hint' }, t('noticesEmpty'))
+        : h('div', { className: 'ddi-notice-list' }, shown.map((notice, index) => h('div', {
             key: notice.kind + '-' + index,
-            className: 'dti-notice-row',
+            className: 'ddi-notice-row',
           },
-            h('span', { className: 'dti-pill' + tone(notice.level) }, noticeLabel(notice)),
-            h('span', { className: 'dti-notice-title' }, notice.title),
-            h('span', { className: 'dti-card-meta' }, notice.detail)))),
-      rest > 0 ? h('div', { className: 'dti-empty-hint' }, t('noticeMore', { count: rest })) : null);
+            h('span', { className: 'ddi-pill' + tone(notice.level) }, noticeLabel(notice)),
+            h('span', { className: 'ddi-notice-title' }, notice.title),
+            h('span', { className: 'ddi-card-meta' }, notice.detail)))),
+      rest > 0 ? h('div', { className: 'ddi-empty-hint' }, t('noticeMore', { count: rest })) : null);
   }
   /**
    * Runs per day for the trailing window. Intensity comes from the real count
@@ -154,9 +154,9 @@
     // Absolute levels, not a share of the peak: a single run must read as green.
     const level = total => (total <= 0 ? 0 : total === 1 ? 1 : total === 2 ? 2 : total <= 4 ? 3 : 4);
     // A failed day keeps its volume colour and gains the fail ring on top.
-    const cellClass = cell => 'dti-heat-cell dti-heat-l' + level(cell.total)
-      + (cell.failed > 0 ? ' dti-heat-fail' : '')
-      + (cell.future && cell.total === 0 ? ' dti-heat-future' : '');
+    const cellClass = cell => 'ddi-heat-cell ddi-heat-l' + level(cell.total)
+      + (cell.failed > 0 ? ' ddi-heat-fail' : '')
+      + (cell.future && cell.total === 0 ? ' ddi-heat-future' : '');
     const weekdayIndex = date => (new Date(date + 'T00:00:00').getDay() + 6) % 7;
     const pad = weekdayIndex(cells[0].date);
     const slots = [];
@@ -217,11 +217,11 @@
     const weeksStyle = { gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))' };
     const monthRow = [];
     monthCells.forEach(cell => {
-      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
+      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'ddi-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
     });
     const gutter = [];
     weekdays.forEach((label, index) => {
-      if (label) gutter.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridRow: index + 1 } }, label));
+      if (label) gutter.push(h('span', { key: 'w' + index, className: 'ddi-heat-weekday', style: { gridRow: index + 1 } }, label));
     });
     const gridCells = [];
     for (let week = 0; week < weeks; week += 1) {
@@ -239,38 +239,38 @@
     }
     const legend = [];
     if (summary.failed > 0) {
-      legend.push(h('span', { key: 'fk', className: 'dti-heat-key' },
-        h('span', { className: 'dti-heat-failbox' }), t('hasFailure')));
+      legend.push(h('span', { key: 'fk', className: 'ddi-heat-key' },
+        h('span', { className: 'ddi-heat-failbox' }), t('hasFailure')));
     }
-    legend.push(h('span', { key: 'll', className: 'dti-heat-legendlabel' }, t('less')));
-    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', { key: 'l' + l, className: 'dti-heat-sample dti-heat-l' + l })));
-    legend.push(h('span', { key: 'lm', className: 'dti-heat-legendlabel' }, t('heatMore')));
-    return h('div', { className: 'dti-heat', ref: cardRef },
-      h('div', { className: 'dti-heat-head' },
-        h('div', { className: 'dti-heat-headtit' },
-          h('span', { className: 'dti-heat-title' }, t('heatmap')),
-          h('span', { className: 'dti-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
-        h('div', { className: 'dti-heat-stats' },
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-ok', 'aria-hidden': 'true' }),
+    legend.push(h('span', { key: 'll', className: 'ddi-heat-legendlabel' }, t('less')));
+    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', { key: 'l' + l, className: 'ddi-heat-sample ddi-heat-l' + l })));
+    legend.push(h('span', { key: 'lm', className: 'ddi-heat-legendlabel' }, t('heatMore')));
+    return h('div', { className: 'ddi-heat', ref: cardRef },
+      h('div', { className: 'ddi-heat-head' },
+        h('div', { className: 'ddi-heat-headtit' },
+          h('span', { className: 'ddi-heat-title' }, t('heatmap')),
+          h('span', { className: 'ddi-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
+        h('div', { className: 'ddi-heat-stats' },
+          h('span', { className: 'ddi-heat-stat' },
+            h('span', { className: 'ddi-heat-dot ddi-heat-dot-ok', 'aria-hidden': 'true' }),
             h('b', null, String(summary.success)), t('success')),
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-err', 'aria-hidden': 'true' }),
+          h('span', { className: 'ddi-heat-stat' },
+            h('span', { className: 'ddi-heat-dot ddi-heat-dot-err', 'aria-hidden': 'true' }),
             h('b', null, String(summary.failed)), t('failed')),
-          h('span', { className: 'dti-heat-stat dti-heat-stat-total' },
+          h('span', { className: 'ddi-heat-stat ddi-heat-stat-total' },
             h('b', null, String(summary.total)), t('totalRuns')))),
-      h('div', { className: 'dti-heat-body' },
-        h('div', { className: 'dti-heat-weekdays', 'aria-hidden': 'true' }, gutter),
-        h('div', { className: 'dti-heat-scroll' },
-          h('div', { className: 'dti-heat-canvas' },
-            h('div', { className: 'dti-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
-            h('div', { className: 'dti-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap'), onMouseLeave: () => setTip(null) }, gridCells)))),
-      h('div', { className: 'dti-heat-foot' },
-        h('span', { className: 'dti-heat-range' }, rangeLabel),
-        h('span', { className: 'dti-heat-legend' }, legend)),
-      tip === null ? null : h('div', { className: 'dti-heat-tip', role: 'tooltip', style: { left: tip.left + 'px', top: tip.top + 'px' } },
-        h('span', { className: 'dti-heat-tipdate' }, tipDate(tip.cell)),
-        h('span', { className: 'dti-heat-tipmeta' }, tipMeta(tip.cell))));
+      h('div', { className: 'ddi-heat-body' },
+        h('div', { className: 'ddi-heat-weekdays', 'aria-hidden': 'true' }, gutter),
+        h('div', { className: 'ddi-heat-scroll' },
+          h('div', { className: 'ddi-heat-canvas' },
+            h('div', { className: 'ddi-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
+            h('div', { className: 'ddi-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap'), onMouseLeave: () => setTip(null) }, gridCells)))),
+      h('div', { className: 'ddi-heat-foot' },
+        h('span', { className: 'ddi-heat-range' }, rangeLabel),
+        h('span', { className: 'ddi-heat-legend' }, legend)),
+      tip === null ? null : h('div', { className: 'ddi-heat-tip', role: 'tooltip', style: { left: tip.left + 'px', top: tip.top + 'px' } },
+        h('span', { className: 'ddi-heat-tipdate' }, tipDate(tip.cell)),
+        h('span', { className: 'ddi-heat-tipmeta' }, tipMeta(tip.cell))));
   }
 
 
@@ -284,30 +284,30 @@
     const labels = COPY[locale()].state || {};
     // Inside the right rail the section title lives in the rail head, so the
     // panel drops its own title and card chrome to avoid a nested box.
-    const parts = inRail ? [] : [h('div', { className: 'dti-section-label' }, t('runHealth'))];
-    parts.push(h('div', { className: 'dti-health-chips' }, states.map(key =>
-      h('span', { key, className: 'dti-health-chip' },
-        h('span', { className: 'dti-health-num' }, String(counts[key])),
-        h('span', { className: 'dti-health-label' }, labels[key] || key)))));
+    const parts = inRail ? [] : [h('div', { className: 'ddi-section-label' }, t('runHealth'))];
+    parts.push(h('div', { className: 'ddi-health-chips' }, states.map(key =>
+      h('span', { key, className: 'ddi-health-chip' },
+        h('span', { className: 'ddi-health-num' }, String(counts[key])),
+        h('span', { className: 'ddi-health-label' }, labels[key] || key)))));
     if (issues.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('recentIssues')),
-        issues.map((issue, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-pill dti-pill-err' }, labels[issue.status] || issue.status),
-          h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
-          h('span', { className: 'dti-card-meta' }, formatTime(issue.startedAt))))));
+      parts.push(h('div', { className: 'ddi-health-block' },
+        h('div', { className: 'ddi-health-title' }, t('recentIssues')),
+        issues.map((issue, index) => h('div', { key: String(index), className: 'ddi-health-row' },
+          h('span', { className: 'ddi-pill ddi-pill-err' }, labels[issue.status] || issue.status),
+          h('span', { className: 'ddi-health-name' }, issue.title || issue.taskId || '—'),
+          h('span', { className: 'ddi-card-meta' }, formatTime(issue.startedAt))))));
     }
     if (nextRuns.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('nextRuns')),
-        nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-health-name' }, task.title || task.id),
-          h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
+      parts.push(h('div', { className: 'ddi-health-block' },
+        h('div', { className: 'ddi-health-title' }, t('nextRuns')),
+        nextRuns.map((task, index) => h('div', { key: String(index), className: 'ddi-health-row' },
+          h('span', { className: 'ddi-health-name' }, task.title || task.id),
+          h('span', { className: 'ddi-card-meta' }, formatTime(task.nextRunAt))))));
     }
     if (states.length === 0 && issues.length === 0) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
+      parts.push(h('div', { className: 'ddi-empty-hint' }, t('noRunRecord')));
     }
-    return h('div', { className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
+    return h('div', { className: inRail ? 'ddi-health ddi-health-inrail' : 'ddi-health' }, parts);
   }
 
   /** Full-width stat strip: six counters spanning the whole board page. */
@@ -326,7 +326,7 @@
         { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
         { label: t('dedupTotal'), value: dedupData.total ?? '—', hint: dedupData.lastRunId ? t('dedupLast') + ' ' + dedupData.lastRunId : t('dedupEmpty') },
       ];
-      return h('div', { className: 'dti-stats dti-stats-full' }, cards.map(card => h(Stat, {
+      return h('div', { className: 'ddi-stats ddi-stats-full' }, cards.map(card => h(Stat, {
         key: card.label, label: card.label, value: card.value, hint: card.hint,
         tone: card.tone,
         onClick: card.jump === 'tasks' && onGotoTasks
@@ -338,8 +338,8 @@
 
   /** Board: the report reading column; stats and rail live outside it. */
   function BoardView({ version, days, onOpenReport, onGotoTasks }) {
-    return h('div', { className: 'dti-page-body' },
-      h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
+    return h('div', { className: 'ddi-page-body' },
+      h('div', { id: 'ddi-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
   }
 
   /** Persisted boolean: a preference the user sets should survive a reload. */
@@ -362,18 +362,18 @@
     const state = useEndpoint('/summary', version);
     if (collapsed) {
       return h('button', {
-        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
+        className: 'ddi-rail-toggle', type: 'button', title: t('expandRail'),
         onClick: onToggle,
       }, '‹');
     }
     const health = state.data && state.data.health ? state.data.health : null;
     const parts = [
-      h('div', { className: 'dti-rail-head' },
-        h('span', { className: 'dti-section-label' }, t('runHealth')),
-        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
+      h('div', { className: 'ddi-rail-head' },
+        h('span', { className: 'ddi-section-label' }, t('runHealth')),
+        h('button', { className: 'ddi-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
     ];
     if (!health) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
+      parts.push(h('div', { className: 'ddi-empty-hint' }, t('loading')));
     } else {
       // The full health panel (counts, recent issues, next runs) lives here;
       // the reading column stays focused on stats and reports.
@@ -381,8 +381,8 @@
     }
     // Notices move to the rail too. The anchor stays here so the "累计错误"
     // stat card can still scroll to it.
-    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
-      h('div', { className: 'dti-section-label' }, t('notices')),
+    parts.push(h('div', { id: 'ddi-anchor-notices', className: 'ddi-rail-block' },
+      h('div', { className: 'ddi-section-label' }, t('notices')),
       h(NoticesSection, { version, inRail: true })));
-    return h('aside', { className: 'dti-rail' }, parts);
+    return h('aside', { className: 'ddi-rail' }, parts);
   }

@@ -5,11 +5,11 @@ DTi 情报站（DTi）：通用情报站插件，主会话编排六个子智能�
 ## 架构
 
 - 主 preset：digital-twin-intel（自动模式）
-- 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
-- 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
+- 角色 preset：ddi-collector-cn、ddi-collector-en、ddi-verifier、ddi-analyst、ddi-daily-writer、ddi-research-writer
+- 主 preset 挂六个专用 spawn 工具：subagent_ddi_collector_cn 等
 - 角色为叶子节点，maxDepth 1，不允许再创建子代理
 - 自动任务模板：`automation/templates/daily-news.md`、`weekly-research.md`、`monthly-deepdive.md`
-- 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
+- 模板工具：ddi_template_list、ddi_template_preview、ddi_task_create、ddi_task_list
 
 ## 工程结构（3.1 重构后）
 
@@ -60,25 +60,25 @@ dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 列出模板：
 
 ~~~text
-dti_template_list
+ddi_template_list
 ~~~
 
 预览日报模板：
 
 ~~~text
-dti_template_preview({ id: "daily-news", date: "2026-12-04" })
+ddi_template_preview({ id: "dti-daily-news", date: "2026-12-04" })
 ~~~
 
 创建每天 08:00 的日报任务：
 
 ~~~text
-dti_task_create({ id: "daily-news", date: "2026-12-04" })
+ddi_task_create({ id: "dti-daily-news", date: "2026-12-04" })
 ~~~
 
 创建每周一 09:00 的研究任务：
 
 ~~~text
-dti_task_create({ id: "weekly-research" })
+ddi_task_create({ id: "dti-weekly-research" })
 ~~~
 
 ## 目录
@@ -134,7 +134,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 故障排查
 
 - 模板预览出现 {{...}}：模板变量未声明或未传值。
-- dti_task_create 失败：检查 schedule 服务是否可用、agentPreset 是否已注册。
+- ddi_task_create 失败：检查 schedule 服务是否可用、agentPreset 是否已注册。
 - 角色找不到：检查 preset 是否被 DSH 版本兼容加载，跑 npm test 的 presets 测试。
 - 采集脚本路径错误：修改 config/default.json 的 pipelineRoot。
 

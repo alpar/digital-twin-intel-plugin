@@ -7,7 +7,7 @@ import { runTaskInNewSession } from '../automation/lib/session-runner.js'
 
 function fakeContext(overrides = {}) {
   const calls = { create: [], prompt: [], promptSignals: [], rename: [] }
-  const workspace = { id: 'ws-1', title: '投研工作区', path: '/tmp/dti-workspace' }
+  const workspace = { id: 'ws-1', title: '投研工作区', path: '/tmp/ddi-workspace' }
   const completed = [{ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } }]
   const agent = {
     id: 'session-1',
@@ -44,7 +44,7 @@ function fakeContext(overrides = {}) {
 }
 
 test('runTaskInNewSession creates a workspace session and records the layered prompt', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-run-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-run-'))
   try {
     const { calls, ctx } = fakeContext()
     const record = await runTaskInNewSession(ctx, {
@@ -73,7 +73,7 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
 })
 
 test('runTaskInNewSession settles a user-cancelled turn as canceled, never succeeded', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-cancel-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-cancel-'))
   try {
     const { ctx } = fakeContext()
     const aborted = [{ type: 'turn/end', data: { turn: 1, reason: { kind: 'aborted', reason: { kind: 'user' } } } }]
@@ -100,7 +100,7 @@ test('runTaskInNewSession settles a user-cancelled turn as canceled, never succe
 })
 
 test('runTaskInNewSession rejects a second run of the same task while one is live', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-singleflight-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-singleflight-'))
   try {
     let release
     const gate = new Promise(resolve => { release = resolve })
@@ -131,7 +131,7 @@ test('runTaskInNewSession rejects a second run of the same task while one is liv
 })
 
 test('runTaskInNewSession records a failed run when prompt admission fails', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-fail-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-fail-'))
   try {
     const { ctx } = fakeContext()
     ctx.get = key => key === 'sessionController'
@@ -161,7 +161,7 @@ test('runTaskInNewSession records a failed run when prompt admission fails', asy
 
 
 test('runs in the task workspace and syncs artifacts to the pipeline root', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-root-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-root-'))
   const pipelineRoot = join(root, 'pipeline')
   const userWorkspace = join(root, 'user-workspace')
   mkdirSync(join(userWorkspace, 'reports'), { recursive: true })
@@ -201,8 +201,8 @@ test('uses the current title when the selected workspace was renamed', async () 
   const { calls, ctx } = fakeContext({
     get: key => key === 'workspaceRegistry'
       ? {
-          list: () => [{ id: 'ws-1', title: '改名后的投研区', path: '/tmp/dti-workspace' }],
-          get: id => (id === 'ws-1' ? { id: 'ws-1', title: '改名后的投研区', path: '/tmp/dti-workspace' } : undefined),
+          list: () => [{ id: 'ws-1', title: '改名后的投研区', path: '/tmp/ddi-workspace' }],
+          get: id => (id === 'ws-1' ? { id: 'ws-1', title: '改名后的投研区', path: '/tmp/ddi-workspace' } : undefined),
         }
       : key === 'sessionController'
         ? {
@@ -213,7 +213,7 @@ test('uses the current title when the selected workspace was renamed', async () 
           }
         : undefined,
   })
-  const root = mkdtempSync(join(tmpdir(), 'dti-renamed-ws-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-renamed-ws-'))
   try {
     const record = await runTaskInNewSession(ctx, {
       id: 't-renamed', title: '改名任务', instruction: 'x', category: 'daily',
@@ -227,7 +227,7 @@ test('uses the current title when the selected workspace was renamed', async () 
 
 
 test('subagent tree waiting keeps the service receiver', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-tree-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-tree-'))
   try {
     const { ctx } = fakeContext()
     const baseGet = ctx.get
@@ -252,7 +252,7 @@ test('subagent tree waiting keeps the service receiver', async () => {
 })
 
 test('run records tool failures from subagent sessions with CapGen-shaped entries', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-tool-errors-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-tool-errors-'))
   try {
     const { ctx } = fakeContext()
     const listeners = new Map()
@@ -299,7 +299,7 @@ test('run records tool failures from subagent sessions with CapGen-shaped entrie
 })
 
 test('tool errors are recorded but a completed report run stays succeeded', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-tool-success-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-tool-success-'))
   try {
     const { ctx } = fakeContext()
     const listeners = new Map()
@@ -332,7 +332,7 @@ test('tool errors are recorded but a completed report run stays succeeded', asyn
 })
 
 test('a subagent whose header is flattened still reports its tool failures', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-subagent-flat-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-subagent-flat-'))
   try {
     const { ctx } = fakeContext()
     const listeners = new Map()
@@ -362,7 +362,7 @@ test('a subagent whose header is flattened still reports its tool failures', asy
 })
 
 test('a failure keeps the call target, the reason and a long message', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-rich-error-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-rich-error-'))
   try {
     const { ctx } = fakeContext()
     const listeners = new Map()
@@ -399,7 +399,7 @@ test('a failure keeps the call target, the reason and a long message', async () 
 })
 
 test('subscribes to session/event globally so a scheduled run sees its session tree', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-global-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-global-'))
   try {
     const { ctx } = fakeContext()
     let seenOptions
@@ -414,7 +414,7 @@ test('subscribes to session/event globally so a scheduled run sees its session t
 })
 
 test('matches a subagent whose parentSession omits the session- prefix', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-prefix-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-prefix-'))
   try {
     const { ctx } = fakeContext()
     const listeners = new Map()

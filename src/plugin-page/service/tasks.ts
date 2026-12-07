@@ -5,6 +5,7 @@
  * pre-split handler.
  */
 import type { ResolvedTask } from '../../automation/lib/task-model.js'
+import { getRuntimeConfig } from '../../config/index.js'
 import { ERROR_CODES } from '../contract.js'
 import { badRequest } from '../errors.js'
 import { extractInstruction } from '../prompt.js'
@@ -320,7 +321,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       // `cadence` field.
       const timingKind = timing.kind === 'cron' ? 'monthly' : String(timing.kind || '')
       // `template.category` is a display label in markdown frontmatter, not
-      // the DTI category code; the cadence is the only safe code source here.
+      // the DDI category code; the cadence is the only safe code source here.
       const category = String(body.category ?? '').trim() || template.cadence || timingKind || 'daily'
       const overrideTrigger = body.trigger && typeof body.trigger === 'object' ? body.trigger : undefined
       try {
@@ -330,14 +331,22 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         const description = body.description !== undefined
           ? String(body.description).trim().slice(0, 500)
           : (template.summary ? String(template.summary).slice(0, 500) : '')
+        // The template form may leave the workspace blank: fall back to the
+        // plugin's configured default workspace so templates land in one place.
+        const requestedWorkspace = body.workspace !== undefined ? String(body.workspace).trim() : ''
+        const effectiveWorkspace = requestedWorkspace || getRuntimeConfig().defaultWorkspace || ''
+        const effectiveTitle = body.workspaceTitle !== undefined
+          ? String(body.workspaceTitle).trim()
+          : (effectiveWorkspace ? ctx.getWorkspaceTitle(effectiveWorkspace) : '')
+        const notifications = body.notifications && typeof body.notifications === 'object' ? body.notifications : undefined
         const patched = await svc.patch(created.id, {
           title: rawTitle,
           instruction,
           category,
-          ...(body.workspace !== undefined ? { workspace: String(body.workspace).trim() } : {}),
-          ...(body.workspaceTitle !== undefined ? { workspaceTitle: String(body.workspaceTitle).trim() } : {}),
+          ...(effectiveWorkspace ? { workspace: effectiveWorkspace, workspaceTitle: effectiveTitle } : {}),
           ...(description ? { description } : {}),
           ...(trigger ? { trigger } : {}),
+          ...(notifications ? { notifications } : {}),
         })
         // Template body and revision are prompt context, not editable order:
         // they live outside the 500-char description and outside the order.

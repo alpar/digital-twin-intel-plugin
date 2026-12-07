@@ -12,14 +12,14 @@ export declare const ErrorCode: {
     readonly NOT_CONFIGURED: "NOT_CONFIGURED";
     readonly UPSTREAM: "UPSTREAM";
 };
-/** The error every DTI module throws; `code` is one of `ErrorCode`. */
-export declare class DtiError extends Error {
+/** The error every DDI module throws; `code` is one of `ErrorCode`. */
+export declare class DdiError extends Error {
     code: string;
     detail?: unknown;
     constructor(code: string, message: string, detail?: unknown);
 }
-export declare function invalidInput(message: string, detail?: unknown): DtiError;
-export declare function notConfigured(message: string, detail?: unknown): DtiError;
-export declare function upstream(message: string, detail?: unknown): DtiError;
+export declare function invalidInput(message: string, detail?: unknown): DdiError;
+export declare function notConfigured(message: string, detail?: unknown): DdiError;
+export declare function upstream(message: string, detail?: unknown): DdiError;
 /** Wrap a host-service call so its failures carry the UPSTREAM code. */
 export declare function guardUpstream<T>(label: string, run: () => T | Promise<T>): Promise<T>;

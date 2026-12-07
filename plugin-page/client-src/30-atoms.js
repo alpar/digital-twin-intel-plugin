@@ -2,9 +2,9 @@
   function ActionButton({ label, onClick, primary, busyLabel }) {
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
-    return h('span', { className: 'dti-action' },
+    return h('span', { className: 'ddi-action' },
       h('button', {
-        className: 'dti-btn' + (primary ? ' dti-btn-primary' : '') + ' dti-btn-sm',
+        className: 'ddi-btn' + (primary ? ' ddi-btn-primary' : '') + ' ddi-btn-sm',
         type: 'button',
         disabled: busy,
         onClick: async () => {
@@ -14,15 +14,15 @@
           finally { setBusy(false); }
         },
       }, busy ? (busyLabel || '…') : label),
-      error ? h('span', { className: 'dti-action-error' }, error) : null);
+      error ? h('span', { className: 'ddi-action-error' }, error) : null);
   }
 
   /** A non-destructive failure note: the page keeps its last good data below it. */
   function ErrorBanner({ message, code, onRetry }) {
     const text = code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message });
-    return h('div', { className: 'dti-banner dti-banner-err dti-error-banner', role: 'alert' },
-      h('span', { className: 'dti-banner-text' }, text),
-      onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
+    return h('div', { className: 'ddi-banner ddi-banner-err ddi-error-banner', role: 'alert' },
+      h('span', { className: 'ddi-banner-text' }, text),
+      onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
   }
 
   function StateBlock({ state, onRetry, skeleton, children }) {
@@ -31,14 +31,14 @@
     if (state.status === 'error') {
       // A failed revalidation must not blank a page that already has data.
       if (state.data != null) {
-        return h('div', { className: 'dti-state-with-error' },
+        return h('div', { className: 'ddi-state-with-error' },
           h(ErrorBanner, { message: state.error, code: state.code, onRetry }),
           children(state.data));
       }
       const message = state.code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message: state.error });
-      return h('div', { className: 'dti-error' },
-        h('div', { className: 'dti-error-text' }, message),
-        h('button', { className: 'dti-btn', type: 'button', onClick: onRetry }, t('retry')));
+      return h('div', { className: 'ddi-error' },
+        h('div', { className: 'ddi-error-text' }, message),
+        h('button', { className: 'ddi-btn', type: 'button', onClick: onRetry }, t('retry')));
     }
     return children(state.data);
   }
@@ -56,7 +56,7 @@
     // the same failures persist; a genuinely new failure brings it back.
     const [dismissedIssues, setDismissedIssues] = React.useState(() => {
       try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('dti.banners.issues.dismissed') : null;
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ddi.banners.issues.dismissed') : null;
         const list = raw ? JSON.parse(raw) : [];
         return Array.isArray(list) ? list : [];
       } catch { return []; }
@@ -64,59 +64,59 @@
     const issueKey = issue => String(issue && issue.taskId || '') + '|' + String(issue && issue.startedAt || '') + '|' + String(issue && issue.status || '');
     const banners = [];
     if (health && health.unavailable) {
-      banners.push(h('div', { key: 'unavailable', className: 'dti-banner dti-banner-warn' },
-        h('span', { className: 'dti-banner-text' }, t('bannerScheduleUnavailable'))));
+      banners.push(h('div', { key: 'unavailable', className: 'ddi-banner ddi-banner-warn' },
+        h('span', { className: 'ddi-banner-text' }, t('bannerScheduleUnavailable'))));
     }
     const issues = health && Array.isArray(health.recentIssues) ? health.recentIssues : [];
     const dismissed = new Set(dismissedIssues);
     const unseen = issues.filter(issue => !dismissed.has(issueKey(issue)));
     if (issues.length > 0 && unseen.length > 0) {
-      banners.push(h('div', { key: 'issues', className: 'dti-banner dti-banner-warn' },
-        h('span', { className: 'dti-banner-text' }, t('bannerRecentIssues', { count: issues.length })),
+      banners.push(h('div', { key: 'issues', className: 'ddi-banner ddi-banner-warn' },
+        h('span', { className: 'ddi-banner-text' }, t('bannerRecentIssues', { count: issues.length })),
         h('button', {
-          type: 'button', className: 'dti-banner-close',
+          type: 'button', className: 'ddi-banner-close',
           'aria-label': t('dismissBanner'), title: t('dismissBanner'),
           onClick: () => {
             const keys = issues.map(issueKey);
             setDismissedIssues(keys);
-            try { if (typeof localStorage !== 'undefined') localStorage.setItem('dti.banners.issues.dismissed', JSON.stringify(keys)); } catch {}
+            try { if (typeof localStorage !== 'undefined') localStorage.setItem('ddi.banners.issues.dismissed', JSON.stringify(keys)); } catch {}
           },
         }, '\u00d7')));
     }
     if (loadError && !loadErrorDismissed) {
-      banners.push(h('div', { key: 'load', className: 'dti-banner dti-banner-err' },
-        h('span', { className: 'dti-banner-text' }, loadError),
-        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
+      banners.push(h('div', { key: 'load', className: 'ddi-banner ddi-banner-err' },
+        h('span', { className: 'ddi-banner-text' }, loadError),
+        onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
         h('button', {
-          type: 'button', className: 'dti-banner-close',
+          type: 'button', className: 'ddi-banner-close',
           'aria-label': t('dismissBanner'), title: t('dismissBanner'),
           onClick: () => setLoadErrorDismissed(true),
         }, '\u00d7')));
     }
     if (banners.length === 0) return null;
-    return h('div', { className: 'dti-banners' }, banners);
+    return h('div', { className: 'ddi-banners' }, banners);
   }
 
   function Empty({ title, hint, icon }) {
-    return h('div', { className: 'dti-empty' },
-      icon ? h('div', { className: 'dti-empty-icon' }, icon) : null,
-      h('div', { className: 'dti-empty-title' }, title),
-      hint ? h('div', { className: 'dti-empty-hint' }, hint) : null);
+    return h('div', { className: 'ddi-empty' },
+      icon ? h('div', { className: 'ddi-empty-icon' }, icon) : null,
+      h('div', { className: 'ddi-empty-title' }, title),
+      hint ? h('div', { className: 'ddi-empty-hint' }, hint) : null);
   }
 
   /** Small stat tile used by the board and the task overview. */
-  function Stat({ label, value, hint, tone, onClick }) {
-    const body = h('div', { className: 'dti-stat' + (onClick ? ' dti-stat-link' : '') },
-      h('div', { className: 'dti-stat-label' }, label),
-      h('div', { className: 'dti-stat-value' + (tone ? ' dti-stat-' + tone : '') }, String(value)),
-      hint ? h('div', { className: 'dti-stat-hint' }, hint) : null);
+  function Stat({ label, value, hint, tone, size, onClick }) {
+    const body = h('div', { className: 'ddi-stat' + (onClick ? ' ddi-stat-link' : '') },
+      h('div', { className: 'ddi-stat-label' }, label),
+      h('div', { className: 'ddi-stat-value' + (size === 'sm' ? ' ddi-stat-value-sm' : '') + (tone ? ' ddi-stat-' + tone : '') }, String(value)),
+      hint ? h('div', { className: 'ddi-stat-hint' }, hint) : null);
     if (!onClick) return body;
-    return h('button', { type: 'button', className: 'dti-stat-btn', onClick }, body);
+    return h('button', { type: 'button', className: 'ddi-stat-btn', onClick }, body);
   }
 
   function jumpTo(anchor) {
     try {
-      const node = typeof document !== 'undefined' && document.getElementById('dti-anchor-' + anchor);
+      const node = typeof document !== 'undefined' && document.getElementById('ddi-anchor-' + anchor);
       if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {}
   }
@@ -150,11 +150,11 @@
     const count = Number(rows) || 3;
     const parts = [];
     for (let index = 0; index < count; index += 1) {
-      parts.push(h('div', { key: String(index), className: 'dti-skeleton-row' },
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-lg' }),
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-sm' })));
+      parts.push(h('div', { key: String(index), className: 'ddi-skeleton-row' },
+        h('div', { className: 'ddi-skeleton-bar ddi-skeleton-lg' }),
+        h('div', { className: 'ddi-skeleton-bar ddi-skeleton-sm' })));
     }
-    return h('div', { className: 'dti-skeleton' }, parts);
+    return h('div', { className: 'ddi-skeleton' }, parts);
   }
 
   // ---------------------------------------------------------------------------
@@ -166,100 +166,100 @@
     const style = {};
     if (width) style.width = width;
     if (height) style.height = height;
-    return h('div', { className: 'dti-skel-bar', style: Object.keys(style).length ? style : undefined });
+    return h('div', { className: 'ddi-skel-bar', style: Object.keys(style).length ? style : undefined });
   }
 
   function BoardSkeleton() {
     const stats = [];
     for (let index = 0; index < 6; index += 1) {
-      stats.push(h('div', { key: 'stat' + index, className: 'dti-skel-stat' },
+      stats.push(h('div', { key: 'stat' + index, className: 'ddi-skel-stat' },
         h(SkeletonBar, { width: '44%' }),
         h(SkeletonBar, { width: '70%', height: 8 })));
     }
     const cards = [];
     for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'card' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
+      cards.push(h('div', { key: 'card' + index, className: 'ddi-skel-card' },
+        h('div', { className: 'ddi-skel-card-head' },
+          h('span', { className: 'ddi-skel-chip' }),
           h(SkeletonBar, { width: '28%', height: 8 })),
         h(SkeletonBar, { width: '74%' }),
         h(SkeletonBar, { width: '94%', height: 8 })));
     }
     const side = [];
     for (let index = 0; index < 3; index += 1) {
-      side.push(h('div', { key: 'side' + index, className: 'dti-skel-card' },
+      side.push(h('div', { key: 'side' + index, className: 'ddi-skel-card' },
         h(SkeletonBar, { width: '54%' }),
         h(SkeletonBar, { width: '82%', height: 8 }),
         h(SkeletonBar, { width: '66%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-board-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-stats' }, stats),
-      h('div', { className: 'dti-skel-split' },
-        h('div', { className: 'dti-skel-main' }, cards),
-        h('div', { className: 'dti-skel-side' }, side)));
+    return h('div', { className: 'ddi-skel ddi-board-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-stats' }, stats),
+      h('div', { className: 'ddi-skel-split' },
+        h('div', { className: 'ddi-skel-main' }, cards),
+        h('div', { className: 'ddi-skel-side' }, side)));
   }
 
   function TasksSkeleton() {
-    const filters = h('div', { className: 'dti-skel-filters' },
-      [0, 1, 2].map(index => h('span', { key: 'f' + index, className: 'dti-skel-filter' })),
-      h('span', { className: 'dti-skel-search' }));
+    const filters = h('div', { className: 'ddi-skel-filters' },
+      [0, 1, 2].map(index => h('span', { key: 'f' + index, className: 'ddi-skel-filter' })),
+      h('span', { className: 'ddi-skel-search' }));
     const rows = [];
     for (let index = 0; index < 6; index += 1) {
-      rows.push(h('div', { key: 'row' + index, className: 'dti-skel-trow' },
-        h('span', { className: 'dti-skel-chip' }),
-        h('span', { className: 'dti-skel-chip' }),
+      rows.push(h('div', { key: 'row' + index, className: 'ddi-skel-trow' },
+        h('span', { className: 'ddi-skel-chip' }),
+        h('span', { className: 'ddi-skel-chip' }),
         h(SkeletonBar, { width: '82%' }),
         h(SkeletonBar, { width: '64%', height: 8 }),
         h(SkeletonBar, { width: '58%', height: 8 }),
-        h('span', { className: 'dti-skel-chip' })));
+        h('span', { className: 'ddi-skel-chip' })));
     }
-    return h('div', { className: 'dti-skel dti-tasks-skeleton', role: 'status', 'aria-label': t('loading') },
+    return h('div', { className: 'ddi-skel ddi-tasks-skeleton', role: 'status', 'aria-label': t('loading') },
       filters,
-      h('div', { className: 'dti-skel-thead' }),
+      h('div', { className: 'ddi-skel-thead' }),
       rows);
   }
 
   function RunsSkeleton() {
     const rows = [];
     for (let index = 0; index < 5; index += 1) {
-      rows.push(h('div', { key: 'run' + index, className: 'dti-skel-run' },
-        h('div', { className: 'dti-skel-card-head' },
+      rows.push(h('div', { key: 'run' + index, className: 'ddi-skel-run' },
+        h('div', { className: 'ddi-skel-card-head' },
           h(SkeletonBar, { width: '26%' }),
-          h('span', { className: 'dti-skel-chip' })),
+          h('span', { className: 'ddi-skel-chip' })),
         h(SkeletonBar, { width: '88%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-runs-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-heat' }),
+    return h('div', { className: 'ddi-skel ddi-runs-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-heat' }),
       rows);
   }
 
   function ReportsSkeleton() {
     const cards = [];
     for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'report' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
+      cards.push(h('div', { key: 'report' + index, className: 'ddi-skel-card' },
+        h('div', { className: 'ddi-skel-card-head' },
+          h('span', { className: 'ddi-skel-chip' }),
           h(SkeletonBar, { width: '22%', height: 8 })),
         h(SkeletonBar, { width: '68%', height: 12 }),
         h(SkeletonBar, { width: '96%', height: 8 }),
         h(SkeletonBar, { width: '84%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-reports-skeleton', role: 'status', 'aria-label': t('loading') }, cards);
+    return h('div', { className: 'ddi-skel ddi-reports-skeleton', role: 'status', 'aria-label': t('loading') }, cards);
   }
 
   function DetailSkeleton() {
     const lines = [];
     for (let index = 0; index < 4; index += 1) {
-      lines.push(h('div', { key: 'line' + index, className: 'dti-skel-line-row' },
+      lines.push(h('div', { key: 'line' + index, className: 'ddi-skel-line-row' },
         h(SkeletonBar, { width: '18%', height: 8 }),
         h(SkeletonBar, { width: index % 2 === 0 ? '72%' : '58%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-detail-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-detail-head' },
+    return h('div', { className: 'ddi-skel ddi-detail-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-detail-head' },
         h(SkeletonBar, { width: '16%', height: 8 }),
         h(SkeletonBar, { width: '48%', height: 16 }),
         h(SkeletonBar, { width: '64%', height: 8 })),
-      h('div', { className: 'dti-skel-card dti-skel-body' }, lines));
+      h('div', { className: 'ddi-skel-card ddi-skel-body' }, lines));
   }
 
   function ReportViewSkeleton() {
@@ -268,9 +268,9 @@
     for (let index = 0; index < widths.length; index += 1) {
       lines.push(h(SkeletonBar, { key: 'p' + index, width: widths[index], height: 9 }));
     }
-    return h('div', { className: 'dti-skel dti-reportview-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-article' },
+    return h('div', { className: 'ddi-skel ddi-reportview-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-article' },
         h(SkeletonBar, { width: '58%', height: 18 }),
         h(SkeletonBar, { width: '28%', height: 8 }),
-        h('div', { className: 'dti-skel-article-body' }, lines)));
+        h('div', { className: 'ddi-skel-article-body' }, lines)));
   }

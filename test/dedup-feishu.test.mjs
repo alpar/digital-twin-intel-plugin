@@ -6,7 +6,7 @@ import { stats, normalizeTitle, normalizeUrl } from '../automation/lib/dedup.js'
 import { NOTIFICATION_DEFAULTS } from '../automation/lib/task-model.js'
 
 const tmp = name => {
-  const dir = join('/tmp', 'dti-' + name + '-' + Date.now())
+  const dir = join('/tmp', 'ddi-' + name + '-' + Date.now())
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   return dir

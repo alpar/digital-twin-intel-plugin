@@ -10,7 +10,7 @@ import { apply } from '../automation/index.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 async function fixture() {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-tools-'))
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-tools-'))
   const run = join(dir, '2026-12-03-0800')
   await mkdir(run, { recursive: true })
   await writeFile(join(run, 'candidates_cn.json'), JSON.stringify({
@@ -47,7 +47,7 @@ test('verify_candidates closes stats and filters duplicate/old items', async () 
 })
 
 test('lint accepts a valid daily report', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-lint-'))
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-lint-'))
   const report = join(dir, 'good.md')
   await writeFile(report, [
     '## 📰 情报日报 2026-12-03',
@@ -63,7 +63,7 @@ test('lint accepts a valid daily report', async () => {
 })
 
 test('lint rejects tables and horizontal rules', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-lint-bad-'))
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-lint-bad-'))
   const report = join(dir, 'bad.md')
   await writeFile(report, [
     '## 📰 情报日报 2026-12-03',
@@ -100,7 +100,7 @@ test('render_report builds a daily report from analysis and verified items', asy
 })
 
 test('lint accepts a valid research report', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-lint-research-'))
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-lint-research-'))
   const report = join(dir, 'research.md')
   await writeFile(report, [
     '## 📰 情报研究 2026-12-03',
@@ -155,8 +155,8 @@ test('run_pipeline completes verify-analyze-render-lint', async () => {
   assert.ok(await readFile(join(f.run, 'research.md'), 'utf8'))
 })
 
-test('dti_task_create/list use the local task table, never the host schedule', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-tools-task-'))
+test('ddi_task_create/list use the local task table, never the host schedule', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-tools-task-'))
   const tools = new Map()
   const ctx = {
     tools: { register: definition => tools.set(definition.name, definition) },
@@ -176,17 +176,17 @@ test('dti_task_create/list use the local task table, never the host schedule', a
     subagentProvider: '',
   })
   const exec = { agent: { id: 'agent-1', session: { id: 'session-1' } } }
-  const created = await tools.get('dti_task_create').execute({ id: 'daily-news', date: '2026-12-03' }, exec)
-  assert.equal(created.id, 'dti_builtin_daily-news')
+  const created = await tools.get('ddi_task_create').execute({ id: 'dti-daily-news', date: '2026-12-03' }, exec)
+  assert.equal(created.id, 'ddi_builtin_dti-daily-news')
   assert.equal(created.title, '数字孪生日报')
   assert.equal(created.status, 'active')
   assert.ok(created.scheduledAt, 'next fire is computed from the local trigger')
   assert.equal('agentPreset' in created, false, 'no preset pointer in the create result')
-  const listed = await tools.get('dti_task_list').execute({}, exec)
+  const listed = await tools.get('ddi_task_list').execute({}, exec)
   assert.equal(listed.total, 1)
   assert.equal(listed.tasks[0].id, created.id)
   assert.equal(listed.tasks[0].state, 'active')
-  const inactive = await tools.get('dti_task_list').execute({ active: false }, exec)
+  const inactive = await tools.get('ddi_task_list').execute({ active: false }, exec)
   assert.equal(inactive.total, 0)
   await rm(dir, { recursive: true, force: true })
 })

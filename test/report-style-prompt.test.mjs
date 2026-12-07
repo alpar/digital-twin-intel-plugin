@@ -8,7 +8,7 @@ import { DAILY_CATEGORIES } from '../lib/automation/lib/report-gate.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')
-const SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/dti-report-templates/SKILL.md')
+const SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/ddi-report-templates/SKILL.md')
 
 function blockFor(text, id) {
   const marker = '        id: ' + id
@@ -20,7 +20,7 @@ function blockFor(text, id) {
 
 test('daily writer persona carries the de-AI writing voice and visual hierarchy', async () => {
   const text = await readFile(PATCH, 'utf8')
-  const block = blockFor(text, 'dti-daily-writer')
+  const block = blockFor(text, 'ddi-daily-writer')
   for (const marker of ['# WRITING VOICE', '禁止套话', '先事实后判断', '# LAYOUT', '日报格式（视觉层级）', '旁注', '关键数字', '🏭']) {
     assert.ok(block.includes(marker), 'daily writer missing ' + marker)
   }
@@ -28,7 +28,7 @@ test('daily writer persona carries the de-AI writing voice and visual hierarchy'
 
 test('research writer persona carries the report hierarchy and citation rules', async () => {
   const text = await readFile(PATCH, 'utf8')
-  const block = blockFor(text, 'dti-research-writer')
+  const block = blockFor(text, 'ddi-research-writer')
   for (const marker of ['# WRITING VOICE', '禁止套话', '# LAYOUT', '研究报告格式（视觉层级）', '反例与不确定性', '观察指标', '# CITATION & HIERARCHY', '（[来源名](url)，YYYY-MM-DD，一手/二手）']) {
     assert.ok(block.includes(marker), 'research writer missing ' + marker)
   }

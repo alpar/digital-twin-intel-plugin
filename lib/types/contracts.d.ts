@@ -7,4 +7,4 @@
  */
 export type { ErrorCode } from '../plugin-page/contract.js';
 export type { PageHandler, PageHandlerOptions, PageRequest, PageTaskRow, } from '../plugin-page/service/context.js';
-export type { DtiRuntimeConfig } from '../config/index.js';
+export type { DdiRuntimeConfig } from '../config/index.js';

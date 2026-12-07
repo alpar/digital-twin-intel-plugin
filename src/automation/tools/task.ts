@@ -1,7 +1,7 @@
 /**
  * Local task-table tools.
  *
- * `dti_task_create` and `dti_task_list` read and write the plugin's own task
+ * `ddi_task_create` and `ddi_task_list` read and write the plugin's own task
  * store; the host schedule service is never touched.
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -14,7 +14,7 @@ import type { PluginContext, ToolDeps } from './types.js'
 
 export function registerTaskTools(ctx: PluginContext, deps: ToolDeps): void {
   ctx.tools.register(defineTool({
-    name: 'dti_task_create',
+    name: 'ddi_task_create',
     description: deps.t('tools.taskCreate'),
     parameters: {
       id: { type: 'string', required: true, description: deps.t('params.templateId') },
@@ -64,7 +64,7 @@ export function registerTaskTools(ctx: PluginContext, deps: ToolDeps): void {
   }))
 
   ctx.tools.register(defineTool({
-    name: 'dti_task_list',
+    name: 'ddi_task_list',
     description: deps.t('tools.taskList'),
     parameters: {
       active: { type: 'boolean', description: deps.t('params.active') },

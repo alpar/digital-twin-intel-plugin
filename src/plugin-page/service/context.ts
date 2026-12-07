@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { IncomingMessage } from 'node:http'
 
 import { createTaskStore, type TaskStore } from '../../automation/lib/task-store.js'
+import { taskSettingsFromRuntime } from '../../config/index.js'
 import { createTaskService, type TaskService } from '../../automation/lib/task-service.js'
 import { normalizeRunStatus } from '../../automation/lib/run-status.js'
 import { nextFireAt } from '../../automation/lib/schedule-calc.js'
@@ -139,7 +140,7 @@ function triggerText(trigger: unknown): string {
   }) || '—'
 }
 
-/** Convert the page's host timing union back into a DTI trigger. */
+/** Convert the page's host timing union back into a DDI trigger. */
 function convertTriggerFromTiming(timing: unknown, fallbackZone?: string): TaskTrigger | undefined {
   const t = timing && typeof timing === 'object' ? (timing as Record<string, unknown>) : undefined
   if (t === undefined) return undefined
@@ -292,7 +293,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
         store: taskStore,
         definitions,
         profileName: 'desktop',
-        settings: {},
+        settings: taskSettingsFromRuntime(),
         runTask: options.runTask,
       })
     })()

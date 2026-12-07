@@ -14,13 +14,13 @@ import {
 } from '../lib/paths.js'
 
 const HOME = '/home/tester'
-const FRESH = { DTI_PIPELINE_ROOT: '', HERMES_HOME: '' }
+const FRESH = { DDI_PIPELINE_ROOT: '', HERMES_HOME: '' }
 
 test('default root follows env override, then home, never a literal user', () => {
   assert.equal(defaultPipelineRoot({}, HOME), `${HOME}/.dsh/automation/digital-twin-intel-pipeline`)
-  assert.equal(defaultPipelineRoot({ DTI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
+  assert.equal(defaultPipelineRoot({ DDI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
   assert.equal(defaultPipelineRoot({ HERMES_HOME: '/opt/hermes' }, HOME), '/opt/hermes')
-  assert.equal(defaultPipelineRoot({ DTI_PIPELINE_ROOT: '~/work/dti' }, HOME), `${HOME}/work/dti`)
+  assert.equal(defaultPipelineRoot({ DDI_PIPELINE_ROOT: '~/work/dti' }, HOME), `${HOME}/work/dti`)
 })
 
 test('expand home only for tilde prefixes', () => {
@@ -93,7 +93,7 @@ test('root discovery requires all three feature files', () => {
   assert.equal(looksLikePipelineRoot('/work/other', { exists }), false)
   assert.equal(looksLikePipelineRoot('relative', { exists: () => true }), false)
   assert.equal(
-    discoverPipelineRoot({ env: { ...FRESH, DTI_PIPELINE_ROOT: '/work/dti' }, home: HOME, cwd: '/tmp', exists, listing: [] }),
+    discoverPipelineRoot({ env: { ...FRESH, DDI_PIPELINE_ROOT: '/work/dti' }, home: HOME, cwd: '/tmp', exists, listing: [] }),
     '/work/dti',
   )
   assert.equal(discoverPipelineRoot({ env: FRESH, home: HOME, cwd: '/tmp', exists, listing: [] }), '')

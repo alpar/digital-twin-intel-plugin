@@ -2,6 +2,20 @@
 
 本文件记录 DTi 情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [0.29.0] - 2026-12-07
+
+### 命名空间改名：dti → ddi
+
+- **内部标识**：CSS 类与变量由 `dti-*` / `--dti-*` 改为 `ddi-*` / `--ddi-*`；组件与类型名 `Dti*` 改为 `Ddi*`；本地存储命名空间由 `dti.*` 改为 `ddi.*`
+- **工具名**：`dti_task_create` / `dti_task_list` / `dti_template_list` / `dti_template_preview` / `dti_secret_status` / `dti_secret_set` / `dti_secret_clear` 统一改为 `ddi_` 前缀
+- **路由与配置入口**：页面路由 `/dti-page` 改为 `/ddi-page`；配置行 id `dti-config` / `dti-config-ui` 改为 `ddi-config` / `ddi-config-ui`
+- **角色 preset 与技能**：角色 id 与 spawn 工具改为 `ddi-*` / `subagent_ddi_*`；`preset/.../skills/dti-*` 目录改为 `ddi-*`
+- **任务 ID 与历史数据**：任务 id 前缀 `dti_` / `dti_builtin_` 改为 `ddi_` / `ddi_builtin_`；已迁移 4 个任务、52 条运行记录与 3 个调度键，迁移前生成备份
+- **profile**：`dti-web` / `dti-dev` 目录与包名改为 `ddi-web` / `ddi-dev`
+- **保持不变**：npm 包名 `@alpar/dsh-dti-intel`、预设 id `dsh-dti-intel`、模板 ID `dti-` 前缀、显示名「DTi 情报站」
+- **修复**：profile 补齐缺失的 `ddi-config-ui` 行并清理 16 个已废弃配置字段，配置页恢复显示
+- **验证**：518 项测试通过；check:compat 8/8 通过；ddi-web profile 实际启动成功
+
 ## [0.28.0] - 2026-12-07
 
 ### 全量改名：DTi 情报站 / DTi Intelligence

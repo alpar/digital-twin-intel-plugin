@@ -1,8 +1,8 @@
   /** Sidebar row id and main-panel id must agree, or clicking the icon opens nothing. */
-  const PANEL_ID = 'dti-daily';
+  const PANEL_ID = 'ddi-daily';
   /** Must match PAGE_ROUTE in plugin-page/index.js; drift = the page never loads. */
-  const PAGE_ROUTE = '/dti-page';
-  const STYLE_ID = 'dti-page-style'
+  const PAGE_ROUTE = '/ddi-page';
+  const STYLE_ID = 'ddi-page-style'
   /**
    * The stored prompt carries the runtime contract; the form must show only the
    * order. Kept in step with extractInstruction in plugin-page/prompt.js.
@@ -37,9 +37,9 @@
       retry: '重试',
       listEmpty: '还没有生成过日报',
       colDate: '日期', colTitle: '报告', colItems: '条数',
-      listHint: '在「任务」标签里创建定时任务，或让主会话调用 dti_task_create。',
+      listHint: '在「任务」标签里创建定时任务，或让主会话调用 ddi_task_create。',
       tasksEmpty: '还没有定时任务',
-      tasksHint: '使用 dti_task_create 创建日报、周报或月度深挖任务。',
+      tasksHint: '使用 ddi_task_create 创建日报、周报或月度深挖任务。',
       logsEmpty: '还没有运行日志',
       logsHint: '流水线每次运行都会在这里留下记录。',
       items: '{count} 条',
@@ -67,6 +67,11 @@
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
       followDefault: '跟随默认工作区', category: '任务分类',
       techInfo: '技术信息', taskId: '任务 ID', runId: '运行 ID', sessionId: '会话 ID', startedAt: '开始时间', finishedAt: '结束时间', errorCount: '错误数', roleCount: '角色数', waveCount: '波次数', delivery: '交付', deliverySent: '成功', deliveryFailed: '失败', message: '消息', taskPrompt: '任务指令',
+      noAutoRun: '当前不会自动运行', resultAfterRun: '运行后可在这里查看结果',
+      recentRuns: '最近 {count} 次运行', fullRecord: '完整记录',
+      templateId: '模板 ID', versionLabel: '模板版本', createdAtLabel: '创建时间', updatedAtLabel: '更新时间',
+      builtinNote: '内置模板的图标固定；复制为我的任务后可更换。',
+      templateLimitsNote: '模板不保留执行限制，添加任务后可在任务配置里调整。',
       runHistory: '运行历史', noRunRecord: '还没有运行记录',
       totalRuns: '次运行', success: '成功', failed: '失败',
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
@@ -113,6 +118,7 @@
       relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relHours: '{n} 小时后', relDaysAgo: '{n} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
       newTask: '新建任务', newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
+      forceRefresh: '强制刷新',
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
@@ -130,9 +136,9 @@
       retry: 'Retry',
       listEmpty: 'No report has been generated yet',
       colDate: 'Date', colTitle: 'Report', colItems: 'Items',
-      listHint: 'Create a scheduled task in Tasks, or call dti_task_create from the main session.',
+      listHint: 'Create a scheduled task in Tasks, or call ddi_task_create from the main session.',
       tasksEmpty: 'No scheduled task yet',
-      tasksHint: 'Use dti_task_create to schedule daily, weekly or monthly research.',
+      tasksHint: 'Use ddi_task_create to schedule daily, weekly or monthly research.',
       logsEmpty: 'No run log yet',
       logsHint: 'Every pipeline run leaves a record here.',
       items: '{count} items',
@@ -152,6 +158,11 @@
       execEnv: 'Execution', runMode: 'Mode', workspace: 'Workspace',
       followDefault: 'Follow the default workspace', category: 'Category',
       techInfo: 'Technical', taskId: 'Task ID', runId: 'Run ID', sessionId: 'Session ID', startedAt: 'Started at', finishedAt: 'Finished at', errorCount: 'Errors', roleCount: 'Roles', waveCount: 'Waves', delivery: 'Delivery', deliverySent: 'sent', deliveryFailed: 'failed', message: 'Message', taskPrompt: 'Task prompt',
+      noAutoRun: 'This task will not run on its own', resultAfterRun: 'Results appear here after a run',
+      recentRuns: 'Recent {count} runs', fullRecord: 'Full history',
+      templateId: 'Template ID', versionLabel: 'Version', createdAtLabel: 'Created', updatedAtLabel: 'Updated',
+      builtinNote: 'The icon of a built-in template is fixed; copy it as your own task to change it.',
+      templateLimitsNote: 'Templates do not keep run limits; adjust them after adding the task.',
       runHistory: 'Run history', noRunRecord: 'No run recorded yet',
       totalRuns: 'runs', success: 'Succeeded', failed: 'Failed',
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
@@ -206,6 +217,7 @@
       relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relHours: 'in {n}h', relDaysAgo: '{n} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
       newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
+      forceRefresh: 'Force refresh',
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
@@ -244,7 +256,7 @@
   /** The single icon renderer for every category surface. */
   function KindIcon({ category, size }) {
     const kind = Object.prototype.hasOwnProperty.call(KIND_GLYPHS, category) ? category : 'daily';
-    const cls = 'dti-kind-icon ' + kind + (size ? ' ' + size : '');
+    const cls = 'ddi-kind-icon ' + kind + (size ? ' ' + size : '');
     return h('span', { className: cls, 'aria-hidden': 'true' },
       h('svg', { viewBox: '0 0 22 22', fill: 'none', stroke: 'currentColor',
         'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },

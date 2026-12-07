@@ -8,7 +8,7 @@
 
 ## 一、格式契约
 
-`src/automation/lib/report-contract.ts` 是格式规则的唯一来源。验收闸门（`report-gate.ts`）、HTML 渲染器（`plugin-page/server/reports.ts`）与写作技能（`preset/.../dti-report-templates/SKILL.md`）都从这里取值。
+`src/automation/lib/report-contract.ts` 是格式规则的唯一来源。验收闸门（`report-gate.ts`）、HTML 渲染器（`plugin-page/server/reports.ts`）与写作技能（`preset/.../ddi-report-templates/SKILL.md`）都从这里取值。
 
 修改一条规则，只应改这一个文件。
 
@@ -211,7 +211,7 @@ npm run backfill:runs            # 写入
 
 1. 改 `report-contract.ts` 的常量
 2. 若涉及渲染，改 `reports.ts`
-3. 同步 `dti-report-templates/SKILL.md` 与写作人设
+3. 同步 `ddi-report-templates/SKILL.md` 与写作人设
 4. 补或改测试（`test/page-data.test.mjs`、`test/report-gate.test.mjs`、`test/report-style-prompt.test.mjs`）
 5. `npm run build && npm test`
 

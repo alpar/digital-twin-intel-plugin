@@ -23,7 +23,7 @@ export type {
   ToolRegistryLike,
 } from './tools/types.js'
 
-export const name = 'dti-automation'
+export const name = 'ddi-automation'
 
 export const inject = ['tools', 'schedule', 'credentials']
 

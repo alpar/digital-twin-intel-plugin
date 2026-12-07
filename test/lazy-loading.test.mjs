@@ -76,8 +76,8 @@ test('snapshot write/read round-trips display fields under the versioned key', (
   const api = mod.__lazyTest__
   assert.ok(api, '__lazyTest__ hooks must be exported')
   const now = 1_000_000
-  assert.equal(api.snapshotKey(), 'dti.page.snapshot.v1', 'versioned storage key')
-  assert.equal(api.snapshotKey('/summary'), 'dti.page.snapshot.v1:/summary')
+  assert.equal(api.snapshotKey(), 'ddi.page.snapshot.v1', 'versioned storage key')
+  assert.equal(api.snapshotKey('/summary'), 'ddi.page.snapshot.v1:/summary')
   assert.equal(api.SNAPSHOT_TTL_MS, 10 * 60 * 1000)
   assert.equal(api.SNAPSHOT_MAX_BYTES, 200 * 1024)
 
@@ -86,7 +86,7 @@ test('snapshot write/read round-trips display fields under the versioned key', (
     latestReport: '2026-12-06',
     title: '数字孪生情报',
   }, now), true)
-  assert.deepEqual([...storage._data.keys()], ['dti.page.snapshot.v1:/summary'])
+  assert.deepEqual([...storage._data.keys()], ['ddi.page.snapshot.v1:/summary'])
 
   const restored = api.readSnapshot('/summary', now + 1000)
   assert.equal(restored.reportCount, 7)
@@ -136,7 +136,7 @@ test('a changed snapshot version invalidates old entries', () => {
   const { mod, storage } = loadModule()
   const api = mod.__lazyTest__
   const key = api.snapshotKey('/summary')
-  assert.match(key, /^dti\.page\.snapshot\.v1:/)
+  assert.match(key, /^ddi\.page\.snapshot\.v1:/)
   storage.setItem(key, JSON.stringify({ v: 999, at: Date.now(), data: { reportCount: 1 } }))
   assert.equal(api.readSnapshot('/summary'), undefined, 'unknown version must be ignored')
 })
@@ -148,8 +148,8 @@ test('client source carries the six page skeletons and lazy-loading contract', a
   }
   for (const marker of [
     'requestIdleCallback(startWarm', 'timeout: 4000', 'setTimeout(startWarm, 2000)',
-    'prefers-reduced-motion', '__DTI_LAST_TIMING__', 'in-flight', 'PAGE_CACHE', 'IN_FLIGHT',
-    'SNAPSHOT_TTL_MS', 'SNAPSHOT_MAX_BYTES', 'dti.page.snapshot.v1',
+    'prefers-reduced-motion', '__DDI_LAST_TIMING__', 'in-flight', 'PAGE_CACHE', 'IN_FLIGHT',
+    'SNAPSHOT_TTL_MS', 'SNAPSHOT_MAX_BYTES', 'ddi.page.snapshot.v1',
   ]) {
     assert.ok(source.includes(marker), 'client source missing ' + marker)
   }

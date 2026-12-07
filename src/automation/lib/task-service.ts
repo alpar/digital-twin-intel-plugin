@@ -1,7 +1,7 @@
 /**
- * DTI task service (refactor S7a).
+ * DDI task service (refactor S7a).
  *
- * Owns the DTI task table directly: CRUD, state transitions, prompt assembly
+ * Owns the DDI task table directly: CRUD, state transitions, prompt assembly
  * and serialized writes. Since S7 the host `schedule` service is no longer
  * consulted — no carrier is created, edited, listed or run from here.
  *
@@ -16,7 +16,7 @@
  */
 import { buildRunPrompt } from './prompt-builder.js'
 import { getRuntimeConfig } from '../../config/index.js'
-import { DtiError } from './errors.js'
+import { DdiError } from './errors.js'
 import {
   STATES, LIMIT_DEFAULTS,
   defaultCustomConfig, normalizeTrigger, validateWire,
@@ -27,7 +27,7 @@ import type {
 } from './task-model.js'
 import type { TaskRow, TaskStore } from './task-store.js'
 
-export const TASK_PREFIX = '[DTI] '
+export const TASK_PREFIX = '[DDI] '
 
 /** Options accepted by the task service; the store is the only hard dependency. */
 export interface TaskServiceOptions {
@@ -64,7 +64,7 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-/** Strip the DTI prefix for display, without mutating the stored title. */
+/** Strip the DDI prefix for display, without mutating the stored title. */
 export function displayTitle(carrier: unknown): string {
   const raw = String((carrier as { title?: unknown } | null | undefined)?.title ?? '')
   return raw.startsWith(TASK_PREFIX) ? raw.slice(TASK_PREFIX.length) : raw
@@ -79,7 +79,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
   const runTask = typeof options.runTask === 'function' ? options.runTask : undefined
 
   function fail(code: string, message: string): never {
-    throw new DtiError(code, message)
+    throw new DdiError(code, message)
   }
 
   function definitionFor(id: unknown): unknown {
@@ -146,7 +146,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       state: 'active',
     }
     cfg.trigger = normalizeTrigger(cfg.trigger)
-    const id = `dti_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+    const id = `ddi_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
     const stored = await store.put({
       id, origin: 'custom', state: 'active', category: cfg.category,
       custom: cfg,
@@ -167,7 +167,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       const next = await store.patch(existing.id, row => ({ ...row, state: 'active' }))
       return store.resolvedFor(next, definition, settings)
     }
-    const id = `dti_builtin_${builtinId}`
+    const id = `ddi_builtin_${builtinId}`
     const resolved = resolveTask({
       id, origin: 'builtin', sourceBuiltinId: builtinId, state: 'active',
     }, definition, settings)
@@ -186,7 +186,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
     if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
     const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
     if (resolved.origin !== 'builtin') fail('INVALID_ORIGIN', 'only builtin tasks can be copied')
-    const newId = `dti_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+    const newId = `ddi_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
     const copyModel = copyAsMine(resolved, newId)
     copyModel.trigger = clone(copyModel.custom.trigger) as TaskTrigger
     copyModel.ownSchedule = true

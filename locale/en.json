@@ -8,7 +8,7 @@
   },
   "card": {
     "title": "DTi Intelligence",
-    "unavailable": "dti-config namespace is unavailable",
+    "unavailable": "ddi-config namespace is unavailable",
     "saving": "Saving…",
     "saved": "Settings saved",
     "saveFailed": "Save failed: {message}",
@@ -39,7 +39,7 @@
   "tools": {
     "templateList": "List the automation templates bundled with this plugin.",
     "templatePreview": "Render one bundled automation template with variables and return the exact task prompt.",
-    "taskCreate": "Create a scheduled automation task from a bundled template, stored in the local task table and run by the DTI scheduler.",
+    "taskCreate": "Create a scheduled automation task from a bundled template, stored in the local task table and run by the DDI scheduler.",
     "taskList": "List tasks in the local task table; hibernated templates do not appear.",
     "secretStatus": "Report whether the Feishu app secret is configured; returns only configured, writable and a mask.",
     "secretSet": "Write-only setter for the Feishu app secret. Never returns the plaintext; only a fixed mask.",
@@ -55,7 +55,7 @@
     "upstreamFailed": "{label} failed: {message}"
   },
   "params": {
-    "templateId": "Template id from dti_template_list.",
+    "templateId": "Template id from ddi_template_list.",
     "date": "Run date YYYY-MM-DD.",
     "runId": "Run id.",
     "week": "ISO week label.",

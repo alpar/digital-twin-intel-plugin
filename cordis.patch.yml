@@ -2,9 +2,9 @@
 # The only global setting is the push gate; Feishu credentials and the target
 # chat live in the dsh-plugin-feishu-im state file / runtime script.
 - insert:
-    - id: dti-config-ui
+    - id: ddi-config-ui
       name: '@alpar/dsh-dti-intel'
-    - id: dti-config
+    - id: ddi-config
       name: '@alpar/dsh-dti-intel/config'
       config:
         pushEnabled: true

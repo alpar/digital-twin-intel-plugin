@@ -17,7 +17,7 @@ function res() {
 function postReq(body) {
   const text = JSON.stringify(body)
   return {
-    method: 'POST', url: '/dti-page/task/create',
+    method: 'POST', url: '/ddi-page/task/create',
     headers: { 'content-length': String(text.length) },
     on(ev, fn) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn() },
   }
@@ -25,7 +25,7 @@ function postReq(body) {
 
 /** A page handler on an isolated pipeline root; no host schedule is involved. */
 function handler(overrides = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'dti-create-'))
+  const dir = mkdtempSync(join(tmpdir(), 'ddi-create-'))
   return {
     dir,
     h: createPageHandler({
@@ -33,7 +33,7 @@ function handler(overrides = {}) {
       // Template creation is the only path now, so the handler needs the root.
       bundledTemplateRoot: join(ROOT, 'automation/templates'),
       profileName: 'desktop',
-      listWorkspaces: () => [{ id: 'ws-1', title: '投研区', path: '/tmp/dti-workspace' }],
+      listWorkspaces: () => [{ id: 'ws-1', title: '投研区', path: '/tmp/ddi-workspace' }],
       listModes: () => [{ id: 'dsh-dti-intel', title: '自动模式' }],
       ...overrides,
     }),
@@ -75,20 +75,20 @@ async function call(handlerFn, method, url, body) {
 test('a template task carries the layered contract', async () => {
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
     const task = created.body.result
-    assert.equal(task.id, 'dti_builtin_daily-news')
-    const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(task.id))
+    assert.equal(task.id, 'ddi_builtin_dti-daily-news')
+    const prompt = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(task.id))
     assert.ok(prompt.body.assembled.includes('任务指令（唯一可执行指令）'), 'layered contract present')
     assert.ok(prompt.body.assembled.includes('任务分类: daily'), 'category reaches the contract')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('toTaskRowDetailed surfaces the host running flag', () => {
-  const row = toTaskRowDetailed({ id: 't', title: '[DTI] x', status: 'active', executionActive: true })
+  const row = toTaskRowDetailed({ id: 't', title: '[DDI] x', status: 'active', executionActive: true })
   assert.equal(row.running, true)
-  const idle = toTaskRowDetailed({ id: 't2', title: '[DTI] y', status: 'active' })
+  const idle = toTaskRowDetailed({ id: 't2', title: '[DDI] y', status: 'active' })
   assert.equal(idle.running, false)
 })
 
@@ -98,7 +98,7 @@ test('the task page offers both template detail and the new-task modal', async (
   assert.ok(page.includes("postJson('/task/create'"), 'the new-task modal must call the create route')
   assert.ok(page.includes('TemplateDetail'), 'template cards must open a detail view')
   assert.ok(page.includes("postJson('/task/from-template'"), 'template detail must call the add route')
-  for (const marker of ['dti-running-bar', 'dti-live-dot']) {
+  for (const marker of ['ddi-running-bar', 'ddi-live-dot']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })
@@ -115,7 +115,7 @@ test('the once trigger uses the host LocalAtInput shape, not a nested object', a
 
 test('the task row exposes an inline action menu', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  for (const marker of ['TaskRowMenu', 'dti-menu-btn', 'dti-menu-item', 'more']) {
+  for (const marker of ['TaskRowMenu', 'ddi-menu-btn', 'ddi-menu-item', 'more']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })
@@ -123,7 +123,7 @@ test('the task row exposes an inline action menu', async () => {
 test('the row menu surfaces an action failure instead of swallowing it', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
-  assert.ok(menu.includes('dti-action-error'), 'a failed action must render an error')
+  assert.ok(menu.includes('ddi-action-error'), 'a failed action must render an error')
   assert.ok(menu.includes('actionFailed'), 'the error has a localised fallback')
   assert.equal(/catch\s*\{\s*\/\*/.test(menu), false, 'a silent catch makes the button look dead')
 })
@@ -141,15 +141,15 @@ function streamReq(url, payload) {
 test('duplicate copies the local task with a suffixed paused title', async () => {
   const { h, dir } = handler()
   try {
-    seedTasks(dir, [localTask('dti_task_1', '每日复盘', '原始指令')])
-    const r = await call(h, 'POST', '/dti-page/task/action', { id: 'dti_task_1', action: 'duplicate' })
+    seedTasks(dir, [localTask('ddi_task_1', '每日复盘', '原始指令')])
+    const r = await call(h, 'POST', '/ddi-page/task/action', { id: 'ddi_task_1', action: 'duplicate' })
     assert.equal(r.statusCode, 200)
     const copy = r.body.result
     assert.equal(copy.origin, 'custom')
     assert.equal(copy.state, 'paused')
     assert.equal(copy.instruction, '原始指令', 'the instruction must be copied verbatim')
     assert.ok(copy.title.includes('副本'), 'the copy must be distinguishable')
-    const listed = await call(h, 'GET', '/dti-page/tasks')
+    const listed = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(listed.body.total, 2)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -157,10 +157,10 @@ test('duplicate copies the local task with a suffixed paused title', async () =>
 test('duplicate reports a missing source instead of creating an empty task', async () => {
   const { h, dir } = handler()
   try {
-    const r = await call(h, 'POST', '/dti-page/task/action', { id: 'missing', action: 'duplicate' })
+    const r = await call(h, 'POST', '/ddi-page/task/action', { id: 'missing', action: 'duplicate' })
     assert.equal(r.statusCode, 404)
     assert.equal(r.body.error, 'task_not_found')
-    const listed = await call(h, 'GET', '/dti-page/tasks')
+    const listed = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(listed.body.total, 0, 'nothing may be created for a missing source')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -184,20 +184,20 @@ test('the task list offers three sort orders and sorts after filtering', async (
 
 test('the task list supports multi-select with a bulk bar', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  for (const marker of ['togglePick', 'dti-pick', 'dti-bulk-bar', 'dti-row-picked', 'pickedCount', 'clearPicked']) {
+  for (const marker of ['togglePick', 'ddi-pick', 'ddi-bulk-bar', 'ddi-row-picked', 'pickedCount', 'clearPicked']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
   // The checkbox is the first grid child, so the row grid must reserve its column.
   assert.ok(page.includes('grid-template-columns: 24px 38px minmax(0,1.8fr)'), 'row grid needs the pick column')
   // The header must reuse the row's tracks; a different ratio drifts every label.
-  const rowT = page.match(/\.dti-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
-  const headT = page.match(/\.dti-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  const rowT = page.match(/\.ddi-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  const headT = page.match(/\.ddi-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
   assert.equal(headT.trim(), rowT.trim(), 'header tracks must equal row tracks')
 })
 
 test('the bulk bar only renders when something is selected', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const barIdx = page.indexOf("className: 'dti-bulk-bar'")
+  const barIdx = page.indexOf("className: 'ddi-bulk-bar'")
   assert.ok(barIdx > 0, 'the bulk bar must be rendered')
   const guardIdx = page.lastIndexOf('if (picked.size > 0) {', barIdx)
   assert.ok(guardIdx > 0, 'the bulk bar must be gated on a non-empty selection')
@@ -209,14 +209,14 @@ test('the bulk bar only renders when something is selected', async () => {
 
 test('the table header lines up with the five row columns', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks)'))
+  const head = page.slice(page.indexOf("className: 'ddi-table-head'"), page.indexOf('for (const task of tasks)'))
   // The row grid reserves a 24px pick column first; the header needs the same
   // empty cell or every label sits one column left of its data.
   const cells = (head.match(/h\('span'/g) || []).length
   assert.equal(cells, 6, 'header must declare six cells, found ' + cells)
   assert.ok(page.includes('grid-template-columns: 24px 38px minmax(0,1.8fr)'), 'row grid has the pick column')
-  const rowTracks = page.match(/\.dti-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
-  const headTracks = page.match(/\.dti-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  const rowTracks = page.match(/\.ddi-task-row \{[^}]*grid-template-columns: ([^;]+);/)[1]
+  const headTracks = page.match(/\.ddi-table-head \{[^}]*grid-template-columns: ([^;]+);/)[1]
   assert.equal(headTracks.trim(), rowTracks.trim(), 'header tracks must equal row tracks')
 })
 
@@ -226,13 +226,13 @@ test('a task can be deleted from its row menu, with a confirmation', async () =>
   assert.ok(menu.includes("act('delete'"), 'the menu must offer delete')
   assert.ok(menu.includes('window.confirm'), 'deleting is irreversible, so it must ask first')
   assert.ok(menu.includes('deleteTaskConfirm'), 'the confirmation needs its own copy')
-  assert.ok(page.includes('dti-menu-danger'), 'the destructive entry is styled apart')
+  assert.ok(page.includes('ddi-menu-danger'), 'the destructive entry is styled apart')
 })
 
 test('rows show the category and the next run', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes("'dti-cat dti-cat-'"), 'the row needs a category chip')
-  assert.ok(page.includes("className: 'dti-task-next-at'"), 'the row shows the next run time')
+  assert.ok(page.includes("'ddi-cat ddi-cat-'"), 'the row needs a category chip')
+  assert.ok(page.includes("className: 'ddi-task-next-at'"), 'the row shows the next run time')
   assert.ok(page.includes('relativeDay(task.nextRunAt)'), 'the row shows a relative next-run label')
 })
 
@@ -242,17 +242,17 @@ test('the table headers double as the sort control', async () => {
   for (const key of ["'title'", "'recent'", "'status'"]) {
     assert.ok(page.includes('sortHead('), 'each sortable header uses the helper')
   }
-  assert.ok(page.includes('dti-th-on'), 'the active sort column needs a marker')
+  assert.ok(page.includes('ddi-th-on'), 'the active sort column needs a marker')
 })
 
 test('a task is created from a template and records its revision', async () => {
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
     // The revision travels in the background so a run can be traced to the
     // exact template text it followed.
-    const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const prompt = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
     assert.ok(prompt.body.assembled.includes('模板 v'), 'the prompt must record the template revision')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -268,16 +268,16 @@ test('the header action opens the new-task modal', async () => {
 test('a template leaves the list once a task exists for it', async () => {
   const { h, dir } = handler()
   try {
-    seedTasks(dir, [localTask('dti_builtin_daily-news', '数字孪生情报日报', '', {
-      origin: 'builtin', sourceBuiltinId: 'daily-news',
+    seedTasks(dir, [localTask('ddi_builtin_dti-daily-news', '数字孪生情报日报', '', {
+      origin: 'builtin', sourceBuiltinId: 'dti-daily-news',
     })])
-    const r = await call(h, 'GET', '/dti-page/templates')
+    const r = await call(h, 'GET', '/ddi-page/templates')
     assert.equal(r.statusCode, 200)
     // CapGen hides a template the moment it has been added; deleting that task
     // brings it back, so the list only ever offers what is not yet in use.
     assert.equal(r.body.total, 3, 'three templates ship with the plugin')
     assert.equal(r.body.templates.length, 2, 'the added one must be hidden')
-    assert.equal(r.body.templates.some(t => t.id === 'daily-news'), false, 'daily-news is in use')
+    assert.equal(r.body.templates.some(t => t.id === 'dti-daily-news'), false, 'dti-daily-news is in use')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -286,9 +286,9 @@ test('the template carries a substantive order and keeps the logic separate', as
   assert.ok(page.includes('instruction: String(meta.instruction'), 'the parser must read the order')
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
-    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const promptRes = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
     const prompt = promptRes.body.assembled
     // The order stays short, and the procedure rides as background material so
     // editing the order can never destroy it.
@@ -325,9 +325,9 @@ test('the order extractor stops at the background section, on both sides', async
 test('a task created from the real template has a substantive editable order', async () => {
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
-    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const promptRes = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
     const { extractInstruction } = await import('../plugin-page/prompt.js')
     const order = extractInstruction(promptRes.body.assembled)
     // This is what the form shows and what the user may edit.
@@ -393,13 +393,13 @@ test('the task row toggle shows the action, not the state label', async () => {
 test('hibernating a builtin removes it from the task list', async () => {
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
-    const before = await call(h, 'GET', '/dti-page/tasks')
+    const before = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(before.body.total, 1)
-    const hibernated = await call(h, 'POST', '/dti-page/task/hibernate', { id: created.body.result.id })
+    const hibernated = await call(h, 'POST', '/ddi-page/task/hibernate', { id: created.body.result.id })
     assert.equal(hibernated.statusCode, 200)
-    const after = await call(h, 'GET', '/dti-page/tasks')
+    const after = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(after.body.total, 0, 'dormant builtins belong to templates, not tasks')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -407,15 +407,15 @@ test('hibernating a builtin removes it from the task list', async () => {
 test('syncing a builtin re-applies the template and keeps it in the list', async () => {
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
+    const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
     const id = created.body.result.id
-    await call(h, 'POST', '/dti-page/task/save', { id, title: '改过的标题' })
-    const renamed = await call(h, 'GET', '/dti-page/tasks')
+    await call(h, 'POST', '/ddi-page/task/save', { id, title: '改过的标题' })
+    const renamed = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(renamed.body.tasks[0].title, '改过的标题')
-    const synced = await call(h, 'POST', '/dti-page/task/sync', { id })
+    const synced = await call(h, 'POST', '/ddi-page/task/sync', { id })
     assert.equal(synced.statusCode, 200)
-    const after = await call(h, 'GET', '/dti-page/tasks')
+    const after = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(after.body.tasks[0].title, '数字孪生日报', 'template title flows back')
     assert.equal(after.body.tasks[0].state, 'active', 'sync keeps the task active')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -433,7 +433,7 @@ test('the builtin row menu offers sync and restore-default', async () => {
 
 test('the page header centers navigation and has one new-task action', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes("className: 'dti-page-nav'"), 'navigation must sit between title and action')
+  assert.ok(page.includes("className: 'ddi-page-nav'"), 'navigation must sit between title and action')
   assert.ok(page.includes("t('newTask')"), 'the header action must be new task')
   assert.equal(page.includes("t('refresh')"), false, 'the old page refresh button must be gone')
 })
@@ -441,7 +441,7 @@ test('the page header centers navigation and has one new-task action', async () 
 test('the new-task modal backend creates a custom task', async () => {
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/create', {
+    const created = await call(h, 'POST', '/ddi-page/task/create', {
       title: '我的投研任务',
       description: '盘后复盘',
       instruction: '读取数字孪生与物理 AI 技术动态，按结论、证据、风险整理。',
@@ -452,7 +452,7 @@ test('the new-task modal backend creates a custom task', async () => {
     assert.equal(created.statusCode, 200)
     assert.equal(created.body.task.origin, 'custom')
     assert.equal(created.body.task.title, '我的投研任务')
-    const listed = await call(h, 'GET', '/dti-page/tasks')
+    const listed = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(listed.body.total, 1)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -460,8 +460,8 @@ test('the new-task modal backend creates a custom task', async () => {
 test('template detail edits are applied by /task/from-template', async () => {
   const { h, dir } = handler()
   try {
-    const created = await call(h, 'POST', '/dti-page/task/from-template', {
-      templateId: 'daily-news',
+    const created = await call(h, 'POST', '/ddi-page/task/from-template', {
+      templateId: 'dti-daily-news',
       title: '我的定制日报',
       description: '定制说明',
       instruction: '这是用户在模板配置页修改后的任务指令。',
@@ -481,10 +481,10 @@ test('template detail edits are applied by /task/from-template', async () => {
 
 test('the page exposes host workspaces and persists workspace fields', async () => {
   const { h } = handler()
-  const workspaces = await call(h, 'GET', '/dti-page/workspaces')
+  const workspaces = await call(h, 'GET', '/ddi-page/workspaces')
   assert.equal(workspaces.statusCode, 200)
   assert.ok(Array.isArray(workspaces.body.workspaces))
-  const created = await call(h, 'POST', '/dti-page/task/create', {
+  const created = await call(h, 'POST', '/ddi-page/task/create', {
     title: '工作区任务', instruction: 'x', category: 'daily',
     workspace: 'ws-1', workspaceTitle: '投研区',
     trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
@@ -507,10 +507,10 @@ test('task row menu refreshes in place instead of reloading the page', async () 
 
 test('the page exposes DSH modes and persists the selected mode', async () => {
   const { h } = handler()
-  const modes = await call(h, 'GET', '/dti-page/modes')
+  const modes = await call(h, 'GET', '/ddi-page/modes')
   assert.equal(modes.statusCode, 200)
   assert.equal(modes.body.modes[0].id, 'dsh-dti-intel')
-  const created = await call(h, 'POST', '/dti-page/task/create', {
+  const created = await call(h, 'POST', '/ddi-page/task/create', {
     title: '模式任务', instruction: 'x', category: 'daily', mode: 'dsh-dti-intel',
     trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
   })
@@ -533,7 +533,7 @@ test('task rows show the current registry title after a workspace rename', async
       trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
       createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
     }])
-    const listed = await call(h, 'GET', '/dti-page/tasks')
+    const listed = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(listed.statusCode, 200)
     const task = listed.body.tasks.find(item => item.id === 't-renamed')
     assert.ok(task)
@@ -555,7 +555,7 @@ test('task rows show the most recent run time from run history', async () => {
       JSON.stringify({ runId: 'new', taskId: 't-last-run', status: 'failed', startedAt: '2026-12-04T09:30:00.000Z', finishedAt: '2026-12-04T09:31:00.000Z' }),
       JSON.stringify({ runId: 'other', taskId: 'another', status: 'succeeded', startedAt: '2026-12-04T10:00:00.000Z' }),
     ].join('\n') + '\n')
-    const listed = await call(h, 'GET', '/dti-page/tasks')
+    const listed = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(listed.statusCode, 200)
     const task = listed.body.tasks.find(item => item.id === 't-last-run')
     assert.ok(task)
@@ -572,7 +572,7 @@ test('a task with no runs leaves lastDelivery empty', async () => {
     seedTasks(dir, [localTask('t-never', '从未运行', 'x', {
       notifications: { inApp: true, onFailure: true, onSuccess: false },
     })])
-    const listed = await call(h, 'GET', '/dti-page/tasks')
+    const listed = await call(h, 'GET', '/ddi-page/tasks')
     const task = listed.body.tasks.find(item => item.id === 't-never')
     assert.equal(task.lastDelivery, null)
     assert.equal(task.lastDeliveryStatus, '')
@@ -584,27 +584,27 @@ test('board report list uses timed brief cards like the host session list', asyn
   const start = page.indexOf('function ReportsTab')
   const end = page.indexOf('function ReportView', start)
   const section = page.slice(start, end)
-  assert.ok(section.includes("className: 'dti-brief-list'"), 'reports must render as a brief card list')
-  assert.ok(section.includes("className: 'dti-brief-card'"), 'one card per report')
-  for (const cls of ['dti-brief-kind', 'dti-cat', 'dti-brief-time', 'dti-brief-title', 'dti-brief-summary']) {
+  assert.ok(section.includes("className: 'ddi-brief-list'"), 'reports must render as a brief card list')
+  assert.ok(section.includes("className: 'ddi-brief-card'"), 'one card per report')
+  for (const cls of ['ddi-brief-kind', 'ddi-cat', 'ddi-brief-time', 'ddi-brief-title', 'ddi-brief-summary']) {
     assert.ok(section.includes(cls), 'brief card must show ' + cls)
   }
   assert.ok(section.includes('h(KindIcon'), 'card must use the shared SVG icon')
   assert.ok(section.includes('briefTime(report)'), 'card must show a relative time')
-  assert.ok(page.includes('.dti-brief-card {'), 'brief card styles must be present')
+  assert.ok(page.includes('.ddi-brief-card {'), 'brief card styles must be present')
   // The same icon family must reach tasks, templates and details.
   assert.ok(page.includes('h(KindIcon, { category: task.category'), 'task rows use the shared icon')
   assert.ok(page.includes('h(KindIcon, { category: tpl.category'), 'template cards use the shared icon')
   assert.ok(page.includes('KIND_GLYPHS'), 'one glyph table drives every surface')
   assert.equal(section.includes('briefIcon'), false, 'emoji icon table removed')
-  assert.equal(section.includes("className: 'dti-report-row"), false, 'flat table rows must be gone')
+  assert.equal(section.includes("className: 'ddi-report-row"), false, 'flat table rows must be gone')
 })
 
 test('board stats strip spans full width above the split', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('function BoardStats'), 'stats must be a standalone full-width component')
-  assert.ok(page.includes("'dti-stats dti-stats-full'"), 'stats strip must use the full-width class')
-  assert.ok(/\.dti-stats-full\s*\{[^}]*width:\s*100%/.test(page), 'full strip must span the page')
+  assert.ok(page.includes("'ddi-stats ddi-stats-full'"), 'stats strip must use the full-width class')
+  assert.ok(/\.ddi-stats-full\s*\{[^}]*width:\s*100%/.test(page), 'full strip must span the page')
   const statsAt = page.indexOf('const statsRow = showRail')
   const mainAt = page.indexOf('const mainRow = showRail')
   assert.ok(statsAt >= 0 && mainAt > statsAt, 'stats must be composed before the split')
@@ -616,7 +616,7 @@ test('the board range filter sits above the stats and drives both', async () => 
   assert.ok(page.includes('function BoardStats({ version, days, onGotoTasks })'), 'stats take the shared range')
   assert.ok(page.includes("const [reportDays, setReportDays] = React.useState('0')"), 'board owns the range')
   assert.ok(page.includes('const boardFilterRow = showRail'), 'a board filter row is built')
-  assert.ok(page.includes("h('div', { className: 'dti-board-head' }, boardFilterRow, statsRow)"), 'filter renders above the stats inside the board head')
+  assert.ok(page.includes("h('div', { className: 'ddi-board-head' }, boardFilterRow, statsRow)"), 'filter renders above the stats inside the board head')
   assert.ok(page.includes("'/summary' + (days && days !== '0' ? '?days=' + days : '')"), 'stats query carries the window')
   assert.equal(page.includes("const [days, setDays] = React.useState('0');"), false, 'the reports tab no longer owns its own filter')
 })
@@ -624,22 +624,22 @@ test('the board range filter sits above the stats and drives both', async () => 
 test('the page header stays fixed and only the body scrolls', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const shell = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
-  const pageRule = shell.slice(shell.indexOf('.dti-page {'), shell.indexOf('}', shell.indexOf('.dti-page {')))
+  const pageRule = shell.slice(shell.indexOf('.ddi-page {'), shell.indexOf('}', shell.indexOf('.ddi-page {')))
   assert.equal(pageRule.includes('overflow: auto'), false, 'the shell must not scroll the whole page')
   assert.ok(pageRule.includes('height: 100%'), 'the shell fills the host height')
-  const scrollRule = shell.slice(shell.indexOf('.dti-page-scroll {'), shell.indexOf('}', shell.indexOf('.dti-page-scroll {')))
+  const scrollRule = shell.slice(shell.indexOf('.ddi-page-scroll {'), shell.indexOf('}', shell.indexOf('.ddi-page-scroll {')))
   assert.ok(scrollRule.includes('overflow: auto') && scrollRule.includes('min-height: 0'), 'the body scrolls in its own container')
   assert.ok(scrollRule.includes('scrollbar-width: none'), 'the scroll container hides its scrollbar')
   // The header sits outside the scroll container; the body sits inside it.
-  assert.ok(page.includes("h('div', { className: 'dti-page-head' }"), 'header rendered')
-  assert.ok(/h\('div', \{ className: 'dti-page-scroll' \},[\s\S]*?h\(PageBanners/.test(page), 'body sits inside the scroll container')
+  assert.ok(page.includes("h('div', { className: 'ddi-page-head' }"), 'header rendered')
+  assert.ok(/h\('div', \{ className: 'ddi-page-scroll' \},[\s\S]*?h\(PageBanners/.test(page), 'body sits inside the scroll container')
 })
 
 test('the board rail drops the duplicate task/run jumps and stats carry no arrow', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // The rail jump buttons are gone; the empty-report button may still say "任务 →".
-  assert.equal(page.includes("className: 'dti-rail-link'"), false, 'no task/run jump links rendered in the rail')
-  assert.equal(page.includes('.dti-stat-link .dti-stat-label::after'), false, 'stat cards carry no arrow')
+  assert.equal(page.includes("className: 'ddi-rail-link'"), false, 'no task/run jump links rendered in the rail')
+  assert.equal(page.includes('.ddi-stat-link .ddi-stat-label::after'), false, 'stat cards carry no arrow')
 })
 
 test('category icons are shared across reports, tasks, templates and details', async () => {
@@ -672,24 +672,24 @@ test('task row menu is an icon menu and the row has no inline pause button', asy
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
   assert.ok(menu.includes('MenuGlyph'), 'menu items carry an icon')
-  assert.ok(page.includes('MENU_GLYPHS') && page.includes('dti-menu-icon'), 'icons come from one glyph table')
-  assert.ok(menu.includes('dti-menu-sep'), 'a divider separates the destructive group')
+  assert.ok(page.includes('MENU_GLYPHS') && page.includes('ddi-menu-icon'), 'icons come from one glyph table')
+  assert.ok(menu.includes('ddi-menu-sep'), 'a divider separates the destructive group')
   assert.ok(menu.includes("t('editTask')") && menu.includes("t('runNow')") && menu.includes("t('duplicate')"), 'expected menu actions')
-  assert.ok(menu.includes('hibernate') && menu.includes('dti-menu-danger'), 'hibernate for builtins, delete for custom')
+  assert.ok(menu.includes('hibernate') && menu.includes('ddi-menu-danger'), 'hibernate for builtins, delete for custom')
   const row = page.slice(page.indexOf('function TaskRow('), page.indexOf('const WEEKDAYS = ['))
   assert.equal(row.includes("t('pause')"), false, 'the row must not render an inline pause button')
   assert.equal(row.includes('onToggle'), false, 'the row no longer toggles state inline')
-  assert.ok(row.includes('dti-task-statuscell') && row.includes('TaskRowMenu'), 'status cell holds the menu')
+  assert.ok(row.includes('ddi-task-statuscell') && row.includes('TaskRowMenu'), 'status cell holds the menu')
 })
 
 test('task list mirrors the reference columns: task, schedule, next run, status', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks)'))
+  const head = page.slice(page.indexOf("className: 'ddi-table-head'"), page.indexOf('for (const task of tasks)'))
   assert.ok(head.includes("t('taskCol')") && head.includes("t('scheduleCol')") && head.includes("t('nextRunCol')") && head.includes("t('status')"),
     'header must label task / schedule / next run / status')
-  assert.ok(page.includes("className: 'dti-task-iconcell'"), 'each row leads with a category icon tile')
-  assert.ok(page.includes("className: 'dti-task-desc'"), 'the task cell carries the description')
+  assert.ok(page.includes("className: 'ddi-task-iconcell'"), 'each row leads with a category icon tile')
+  assert.ok(page.includes("className: 'ddi-task-desc'"), 'the task cell carries the description')
   assert.ok(page.includes("t('builtin')"), 'builtin tasks carry a tag')
-  assert.ok(page.includes("className: 'dti-task-sched-zone'"), 'the schedule cell shows the timezone')
-  assert.ok(page.includes("className: 'dti-task-statuscell'"), 'status pill and menu share the last cell')
+  assert.ok(page.includes("className: 'ddi-task-sched-zone'"), 'the schedule cell shows the timezone')
+  assert.ok(page.includes("className: 'ddi-task-statuscell'"), 'status pill and menu share the last cell')
 })

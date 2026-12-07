@@ -50,7 +50,7 @@ test('heatmap buckets passed and succeeded together', () => {
 test('raw storage keeps its status but the dashboard normalizes it', () => {
   // The store is a faithful record: it must not silently rewrite what a writer
   // stored. Normalization happens at the read/aggregate boundary instead.
-  const dir = mkdtempSync(join(tmpdir(), 'dti-status-'))
+  const dir = mkdtempSync(join(tmpdir(), 'ddi-status-'))
   try {
     writeFileSync(join(dir, 'runs.jsonl'),
       JSON.stringify({ status: 'success', startedAt: '2026-12-03T08:00:00Z' }) + '\n' +

@@ -10,7 +10,7 @@
   };
 
   function MenuGlyph({ name }) {
-    return h('span', { className: 'dti-menu-icon', 'aria-hidden': 'true' },
+    return h('span', { className: 'ddi-menu-icon', 'aria-hidden': 'true' },
       h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
         h('path', { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })));
   }
@@ -44,12 +44,12 @@
     };
     const item = (glyph, label, onClick, extraClass) => h('button', {
       type: 'button',
-      className: 'dti-menu-item' + (extraClass ? ' ' + extraClass : ''),
+      className: 'ddi-menu-item' + (extraClass ? ' ' + extraClass : ''),
       onClick,
     }, h(MenuGlyph, { name: glyph }), h('span', null, label));
     const parts = [
       h('button', {
-        className: 'dti-menu-btn', type: 'button', title: t('more'),
+        className: 'ddi-menu-btn', type: 'button', title: t('more'),
         'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
         onClick: event => { event.stopPropagation(); setOpen(v => !v); },
       }, busy || '⋯'),
@@ -63,51 +63,51 @@
         item('copy', t('duplicate'), () => act('duplicate')),
       ];
       if (task.origin === 'builtin') {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
+        menuItems.push(h('div', { key: 'sep', className: 'ddi-menu-sep' }));
         menuItems.push(item('sync', t('syncTemplate'), () => act('sync')));
         menuItems.push(item('hibernate', t('hibernate'), () => act('hibernate')));
       } else {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
+        menuItems.push(h('div', { key: 'sep', className: 'ddi-menu-sep' }));
         menuItems.push(item('trash', t('deleteTask'), () => {
           if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
           act('delete', '…');
-        }, 'dti-menu-danger'));
+        }, 'ddi-menu-danger'));
       }
-      parts.push(h('div', { className: 'dti-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
+      parts.push(h('div', { className: 'ddi-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
     }
-    if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
-    return h('div', { className: 'dti-menu-wrap' }, parts);
+    if (error) parts.push(h('span', { className: 'ddi-action-error' }, error));
+    return h('div', { className: 'ddi-menu-wrap' }, parts);
   }
 
   /** One task row: the six columns the list needs, plus an inline action menu. */
   function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
-    const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
+    const pillClass = task.status === 'active' ? ' ddi-pill-ok' : task.status === 'ended' ? ' ddi-pill-err' : '';
     const open = () => onOpen(task);
-    return h('div', { className: 'dti-task-row' + (picked ? ' dti-row-picked' : '') },
+    return h('div', { className: 'ddi-task-row' + (picked ? ' ddi-row-picked' : '') },
       h('input', {
-        className: 'dti-pick', type: 'checkbox', checked: picked === true,
+        className: 'ddi-pick', type: 'checkbox', checked: picked === true,
         'aria-label': task.title || task.id,
         onChange: () => onPick && onPick(),
         onClick: event => event.stopPropagation(),
       }),
-      h('div', { className: 'dti-task-iconcell' }, h(KindIcon, { category: task.category })),
-      h('div', { className: 'dti-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
+      h('div', { className: 'ddi-task-iconcell' }, h(KindIcon, { category: task.category })),
+      h('div', { className: 'ddi-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } },
-        h('div', { className: 'dti-task-namerow' },
-          h('span', { className: 'dti-card-title' }, task.title || task.id),
-          task.category ? h('span', { className: 'dti-cat dti-cat-' + String(task.category) },
+        h('div', { className: 'ddi-task-namerow' },
+          h('span', { className: 'ddi-card-title' }, task.title || task.id),
+          task.category ? h('span', { className: 'ddi-cat ddi-cat-' + String(task.category) },
             (COPY[locale()].categories || {})[task.category] || task.category) : null,
-          task.origin === 'builtin' ? h('span', { className: 'dti-tag' }, t('builtin')) : null),
-        task.description ? h('div', { className: 'dti-task-desc' }, task.description) : null),
-      h('div', { className: 'dti-task-sched' },
-        h('div', { className: 'dti-task-sched-trigger' }, task.trigger || '—'),
-        task.timeZone ? h('div', { className: 'dti-task-sched-zone' }, task.timeZone) : null),
-      h('div', { className: 'dti-task-next' },
-        h('div', { className: 'dti-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
-        task.nextRunAt ? h('div', { className: 'dti-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
-      h('div', { className: 'dti-task-statuscell' },
-        h('span', { className: 'dti-pill' + pillClass }, statusLabel),
+          task.origin === 'builtin' ? h('span', { className: 'ddi-tag' }, t('builtin')) : null),
+        task.description ? h('div', { className: 'ddi-task-desc' }, task.description) : null),
+      h('div', { className: 'ddi-task-sched' },
+        h('div', { className: 'ddi-task-sched-trigger' }, task.trigger || '—'),
+        task.timeZone ? h('div', { className: 'ddi-task-sched-zone' }, task.timeZone) : null),
+      h('div', { className: 'ddi-task-next' },
+        h('div', { className: 'ddi-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
+        task.nextRunAt ? h('div', { className: 'ddi-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
+      h('div', { className: 'ddi-task-statuscell' },
+        h('span', { className: 'ddi-pill' + pillClass }, statusLabel),
         h(TaskRowMenu, { task, onOpen, onRefresh })));
   }
 
@@ -153,7 +153,7 @@
     const [notify, setNotify] = React.useState(() => ({
       inApp: task.notifications?.inApp !== false,
       onFailure: task.notifications?.onFailure !== false,
-      onSuccess: task.notifications?.onSuccess === true,
+      onSuccess: task.notifications?.onSuccess !== false,
       feishu: task.notifications?.feishu !== false,
     }));
     const [notifyError, setNotifyError] = React.useState('');
@@ -277,71 +277,49 @@
         [t('maxSteps'), maxSteps, setMaxSteps],
         [t('maxToolCalls'), maxToolCalls, setMaxToolCalls],
       ];
-      const inputs = fields.map(([label, value, setter]) => h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, label),
-        h('input', { className: 'dti-input', type: 'number', value,
+      const inputs = fields.map(([label, value, setter]) => h('label', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, label),
+        h('input', { className: 'ddi-input', type: 'number', value,
           onChange: event => { setter(event.target.value); schedule(); } })));
-      return h('details', { className: 'dti-advanced' },
-        h('summary', { className: 'dti-field-label' }, t('advanced')),
-        h('div', { className: 'dti-limit-grid' }, inputs));
+      return h('details', { className: 'ddi-advanced' },
+        h('summary', { className: 'ddi-field-label' }, t('advanced')),
+        h('div', { className: 'ddi-limit-grid' }, inputs));
     };
 
-    // Two columns, like the reference: the fields that describe the task read on
-    // the left, the ones that decide when and where it runs sit in a card on the
-    // right. Stacking all of it made the form a long undifferentiated list.
-    const titleField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' },
+    // Header row: title beside category. The description runs full width; the
+    // instruction keeps the wide column and the execution controls sit in a card
+    // on the right, matching the CapGen config pane.
+    const titleField = h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' },
         t('taskTitle'),
-        h('span', { className: 'dti-count' }, String(title.length) + '/120')),
-      h('input', { className: 'dti-input', value: title, maxLength: 120,
-        onChange: event => { setTitle(event.target.value); schedule(); } }));
+        h('span', { className: 'ddi-count' }, String(title.length) + '/120')),
+      h('input', { className: 'ddi-input', value: title, maxLength: 120,
+        onChange: event => { setTitle(event.target.value); schedule(); } }),
+      builtin ? h('span', { className: 'ddi-field-note' }, t('builtinNote')) : null);
 
-    const categoryField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, t('categoryField')),
+    const categoryField = h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' }, t('categoryField')),
       builtin
-        ? h('select', { className: 'dti-select', value: category, disabled: true },
+        ? h('select', { className: 'ddi-select ddi-select-block', value: category, disabled: true },
             h('option', { value: category }, cats[category] || category))
-        : h('select', { className: 'dti-select', value: category,
+        : h('select', { className: 'ddi-select ddi-select-block', value: category,
             onChange: event => { setCategory(event.target.value); schedule(); } },
-            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
-      // One note, under the field it explains, instead of beside the title.
-      builtin ? h('span', { className: 'dti-field-note' }, t('categoryFixed')) : null);
+            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))));
 
-    const descriptionField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' },
+    const descriptionField = h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' },
         t('taskDescription'),
-        h('span', { className: 'dti-count' }, String(description.length) + '/500')),
-      h('textarea', { className: 'dti-textarea dti-textarea-sm', rows: 1, value: description,
+        h('span', { className: 'ddi-count' }, String(description.length) + '/500')),
+      h('textarea', { className: 'ddi-textarea ddi-textarea-sm', rows: 1, value: description,
         placeholder: t('descriptionPlaceholder'), maxLength: 500,
         onChange: event => { setDescription(event.target.value); schedule(); } }));
 
-    const scheduleRow = h('div', { className: 'dti-schedule-row' },
-      categoryField,
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('freqLabel')),
-        h('select', { className: 'dti-select', value: freq,
-          onChange: event => { setFreq(event.target.value); schedule(); } },
-          h('option', { value: 'daily' }, t('freqDaily')),
-          h('option', { value: 'weekly' }, t('freqWeekly')),
-          h('option', { value: 'monthly' }, t('freqMonthly')),
-          h('option', { value: 'once' }, t('freqOnce')))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('timeLabel')),
-        h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
-          onChange: event => { setTime(event.target.value); schedule(); } })),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('timeZone')),
-        h('select', { className: 'dti-select', value: timeZone,
-          onChange: event => { setTimeZone(event.target.value); schedule() } },
-          TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone)))));
-
-    const promptField = h('label', { className: 'dti-field dti-field-grow' },
-      h('span', { className: 'dti-field-label' }, t('taskPrompt')),
-      h('textarea', { className: 'dti-textarea', rows: 9, value: prompt,
+    const promptField = h('label', { className: 'ddi-field ddi-field-grow' },
+      h('span', { className: 'ddi-field-label' }, t('taskPrompt')),
+      h('textarea', { className: 'ddi-textarea', rows: 9, value: prompt,
         onChange: event => { setPrompt(event.target.value); schedule(); } }));
 
-    // The schedule band below carries category/cadence/clock/zone. The side
-    // card keeps only execution environment and limits, so nothing is duplicated.
+    // Workspace + mode card, then the trigger card: when and where it runs.
     const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces)
       ? workspacesState.data.workspaces : [];
     const workspaceOptions = workspaceRows.slice();
@@ -353,11 +331,11 @@
     if (!modeOptions.some(row => String(row.id) === String(mode)) && mode) {
       modeOptions.push({ id: mode, title: mode });
     }
-    const workspaceCard = h('div', { className: 'dti-form-card' },
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('workspace')),
+    const workspaceFields = h('div', { className: 'ddi-field-row' },
+      h('label', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, t('workspace')),
         h('select', {
-          className: 'dti-select', value: workspace,
+          className: 'ddi-select ddi-select-block', value: workspace,
           onChange: event => {
             const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
             setWorkspace(event.target.value);
@@ -368,60 +346,149 @@
           h('option', { value: '' }, t('followDefault')),
           workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
             row.title || row.path || String(row.id))))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('mode')),
-        h('select', { className: 'dti-select', value: mode, onChange: event => { setMode(event.target.value); schedule() } },
+      h('label', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, t('mode')),
+        h('select', { className: 'ddi-select ddi-select-block', value: mode,
+          onChange: event => { setMode(event.target.value); schedule(); } },
           modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-            row.title || String(row.id))))),
-      h('div', { className: 'dti-form-note' }, t('followDefault')));
+            row.title || String(row.id))))));
+
+    const triggerCard = h('div', { className: 'ddi-form-card' },
+      h('div', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, t('trigger')),
+        h('div', { className: 'ddi-trigger-cols' },
+          h('label', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('freqLabel')),
+            h('select', { className: 'ddi-select', value: freq,
+              onChange: event => { setFreq(event.target.value); schedule(); } },
+              h('option', { value: 'daily' }, t('freqDaily')),
+              h('option', { value: 'weekly' }, t('freqWeekly')),
+              h('option', { value: 'monthly' }, t('freqMonthly')),
+              h('option', { value: 'once' }, t('freqOnce')))),
+          h('label', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('timeLabel')),
+            h('input', { className: 'ddi-input ddi-input-time', type: 'time', value: time,
+              onChange: event => { setTime(event.target.value); schedule(); } })),
+          h('label', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('timeZone')),
+            h('select', { className: 'ddi-select', value: timeZone,
+              onChange: event => { setTimeZone(event.target.value); schedule() } },
+              TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone))))),
+        freq === 'weekly'
+          ? h('div', { className: 'ddi-field' },
+              h('span', { className: 'ddi-field-label' }, t('weekdays')),
+              h('div', { className: 'ddi-days' }, WEEKDAYS.map(day => h('button', {
+                key: day.value, type: 'button',
+                className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
+                onClick: () => { toggleDay(day.value); schedule(); },
+              }, day.label))))
+          : null));
 
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
       ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
       h('button', {
         key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-        className: 'dti-notify-row', onClick: () => toggleNotify(key),
-      }, h('span', { className: 'dti-notify-label' }, label),
-         h('span', { className: 'dti-switch-track' + (notify[key] ? ' dti-switch-on' : '') },
-           h('span', { className: 'dti-switch-knob' }))));
+        className: 'ddi-notify-row', onClick: () => toggleNotify(key),
+      }, h('span', { className: 'ddi-notify-label' }, label),
+         h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
+           h('span', { className: 'ddi-switch-knob' }))));
 
-    return h('div', { className: 'dti-form' },
-      // The reference puts category at the top of the right column, level with the
-      // title. Keeping it on the left left the right column two items short, so it
-      // ended well above the left and the page read as unbalanced.
-      // Three rows, like the reference: title and category side by side, the
-      // description across the full width, then the order beside the right panel.
-      // A two-column split put the panel next to the title and left it short.
-      h('div', { className: 'dti-form-grid' },
-        h('div', { className: 'dti-form-span' }, titleField),
-        scheduleRow,
-        h('div', { className: 'dti-form-span' }, descriptionField),
-        h('div', { className: 'dti-form-split' },
+    return h('div', { className: 'ddi-form' },
+      h('div', { className: 'ddi-form-grid' },
+        h('div', { className: 'ddi-form-headrow' }, titleField, categoryField),
+        h('div', { className: 'ddi-form-span' }, descriptionField),
+        h('div', { className: 'ddi-form-split' },
           promptField,
-          h('div', { className: 'dti-form-side' }, workspaceCard, renderLimits()))),
-      h('div', { className: 'dti-form-section' },
-        h('div', { className: 'dti-section-label' }, t('notifySection')),
+          h('div', { className: 'ddi-form-side' }, workspaceFields, triggerCard)),
+        h('div', { className: 'ddi-form-span' }, renderLimits())),
+      h('div', { className: 'ddi-form-section' },
+        h('div', { className: 'ddi-section-label' }, t('notifySection')),
         notifyRows,
-        notify.feishu ? h('div', { className: 'dti-form-note' }, t('notifyFeishuHint')) : null,
-        h('div', { className: 'dti-form-actions' },
-          h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
+        notify.feishu ? h('div', { className: 'ddi-form-note' }, t('notifyFeishuHint')) : null,
+        h('div', { className: 'ddi-form-actions' },
+          h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
             disabled: feishuState === 'testing',
             onClick: testFeishu }, feishuState === 'testing' ? t('testing') : t('testFeishu')),
-          feishuState === 'ok' ? h('span', { className: 'dti-form-ok' }, t('feishuOk')) : null,
-          feishuState === 'fail' ? h('span', { className: 'dti-action-error' }, feishuMessage) : null),
-        notifyError ? h('span', { className: 'dti-action-error' }, notifyError) : null),
-      h('div', { className: 'dti-form-foot' },
-        h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
-        saveState === 'pending' ? h('span', { className: 'dti-card-meta' }, t('autosavePending')) : null,
-        saveState === 'saved' ? h('span', { className: 'dti-form-ok' }, t('autosaveSaved')) : null,
-        saveState === 'invalid' ? h('span', { className: 'dti-action-error' }, t('autosaveInvalid')) : null)
+          feishuState === 'ok' ? h('span', { className: 'ddi-form-ok' }, t('feishuOk')) : null,
+          feishuState === 'fail' ? h('span', { className: 'ddi-action-error' }, feishuMessage) : null),
+        notifyError ? h('span', { className: 'ddi-action-error' }, notifyError) : null),
+      h('div', { className: 'ddi-form-foot' },
+        h('span', { className: 'ddi-card-meta' }, t('autosaveHint')),
+        saveState === 'pending' ? h('span', { className: 'ddi-card-meta' }, t('autosavePending')) : null,
+        saveState === 'saved' ? h('span', { className: 'ddi-form-ok' }, t('autosaveSaved')) : null,
+        saveState === 'invalid' ? h('span', { className: 'ddi-action-error' }, t('autosaveInvalid')) : null)
     );
   }
 
-  function TaskDetail({ task, onBack, version, onChanged }) {
+  /** Schedule headline without the clock/zone: those live in the small hint. */
+  function scheduleHeadline(task) {
+    const kind = String(task && (task.kind || task.cadence) || 'daily');
+    if (kind === 'weekly') {
+      const days = Array.isArray(task.weekdays)
+        ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
+        : [];
+      const labels = days.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '')
+        .filter(Boolean).join('、');
+      return labels ? '每周' + labels : '每周';
+    }
+    if (kind === 'monthly' || kind === 'cron') return '每月';
+    if (kind === 'once' || kind === 'at') return '单次';
+    return '每天';
+  }
+
+  /** Last-run status word for the overview card, plus its run-status tone. */
+  function lastResultStatus(status) {
+    const raw = String(status || '').toLowerCase();
+    const normalized = ['success', 'passed', 'ok', 'done'].includes(raw) ? 'succeeded'
+      : ['error', 'errored'].includes(raw) ? 'failed'
+        : ['timeout'].includes(raw) ? 'timed_out'
+          : ['cancelled'].includes(raw) ? 'canceled' : raw;
+    if (normalized === 'succeeded') return { value: t('success'), tone: 'ok' };
+    if (['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(normalized)) {
+      return { value: t('failed'), tone: 'err' };
+    }
+    if (!normalized) return { value: t('notRunYet'), tone: '' };
+    return { value: (COPY[locale()].state || {})[normalized] || normalized, tone: '' };
+  }
+
+  /** CapGen-style overview: stat strip, recent runs, then execution environment. */
+  function DetailOverview({ stats, runs, runsLabel, emptyRunsLabel, onOpenRuns, onOpenSession, onCancelRun, exec, tech }) {
+    return h('div', { className: 'ddi-overview' },
+      h('div', { className: 'ddi-stats' }, (stats || []).map((item, index) =>
+        h(Stat, { key: String(index), label: item.label, value: item.value, hint: item.hint, tone: item.tone, size: item.size }))),
+      h('div', { className: 'ddi-panel' },
+        h('div', { className: 'ddi-panel-head' },
+          h('div', { className: 'ddi-panel-title' }, runsLabel),
+          onOpenRuns ? h('button', { type: 'button', className: 'ddi-linkbtn', onClick: onOpenRuns }, t('fullRecord') + ' ›') : null),
+        Array.isArray(runs) && runs.length > 0
+          ? h('div', { className: 'ddi-page-body ddi-recent-runs' }, runs.map((run, index) =>
+              h(RunRow, {
+                key: String(run.runId || run.sessionId || index), run,
+                onCancel: onCancelRun, onOpenSession: onOpenSession,
+              })))
+          : h('div', { className: 'ddi-panel-empty' }, emptyRunsLabel)),
+      h('div', { className: 'ddi-panel' },
+        h('div', { className: 'ddi-panel-title' }, t('execEnv')),
+        h('div', { className: 'ddi-env-grid' }, (exec || []).map((item, index) =>
+          h('div', { key: String(index), className: 'ddi-env-item' },
+            h('div', { className: 'ddi-env-label' }, item.label),
+            h('div', { className: 'ddi-env-value' }, item.value || '—')))),
+        Array.isArray(tech) && tech.length > 0
+          ? h('div', { className: 'ddi-tech-block' },
+              h('div', { className: 'ddi-panel-divider' }),
+              h('div', { className: 'ddi-panel-subtitle' }, t('techInfo')),
+              tech.map((row, index) =>
+                h('div', { key: String(index), className: 'ddi-kv' },
+                  h('span', { className: 'ddi-k' }, row.label),
+                  h('span', { className: 'ddi-v' }, row.value || '—'))))
+          : null));
+  }
+  function TaskDetail({ task, onBack, version, onChanged, onOpenSession }) {
     const [pane, setPane] = React.useState('overview');
     const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
     const noticesState = useEndpoint('/notices', version);
+    const modesState = useEndpoint('/modes', 0);
     const panes = [
       { value: 'overview', label: t('overview') },
       { value: 'config', label: t('config') },
@@ -438,51 +505,74 @@
         // match would leak another task's alerts into this pane.
         const mine = all.filter(item => String(item.taskId || '') === String(task.id || ''));
         if (mine.length === 0) return h(Empty, { title: t('noticesEmpty') });
-        const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
-        return h('div', { className: 'dti-detail-pane' }, mine.map((item, index) =>
-          h('div', { key: String(index), className: 'dti-notice-row' },
-            h('span', { className: 'dti-pill' + tone(item.level) }, item.level),
-            h('span', { className: 'dti-notice-title' }, item.title),
-            h('span', { className: 'dti-card-meta' }, item.detail))));
+        const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
+        return h('div', { className: 'ddi-detail-pane' }, mine.map((item, index) =>
+          h('div', { key: String(index), className: 'ddi-notice-row' },
+            h('span', { className: 'ddi-pill' + tone(item.level) }, item.level),
+            h('span', { className: 'ddi-notice-title' }, item.title),
+            h('span', { className: 'ddi-card-meta' }, item.detail))));
       });
     } else if (pane === 'runs') {
       body = h(StateBlock, { state: runsState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
         const runs = Array.isArray(data.runs) ? data.runs : [];
         if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
-        return h('div', { className: 'dti-detail-pane' }, runs.map((run, index) => h('div', { key: String(index), className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, '● ' + (run.title || task.title)),
-            h('div', { className: 'dti-card-meta' }, [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs), t('steps') + ' ' + run.steps, t('toolCalls') + ' ' + run.toolCalls].filter(Boolean).join(' · '))),
-          run.errorCount > 0 ? h('span', { className: 'dti-pill dti-pill-err' }, t('errors', { count: run.errorCount })) : null)));
+        return h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
+          h(RunRow, {
+            key: String(run.runId || run.sessionId || index), run,
+            onCancel: onChanged, onOpenSession: onOpenSession,
+          })));
       });
     } else {
-      body = h('div', { className: 'dti-detail-pane' },
-        h('div', { className: 'dti-stats' },
-          h(Stat, { label: t('status'), value: task.status === 'active' ? t('enabled') : t('paused') }),
-          h(Stat, { label: t('nextRun'), value: task.nextRunAt ? formatTime(task.nextRunAt) : '—' }),
-          h(Stat, { label: t('lastResult'), value: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('notRunYet') }),
-          h(Stat, { label: t('schedule'), value: task.trigger || '—' })),
-        h('div', { className: 'dti-section-label' }, t('execEnv')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('workspace')), h('span', { className: 'dti-v' }, task.workspaceTitle || task.workspace || t('followDefault'))),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('origin')),
-          h('span', { className: 'dti-v' }, task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—'))),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('categoryField')),
-          h('span', { className: 'dti-v' }, (COPY[locale()].categories || {})[task.category] || task.category || '—')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('taskId')), h('span', { className: 'dti-v' }, task.id)));
+      const runs = runsState.data && Array.isArray(runsState.data.runs) ? runsState.data.runs : [];
+      const catLabel = (COPY[locale()].categories || {})[task.category] || task.category || '—';
+      const originLabel = task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—');
+      const modeHit = (modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : []).find(item => String(item.id) === String(task.mode));
+      const modeLabel = modeHit ? String(modeHit.title || modeHit.id) : (task.mode || t('autoMode'));
+      const stateLabel = task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused');
+      const nextValue = task.status === 'active'
+        ? (task.nextRunAt ? formatTime(task.nextRunAt) : t('notRunYet'))
+        : (task.status === 'paused' ? t('paused') : t('noRunHint'));
+      const last = lastResultStatus(task.lastDeliveryStatus || (task.lastDelivery ? task.lastDelivery.status : ''));
+      body = h(DetailOverview, {
+        stats: [
+          { label: t('status'), value: stateLabel, hint: originLabel, size: 'sm' },
+          { label: t('nextRun'), value: nextValue, hint: task.status === 'active' ? '' : t('noAutoRun'), size: 'sm' },
+          { label: t('lastResult'), value: last.value, tone: last.tone, hint: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('resultAfterRun'), size: 'sm' },
+          { label: t('schedule'), value: scheduleHeadline(task), hint: [task.time, task.timeZone].filter(Boolean).join(' · '), size: 'sm' },
+        ],
+        runs: runs.slice(0, 3),
+        runsLabel: t('recentRuns', { count: 3 }),
+        emptyRunsLabel: t('noRunRecord'),
+        onOpenRuns: () => setPane('runs'),
+        onOpenSession: onOpenSession,
+        onCancelRun: onChanged,
+        exec: [
+          { label: t('runMode'), value: modeLabel },
+          { label: t('workspace'), value: task.workspaceTitle || task.workspace || t('followDefault') },
+          { label: t('category'), value: catLabel },
+        ],
+        tech: [
+          { label: t('taskId'), value: task.id },
+          { label: t('origin'), value: originLabel },
+          task.sourceBuiltinId ? { label: t('templateId'), value: task.sourceBuiltinId } : null,
+          { label: t('createdAtLabel'), value: task.createdAt ? formatTime(task.createdAt) : '' },
+          { label: t('updatedAtLabel'), value: task.updatedAt ? formatTime(task.updatedAt) : '' },
+        ].filter(Boolean),
+      });
     }
-    return h('div', { className: 'dti-detail' },
-      h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
-      h('div', { className: 'dti-detail-head' },
-        h('div', { className: 'dti-detail-titlerow' },
-          h('div', { className: 'dti-detail-identity' },
+    return h('div', { className: 'ddi-detail' },
+      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
+      h('div', { className: 'ddi-detail-head' },
+        h('div', { className: 'ddi-detail-titlerow' },
+          h('div', { className: 'ddi-detail-identity' },
             h(KindIcon, { category: task.category, size: 'lg' }),
-            h('div', { className: 'dti-detail-heading' },
-              h('div', { className: 'dti-detail-namerow' },
-                h('h2', { className: 'dti-detail-title' }, task.title || task.id),
-                h('span', { className: 'dti-pill ' + (task.status === 'active' ? 'dti-pill-ok' : task.status === 'ended' ? 'dti-pill-err' : 'dti-pill-warn') },
+            h('div', { className: 'ddi-detail-heading' },
+              h('div', { className: 'ddi-detail-namerow' },
+                h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
+                h('span', { className: 'ddi-pill ' + (task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
                   task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
-              task.description ? h('div', { className: 'dti-detail-sub' }, task.description) : null)),
-          h('div', { className: 'dti-row-gap' },
+              task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
+          h('div', { className: 'ddi-row-gap' },
             h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
               onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
             h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
@@ -504,7 +594,7 @@
                 onBack && onBack();
                 onChanged && onChanged();
               } }))),
-        h('div', { className: 'dti-card-meta' }, task.trigger || '')),
-      h(SegmentedControl, { id: 'dti-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'dti-segmented', onChange: setPane }),
+        h('div', { className: 'ddi-card-meta' }, task.trigger || '')),
+      h(SegmentedControl, { id: 'ddi-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
       body);
   }

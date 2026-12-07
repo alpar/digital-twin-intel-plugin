@@ -34,28 +34,30 @@ test('config card has push and components tabs with the push gate first', async 
   assert.ok(source.includes('tabPush'), 'push tab copy missing')
   assert.ok(source.includes('componentsTitle'), 'components tab copy missing')
   assert.equal(source.includes("panel('quiet'"), false, 'quiet hours must not have its own tab')
-  assert.ok(source.includes('h(SettingsForm,'), 'native SettingsForm must own the single save button')
-  assert.equal(source.includes('dti-config-save'), false, 'no second manual save button')
+  assert.ok(source.includes('.ddi-config-panel[hidden]'), 'hidden tab panels must actually hide')
+  assert.ok(source.includes('const persist ='), 'every field must auto-save through one path')
+  assert.equal(source.includes('h(SettingsForm,'), false, 'no host SettingsForm save button')
+  assert.equal(source.includes('ddi-config-save'), false, 'no manual save button')
 })
 
 test('the push gate is the first control in the push panel', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   const panel = source.slice(source.indexOf("panel('push'"))
   const gate = panel.indexOf('onTogglePush')
+  const chat = panel.indexOf("ct('chatIdLabel')")
   const plugin = panel.indexOf("ct('pluginTitle')")
-  const chat = panel.indexOf("stageField('feishuHomeChatId'")
   assert.ok(gate >= 0, 'push gate missing from push panel')
-  assert.ok(gate < plugin, 'push gate must precede the plugin detection card')
-  assert.ok(chat > plugin, 'chat id stays under the push section')
+  assert.ok(chat > gate, 'chat id must sit after the push gate')
+  assert.ok(chat < plugin, 'chat id must precede the plugin detection card')
 })
 
-test('preference edits stage into the model for unified save', async () => {
+test('every field auto-saves without a manual save button', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  assert.ok(source.includes('defaultValue: value'), 'preference inputs must be uncontrolled')
-  assert.ok(source.includes('const stageField ='), 'edits must stage into the model')
-  assert.ok(source.includes('const commitField ='), 'blurred fields must be validated')
-  assert.ok(source.includes('onSave: props.save'), 'native SettingsForm owns the single save action')
-  assert.ok(source.includes("props.edit(key, String(raw))"), 'staging must pass a non-empty string to light dirty')
+  assert.ok(source.includes('const persist ='), 'single persist path missing')
+  assert.ok(source.includes('onChatIdChange'), 'chat id must auto-save')
+  assert.ok(source.includes('onWorkspaceChange'), 'default workspace must auto-save')
+  assert.equal(source.includes('onSave: props.save'), false, 'no SettingsForm save action')
+  assert.equal(source.includes('h(SettingsForm,'), false, 'no SettingsForm save button')
 })
 
 test('connection section detects feishu-im and keeps the chat id', async () => {
@@ -65,9 +67,9 @@ test('connection section detects feishu-im and keeps the chat id', async () => {
   assert.ok(source.includes('plugin-manager/changed'), 'must refresh on plugin install changes')
   assert.ok(source.includes('FEISHU_IM_REPO'), 'must offer an install guide link')
   assert.ok(source.includes('pluginRecheck'), 'must offer a recheck action')
-  assert.ok(source.includes("stageField('feishuHomeChatId'"), 'chat id must stay editable')
+  assert.ok(source.includes('onChatIdChange'), 'chat id must stay editable')
   const panel = source.slice(source.indexOf("panel('push'"))
-  for (const removed of ["feishuApi('/feishu/connect'", "feishuApi('/feishu/test'", 'SettingsSecretField', 'dti-feishu-secret']) {
+  for (const removed of ["feishuApi('/feishu/connect'", "feishuApi('/feishu/test'", 'SettingsSecretField', 'ddi-feishu-secret']) {
     assert.equal(panel.includes(removed), false, 'obsolete Feishu config remains in UI: ' + removed)
   }
 })
@@ -86,7 +88,8 @@ test('connection copy is bilingual', async () => {
   assert.deepEqual(Object.keys(copy).sort(), ['en', 'zh'])
   for (const lang of ['zh', 'en']) {
     for (const key of ['tabPush', 'chatIdLabel', 'chatIdHint', 'pluginTitle', 'pluginInstalled',
-      'pluginMissing', 'pluginInstallDocs', 'pluginRecheck']) {
+      'pluginMissing', 'pluginInstallDocs', 'pluginRecheck', 'recheckPushOff',
+      'recheckSuccess', 'recheckMissing', 'recheckFailed']) {
       assert.equal(typeof copy[lang][key], 'string', `${lang}.${key} missing`)
       assert.ok(copy[lang][key].length > 0)
     }
@@ -95,9 +98,9 @@ test('connection copy is bilingual', async () => {
 
 test('push switch auto-saves and the components tab bridges the host rows', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  assert.ok(source.includes("'data-dti-config-tab': tab"), 'card must expose the active tab for the host-rows rule')
+  assert.ok(source.includes("'data-ddi-config-tab': tab"), 'card must expose the active tab for the host-rows rule')
   assert.ok(source.includes("panel('components'"), 'components panel missing')
   assert.ok(source.includes('bundleRowCount'), 'component count reader missing')
-  assert.ok(source.includes('saveConfig({ pushEnabled: value })'), 'push switch must write through saveConfig')
-  assert.ok(source.includes('clearTimeout(pushTimer.current)'), 'push auto-save must debounce')
+  assert.ok(source.includes('persist({ pushEnabled: value }'), 'push switch must write through saveConfig')
+  assert.ok(source.includes('clearTimeout(saveTimers.current.push)'), 'push auto-save must debounce')
 })

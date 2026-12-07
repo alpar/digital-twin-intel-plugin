@@ -80,7 +80,7 @@ test('client-src exists and 00/90 keep the loader envelope complete', () => {
   assert.ok(prelude.includes("require('@deepseek-ai/dsh-client-ui-primitives')"), 'host primitives must be required in the prelude')
 
   const app = fragmentText('90-app.js')
-  assert.ok(app.includes('function DtiDailyPage(props)'), 'the page component must live in 90-app.js')
+  assert.ok(app.includes('function DdiDailyPage(props)'), 'the page component must live in 90-app.js')
   assert.ok(app.includes('function apply(ctx)'), 'apply must live in 90-app.js')
   assert.ok(app.includes('exports.apply = apply;'), 'the app fragment must export apply')
   assert.ok(app.trimEnd().endsWith('return module.exports;\n} });'), '90-app.js must close the factory and loader')
@@ -142,11 +142,11 @@ test('the factory loads from the minified bundle', async () => {
     return {}
   })
   assert.equal(typeof mod.apply, 'function', 'apply must survive minification')
-  assert.equal(typeof mod.DtiDailyPage, 'function', 'DtiDailyPage must survive minification')
-  assert.equal(typeof mod.DtiPanelIcon, 'function', 'DtiPanelIcon must survive minification')
+  assert.equal(typeof mod.DdiDailyPage, 'function', 'DdiDailyPage must survive minification')
+  assert.equal(typeof mod.DdiPanelIcon, 'function', 'DdiPanelIcon must survive minification')
   assert.ok(Array.from(mod.inject).includes('slots'), 'the page must inject slots')
   assert.ok(Array.from(mod.inject).includes('locale'), 'the page must follow the locale channel')
-  assert.equal(mod.__lazyTest__.snapshotKey('/summary'), 'dti.page.snapshot.v1:/summary', 'lazy hooks must still be reachable')
+  assert.equal(mod.__lazyTest__.snapshotKey('/summary'), 'ddi.page.snapshot.v1:/summary', 'lazy hooks must still be reachable')
 })
 
 test('client.src.js keeps the lazy test hooks and all six skeleton components', async () => {
@@ -172,7 +172,7 @@ test('the report detail bar puts the external-open button at the far right', asy
   assert.ok(constants.includes("openHtml: '↗ 浏览器打开'"), 'the label must read ↗ 浏览器打开')
   assert.equal(constants.includes("外部浏览器打开"), false, 'the old label must be gone')
   // A spacer between the back button and the action pushes it to the right edge.
-  const bar = board.slice(board.indexOf('dti-report-detail-bar'), board.indexOf("h('iframe'"))
-  assert.ok(bar.includes('dti-detail-spacer'), 'a spacer must separate back from the action')
-  assert.ok(bar.indexOf('dti-detail-spacer') < bar.indexOf('openHtml'), 'the spacer precedes the action button')
+  const bar = board.slice(board.indexOf('ddi-report-detail-bar'), board.indexOf("h('iframe'"))
+  assert.ok(bar.includes('ddi-detail-spacer'), 'a spacer must separate back from the action')
+  assert.ok(bar.indexOf('ddi-detail-spacer') < bar.indexOf('openHtml'), 'the spacer precedes the action button')
 })

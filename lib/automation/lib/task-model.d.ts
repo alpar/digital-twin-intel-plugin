@@ -1,16 +1,16 @@
 /**
- * DTI task model. Pure functions, no DSH imports.
+ * DDI task model. Pure functions, no DSH imports.
  *
  * Structure follows CapGen's three-layer schema idea (wire / stored / resolved),
- * adapted to DTI's reality: the host `schedule` service owns the trigger and
- * execution carrier, while DTI keeps the richer task metadata in a sidecar.
+ * adapted to DDI's reality: the host `schedule` service owns the trigger and
+ * execution carrier, while DDI keeps the richer task metadata in a sidecar.
  *
  * A stored task therefore splits in two:
  *   - carrier  : host schedule entry (id/title/prompt/timing/target/status)
- *   - metadata : DTI sidecar record (origin/state/category/limits/overrides...)
+ *   - metadata : DDI sidecar record (origin/state/category/limits/overrides...)
  * `resolveTask` merges them into the single shape the page and prompt builder use.
  */
-/** DTI task classes. These select the generic output guidance in prompt-builder. */
+/** DDI task classes. These select the generic output guidance in prompt-builder. */
 export declare const CATEGORIES: readonly string[];
 export declare const DEFAULT_CATEGORY = "research";
 export declare const ORIGINS: readonly string[];
@@ -138,7 +138,7 @@ export declare function normalizeLimits(input?: unknown, settings?: TaskSettings
 /** True when a limits block equals the inherited defaults -> do not persist. */
 export declare function limitsAreDefault(limits?: unknown, settings?: TaskSettings): boolean;
 /**
- * Trigger shape accepted by the host schedule. Cadence is the DTI-level class;
+ * Trigger shape accepted by the host schedule. Cadence is the DDI-level class;
  * `timing` is the concrete host rule. We keep both so the model can render the
  * guidance and the carrier can be created without re-deriving the rule.
  */

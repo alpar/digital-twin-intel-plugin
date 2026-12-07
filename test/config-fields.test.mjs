@@ -11,6 +11,12 @@ const { Config } = await import(join(ROOT, 'config/index.js'))
 const DEFAULTS = {
   pushEnabled: true,
   feishuHomeChatId: '',
+  defaultWorkspace: '',
+  runTimeoutMinutes: 60,
+  idleTimeoutMinutes: 5,
+  maxSteps: 300,
+  maxToolCalls: 1200,
+  inAppNotify: true,
 }
 
 /**
@@ -29,7 +35,7 @@ test('every documented default matches the schema default', () => {
     assert.deepEqual(readField(resolved, key), expected, 'default mismatch for ' + key)
   }
   // Guard against a field added to the schema but forgotten in this table.
-  assert.equal(Object.keys(DEFAULTS).length, 2)
+  assert.equal(Object.keys(DEFAULTS).length, 8)
 })
 
 test('volatile fields expose get() instead of a bare value', () => {

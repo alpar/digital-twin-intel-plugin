@@ -1,5 +1,5 @@
 /**
- * DTI sidecar task store.
+ * DDI sidecar task store.
  *
  * The host `schedule` service owns the carrier (id/title/prompt/timing/target/
  * status) but exposes no custom metadata. This store keeps the richer task

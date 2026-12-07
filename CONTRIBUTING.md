@@ -109,7 +109,7 @@ test/                    node:test 用例
 
 1. 常量放 `report-contract.ts`
 2. 若涉及渲染，改 `reports.ts` 的 `markdownToHtml` 或样式
-3. 同步 `preset/.../skills/dti-report-templates/SKILL.md` 与写作人设
+3. 同步 `preset/.../skills/ddi-report-templates/SKILL.md` 与写作人设
 4. 验收闸门 `report-gate.ts` 加可观测检查
 5. 三处必须一致——过去排版反复返工，根因就是规则散落多处
 
@@ -155,16 +155,16 @@ timezone: Asia/Shanghai
 weekdays: [1]              # weekly 必填 1..7；其余用 []
 output: reports/{{week}}-my-research.md
 roles:
-  - id: dti-collector-cn
+  - id: ddi-collector-cn
     wave: 1
     output: candidates_zh.json
-  - id: dti-verifier
+  - id: ddi-verifier
     wave: 2
     output: verified_items.json
-  - id: dti-analyst
+  - id: ddi-analyst
     wave: 3
     output: analysis.json
-  - id: dti-research-writer
+  - id: ddi-research-writer
     wave: 4
     output: reports/{{week}}-my-research.md
 instruction: 页面「改为我的任务」时展示的一句话说明
@@ -193,12 +193,12 @@ run_id：{{runId}}
 
 | 角色 | 波次 | 产出 |
 | :-- | :-- | :-- |
-| `dti-collector-cn` | 1 | 中文候选 |
-| `dti-collector-en` | 1 | 英文候选 |
-| `dti-verifier` | 2 | `verified_items.json` |
-| `dti-analyst` | 3 | `analysis.json` |
-| `dti-daily-writer` | 4 | 日报 |
-| `dti-research-writer` | 4 | 研究 / 周报 / 月报 |
+| `ddi-collector-cn` | 1 | 中文候选 |
+| `ddi-collector-en` | 1 | 英文候选 |
+| `ddi-verifier` | 2 | `verified_items.json` |
+| `ddi-analyst` | 3 | `analysis.json` |
+| `ddi-daily-writer` | 4 | 日报 |
+| `ddi-research-writer` | 4 | 研究 / 周报 / 月报 |
 
 ### 可用占位符
 
@@ -209,7 +209,7 @@ run_id：{{runId}}
 - 解析与渲染：`src/automation/lib/template-engine.ts`（`loadTemplates`、`renderTemplate`、`unresolvedVars`、`nextStart`、`buildRrule`、`defaultVars`）
 - 列表合并：`src/plugin-page/service/context.ts`
 - 模板工具：`src/automation/tools/template.ts`
-- 写作指引：`preset/dsh-dti-intel/skills/dti-task-template/SKILL.md`（完整字段与示例）
+- 写作指引：`preset/dsh-dti-intel/skills/ddi-task-template/SKILL.md`（完整字段与示例）
 
 ## 7. 数据与存储
 
@@ -236,10 +236,10 @@ run_id：{{runId}}
 自建一个页面实例（不干扰正在用的 DSH）：
 
 ~~~bash
-DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile dti-web --host 127.0.0.1 --port 51290 --no-open
+DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile ddi-web --host 127.0.0.1 --port 51290 --no-open
 ~~~
 
-拿到带 token 的地址后，用 curl 带 cookie 访问 `/dti-page/*`；页面交互用 playwright-core 走真实浏览器更可靠（`plugin-page` 的 iframe、懒加载都不是纯 DOM 能覆盖的）。
+拿到带 token 的地址后，用 curl 带 cookie 访问 `/ddi-page/*`；页面交互用 playwright-core 走真实浏览器更可靠（`plugin-page` 的 iframe、懒加载都不是纯 DOM 能覆盖的）。
 
 **改完必须看渲染产物，不能只看测试通过。** 历史上出现过链接被正则误删、样式没生效（因为没重建 lib）这类只有看产物才发现的问题。
 

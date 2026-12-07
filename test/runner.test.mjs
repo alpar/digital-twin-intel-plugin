@@ -28,7 +28,7 @@ const writeOut = (outputPath, text) => { mkdirSync(join(outputPath, '..'), { rec
 const baseTask = {
   taskId: 't1',
   instruction: '写一句话到 out.txt',
-  title: '[DTI] 测试任务',
+  title: '[DDI] 测试任务',
   roles: [{ id: 'writer', wave: 1, output: 'out.txt' }],
 }
 

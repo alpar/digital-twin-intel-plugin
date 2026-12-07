@@ -53,14 +53,14 @@ test('each run row owns its error panel', async () => {
 
 test('run detail card is gone; the row summary is not interactive', async () => {
   const source = await readFile(join(ROOT, 'plugin-page/client-src/60-runs.js'), 'utf8')
-  assert.equal(source.includes('dti-run-detail'), false, 'detail card markup must be removed')
-  assert.equal(source.includes('dti-run-facts'), false, 'detail facts must be removed')
-  assert.equal(source.includes('dti-run-message'), false, 'duplicate message block must be removed')
+  assert.equal(source.includes('ddi-run-detail'), false, 'detail card markup must be removed')
+  assert.equal(source.includes('ddi-run-facts'), false, 'detail facts must be removed')
+  assert.equal(source.includes('ddi-run-message'), false, 'duplicate message block must be removed')
   assert.equal(source.includes('role: \'button\', tabIndex: 0'), false, 'summary must not act as a detail toggle')
 })
 
 test('run history keeps CapGen error detail fields', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-runs-normalize-'))
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-runs-normalize-'))
   try {
     await writeFile(join(dir, 'runs.jsonl'), JSON.stringify({
       runId: 'r-rich', taskId: 't-rich', status: 'failed', startedAt: '2026-12-06T00:00:00Z',

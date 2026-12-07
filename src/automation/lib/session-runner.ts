@@ -1,5 +1,5 @@
 /**
- * Run one DTI task in a fresh Session owned by the task's Workspace.
+ * Run one DDI task in a fresh Session owned by the task's Workspace.
  *
  * This is the CapGen-style execution seam: the task does not become a child
  * subagent of the page session. It creates a normal Session through the host
@@ -279,7 +279,7 @@ export async function runTaskInNewSession(
         : {}
       let prompt = buildRunPrompt({
         id: task.id,
-        title: '[DTI] ' + String(task.title || task.id || ''),
+        title: '[DDI] ' + String(task.title || task.id || ''),
         description: task.description,
         instruction: task.instruction,
         category: task.category,
@@ -307,7 +307,7 @@ export async function runTaskInNewSession(
 
       try {
         await sessionController.prompt({
-          requestId: 'dti-' + randomUUID(),
+          requestId: 'ddi-' + randomUUID(),
           sessionId,
           mode: 'queue',
           content: [{ type: 'text', text: prompt }],

@@ -9,7 +9,7 @@
   const PAGE_CACHE = new Map(); // path -> { data, status, updatedAt }
   const IN_FLIGHT = new Map(); // in-flight request per path (dedupe)
   const SNAPSHOT_VERSION = 1;
-  const SNAPSHOT_KEY_PREFIX = 'dti.page.snapshot.v1';
+  const SNAPSHOT_KEY_PREFIX = 'ddi.page.snapshot.v1';
   const SNAPSHOT_TTL_MS = 10 * 60 * 1000; // 10 minutes
   const SNAPSHOT_MAX_BYTES = 200 * 1024; // one snapshot entry, serialised length
   // Snapshot only carries display fields: never tokens, prompts, HTML or raw text.
@@ -118,6 +118,47 @@
   function clearPageCache() {
     PAGE_CACHE.clear();
     IN_FLIGHT.clear();
+  }
+
+  /**
+   * Hard reload for the page: drop this plugin's client caches and local
+   * storage, then reload with a cache-busting query. This lets an edited client
+   * bundle load without restarting the host.
+   */
+  function forceReloadPage() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (key && key.indexOf('ddi.') === 0) keys.push(key);
+        }
+        keys.forEach(key => localStorage.removeItem(key));
+      }
+    } catch {}
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+        const keys = [];
+        for (let i = 0; i < sessionStorage.length; i += 1) {
+          const key = sessionStorage.key(i);
+          if (key && key.indexOf('ddi.') === 0) keys.push(key);
+        }
+        keys.forEach(key => sessionStorage.removeItem(key));
+      }
+    } catch {}
+    clearPageCache();
+    try {
+      if (typeof caches !== 'undefined' && caches && typeof caches.keys === 'function') {
+        caches.keys().then(names => names.forEach(name => { try { caches.delete(name) } catch {} })).catch(() => {});
+      }
+    } catch {}
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('__ddi_reload', String(Date.now()));
+      window.location.replace(url.toString());
+    } catch {
+      try { window.location.reload(); } catch {}
+    }
   }
 
   /**

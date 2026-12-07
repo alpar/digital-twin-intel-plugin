@@ -6,7 +6,7 @@ import {
   validateWire, defaultCustomConfig, resolveTask, buildStoredPatch, copyAsMine,
 } from '../automation/lib/task-model.js'
 
-test('categories and bounds mirror DTI classes with CapGen limit ranges', () => {
+test('categories and bounds mirror DDI classes with CapGen limit ranges', () => {
   assert.deepEqual(CATEGORIES, ['daily', 'market', 'weekly', 'monthly', 'research', 'monitor', 'review'])
   assert.deepEqual(LIMIT_BOUNDS.runTimeoutMinutes, [5, 120])
   assert.deepEqual(LIMIT_BOUNDS.maxToolCalls, [100, 5000])
@@ -133,7 +133,7 @@ test('workspace and workspaceTitle round-trip through resolve and stored patch',
 })
 
 
-test('mode defaults to the DTI preset and round-trips through the stored patch', () => {
+test('mode defaults to the DDI preset and round-trips through the stored patch', () => {
   const resolved = resolveTask({ id: 't', origin: 'custom', state: 'active', category: 'daily',
     custom: { title: '日报', instruction: 'x', category: 'daily', trigger: {} } }, null, {})
   assert.equal(resolved.mode, 'dsh-dti-intel')

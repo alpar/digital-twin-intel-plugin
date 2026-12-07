@@ -1,5 +1,5 @@
 ---
-name: dti-pipeline-roots
+name: ddi-pipeline-roots
 description: DTi 情报站流水线的项目根发现与路径约定：在任何机器、任何 profile、任何工作区下定位根目录与 DSH 工具，禁止硬编码用户目录。
 ---
 
@@ -10,7 +10,7 @@ description: DTi 情报站流水线的项目根发现与路径约定：在任何
 
 ## 2. 根目录发现顺序
 按序取第一个通过特征文件校验的目录：
-1. 环境变量 `DTI_PIPELINE_ROOT`（新规范，首选）。
+1. 环境变量 `DDI_PIPELINE_ROOT`（新规范，首选）。
 2. 环境变量 `HERMES_HOME`（兼容旧布局）。
 3. 当前会话工作区根目录（任务若在流水线工作区运行）。
 4. `<cwd>/digital-twin-intel-pipeline`、`<cwd>/work/digital-twin-intel-pipeline`。

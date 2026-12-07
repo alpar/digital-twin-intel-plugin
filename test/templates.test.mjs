@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadTemplates, renderTemplate, unresolvedVars } from '../automation/lib/template-engine.js'
@@ -13,7 +13,7 @@ test('loads three templates with required fields', async () => {
   const list = await loadTemplates(TEMPLATES)
   assert.equal(list.length, 3)
   const ids = list.map(t => t.id).sort()
-  assert.deepEqual(ids, ['daily-news','monthly-deepdive','weekly-research'])
+  assert.deepEqual(ids, ['dti-daily-news','dti-monthly-deepdive','dti-weekly-research'])
   for (const t of list) {
     assert.ok(t.title)
     assert.ok(t.cadence)
@@ -24,7 +24,7 @@ test('loads three templates with required fields', async () => {
 
 test('renders daily template without unresolved variables', async () => {
   const list = await loadTemplates(TEMPLATES)
-  const daily = list.find(t => t.id === 'daily-news')
+  const daily = list.find(t => t.id === 'dti-daily-news')
   const prompt = renderTemplate(daily, { date: '2026-12-03', runId: '2026-12-03-0800', pipelineRoot: '/tmp/pipeline' })
   assert.ok(prompt.includes('2026-12-03'))
   assert.ok(prompt.includes('2026-12-03-0800'))
@@ -33,11 +33,14 @@ test('renders daily template without unresolved variables', async () => {
 
 test('template copy stays in the digital-twin domain', async () => {
   const list = await loadTemplates(TEMPLATES)
-  const copy = list.map(t => readFileSync(join(TEMPLATES, t.id + '.md'), 'utf8')).join('\n')
+  const copy = readdirSync(TEMPLATES)
+    .filter(name => name.endsWith('.md'))
+    .map(name => readFileSync(join(TEMPLATES, name), 'utf8'))
+    .join('\n')
   for (const term of ['自选股', '个股', '标的', '指数与板块', '外盘与汇率', '公告原文', '行情']) {
     assert.equal(copy.includes(term), false, 'stock-research term leaked into template copy: ' + term)
   }
-  assert.ok(copy.includes('数字孪生'), 'template copy must keep the DTI domain')
+  assert.ok(copy.includes('数字孪生'), 'template copy must keep the DDI domain')
 })
 
 test('every template declares a structured, multi-wave roles plan', async () => {
@@ -56,7 +59,7 @@ test('every template declares a structured, multi-wave roles plan', async () => 
 
 test('a template roles plan drives runner waves serially, parallel within a wave', async () => {
   const list = await loadTemplates(TEMPLATES)
-  const daily = list.find((t) => t.id === 'daily-news')
+  const daily = list.find((t) => t.id === 'dti-daily-news')
   // Drop output paths so this test isolates wave orchestration from artifacts.
   const roles = daily.roles.map((role) => ({ id: role.id, wave: role.wave }))
   const root = join(process.cwd(), '.tmp', 'templates-wave-test')
@@ -74,8 +77,8 @@ test('a template roles plan drives runner waves serially, parallel within a wave
   assert.deepEqual(waveNumbers, [...waveNumbers].sort((a, b) => a - b), 'waves must run in ascending order')
   assert.ok(record.waves.length >= 2, 'daily template must produce at least two waves')
   // The two wave-1 collectors both start before the wave-2 verifier (serial waves).
-  const verifierAt = seen.indexOf('dti-verifier')
-  assert.ok(verifierAt > seen.indexOf('dti-collector-cn'))
-  assert.ok(verifierAt > seen.indexOf('dti-collector-en'))
+  const verifierAt = seen.indexOf('ddi-verifier')
+  assert.ok(verifierAt > seen.indexOf('ddi-collector-cn'))
+  assert.ok(verifierAt > seen.indexOf('ddi-collector-en'))
   assert.equal(record.roles.length, roles.length)
 })

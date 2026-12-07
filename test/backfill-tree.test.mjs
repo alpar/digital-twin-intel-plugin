@@ -16,7 +16,7 @@ function writeZstd(file, lines) {
 }
 
 test('backfill links a subagent across the session- prefix and records its failures', () => {
-  const home = mkdtempSync(join(tmpdir(), 'dti-backfill-home-'))
+  const home = mkdtempSync(join(tmpdir(), 'ddi-backfill-home-'))
   try {
     const runRoot = join(home, '.dsh', 'automation', 'digital-twin-intel-pipeline', 'runs')
     mkdirSync(runRoot, { recursive: true })

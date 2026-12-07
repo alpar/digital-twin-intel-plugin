@@ -3,6 +3,7 @@
  * These are the small read-only surfaces around the core board domain.
  */
 import { stats as dedupStats } from '../../automation/lib/dedup.js'
+import { getRuntimeConfig } from '../../config/index.js'
 import { listLogFiles, listReports, readOperationLog } from '../server/index.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
@@ -19,7 +20,10 @@ export function createSystemService(ctx: PageContext): PageHandlers {
     },
 
     'system.workspaces'(request: PageRequest): void {
-      request.json(200, { workspaces: ctx.listWorkspaces() })
+      request.json(200, {
+        workspaces: ctx.listWorkspaces(),
+        defaultWorkspace: getRuntimeConfig().defaultWorkspace || '',
+      })
     },
 
     async 'system.modes'(request: PageRequest): Promise<void> {

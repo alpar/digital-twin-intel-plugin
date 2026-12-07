@@ -1,5 +1,5 @@
 ---
-name: dti-news-protocol
+name: ddi-news-protocol
 description: DTi 情报站采集与验收协议：来源分工、候选字段、去重、日期窗口、来源分级。
 ---
 

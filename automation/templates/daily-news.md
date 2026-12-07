@@ -1,5 +1,5 @@
 ---
-id: daily-news
+id: dti-daily-news
 version: 3
 title: 数字孪生日报
 description: 每个运行日北京时间 08:00 生成 15-25 条数字孪生、物理 AI 与世界模型情报
@@ -10,19 +10,19 @@ timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{date}}-digital-twin-intel.md
 roles:
-  - id: dti-collector-cn
+  - id: ddi-collector-cn
     wave: 1
     output: candidates_zh.json
-  - id: dti-collector-en
+  - id: ddi-collector-en
     wave: 1
     output: candidates_en.json
-  - id: dti-verifier
+  - id: ddi-verifier
     wave: 2
     output: verified_items.json
-  - id: dti-analyst
+  - id: ddi-analyst
     wave: 3
     output: analysis.json
-  - id: dti-daily-writer
+  - id: ddi-daily-writer
     wave: 4
     output: reports/{{date}}-digital-twin-intel.md
 instruction: 只做当日数字孪生日报，产出 15 到 25 条中文条目，按重要性排序。覆盖数字孪生、物理 AI、世界模型与跨主题交叉信号四类。优先隔夜新增：技术发布、产品进展、产业投资、政策监管与供应链变化；旧闻只在解释今日变化时引用。每条写清发生了什么、为什么重要、影响哪类技术路线、应用场景或产业环节、来源与首发日期，来源给可点击链接，转载稿回溯到首发，多家转载合并为一条并标最早来源。候选不足 15 条时说明缺哪块，不用旧闻凑数；超过 25 条按影响面裁剪。技术路线与应用场景只用来解释具体事件，不单独成节，不写套话开场，不复述新闻通稿。结尾落到具体技术、产品、项目或事件，说明接下来看什么。

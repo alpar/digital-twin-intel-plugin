@@ -1,4 +1,4 @@
-  function DtiDailyPage(props) {
+  function DdiDailyPage(props) {
     ensureStyle();
     // Injected by the host slot; opens a finished run's own session. Optional.
     const openSession = props && typeof props.openSession === 'function' ? props.openSession : null;
@@ -14,7 +14,7 @@
       { value: 'runs', label: t('viewRuns') },
     ];
 
-    const [railCollapsed, setRailCollapsed] = usePersistedFlag('dti.rail.collapsed', false);
+    const [railCollapsed, setRailCollapsed] = usePersistedFlag('ddi.rail.collapsed', false);
     // Board time-range filter, lifted so the stats strip and the report list
     // share one window; the filter sits above the stats.
     const [reportDays, setReportDays] = React.useState('0');
@@ -31,7 +31,7 @@
       const stamp = nowMs();
       const start = lastTabClickAt || pageBootAt;
       if (typeof window !== 'undefined') {
-        window.__DTI_LAST_TIMING__ = {
+        window.__DDI_LAST_TIMING__ = {
           clickToMountMs: Math.max(0, stamp - start),
           mountToBoardMs: null,
           at: new Date().toISOString(),
@@ -44,9 +44,9 @@
       if (!boardState.data) return;
       boardReadyRef.current = true;
       const stamp = nowMs();
-      const previous = typeof window !== 'undefined' && window.__DTI_LAST_TIMING__ ? window.__DTI_LAST_TIMING__ : {};
+      const previous = typeof window !== 'undefined' && window.__DDI_LAST_TIMING__ ? window.__DDI_LAST_TIMING__ : {};
       if (typeof window !== 'undefined') {
-        window.__DTI_LAST_TIMING__ = {
+        window.__DDI_LAST_TIMING__ = {
           clickToMountMs: typeof previous.clickToMountMs === 'number'
             ? previous.clickToMountMs
             : Math.max(0, mountAtRef.current - (lastTabClickAt || pageBootAt)),
@@ -59,7 +59,7 @@
     // The 12-month heatmap lives on the Runs page as a full-width panel above
     // the run list; a picked day narrows the list below it. The picked day is
     // lifted here so the calendar and the run list share it.
-    const onHeatmap = () => h('div', { id: 'dti-anchor-heatmap', className: 'dti-heat-full' },
+    const onHeatmap = () => h('div', { id: 'ddi-anchor-heatmap', className: 'ddi-heat-full' },
       h(HeatmapSection, { version }));
 
     const showBoardSkeleton = tab === 'board' && !openDate && !boardState.data
@@ -74,7 +74,7 @@
           : h(BoardView, {
               version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
             });
-    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
+    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1), onOpenSession: openSession });
     else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession });
 
     // The rail only belongs on the board: task and run pages already fill the width.
@@ -87,20 +87,21 @@
     // The time-range filter that drives both the stats and the report list sits
     // directly above the stats strip, board only.
     const boardFilterRow = showRail
-      ? h('div', { className: 'dti-filter-row dti-board-filter' },
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '7' ? ' dti-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '30' ? ' dti-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '0' ? ' dti-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')))
+      ? h('div', { className: 'ddi-filter-row ddi-board-filter' },
+          h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '7' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
+          h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '30' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
+          h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '0' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')),
+          h('button', { type: 'button', className: 'ddi-btn ddi-btn-sm ddi-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
       : null;
     // Filter sits directly on top of the stats, tighter than the page rhythm.
     const boardHead = showRail
-      ? h('div', { className: 'dti-board-head' }, boardFilterRow, statsRow)
+      ? h('div', { className: 'ddi-board-head' }, boardFilterRow, statsRow)
       : null;
 
     const mainRow = showRail
-      ? h('div', { className: 'dti-split' },
-          h('div', { className: 'dti-split-main' }, body),
-          h('div', { className: 'dti-split-rail' },
+      ? h('div', { className: 'ddi-split' },
+          h('div', { className: 'ddi-split-main' }, body),
+          h('div', { className: 'ddi-split-rail' },
             h(BoardRail, {
               version, collapsed: railCollapsed,
               onToggle: () => setRailCollapsed(!railCollapsed),
@@ -115,25 +116,25 @@
 
     const openNewTask = () => setShowNewTask(true);
 
-    return h('div', { className: 'dti-page dti-root' },
-      h('div', { className: 'dti-page-head' },
-        h('div', { className: 'dti-page-titles' },
-          h('h1', { className: 'dti-page-title' }, t('title')),
-          h('div', { className: 'dti-page-sub' }, t('subtitle'))),
-        h('div', { className: 'dti-page-nav' },
+    return h('div', { className: 'ddi-page ddi-root' },
+      h('div', { className: 'ddi-page-head' },
+        h('div', { className: 'ddi-page-titles' },
+          h('h1', { className: 'ddi-page-title' }, t('title')),
+          h('div', { className: 'ddi-page-sub' }, t('subtitle'))),
+        h('div', { className: 'ddi-page-nav' },
           h(SegmentedControl, {
-            id: 'dti-page-tabs',
+            id: 'ddi-page-tabs',
             value: tab,
             options,
             label: t('title'),
             disabled: false,
-            className: 'dti-segmented',
+            className: 'ddi-segmented',
             onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); },
           })),
-        h('div', { className: 'dti-page-actions' },
-          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
+        h('div', { className: 'ddi-page-actions' },
+          h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
-      h('div', { className: 'dti-page-scroll' },
+      h('div', { className: 'ddi-page-scroll' },
         h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
         showBoardSkeleton ? null : boardHead,
         renderedMainRow),
@@ -144,7 +145,7 @@
       }));
   }
 
-  const PAGE_LOCALE_NS = 'dti.page';
+  const PAGE_LOCALE_NS = 'ddi.page';
 
   /** Register the page's dictionaries with the host locale channel and follow switches. */
   function installLocale(ctx) {
@@ -172,7 +173,7 @@
       id: PANEL_ID,
       order: 30,
       label: () => t('panel'),
-    }, DtiPanelIcon));
+    }, DdiPanelIcon));
 
     ctx.slots.inject('main', () => ctx.slots.register({
       name: 'main',
@@ -193,7 +194,7 @@
           return false
         },
       }),
-    }, DtiDailyPage));
+    }, DdiDailyPage));
 
     // Warm the two hottest endpoints after first paint. Idle callback keeps the
     // warm-up off the critical path; browsers without it fall back to a timer.
@@ -208,16 +209,16 @@
     }
   }
 
-  exports.name = 'dti-daily-page';
+  exports.name = 'ddi-daily-page';
   exports.apply = apply;
   exports.inject = ['slots', 'locale'];
-  exports.DtiDailyPage = DtiDailyPage;
+  exports.DdiDailyPage = DdiDailyPage;
   // Exported for the render harness: the detail view is a pure function of a
   // task, so it can be rendered without driving the list's state.
   exports.TaskDetail = TaskDetail;
   exports.TasksView = TasksView;
   exports.TaskConfigForm = TaskConfigForm;
-  exports.DtiPanelIcon = DtiPanelIcon;
+  exports.DdiPanelIcon = DdiPanelIcon;
   exports.PANEL_ID = PANEL_ID;
   exports.PAGE_ROUTE = PAGE_ROUTE;
   // P6 test hooks: pure handles over the snapshot/cache layer so the vm harness

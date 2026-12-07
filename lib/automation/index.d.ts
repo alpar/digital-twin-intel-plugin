@@ -1,6 +1,6 @@
 import type { AutomationConfig, PluginContext } from './tools/types.js';
 export type { AutomationConfig, CredentialsLike, PluginContext, PluginLoggerLike, ToolRegistryLike, } from './tools/types.js';
-export declare const name = "dti-automation";
+export declare const name = "ddi-automation";
 export declare const inject: string[];
 export declare const Config: import("@deepseek-ai/schemastery").Schema<Record<string, unknown>>;
 /**

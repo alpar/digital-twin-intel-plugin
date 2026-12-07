@@ -5,13 +5,13 @@
  */
 
 /** Sidebar row id, shared with the browser half. */
-export const PANEL_ID = 'dti-daily'
+export const PANEL_ID = 'ddi-daily'
 
 /** Plugin entry name. */
-export const PLUGIN_NAME = 'dti-daily-page'
+export const PLUGIN_NAME = 'ddi-daily-page'
 
 /** URL prefix the browser half fetches; drift = the page never loads (test pins both). */
-export const PAGE_ROUTE = '/dti-page'
+export const PAGE_ROUTE = '/ddi-page'
 
 /** Request body cap. Refused before buffering so a huge body cannot exhaust memory. */
 export const MAX_BODY_BYTES = 64 * 1024

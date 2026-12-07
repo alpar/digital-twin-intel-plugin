@@ -9,6 +9,16 @@
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  /** Compact run timestamp: MM/DD HH:mm, matching the runs list. */
+  function formatRunTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    const pad = n => String(n).padStart(2, '0');
+    return pad(date.getMonth() + 1) + '/' + pad(date.getDate()) +
+      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
   /** Relative day label for "next run": today / tomorrow / in N days / in Nh. */
   function relativeDay(value) {
     if (!value) return '';
@@ -43,6 +53,6 @@
   }
 
   /** Sidebar glyph. Must be the row's direct icon child: a wrapper lifts it above the label. */
-  function DtiPanelIcon({ size }) {
+  function DdiPanelIcon({ size }) {
     return h(IconClockOutlineRegular, { size });
   }

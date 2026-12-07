@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  DTI_ROLE_PRESET_IDS, SIBLING_DENIED_TOOLS, LEAF_WRITE_DENIED_TOOLS,
+  DDI_ROLE_PRESET_IDS, SIBLING_DENIED_TOOLS, LEAF_WRITE_DENIED_TOOLS,
   roleGuardReasonFor, registerRoleGuard,
 } from '../automation/lib/role-guard.js'
 
@@ -27,13 +27,13 @@ function ctxFor(claim, opts = {}) {
 test('role ids have one source shared by the roster filter and the guard', async () => {
   const lib = await readFile(join(ROOT, 'lib/index.js'), 'utf8')
   // The roster filter must consume the shared list, not keep its own copy.
-  assert.ok(lib.includes('DTI_ROLE_PRESET_IDS'), 'roster filter must import the shared role ids')
+  assert.ok(lib.includes('DDI_ROLE_PRESET_IDS'), 'roster filter must import the shared role ids')
   assert.ok(lib.includes('role-guard.js'), 'the shared list lives in role-guard.js')
-  assert.equal(DTI_ROLE_PRESET_IDS.length, 6)
+  assert.equal(DDI_ROLE_PRESET_IDS.length, 6)
 })
 
 test('leaf roles are denied sibling-control and workspace-write tools', () => {
-  for (const role of DTI_ROLE_PRESET_IDS) {
+  for (const role of DDI_ROLE_PRESET_IDS) {
     const reason = roleGuardReasonFor(ctxFor(role))
     for (const tool of SIBLING_DENIED_TOOLS) {
       const denial = reason({ name: tool, agent: { ctx: {} } })
@@ -47,7 +47,7 @@ test('leaf roles are denied sibling-control and workspace-write tools', () => {
 })
 
 test('non-leaf tools stay allowed for a role', () => {
-  const reason = roleGuardReasonFor(ctxFor('dti-collector-cn'))
+  const reason = roleGuardReasonFor(ctxFor('ddi-collector-cn'))
   assert.equal(reason({ name: 'send_message', agent: { ctx: {} } }), undefined)
   assert.equal(reason({ name: 'skill', agent: { ctx: {} } }), undefined)
 })
@@ -60,12 +60,12 @@ test('main preset and unknown identity fail open', () => {
 })
 
 test('missing registry or a throwing claim fails open', () => {
-  assert.equal(roleGuardReasonFor(ctxFor('dti-verifier', { noRegistry: true }))({ name: 'write', agent: {} }), undefined)
-  assert.equal(roleGuardReasonFor(ctxFor('dti-verifier', { throws: true }))({ name: 'list_agents', agent: {} }), undefined)
+  assert.equal(roleGuardReasonFor(ctxFor('ddi-verifier', { noRegistry: true }))({ name: 'write', agent: {} }), undefined)
+  assert.equal(roleGuardReasonFor(ctxFor('ddi-verifier', { throws: true }))({ name: 'list_agents', agent: {} }), undefined)
 })
 
 test('no tool name means no decision', () => {
-  const reason = roleGuardReasonFor(ctxFor('dti-analyst'))
+  const reason = roleGuardReasonFor(ctxFor('ddi-analyst'))
   assert.equal(reason({ agent: { ctx: {} } }), undefined)
 })
 

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { apply } from '../preset/dsh-dti-intel/tool-guard.js'
 
-test('DTI leaf tool guard denies CodeBuddy and team tools but keeps role tools', () => {
+test('DDI leaf tool guard denies CodeBuddy and team tools but keeps role tools', () => {
   const calls = []
   const ctx = {
     tools: {
@@ -27,6 +27,6 @@ test('DTI leaf tool guard denies CodeBuddy and team tools but keeps role tools',
   assert.ok(!calls[0].deny.includes('bash'))
 })
 
-test('DTI leaf tool guard is inert without a tool service', () => {
+test('DDI leaf tool guard is inert without a tool service', () => {
   assert.doesNotThrow(() => apply({}))
 })

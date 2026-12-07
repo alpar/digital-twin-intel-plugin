@@ -222,8 +222,8 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         },
       }),
     })
-    if (typeof webCtx.effect === 'function') webCtx.effect(register, 'dti-daily-page: report data route')
+    if (typeof webCtx.effect === 'function') webCtx.effect(register, 'ddi-daily-page: report data route')
     else register()
   })
-  ctx.logger?.info?.('dti-daily-page: host route active at ' + PAGE_ROUTE)
+  ctx.logger?.info?.('ddi-daily-page: host route active at ' + PAGE_ROUTE)
 }

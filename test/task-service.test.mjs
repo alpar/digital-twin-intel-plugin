@@ -17,7 +17,7 @@ const BUILTIN = {
 }
 
 async function harness(options = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-service-'))
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-service-'))
   const store = createTaskStore({ file: join(dir, 'tasks.json') })
   const runCalls = []
   const svc = createTaskService({
@@ -44,7 +44,7 @@ test('create writes a custom task to the local table with a scheduler trigger', 
   assert.equal(task.origin, 'custom')
   assert.equal(task.state, 'active')
   assert.equal(task.category, 'research')
-  assert.ok(task.id.startsWith('dti_'))
+  assert.ok(task.id.startsWith('ddi_'))
   const row = await h.store.get(task.id)
   assert.equal(row.carrierId, undefined, 'no host carrier id is written anymore')
   assert.equal(row.ownSchedule, true)

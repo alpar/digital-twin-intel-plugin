@@ -8,7 +8,7 @@
   },
   "card": {
     "title": "DTi 情报站",
-    "unavailable": "dti-config 配置命名空间不可用",
+    "unavailable": "ddi-config 配置命名空间不可用",
     "saving": "保存中…",
     "saved": "配置已保存",
     "saveFailed": "保存失败：{message}",
@@ -39,7 +39,7 @@
   "tools": {
     "templateList": "列出插件内置的自动化模板。",
     "templatePreview": "用给定变量渲染一个模板，返回最终任务提示词。",
-    "taskCreate": "基于模板创建定时任务，写入本地任务表并由 DTI 调度器执行。",
+    "taskCreate": "基于模板创建定时任务，写入本地任务表并由 DDI 调度器执行。",
     "taskList": "列出本地任务表中的定时任务；休眠的模板不会出现在列表里。",
     "secretStatus": "查询飞书 App Secret 是否已配置，只返回配置状态、可写性和掩码。",
     "secretSet": "只写方式写入飞书 App Secret，绝不返回明文。",
@@ -55,7 +55,7 @@
     "upstreamFailed": "{label} 调用失败：{message}"
   },
   "params": {
-    "templateId": "模板 id，取自 dti_template_list。",
+    "templateId": "模板 id，取自 ddi_template_list。",
     "date": "运行日期 YYYY-MM-DD。",
     "runId": "运行 id。",
     "week": "ISO 周标签。",

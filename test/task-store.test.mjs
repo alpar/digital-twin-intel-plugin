@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createTaskStore } from '../automation/lib/task-store.js'
 
 async function scratch() {
-  const dir = await mkdtemp(join(tmpdir(), 'dti-store-'))
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-store-'))
   return { dir, file: join(dir, 'tasks.json') }
 }
 

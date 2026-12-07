@@ -20,7 +20,7 @@ import type { TaskRecord } from './lib/session-runner.js'
 import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { notConfigured } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
-import { getRuntimeConfig } from '../config/index.js'
+import { getRuntimeConfig, taskSettingsFromRuntime } from '../config/index.js'
 import type { AutomationConfig, PluginContext, ToolDeps } from './tools/types.js'
 
 export interface AutomationRuntime {
@@ -69,7 +69,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   }
 
   // A scheduler tick runs outside any tool call, so remember the latest
-  // initiating Agent from DTI tool executions; the registry is the fallback.
+  // initiating Agent from DDI tool executions; the registry is the fallback.
   let initiatingAgent: unknown
   function captureAgent(exec: unknown): void {
     if (isObjectLike(exec) && exec.agent && typeof exec.agent === 'object') initiatingAgent = exec.agent
@@ -177,7 +177,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
         definitions,
         defaultCwd: resolved.defaultCwd,
         profileName: 'desktop',
-        settings: {},
+        settings: taskSettingsFromRuntime(),
         runTask: runScheduledTask,
       } as TaskServiceOptions & { defaultCwd?: string })
     })()

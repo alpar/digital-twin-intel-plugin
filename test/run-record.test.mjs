@@ -19,7 +19,7 @@ import { readRunHistory } from '../plugin-page/data.js'
  */
 
 function workspace() {
-  const root = mkdtempSync(join(tmpdir(), 'dti-runrecord-'))
+  const root = mkdtempSync(join(tmpdir(), 'ddi-runrecord-'))
   return { root, done: () => rmSync(root, { recursive: true, force: true }) }
 }
 

@@ -1,5 +1,5 @@
 ---
-name: dti-report-templates
+name: ddi-report-templates
 description: DTi 情报站报告模板：日报格式、研究报告格式、格式 lint 规则。
 ---
 

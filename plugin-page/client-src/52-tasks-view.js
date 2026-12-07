@@ -1,4 +1,4 @@
-  function TasksView({ version, onRefresh }) {
+  function TasksView({ version, onRefresh, onOpenSession }) {
     const state = useEndpoint('/tasks', version);
     const [open, setOpen] = React.useState(null);
     const [openTemplate, setOpenTemplate] = React.useState(null);
@@ -23,7 +23,7 @@
       await postJson('/task/action', { id: task.id, action });
       onRefresh && onRefresh();
     };
-    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
+    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh, onOpenSession });
     if (openTemplate) return h(TemplateDetail, { template: openTemplate, onBack: () => setOpenTemplate(null), onAdded: onRefresh });
     const cats = COPY[locale()].categories || {};
     const pageParts = [
@@ -33,20 +33,20 @@
         const running = all.filter(task => task.running);
         const bodyParts = [];
         if (running.length > 0) {
-          bodyParts.push(h('div', { className: 'dti-running-bar' },
-            h('span', { className: 'dti-live-dot' }),
+          bodyParts.push(h('div', { className: 'ddi-running-bar' },
+            h('span', { className: 'ddi-live-dot' }),
             t('runningNow') + ' ' + running.length + ' · ' + running.map(x => x.title || x.id).join('、')));
         }
         if (all.length === 0) {
           // Graded empty state: a first-time user needs a next step, not a
           // sentence. Templates below are the fastest path; otherwise create.
-          bodyParts.push(h('div', { className: 'dti-empty' },
-            h('div', { className: 'dti-empty-icon' }, '☰'),
-            h('div', { className: 'dti-empty-title' }, t('tasksEmpty')),
-            h('div', { className: 'dti-empty-hint' }, t('tasksHint')),
-            h('div', { className: 'dti-empty-actions' },
-              h('span', { className: 'dti-card-meta' }, t('tasksFromTemplateOnly')))));
-          return h('div', { className: 'dti-page-body' }, bodyParts);
+          bodyParts.push(h('div', { className: 'ddi-empty' },
+            h('div', { className: 'ddi-empty-icon' }, '☰'),
+            h('div', { className: 'ddi-empty-title' }, t('tasksEmpty')),
+            h('div', { className: 'ddi-empty-hint' }, t('tasksHint')),
+            h('div', { className: 'ddi-empty-actions' },
+              h('span', { className: 'ddi-card-meta' }, t('tasksFromTemplateOnly')))));
+          return h('div', { className: 'ddi-page-body' }, bodyParts);
         }
         const counts = { all: all.length };
         for (const task of all) {
@@ -88,42 +88,42 @@
             setPicked(new Set());
             onRefresh && onRefresh();
           };
-          bodyParts.push(h('div', { className: 'dti-bulk-bar' },
-            h('span', { className: 'dti-card-meta' }, t('pickedCount', { count: picked.size })),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
-          if (bulkError) bodyParts.push(h('div', { className: 'dti-banner dti-banner-err' },
-            h('span', { className: 'dti-banner-text' }, bulkError)));
+          bodyParts.push(h('div', { className: 'ddi-bulk-bar' },
+            h('span', { className: 'ddi-card-meta' }, t('pickedCount', { count: picked.size })),
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
+          if (bulkError) bodyParts.push(h('div', { className: 'ddi-banner ddi-banner-err' },
+            h('span', { className: 'ddi-banner-text' }, bulkError)));
         }
-        bodyParts.push(h('div', { className: 'dti-task-filters' },
-          h('div', { className: 'dti-filter-row' },
-            h('span', { className: 'dti-card-meta' }, t('sortBy')),
+        bodyParts.push(h('div', { className: 'ddi-task-filters' },
+          h('div', { className: 'ddi-filter-row' },
+            h('span', { className: 'ddi-card-meta' }, t('sortBy')),
             [['recent', t('sortRecent')], ['title', t('sortTitle')], ['status', t('sortStatus')]].map(([key, label]) =>
               h('button', {
                 key, type: 'button',
-                className: 'dti-filter' + (sortBy === key ? ' dti-filter-on' : ''),
+                className: 'ddi-filter' + (sortBy === key ? ' ddi-filter-on' : ''),
                 onClick: () => setSortBy(key),
               }, label))),
-          h('div', { className: 'dti-type-filter-wrap' },
+          h('div', { className: 'ddi-type-filter-wrap' },
             h('select', {
-              className: 'dti-type-filter',
+              className: 'ddi-type-filter',
               value: filter,
               'aria-label': t('filterLabel'),
               onChange: event => setFilter(event.target.value),
             }, filters.map(key => h('option', { key, value: key },
               (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
-            h('svg', { className: 'dti-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
+            h('svg', { className: 'ddi-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
               h('path', { d: 'm6 9 6 6 6-6' }))),
-          h('label', { className: 'dti-search' },
+          h('label', { className: 'ddi-search' },
             h('svg', { viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
               h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' })),
             h('input', { type: 'search', value: query, placeholder: t('searchPlaceholder'),
               'aria-label': t('searchPlaceholder'), onChange: event => setQuery(event.target.value) }))));
         if (tasks.length === 0) {
-          bodyParts.push(h('div', { className: 'dti-empty-hint' },
+          bodyParts.push(h('div', { className: 'ddi-empty-hint' },
             t('noMatch'),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
               onClick: () => { setFilter('all'); setQuery(''); } }, t('clearFilter'))));
         } else {
           // CapGen renders a column header above the rows so the four fields
@@ -134,14 +134,14 @@
           // The two sortable headers double as the sort control, which is where
           // a table user looks first; the toolbar keeps the explicit buttons.
           const sortHead = (label, key) => h('button', {
-            className: 'dti-th' + (sortBy === key ? ' dti-th-on' : ''), type: 'button',
+            className: 'ddi-th' + (sortBy === key ? ' ddi-th-on' : ''), type: 'button',
             onClick: () => setSortBy(key),
             'aria-label': t('sortBy') + ': ' + label,
           }, label);
           // Four data cells, matching the row exactly: the row carries no
           // separate trigger column (the trigger sits in the title's meta line),
           // so a trigger header would push every later label one column right.
-          const tableParts = [h('div', { className: 'dti-table-head' },
+          const tableParts = [h('div', { className: 'ddi-table-head' },
             h('span', null, ''),
             h('span', null, ''),
             h('span', null, sortHead(t('taskCol'), 'title')),
@@ -152,11 +152,11 @@
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
               picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
           }
-          bodyParts.push(h('div', { className: 'dti-table' }, tableParts));
+          bodyParts.push(h('div', { className: 'ddi-table' }, tableParts));
         }
-        return h('div', { className: 'dti-page-body' }, bodyParts);
+        return h('div', { className: 'ddi-page-body' }, bodyParts);
       }),
-      h('div', { id: 'dti-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate })),
+      h('div', { id: 'ddi-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate })),
     ];
-    return h('div', { className: 'dti-tasks-page' }, pageParts);
+    return h('div', { className: 'ddi-tasks-page' }, pageParts);
   }

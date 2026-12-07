@@ -8,10 +8,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   const { IconClockOutlineRegular, SegmentedControl } = require('@deepseek-ai/dsh-client-ui-primitives');
 
   /** Sidebar row id and main-panel id must agree, or clicking the icon opens nothing. */
-  const PANEL_ID = 'dti-daily';
+  const PANEL_ID = 'ddi-daily';
   /** Must match PAGE_ROUTE in plugin-page/index.js; drift = the page never loads. */
-  const PAGE_ROUTE = '/dti-page';
-  const STYLE_ID = 'dti-page-style'
+  const PAGE_ROUTE = '/ddi-page';
+  const STYLE_ID = 'ddi-page-style'
   /**
    * The stored prompt carries the runtime contract; the form must show only the
    * order. Kept in step with extractInstruction in plugin-page/prompt.js.
@@ -46,9 +46,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       retry: '重试',
       listEmpty: '还没有生成过日报',
       colDate: '日期', colTitle: '报告', colItems: '条数',
-      listHint: '在「任务」标签里创建定时任务，或让主会话调用 dti_task_create。',
+      listHint: '在「任务」标签里创建定时任务，或让主会话调用 ddi_task_create。',
       tasksEmpty: '还没有定时任务',
-      tasksHint: '使用 dti_task_create 创建日报、周报或月度深挖任务。',
+      tasksHint: '使用 ddi_task_create 创建日报、周报或月度深挖任务。',
       logsEmpty: '还没有运行日志',
       logsHint: '流水线每次运行都会在这里留下记录。',
       items: '{count} 条',
@@ -76,6 +76,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
       followDefault: '跟随默认工作区', category: '任务分类',
       techInfo: '技术信息', taskId: '任务 ID', runId: '运行 ID', sessionId: '会话 ID', startedAt: '开始时间', finishedAt: '结束时间', errorCount: '错误数', roleCount: '角色数', waveCount: '波次数', delivery: '交付', deliverySent: '成功', deliveryFailed: '失败', message: '消息', taskPrompt: '任务指令',
+      noAutoRun: '当前不会自动运行', resultAfterRun: '运行后可在这里查看结果',
+      recentRuns: '最近 {count} 次运行', fullRecord: '完整记录',
+      templateId: '模板 ID', versionLabel: '模板版本', createdAtLabel: '创建时间', updatedAtLabel: '更新时间',
+      builtinNote: '内置模板的图标固定；复制为我的任务后可更换。',
+      templateLimitsNote: '模板不保留执行限制，添加任务后可在任务配置里调整。',
       runHistory: '运行历史', noRunRecord: '还没有运行记录',
       totalRuns: '次运行', success: '成功', failed: '失败',
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
@@ -122,6 +127,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relHours: '{n} 小时后', relDaysAgo: '{n} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
       newTask: '新建任务', newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
+      forceRefresh: '强制刷新',
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
@@ -139,9 +145,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       retry: 'Retry',
       listEmpty: 'No report has been generated yet',
       colDate: 'Date', colTitle: 'Report', colItems: 'Items',
-      listHint: 'Create a scheduled task in Tasks, or call dti_task_create from the main session.',
+      listHint: 'Create a scheduled task in Tasks, or call ddi_task_create from the main session.',
       tasksEmpty: 'No scheduled task yet',
-      tasksHint: 'Use dti_task_create to schedule daily, weekly or monthly research.',
+      tasksHint: 'Use ddi_task_create to schedule daily, weekly or monthly research.',
       logsEmpty: 'No run log yet',
       logsHint: 'Every pipeline run leaves a record here.',
       items: '{count} items',
@@ -161,6 +167,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       execEnv: 'Execution', runMode: 'Mode', workspace: 'Workspace',
       followDefault: 'Follow the default workspace', category: 'Category',
       techInfo: 'Technical', taskId: 'Task ID', runId: 'Run ID', sessionId: 'Session ID', startedAt: 'Started at', finishedAt: 'Finished at', errorCount: 'Errors', roleCount: 'Roles', waveCount: 'Waves', delivery: 'Delivery', deliverySent: 'sent', deliveryFailed: 'failed', message: 'Message', taskPrompt: 'Task prompt',
+      noAutoRun: 'This task will not run on its own', resultAfterRun: 'Results appear here after a run',
+      recentRuns: 'Recent {count} runs', fullRecord: 'Full history',
+      templateId: 'Template ID', versionLabel: 'Version', createdAtLabel: 'Created', updatedAtLabel: 'Updated',
+      builtinNote: 'The icon of a built-in template is fixed; copy it as your own task to change it.',
+      templateLimitsNote: 'Templates do not keep run limits; adjust them after adding the task.',
       runHistory: 'Run history', noRunRecord: 'No run recorded yet',
       totalRuns: 'runs', success: 'Succeeded', failed: 'Failed',
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
@@ -215,6 +226,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relHours: 'in {n}h', relDaysAgo: '{n} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
       newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
+      forceRefresh: 'Force refresh',
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
@@ -253,7 +265,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   /** The single icon renderer for every category surface. */
   function KindIcon({ category, size }) {
     const kind = Object.prototype.hasOwnProperty.call(KIND_GLYPHS, category) ? category : 'daily';
-    const cls = 'dti-kind-icon ' + kind + (size ? ' ' + size : '');
+    const cls = 'ddi-kind-icon ' + kind + (size ? ' ' + size : '');
     return h('span', { className: cls, 'aria-hidden': 'true' },
       h('svg', { viewBox: '0 0 22 22', fill: 'none', stroke: 'currentColor',
         'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
@@ -267,96 +279,96 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   const CSS = `
     /* Width and rhythm copied from CapGen's automation container so the two
        pages read as one product: 1080px cap, centred, fluid gutters. */
-    /* Semantic token layer: components reference --dti-*, never a raw host alias,
+    /* Semantic token layer: components reference --ddi-*, never a raw host alias,
        so one override block can retheme the page without touching each rule. */
-    .dti-root {
-      /* Base surfaces and text. Every rule below reads --dti-*, never a raw
+    .ddi-root {
+      /* Base surfaces and text. Every rule below reads --ddi-*, never a raw
          host alias, so one override block rethemes the whole page. */
-      --dti-surface: var(--dsw-alias-bg-base);
-      --dti-surface-alt: var(--dsw-alias-bg-l2);
-      --dti-border: var(--dsw-alias-border-l2);
-      --dti-text: var(--dsw-alias-label-primary);
-      --dti-text-dim: var(--dsw-alias-label-secondary);
-      --dti-text-mute: var(--dsw-alias-label-tertiary);
-      --dti-brand: var(--dsw-alias-brand-primary);
-      --dti-ok: var(--dsw-alias-state-success-primary);
+      --ddi-surface: var(--dsw-alias-bg-base);
+      --ddi-surface-alt: var(--dsw-alias-bg-l2);
+      --ddi-border: var(--dsw-alias-border-l2);
+      --ddi-text: var(--dsw-alias-label-primary);
+      --ddi-text-dim: var(--dsw-alias-label-secondary);
+      --ddi-text-mute: var(--dsw-alias-label-tertiary);
+      --ddi-brand: var(--dsw-alias-brand-primary);
+      --ddi-ok: var(--dsw-alias-state-success-primary);
       /* CapGen names the warn token after the label alias, not a -primary one.
          state-warning-primary does not exist in the host palette. */
-      --dti-warn: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warning-primary));
+      --ddi-warn: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warning-primary));
       /* CapGen names the error token state-error-primary. state-danger-primary
          does not exist in the host palette, so the old name resolved to nothing. */
-      --dti-err: var(--dsw-alias-state-error-primary, var(--dsw-alias-state-danger-primary));
-      --dti-ok-soft: var(--dsw-alias-state-success-tertiary);
-      --dti-surface-sunken: var(--dsw-alias-bg-module-platform);
-      --dti-hover: var(--dsw-alias-interactive-bg-hover);
-      /* CapGen semantic roles that DTI was missing. Each keeps a fallback so an
+      --ddi-err: var(--dsw-alias-state-error-primary, var(--dsw-alias-state-danger-primary));
+      --ddi-ok-soft: var(--dsw-alias-state-success-tertiary);
+      --ddi-surface-sunken: var(--dsw-alias-bg-module-platform);
+      --ddi-hover: var(--dsw-alias-interactive-bg-hover);
+      /* CapGen semantic roles that DDI was missing. Each keeps a fallback so an
          older host palette still resolves to a sane layer. */
-      --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
-      --dti-line: var(--dsw-alias-border-l3, var(--dsw-alias-border-l1));
-      --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
-      --dti-caption: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary));
-      --dti-field: var(--dsw-alias-bg-module-platform);
-      --dti-business: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
-      --dti-focus: var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
-      /* CapGen role aliases kept alongside the DTI-native names, so the eleven
+      --ddi-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+      --ddi-line: var(--dsw-alias-border-l3, var(--dsw-alias-border-l1));
+      --ddi-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+      --ddi-caption: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary));
+      --ddi-field: var(--dsw-alias-bg-module-platform);
+      --ddi-business: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
+      --ddi-focus: var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+      /* CapGen role aliases kept alongside the DDI-native names, so the eleven
          semantic roles read the same as the CapGen token table. */
-      --dti-muted: var(--dsw-alias-label-tertiary);
-      --dti-success: var(--dsw-alias-state-success-primary);
-      --dti-error: var(--dsw-alias-state-error-primary, var(--dsw-alias-state-danger-primary));
-      /* Heatmap ramp: five fixed steps derived from --dti-ok on the surface
+      --ddi-muted: var(--dsw-alias-label-tertiary);
+      --ddi-success: var(--dsw-alias-state-success-primary);
+      --ddi-error: var(--dsw-alias-state-error-primary, var(--dsw-alias-state-danger-primary));
+      /* Heatmap ramp: five fixed steps derived from --ddi-ok on the surface
          base, plus an independent failure colour so a failed day never shares a
          hue with low activity. Keeping the mix here lets the dark override
          re-point one surface token instead of every ramp step. */
-      --dti-heat-0: color-mix(in srgb, var(--dti-text) 13%, var(--dti-card));
-      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 30%, var(--dti-card));
-      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 52%, var(--dti-card));
-      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 76%, var(--dti-card));
-      --dti-heat-4: var(--dti-ok);
-      --dti-radius-card: 16px;
-      --dti-radius-panel: 12px;
-      --dti-radius-pill: 999px;
+      --ddi-heat-0: color-mix(in srgb, var(--ddi-text) 13%, var(--ddi-card));
+      --ddi-heat-1: color-mix(in srgb, var(--ddi-ok) 30%, var(--ddi-card));
+      --ddi-heat-2: color-mix(in srgb, var(--ddi-ok) 52%, var(--ddi-card));
+      --ddi-heat-3: color-mix(in srgb, var(--ddi-ok) 76%, var(--ddi-card));
+      --ddi-heat-4: var(--ddi-ok);
+      --ddi-radius-card: 16px;
+      --ddi-radius-panel: 12px;
+      --ddi-radius-pill: 999px;
     }
-    /* CapGen keys dark mode on a body attribute, DTI on the media query. Support
+    /* CapGen keys dark mode on a body attribute, DDI on the media query. Support
        both, because the host may set the attribute without the media query
        following. This block sits inside the token layer so it may name host
-       aliases directly; every rule below still reads --dti-*. */
+       aliases directly; every rule below still reads --ddi-*. */
     /* The host's own dark switch. Keep this block in step with the media query
        below: both must re-point the same set of tokens. */
-    body[data-ds-dark-theme] .dti-root {
-      --dti-surface-alt: var(--dsw-alias-bg-l1);
-      --dti-border: var(--dsw-alias-border-l1);
-      --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
-      --dti-line: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
-      --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
-      --dti-field: var(--dsw-alias-bg-layer-1);
+    body[data-ds-dark-theme] .ddi-root {
+      --ddi-surface-alt: var(--dsw-alias-bg-l1);
+      --ddi-border: var(--dsw-alias-border-l1);
+      --ddi-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+      --ddi-line: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+      --ddi-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+      --ddi-field: var(--dsw-alias-bg-layer-1);
     }
     @media (prefers-color-scheme: dark) {
       /* line and line-soft must move together: re-pointing only the soft one
          left the stronger rule on a light-only alias and it vanished. */
-      .dti-root { --dti-surface-alt: var(--dsw-alias-bg-l1); --dti-border: var(--dsw-alias-border-l1);
-        --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
-        --dti-line: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
-        --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
-        --dti-field: var(--dsw-alias-bg-layer-1); }
+      .ddi-root { --ddi-surface-alt: var(--dsw-alias-bg-l1); --ddi-border: var(--dsw-alias-border-l1);
+        --ddi-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+        --ddi-line: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+        --ddi-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+        --ddi-field: var(--dsw-alias-bg-layer-1); }
     }
-    .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; min-height: 0; box-sizing: border-box;
+    .ddi-page { display: flex; flex-direction: column; gap: 18px; height: 100%; min-height: 0; box-sizing: border-box;
       width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 0; }
     /* Title + nav header stays put; only the body beneath it scrolls. */
-    .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column;
+    .ddi-page-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column;
       gap: 18px; padding-bottom: 72px; scrollbar-width: none; -ms-overflow-style: none; }
-    .dti-page-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    .dti-page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
-    .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
-    .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
-    .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
-    .dti-page-nav { display: flex; justify-content: center; min-width: 0; }
-    .dti-page-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
+    .ddi-page-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    .ddi-page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
+    .ddi-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
+    .ddi-page-title { font-size: 18px; font-weight: 700; color: var(--ddi-text); margin: 0; }
+    .ddi-page-sub { font-size: 12.5px; line-height: 19px; color: var(--ddi-text-dim); max-width: 760px; }
+    .ddi-page-nav { display: flex; justify-content: center; min-width: 0; }
+    .ddi-page-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
     @media (max-width: 900px) {
-      .dti-page-head { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-      .dti-page-nav { justify-content: flex-start; }
-      .dti-page-actions { justify-content: flex-start; }
+      .ddi-page-head { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .ddi-page-nav { justify-content: flex-start; }
+      .ddi-page-actions { justify-content: flex-start; }
     }
-    .dti-page-body { display: flex; flex-direction: column; gap: 8px; }
+    .ddi-page-body { display: flex; flex-direction: column; gap: 8px; }
     /* Fixed column count keeps card widths from jumping as counts change;
        the breakpoints drop to fewer columns before the cards get cramped. */
     /* The board now sits in a split layout, so the stats column is ~700px wide
@@ -364,523 +376,587 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     /* 5 stats must stay on one row inside the ~700px main column, so the floor
        is what decides it: 130px x 5 + 4 gaps fits, 150px does not. */
     /* Six cards now; 126px squeezed every label into two lines. */
-    .dti-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; }
-    .dti-stats-full { width: 100%; margin-bottom: 12px;
+    .ddi-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; }
+    .ddi-stats-full { width: 100%; margin-bottom: 12px;
       grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    @media (max-width: 1100px) { .dti-stats-full { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 640px) { .dti-stats-full { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 1100px) { .ddi-stats-full { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .ddi-stats-full { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Report list: aligned columns like the run table, one row per report. */
-    .dti-report-list { display: flex; flex-direction: column; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-panel); overflow: hidden; background: var(--dti-card); }
-    .dti-report-head, .dti-report-row { display: grid; align-items: center; gap: 12px;
+    .ddi-report-list { display: flex; flex-direction: column; border: 0.5px solid var(--ddi-line-soft);
+      border-radius: var(--ddi-radius-panel); overflow: hidden; background: var(--ddi-card); }
+    .ddi-report-head, .ddi-report-row { display: grid; align-items: center; gap: 12px;
       grid-template-columns: 108px minmax(0, 1fr) 72px 52px; padding: 10px 14px; }
-    .dti-report-head { font-size: 11.5px; color: var(--dti-text-mute);
-      border-bottom: 0.5px solid var(--dti-border); }
-    .dti-report-head > :last-child, .dti-report-row > :last-child { text-align: right; }
-    .dti-report-row { min-height: 52px; border-bottom: 0.5px solid var(--dti-border); }
-    .dti-report-row:last-child { border-bottom: 0; }
-    .dti-report-row:hover { background: var(--dti-hover); }
-    .dti-report-date { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
-    .dti-report-title { font-size: 13px; color: var(--dti-text); min-width: 0;
+    .ddi-report-head { font-size: 11.5px; color: var(--ddi-text-mute);
+      border-bottom: 0.5px solid var(--ddi-border); }
+    .ddi-report-head > :last-child, .ddi-report-row > :last-child { text-align: right; }
+    .ddi-report-row { min-height: 52px; border-bottom: 0.5px solid var(--ddi-border); }
+    .ddi-report-row:last-child { border-bottom: 0; }
+    .ddi-report-row:hover { background: var(--ddi-hover); }
+    .ddi-report-date { font-size: 12px; color: var(--ddi-text-dim); font-variant-numeric: tabular-nums; }
+    .ddi-report-title { font-size: 13px; color: var(--ddi-text); min-width: 0;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-report-count { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
-    .dti-report-today { background: color-mix(in srgb, var(--dti-brand) 6%, transparent); }
+    .ddi-report-count { font-size: 12px; color: var(--ddi-text-dim); font-variant-numeric: tabular-nums; }
+    .ddi-report-today { background: color-mix(in srgb, var(--ddi-brand) 6%, transparent); }
     @media (max-width: 640px) {
-      .dti-report-head, .dti-report-row { grid-template-columns: 84px minmax(0, 1fr) 52px; }
-      .dti-report-head > :nth-child(3), .dti-report-count { display: none; }
+      .ddi-report-head, .ddi-report-row { grid-template-columns: 84px minmax(0, 1fr) 52px; }
+      .ddi-report-head > :nth-child(3), .ddi-report-count { display: none; }
     }
     /* Brief cards: mirror the host's timed-session card. A coloured icon tile
        and two chips identify the kind; title and digest sit below as one block.
        Each card is a single button so keyboard and click targets stay equal. */
-    .dti-brief-list { display: flex; flex-direction: column; gap: 10px; }
-    .dti-report-frame { width: 100%; height: 72vh; border: 0; border-radius: 10px; background: var(--dti-card); }
-    .dti-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--dti-caption); }
-    .dti-report-detail { display: flex; flex-direction: column; gap: 10px; }
-    .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
-    .dti-detail-spacer { flex: 1 1 auto; min-width: 0; }
-    .dti-report-frame-page { height: calc(100vh - 150px); }
-    .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
+    .ddi-brief-list { display: flex; flex-direction: column; gap: 10px; }
+    .ddi-report-frame { width: 100%; height: 72vh; border: 0; border-radius: 10px; background: var(--ddi-card); }
+    .ddi-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--ddi-caption); }
+    .ddi-report-detail { display: flex; flex-direction: column; gap: 10px; }
+    .ddi-report-detail-bar { display: flex; align-items: center; gap: 8px; }
+    .ddi-detail-spacer { flex: 1 1 auto; min-width: 0; }
+    .ddi-report-frame-page { height: calc(100vh - 150px); }
+    .ddi-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
       padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
-      background: var(--dti-card); transition: border-color .15s, background .15s, transform .15s; }
-    .dti-brief-card:hover { background: var(--dti-hover); border-color: var(--dti-line); transform: translateY(-1px); }
-    .dti-brief-card:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
-    .dti-brief-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card);
+      background: var(--ddi-card); transition: border-color .15s, background .15s, transform .15s; }
+    .ddi-brief-card:hover { background: var(--ddi-hover); border-color: var(--ddi-line); transform: translateY(-1px); }
+    .ddi-brief-card:focus-visible { outline: 2px solid var(--ddi-focus); outline-offset: 2px; }
+    .ddi-brief-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
     /* One icon family for reports, tasks, templates and details. A soft
        coloured tile carries a 15px line glyph; colour comes from the task
        token so every surface reads the same category the same way. */
-    .dti-kind-icon { display: inline-grid; place-items: center; flex: none;
-      width: 30px; height: 30px; border-radius: 9px; color: var(--dti-surface);
-      background: linear-gradient(145deg, var(--kind-a, var(--dti-business)), var(--kind-b, var(--dti-business)));
+    .ddi-kind-icon { display: inline-grid; place-items: center; flex: none;
+      width: 30px; height: 30px; border-radius: 9px; color: var(--ddi-surface);
+      background: linear-gradient(145deg, var(--kind-a, var(--ddi-business)), var(--kind-b, var(--ddi-business)));
       box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .08); }
-    .dti-kind-icon svg { width: 16px; height: 16px; display: block; }
-    .dti-kind-icon.sm { width: 22px; height: 22px; border-radius: 7px; }
-    .dti-kind-icon.sm svg { width: 13px; height: 13px; }
-    .dti-kind-icon.lg { width: 40px; height: 40px; border-radius: 12px; }
-    .dti-kind-icon.lg svg { width: 21px; height: 21px; }
+    .ddi-kind-icon svg { width: 16px; height: 16px; display: block; }
+    .ddi-kind-icon.sm { width: 22px; height: 22px; border-radius: 7px; }
+    .ddi-kind-icon.sm svg { width: 13px; height: 13px; }
+    .ddi-kind-icon.lg { width: 40px; height: 40px; border-radius: 12px; }
+    .ddi-kind-icon.lg svg { width: 21px; height: 21px; }
     /* Category hue comes from existing semantic tokens; a second stop mixes
        in the surface to keep the tile soft without hard-coded colours. */
-    .dti-kind-icon.daily    { --kind-a: var(--dti-business); --kind-b: color-mix(in srgb, var(--dti-business) 68%, var(--dti-text)); }
-    .dti-kind-icon.weekly   { --kind-a: var(--dti-ok); --kind-b: color-mix(in srgb, var(--dti-ok) 68%, var(--dti-text)); }
-    .dti-kind-icon.monthly  { --kind-a: var(--dti-warn); --kind-b: color-mix(in srgb, var(--dti-warn) 68%, var(--dti-text)); }
-    .dti-kind-icon.research { --kind-a: var(--dti-brand); --kind-b: color-mix(in srgb, var(--dti-brand) 68%, var(--dti-text)); }
-    .dti-kind-icon.monitor  { --kind-a: var(--dti-warn); --kind-b: color-mix(in srgb, var(--dti-warn) 68%, var(--dti-text)); }
-    .dti-kind-icon.review   { --kind-a: var(--dti-ok); --kind-b: color-mix(in srgb, var(--dti-ok) 68%, var(--dti-text)); }
-    .dti-kind-icon.market   { --kind-a: var(--dti-err); --kind-b: color-mix(in srgb, var(--dti-err) 68%, var(--dti-text)); }
-    .dti-title-with-icon { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .dti-title-with-icon .dti-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-brief-kind { font-size: 13px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
-    .dti-brief-top .dti-cat { font-size: 11.5px; height: 18px; }
-    .dti-brief-spacer { flex: 1 1 auto; min-width: 0; }
-    .dti-brief-time { font-size: 12px; color: var(--dti-caption); white-space: nowrap;
+    .ddi-kind-icon.daily    { --kind-a: var(--ddi-business); --kind-b: color-mix(in srgb, var(--ddi-business) 68%, var(--ddi-text)); }
+    .ddi-kind-icon.weekly   { --kind-a: var(--ddi-ok); --kind-b: color-mix(in srgb, var(--ddi-ok) 68%, var(--ddi-text)); }
+    .ddi-kind-icon.monthly  { --kind-a: var(--ddi-warn); --kind-b: color-mix(in srgb, var(--ddi-warn) 68%, var(--ddi-text)); }
+    .ddi-kind-icon.research { --kind-a: var(--ddi-brand); --kind-b: color-mix(in srgb, var(--ddi-brand) 68%, var(--ddi-text)); }
+    .ddi-kind-icon.monitor  { --kind-a: var(--ddi-warn); --kind-b: color-mix(in srgb, var(--ddi-warn) 68%, var(--ddi-text)); }
+    .ddi-kind-icon.review   { --kind-a: var(--ddi-ok); --kind-b: color-mix(in srgb, var(--ddi-ok) 68%, var(--ddi-text)); }
+    .ddi-kind-icon.market   { --kind-a: var(--ddi-err); --kind-b: color-mix(in srgb, var(--ddi-err) 68%, var(--ddi-text)); }
+    .ddi-title-with-icon { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ddi-title-with-icon .ddi-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ddi-brief-kind { font-size: 13px; font-weight: 600; color: var(--ddi-text); white-space: nowrap; }
+    .ddi-brief-top .ddi-cat { font-size: 11.5px; height: 18px; }
+    .ddi-brief-spacer { flex: 1 1 auto; min-width: 0; }
+    .ddi-brief-time { font-size: 12px; color: var(--ddi-caption); white-space: nowrap;
       font-variant-numeric: tabular-nums; }
-    .dti-brief-open { display: grid; place-items: center; flex: none;
+    .ddi-brief-open { display: grid; place-items: center; flex: none;
       width: 24px; height: 24px; border-radius: 7px; font-size: 14px;
-      color: var(--dti-text-dim); border: 0.5px solid var(--dti-line-soft);
-      background: var(--dti-surface); }
-    .dti-brief-title { font-size: 16px; font-weight: 650; line-height: 22px;
-      color: var(--dti-text); overflow: hidden; text-overflow: ellipsis;
+      color: var(--ddi-text-dim); border: 0.5px solid var(--ddi-line-soft);
+      background: var(--ddi-surface); }
+    .ddi-brief-title { font-size: 16px; font-weight: 650; line-height: 22px;
+      color: var(--ddi-text); overflow: hidden; text-overflow: ellipsis;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-    .dti-brief-summary { font-size: 13.5px; line-height: 20px; color: var(--dti-text-dim);
+    .ddi-brief-summary { font-size: 13.5px; line-height: 20px; color: var(--ddi-text-dim);
       overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
       -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
     @media (max-width: 640px) {
-      .dti-brief-card { padding: 10px 12px 12px; }
-      .dti-brief-title { font-size: 15px; }
+      .ddi-brief-card { padding: 10px 12px 12px; }
+      .ddi-brief-title { font-size: 15px; }
     }
     /* A five-column task row cannot fit a phone: drop the time and status
        columns, keeping the pick box, the title and the actions. */
     @media (max-width: 760px) {
       /* A fixed 96px label leaves no room for the value on a phone. */
-      .dti-kv { flex-direction: column; gap: 2px; }
-      .dti-k { width: auto; }
-      .dti-task-row { grid-template-columns: 24px 38px minmax(0, 1fr) auto; gap: 10px; }
-      .dti-task-sched, .dti-task-next { display: none; }
-      .dti-table-head { grid-template-columns: 24px 38px minmax(0, 1fr) auto; }
-      .dti-table-head > span:nth-child(4), .dti-table-head > span:nth-child(5) { display: none; }
+      .ddi-kv { flex-direction: column; gap: 2px; }
+      .ddi-k { width: auto; }
+      .ddi-task-row { grid-template-columns: 24px 38px minmax(0, 1fr) auto; gap: 10px; }
+      .ddi-task-sched, .ddi-task-next { display: none; }
+      .ddi-table-head { grid-template-columns: 24px 38px minmax(0, 1fr) auto; }
+      .ddi-table-head > span:nth-child(4), .ddi-table-head > span:nth-child(5) { display: none; }
     }
     /* Stats are panels, so they share the panel family's rule, radius and
        padding; only the type scale differs. */
-    .dti-stat { display: flex; flex-direction: column; gap: 2px; min-height: 66px;
+    .ddi-stat { display: flex; flex-direction: column; gap: 2px; min-height: 66px;
       padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); transition: border-color .15s, background .15s, transform .15s; }
-    .dti-stat-btn { padding: 0; text-align: left; font: inherit; cursor: pointer;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-card); transition: border-color .15s, background .15s, transform .15s; }
+    .ddi-stat-btn { padding: 0; text-align: left; font: inherit; cursor: pointer;
       display: block; width: 100%; background: transparent; border: 0; }
-    .dti-stat-btn:hover .dti-stat { border-color: var(--dti-line); background: var(--dti-hover); transform: translateY(-1px); }
-    .dti-stat-btn:focus-visible .dti-stat { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
-    .dti-stat-label { display: flex; align-items: center; gap: 4px;
-      font-size: 11.5px; line-height: 17px; color: var(--dti-caption); }
-    .dti-stat-value { font-size: 23px; font-weight: 600; line-height: 28px;
-      color: var(--dti-text); font-variant-numeric: tabular-nums; }
-    .dti-stat-err { color: var(--dti-err); }
-    .dti-stat-hint { margin-top: 1px; font-size: 11px; color: var(--dti-text-mute);
+    .ddi-stat-btn:hover .ddi-stat { border-color: var(--ddi-line); background: var(--ddi-hover); transform: translateY(-1px); }
+    .ddi-stat-btn:focus-visible .ddi-stat { outline: 2px solid var(--ddi-focus); outline-offset: 2px; }
+    .ddi-stat-label { display: flex; align-items: center; gap: 4px;
+      font-size: 11.5px; line-height: 17px; color: var(--ddi-caption); }
+    .ddi-stat-value { font-size: 23px; font-weight: 600; line-height: 28px;
+      color: var(--ddi-text); font-variant-numeric: tabular-nums; }
+    .ddi-stat-err { color: var(--ddi-err); }
+    .ddi-stat-ok { color: var(--ddi-ok); }
+    /* Three overview cards use a smaller headline so the value fits. */
+    .ddi-stat-value-sm { font-size: 17px; line-height: 22px; }
+    .ddi-stat-hint { margin-top: 1px; font-size: 11px; color: var(--ddi-text-mute);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* A small category chip: the label alone did not separate a daily report
        from a monitor task when scanning the list. */
-    .dti-cat { display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
+    .ddi-cat { display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
       border-radius: 999px; font-size: 10.5px; font-weight: 500;
-      background: color-mix(in srgb, var(--dti-business) 10%, var(--dti-card));
-      color: var(--dti-business); }
-    .dti-cat-market, .dti-cat-monitor { background: color-mix(in srgb, var(--dti-warn) 12%, var(--dti-card)); color: var(--dti-warn); }
-    .dti-cat-weekly, .dti-cat-review { background: color-mix(in srgb, var(--dti-ok) 12%, var(--dti-card)); color: var(--dti-ok); }
-    .dti-cat-monthly, .dti-cat-research { background: color-mix(in srgb, var(--dti-heat-4) 22%, var(--dti-card)); color: var(--dti-text); }
-    .dti-task-row { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
+      background: color-mix(in srgb, var(--ddi-business) 10%, var(--ddi-card));
+      color: var(--ddi-business); }
+    .ddi-cat-market, .ddi-cat-monitor { background: color-mix(in srgb, var(--ddi-warn) 12%, var(--ddi-card)); color: var(--ddi-warn); }
+    .ddi-cat-weekly, .ddi-cat-review { background: color-mix(in srgb, var(--ddi-ok) 12%, var(--ddi-card)); color: var(--ddi-ok); }
+    .ddi-cat-monthly, .ddi-cat-research { background: color-mix(in srgb, var(--ddi-heat-4) 22%, var(--ddi-card)); color: var(--ddi-text); }
+    .ddi-task-row { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
       position: relative;
-      border-top: 0.5px solid var(--dti-line-soft);
-      background: var(--dti-card); transition: background .15s; }
+      border-top: 0.5px solid var(--ddi-line-soft);
+      background: var(--ddi-card); transition: background .15s; }
     /* The table header already rules the top of the list, so the first row drops
        its top divider instead of doubling the line (CapGen .capital-automation-trow). */
-    .dti-table-head + .dti-task-row { border-top: 0; }
-    .dti-task-main { cursor: pointer; }
+    .ddi-table-head + .ddi-task-row { border-top: 0; }
+    .ddi-task-main { cursor: pointer; }
     /* Hover the clickable title and lift the whole row, matching the report
-       cards' .dti-card-click:hover affordance. */
-    .dti-task-row:has(.dti-task-main:hover) { background: var(--dti-hover); }
-    .dti-task-row:hover, .dti-task-row:focus-within { z-index: 5; }
+       cards' .ddi-card-click:hover affordance. */
+    .ddi-task-row:has(.ddi-task-main:hover) { background: var(--ddi-hover); }
+    .ddi-task-row:hover, .ddi-task-row:focus-within { z-index: 5; }
     /* The row is a four-column grid, so the wrapper dissolves and its children
        land in columns two and three; the action group takes column four. */
-    .dti-task-cols { display: contents; }
-    .dti-task-actions { display: flex; align-items: center; justify-content: flex-end;
+    .ddi-task-cols { display: contents; }
+    .ddi-task-actions { display: flex; align-items: center; justify-content: flex-end;
       gap: 8px; min-width: 0; }
-    .dti-task-time { justify-self: start; font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
-    .dti-task-iconcell { display: flex; align-items: center; justify-content: center; }
-    .dti-task-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; cursor: pointer; }
-    .dti-task-namerow { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-    .dti-task-namerow .dti-card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-    .dti-tag { display: inline-flex; align-items: center; height: 17px; padding: 0 6px; border-radius: 6px;
-      font-size: 10.5px; color: var(--dti-text-mute); background: var(--dti-surface-alt); border: 0.5px solid var(--dti-line-soft); }
-    .dti-task-desc { font-size: 12px; line-height: 17px; color: var(--dti-text-dim);
+    .ddi-task-time { justify-self: start; font-size: 12px; color: var(--ddi-text-mute); white-space: nowrap; }
+    .ddi-task-iconcell { display: flex; align-items: center; justify-content: center; }
+    .ddi-task-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; cursor: pointer; }
+    .ddi-task-namerow { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+    .ddi-task-namerow .ddi-card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .ddi-tag { display: inline-flex; align-items: center; height: 17px; padding: 0 6px; border-radius: 6px;
+      font-size: 10.5px; color: var(--ddi-text-mute); background: var(--ddi-surface-alt); border: 0.5px solid var(--ddi-line-soft); }
+    .ddi-task-desc { font-size: 12px; line-height: 17px; color: var(--ddi-text-dim);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-task-sched, .dti-task-next { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .dti-task-sched-trigger, .dti-task-next-at { font-size: 12px; color: var(--dti-text);
+    .ddi-task-sched, .ddi-task-next { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .ddi-task-sched-trigger, .ddi-task-next-at { font-size: 12px; color: var(--ddi-text);
       font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-task-sched-zone, .dti-task-next-rel { font-size: 11px; color: var(--dti-caption); }
-    .dti-task-statuscell { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .dti-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
-    .dti-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
-    .dti-detail { display: flex; flex-direction: column; gap: 12px; }
-    .dti-detail-head { display: flex; flex-direction: column; gap: 4px; }
+    .ddi-task-sched-zone, .ddi-task-next-rel { font-size: 11px; color: var(--ddi-caption); }
+    .ddi-task-statuscell { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ddi-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
+    .ddi-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
+    .ddi-detail { display: flex; flex-direction: column; gap: 12px; }
+    .ddi-detail-head { display: flex; flex-direction: column; gap: 4px; }
     /* Identity block: an icon tile anchors the header the way the reference page
        does; without it the detail view opened on a bare line of text. */
-    .dti-detail-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-    .dti-detail-icon { display: grid; place-items: center; flex: none;
+    .ddi-detail-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+    .ddi-detail-icon { display: grid; place-items: center; flex: none;
       width: 40px; height: 40px; border-radius: 12px; font-size: 18px;
-      background: color-mix(in srgb, var(--dti-business) 12%, var(--dti-card));
-      color: var(--dti-business); }
-    .dti-detail-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .dti-detail-namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .dti-detail-sub { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
+      background: color-mix(in srgb, var(--ddi-business) 12%, var(--ddi-card));
+      color: var(--ddi-business); }
+    .ddi-detail-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .ddi-detail-namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ddi-detail-sub { font-size: 12px; line-height: 18px; color: var(--ddi-text-dim);
       overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
       -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-    .dti-detail-title { font-size: 16px; font-weight: 600; color: var(--dti-text); margin: 0; }
-    .dti-detail-pane { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-kv { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0;
-      border-bottom: 0.5px solid var(--dti-border); }
-    .dti-k { font-size: 12px; color: var(--dti-text-mute); width: 96px; flex: none; }
-    .dti-v { font-size: 13px; color: var(--dti-text); word-break: break-word; }
-    .dti-tasks-page { display: flex; flex-direction: column; gap: 18px; }
+    .ddi-detail-title { font-size: 16px; font-weight: 600; color: var(--ddi-text); margin: 0; }
+    .ddi-detail-pane { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-card); }
+    .ddi-kv { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0;
+      border-bottom: 0.5px solid var(--ddi-border); }
+    .ddi-k { font-size: 12px; color: var(--ddi-text-mute); width: 96px; flex: none; }
+    .ddi-v { font-size: 13px; color: var(--ddi-text); word-break: break-word; }
+    .ddi-tasks-page { display: flex; flex-direction: column; gap: 18px; }
     /* Search pill mirrors CapGen: icon + transparent input, blue border on focus. */
-    .dti-task-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-    .dti-search { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: 999px; background: var(--dti-card); color: var(--dti-muted);
+    .ddi-task-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+    .ddi-search { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 9px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: 999px; background: var(--ddi-card); color: var(--ddi-muted);
       margin-left: 0; }
-    .dti-search:focus-within { border-color: var(--dti-brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dti-brand) 20%, transparent); }
-    .dti-search svg { flex: none; color: var(--dti-muted); }
-    .dti-search input { width: 140px; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--dti-text); font: inherit; font-size: 12px; }
-    .dti-search input::placeholder { color: var(--dti-caption); }
+    .ddi-search:focus-within { border-color: var(--ddi-brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ddi-brand) 20%, transparent); }
+    .ddi-search svg { flex: none; color: var(--ddi-muted); }
+    .ddi-search input { width: 140px; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ddi-text); font: inherit; font-size: 12px; }
+    .ddi-search input::placeholder { color: var(--ddi-caption); }
     /* Type filter: a CapGen-style pill dropdown sitting just before the search. */
-    .dti-type-filter-wrap { position: relative; display: inline-flex; align-items: center; margin-left: auto; }
-    .dti-type-filter { appearance: none; -webkit-appearance: none; height: 30px; padding: 0 28px 0 12px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: 999px; background: var(--dti-card); color: var(--dti-text);
+    .ddi-type-filter-wrap { position: relative; display: inline-flex; align-items: center; margin-left: auto; }
+    .ddi-type-filter { appearance: none; -webkit-appearance: none; height: 30px; padding: 0 28px 0 12px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: 999px; background: var(--ddi-card); color: var(--ddi-text);
       font: inherit; font-size: 12px; cursor: pointer; }
-    .dti-type-filter:hover { border-color: var(--dti-line); }
-    .dti-type-filter:focus-visible { outline: 2px solid color-mix(in srgb, var(--dti-brand) 22%, transparent); outline-offset: 0; border-color: var(--dti-brand); }
-    .dti-type-filter-chev { position: absolute; right: 10px; pointer-events: none; color: var(--dti-muted); }
-    .dti-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-    /* Same chip language as the runs page filter (.dti-run-filter): a transparent
+    .ddi-type-filter:hover { border-color: var(--ddi-line); }
+    .ddi-type-filter:focus-visible { outline: 2px solid color-mix(in srgb, var(--ddi-brand) 22%, transparent); outline-offset: 0; border-color: var(--ddi-brand); }
+    .ddi-type-filter-chev { position: absolute; right: 10px; pointer-events: none; color: var(--ddi-muted); }
+    .ddi-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    /* Same chip language as the runs page filter (.ddi-run-filter): a transparent
        pill that tints on hover and reads as a filled accent when active. */
-    .dti-filter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px;
-      border: 0; border-radius: 999px; background: transparent; color: var(--dti-text-mute); font: inherit;
+    .ddi-filter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px;
+      border: 0; border-radius: 999px; background: transparent; color: var(--ddi-text-mute); font: inherit;
       font-size: 12px; line-height: 28px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
-    .dti-filter:hover { background: var(--dti-hover); color: var(--dti-text); }
-    .dti-filter-on, .dti-filter[aria-pressed="true"] { background: color-mix(in srgb, var(--dti-business) 11%, var(--dti-card));
-      box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dti-business) 28%, transparent); color: var(--dti-business); font-weight: 600; }
-    .dti-board-filter { margin: 0; }
-    .dti-board-head { display: flex; flex-direction: column; gap: 14px; }
-    .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
+    .ddi-filter:hover { background: var(--ddi-hover); color: var(--ddi-text); }
+    .ddi-filter-on, .ddi-filter[aria-pressed="true"] { background: color-mix(in srgb, var(--ddi-business) 11%, var(--ddi-card));
+      box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--ddi-business) 28%, transparent); color: var(--ddi-business); font-weight: 600; }
+    .ddi-board-filter { margin: 0; }
+    /* Pinned to the right end of the board filter row. */
+    .ddi-force-refresh { margin-left: auto; }
+    .ddi-board-head { display: flex; flex-direction: column; gap: 14px; }
+    .ddi-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
        stack of separate cards, so a long history reads as a timeline. */
-    /* Must outrank the base .dti-card rule; otherwise its align-items:center
+    /* Must outrank the base .ddi-card rule; otherwise its align-items:center
        collapses the detail panel into a narrow centered column. */
-    .dti-card.dti-run-row { display: flex; flex-direction: column; align-items: stretch;
+    .ddi-card.ddi-run-row { display: flex; flex-direction: column; align-items: stretch;
       justify-content: flex-start; gap: 0; width: 100%; padding: 0;
-      border-bottom: 0.5px solid var(--dti-line); transition: background .15s; }
-    .dti-card.dti-run-row:last-child { border-bottom: 0; }
-    .dti-card.dti-run-row:hover { background: var(--dti-hover); }
+      border-bottom: 0.5px solid var(--ddi-line); transition: background .15s; }
+    .ddi-card.ddi-run-row:last-child { border-bottom: 0; }
+    .ddi-card.ddi-run-row:hover { background: var(--ddi-hover); }
     /* Runs page header: title + hint, with the status filter as counted chips. */
-    .dti-runs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
-    .dti-runs-headtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .dti-runs-title { font-size: 14px; font-weight: 600; color: var(--dti-text); margin: 0; }
-    .dti-runs-hint { font-size: 11.5px; color: var(--dti-caption); }
-    .dti-run-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-    .dti-run-filter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--dti-text-mute); font: inherit; font-size: 12px; line-height: 28px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
-    .dti-run-filter:hover { background: var(--dti-hover); color: var(--dti-text); }
-    .dti-run-filter[aria-pressed="true"] { background: color-mix(in srgb, var(--dti-business) 11%, var(--dti-card)); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dti-business) 28%, transparent); color: var(--dti-business); font-weight: 600; }
-    .dti-run-filter:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 1px; }
-    .dti-run-filtercount { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); font-size: 10.5px; line-height: 17px; font-variant-numeric: tabular-nums; }
-    .dti-run-filter[aria-pressed="true"] .dti-run-filtercount { background: var(--dti-business); color: var(--dti-surface); }
-    .dti-run-summary { display: grid; grid-template-columns: minmax(0,1fr) auto;
+    .ddi-runs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+    .ddi-runs-headtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .ddi-runs-title { font-size: 14px; font-weight: 600; color: var(--ddi-text); margin: 0; }
+    .ddi-runs-hint { font-size: 11.5px; color: var(--ddi-caption); }
+    .ddi-run-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .ddi-run-filter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--ddi-text-mute); font: inherit; font-size: 12px; line-height: 28px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+    .ddi-run-filter:hover { background: var(--ddi-hover); color: var(--ddi-text); }
+    .ddi-run-filter[aria-pressed="true"] { background: color-mix(in srgb, var(--ddi-business) 11%, var(--ddi-card)); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--ddi-business) 28%, transparent); color: var(--ddi-business); font-weight: 600; }
+    .ddi-run-filter:focus-visible { outline: 2px solid var(--ddi-focus); outline-offset: 1px; }
+    .ddi-run-filtercount { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); font-size: 10.5px; line-height: 17px; font-variant-numeric: tabular-nums; }
+    .ddi-run-filter[aria-pressed="true"] .ddi-run-filtercount { background: var(--ddi-business); color: var(--ddi-surface); }
+    .ddi-run-summary { display: grid; grid-template-columns: minmax(0,1fr) auto;
       align-items: center; gap: 14px; padding: 12px 14px; cursor: pointer; }
-    .dti-run-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
-    .dti-run-titleline { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-    .dti-run-metaline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 2px; }
-    .dti-run-meta { font-size: 11px; line-height: 17px; color: var(--dti-caption); font-variant-numeric: tabular-nums; }
-    .dti-run-headactions { display: flex; align-items: center; gap: 8px; flex: none; justify-self: end; }
-    .dti-run-status { display: inline-flex; align-items: center; gap: 5px;
-      font-size: 11.5px; font-weight: 500; line-height: 18px; color: var(--dti-text-dim); }
-    .dti-run-status[data-status="succeeded"] { color: var(--dti-ok); }
-    .dti-run-status[data-status="failed"], .dti-run-status[data-status="timed_out"], .dti-run-status[data-status="canceled"], .dti-run-status[data-status="blocked_requires_user"], .dti-run-status[data-status="unknown_after_restart"] { color: var(--dti-err); }
-    .dti-run-status[data-status="queued"], .dti-run-status[data-status="starting"], .dti-run-status[data-status="running"] { color: var(--dti-business); }
-    .dti-run-statusdot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
-    .dti-run-errorbadge { box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border: 0.5px solid color-mix(in srgb, currentColor 38%, var(--dti-line-soft)); border-radius: 999px; background: color-mix(in srgb, currentColor 8%, var(--dti-card)); color: var(--dti-warn); font: inherit; font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
-    .dti-run-errorbadge:hover { background: color-mix(in srgb, currentColor 14%, var(--dti-card)); }
-    .dti-run-errorbadge[data-tone="error"] { color: var(--dti-err); }
-    .dti-run-errorchev { font-size: 9px; }
-    .dti-run-errors { display: flex; flex-direction: column; gap: 8px; margin: 0 14px 12px; padding: 9px 11px; border: 0.5px solid var(--dti-line-soft); border-radius: 10px; background: var(--dti-surface-alt); max-height: 420px; overflow: auto; }
-    .dti-run-error { display: grid; grid-template-columns: 6px minmax(0,1fr) auto; align-items: start; gap: 8px; color: var(--dti-text-dim); font-size: 11.5px; line-height: 17px; }
-    .dti-run-errordot { width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--dti-warn); flex: none; }
-    .dti-run-error[data-severity="error"] .dti-run-errordot { background: var(--dti-err); }
-    .dti-run-errorbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .dti-run-errorhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-    .dti-run-errortool { color: var(--dti-text); font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .dti-run-errorcall { color: var(--dti-caption); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-    .dti-run-errormessage { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-    .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-    .dti-run-errormore { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; cursor: pointer; }
-    .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
-    .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
-    .dti-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-      border: 0.5px solid var(--dti-warn); border-radius: 8px;
-      font-size: 12.5px; color: var(--dti-text); }
-    .dti-live-dot { width: 8px; height: 8px; border-radius: 50%; flex: none;
-      background: var(--dti-warn); animation: dti-pulse 1.4s ease-in-out infinite; }
-    @keyframes dti-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
-    .dti-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    .ddi-run-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
+    .ddi-run-titleline { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+    .ddi-run-metaline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 2px; }
+    .ddi-run-meta { font-size: 11px; line-height: 17px; color: var(--ddi-caption); font-variant-numeric: tabular-nums; }
+    .ddi-run-headactions { display: flex; align-items: center; gap: 8px; flex: none; justify-self: end; }
+    .ddi-run-status { display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11.5px; font-weight: 500; line-height: 18px; color: var(--ddi-text-dim); }
+    .ddi-run-status[data-status="succeeded"] { color: var(--ddi-ok); }
+    .ddi-run-status[data-status="failed"], .ddi-run-status[data-status="timed_out"], .ddi-run-status[data-status="canceled"], .ddi-run-status[data-status="blocked_requires_user"], .ddi-run-status[data-status="unknown_after_restart"] { color: var(--ddi-err); }
+    .ddi-run-status[data-status="queued"], .ddi-run-status[data-status="starting"], .ddi-run-status[data-status="running"] { color: var(--ddi-business); }
+    .ddi-run-statusdot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+    .ddi-run-errorbadge { box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border: 0.5px solid color-mix(in srgb, currentColor 38%, var(--ddi-line-soft)); border-radius: 999px; background: color-mix(in srgb, currentColor 8%, var(--ddi-card)); color: var(--ddi-warn); font: inherit; font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
+    .ddi-run-errorbadge:hover { background: color-mix(in srgb, currentColor 14%, var(--ddi-card)); }
+    .ddi-run-errorbadge[data-tone="error"] { color: var(--ddi-err); }
+    .ddi-run-errorchev { font-size: 9px; }
+    .ddi-run-errors { display: flex; flex-direction: column; gap: 8px; margin: 0 14px 12px; padding: 9px 11px; border: 0.5px solid var(--ddi-line-soft); border-radius: 10px; background: var(--ddi-surface-alt); max-height: 420px; overflow: auto; }
+    .ddi-run-error { display: grid; grid-template-columns: 6px minmax(0,1fr) auto; align-items: start; gap: 8px; color: var(--ddi-text-dim); font-size: 11.5px; line-height: 17px; }
+    .ddi-run-errordot { width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--ddi-warn); flex: none; }
+    .ddi-run-error[data-severity="error"] .ddi-run-errordot { background: var(--ddi-err); }
+    .ddi-run-errorbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .ddi-run-errorhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+    .ddi-run-errortool { color: var(--ddi-text); font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .ddi-run-errorcall { color: var(--ddi-caption); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .ddi-run-errormessage { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .ddi-run-errormessage.ddi-clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    .ddi-run-errormore { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--ddi-business); font: inherit; font-size: 10.5px; cursor: pointer; }
+    .ddi-run-errorcode { max-width: 200px; overflow: hidden; color: var(--ddi-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .ddi-btn-danger { color: var(--ddi-err); border-color: color-mix(in srgb, var(--ddi-err) 40%, var(--ddi-line-soft)); }
+    .ddi-btn-danger:hover { background: color-mix(in srgb, var(--ddi-err) 10%, var(--ddi-card)); }
+    .ddi-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      border: 0.5px solid var(--ddi-warn); border-radius: 8px;
+      font-size: 12.5px; color: var(--ddi-text); }
+    .ddi-live-dot { width: 8px; height: 8px; border-radius: 50%; flex: none;
+      background: var(--ddi-warn); animation: ddi-pulse 1.4s ease-in-out infinite; }
+    @keyframes ddi-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
+    .ddi-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35);
       display: flex; align-items: center; justify-content: center; z-index: 60; padding: 24px; }
-    .dti-modal { background: var(--dti-card); border-radius: var(--dti-radius-panel); padding: 20px;
+    .ddi-modal { background: var(--ddi-card); border-radius: var(--ddi-radius-panel); padding: 20px;
       width: min(560px, 100%); max-height: 86vh; overflow: auto;
       display: flex; flex-direction: column; gap: 12px;
-      border: 0.5px solid var(--dti-border); }
-    .dti-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .dti-modal-new { width: min(640px, 100%); }
-    .dti-modal-title { flex: 1; font-size: 15px; font-weight: 600; }
-    .dti-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
-    .dti-modal-headline { display: flex; align-items: center; gap: 10px; }
-    .dti-modal-section { display: flex; flex-direction: column; gap: 6px; }
-    .dti-prompt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--dti-text-dim); }
-    .dti-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
-    .dti-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
-      background: var(--dti-card); }
-    .dti-skeleton-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
-      animation: dti-shimmer 1.5s ease-in-out infinite; }
-    .dti-skeleton-lg { width: 42%; }
-    .dti-skeleton-sm { width: 68%; height: 8px; }
-    @keyframes dti-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
+      border: 0.5px solid var(--ddi-border); }
+    .ddi-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .ddi-modal-new { width: min(640px, 100%); }
+    .ddi-modal-title { flex: 1; font-size: 15px; font-weight: 600; }
+    .ddi-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+    .ddi-modal-headline { display: flex; align-items: center; gap: 10px; }
+    .ddi-modal-section { display: flex; flex-direction: column; gap: 6px; }
+    .ddi-prompt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--ddi-text-dim); }
+    .ddi-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
+    .ddi-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card);
+      background: var(--ddi-card); }
+    .ddi-skeleton-bar { height: 10px; border-radius: 4px; background: var(--ddi-surface-alt);
+      animation: ddi-shimmer 1.5s ease-in-out infinite; }
+    .ddi-skeleton-lg { width: 42%; }
+    .ddi-skeleton-sm { width: 68%; height: 8px; }
+    @keyframes ddi-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
 
     /* P6 page skeletons: full-layout placeholders painted synchronously before
        the first fetch resolves. The base Skeleton above remains the small atom. */
-    .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
-    .dti-skel-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
-      animation: dti-shimmer 1.5s ease-in-out infinite; }
-    .dti-skel-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-    .dti-skel-stat { min-height: 64px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel); background: var(--dti-card); }
-    .dti-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+    .ddi-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
+    .ddi-skel-bar { height: 10px; border-radius: 4px; background: var(--ddi-surface-alt);
+      animation: ddi-shimmer 1.5s ease-in-out infinite; }
+    .ddi-skel-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .ddi-skel-stat { min-height: 64px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel); background: var(--ddi-card); }
+    .ddi-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
       gap: 20px; align-items: start; }
-    .dti-skel-main, .dti-skel-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-    .dti-skel-card { padding: 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-card-head { display: flex; align-items: center; gap: 8px; }
-    .dti-skel-chip { width: 42px; height: 14px; border-radius: 999px; background: var(--dti-surface-alt); flex: none; }
-    .dti-skel-filters { display: flex; align-items: center; gap: 8px; }
-    .dti-skel-filter { width: 64px; height: 26px; border-radius: 999px; background: var(--dti-surface-alt); }
-    .dti-skel-search { flex: 1; max-width: 260px; height: 26px; border-radius: 8px; background: var(--dti-surface-alt); }
-    .dti-skel-thead { height: 30px; border-radius: 6px; background: var(--dti-surface-alt); }
-    .dti-skel-trow { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,0.8fr);
-      gap: 10px; align-items: center; padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-heat { height: 180px; border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-skel-run { padding: 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-detail-head { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; }
-    .dti-skel-body { gap: 12px; }
-    .dti-skel-line-row { display: flex; align-items: center; gap: 14px; }
-    .dti-skel-article { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-article-body { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
-    .dti-state-with-error { display: flex; flex-direction: column; gap: 12px; }
+    .ddi-skel-main, .ddi-skel-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .ddi-skel-card { padding: 14px; display: flex; flex-direction: column; gap: 9px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
+    .ddi-skel-card-head { display: flex; align-items: center; gap: 8px; }
+    .ddi-skel-chip { width: 42px; height: 14px; border-radius: 999px; background: var(--ddi-surface-alt); flex: none; }
+    .ddi-skel-filters { display: flex; align-items: center; gap: 8px; }
+    .ddi-skel-filter { width: 64px; height: 26px; border-radius: 999px; background: var(--ddi-surface-alt); }
+    .ddi-skel-search { flex: 1; max-width: 260px; height: 26px; border-radius: 8px; background: var(--ddi-surface-alt); }
+    .ddi-skel-thead { height: 30px; border-radius: 6px; background: var(--ddi-surface-alt); }
+    .ddi-skel-trow { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,0.8fr);
+      gap: 10px; align-items: center; padding: 12px 14px; border: 0.5px solid var(--ddi-line-soft);
+      border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
+    .ddi-skel-heat { height: 180px; border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-card); }
+    .ddi-skel-run { padding: 14px; display: flex; flex-direction: column; gap: 9px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
+    .ddi-skel-detail-head { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; }
+    .ddi-skel-body { gap: 12px; }
+    .ddi-skel-line-row { display: flex; align-items: center; gap: 14px; }
+    .ddi-skel-article { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
+    .ddi-skel-article-body { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+    .ddi-state-with-error { display: flex; flex-direction: column; gap: 12px; }
     /* Motion preference is global: every shimmer/pulse stops, not just the base
        skeleton, otherwise the newer page skeletons would still animate. */
     @media (prefers-reduced-motion: reduce) {
-      .dti-skel-bar, [class*="dti-skel"] .dti-skel-bar, .dti-skeleton-bar,
-      .dti-skel-chip, .dti-skel-filter, .dti-skel-search, .dti-skel-thead,
-      .dti-live-dot { animation: none !important; }
+      .ddi-skel-bar, [class*="ddi-skel"] .ddi-skel-bar, .ddi-skeleton-bar,
+      .ddi-skel-chip, .ddi-skel-filter, .ddi-skel-search, .ddi-skel-thead,
+      .ddi-live-dot { animation: none !important; }
     }
-    .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-health-inrail { padding: 0; border: 0; background: transparent; }
-    .dti-health-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .dti-health-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px;
-      border: 0.5px solid var(--dti-border); border-radius: 999px; font-size: 12px; }
-    .dti-health-num { font-weight: 600; color: var(--dti-text); }
-    .dti-health-label { color: var(--dti-text-mute); }
-    .dti-health-block { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
-    .dti-health-title { font-size: 12px; color: var(--dti-text-mute); }
-    .dti-health-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 3px 0; }
-    .dti-health-name { color: var(--dti-text); }
-    .dti-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
-    .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
-    .dti-card-today { border-color: var(--dti-brand); }
-    .dti-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
-    .dti-split-main { min-width: 0; }
+    .ddi-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-card); }
+    .ddi-health-inrail { padding: 0; border: 0; background: transparent; }
+    .ddi-health-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ddi-health-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px;
+      border: 0.5px solid var(--ddi-border); border-radius: 999px; font-size: 12px; }
+    .ddi-health-num { font-weight: 600; color: var(--ddi-text); }
+    .ddi-health-label { color: var(--ddi-text-mute); }
+    .ddi-health-block { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+    .ddi-health-title { font-size: 12px; color: var(--ddi-text-mute); }
+    .ddi-health-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 3px 0; }
+    .ddi-health-name { color: var(--ddi-text); }
+    .ddi-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+    .ddi-reports-page { display: flex; flex-direction: column; gap: 12px; }
+    .ddi-card-today { border-color: var(--ddi-brand); }
+    .ddi-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
+    .ddi-split-main { min-width: 0; }
     /* The rail stacks panels; the heatmap and the health block sit side by side
        in one column, so the rail needs its own vertical rhythm. */
-    .dti-split-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0;
+    .ddi-split-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0;
       position: sticky; top: 12px; }
-    .dti-rail { display: flex; flex-direction: column; gap: 10px; padding: 12px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); position: sticky; top: 12px; }
-    .dti-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .dti-rail-toggle { border: 0; background: transparent; cursor: pointer; font-size: 15px;
-      color: var(--dti-text-mute); padding: 2px 6px; }
-    .dti-rail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .dti-rail-block { display: flex; flex-direction: column; gap: 4px; padding-top: 8px;
-      border-top: 0.5px solid var(--dti-border); }
-    .dti-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-    .dti-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
-      font-size: 12.5px; color: var(--dti-brand); padding: 3px 0; }
-    @media (max-width: 900px) { .dti-split { grid-template-columns: minmax(0,1fr); } }
-    .dti-menu-wrap { position: relative; }
-    .dti-menu-btn { display: inline-grid; place-items: center; min-width: 26px; height: 24px;
+    .ddi-rail { display: flex; flex-direction: column; gap: 10px; padding: 12px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-card); position: sticky; top: 12px; }
+    .ddi-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ddi-rail-toggle { border: 0; background: transparent; cursor: pointer; font-size: 15px;
+      color: var(--ddi-text-mute); padding: 2px 6px; }
+    .ddi-rail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ddi-rail-block { display: flex; flex-direction: column; gap: 4px; padding-top: 8px;
+      border-top: 0.5px solid var(--ddi-border); }
+    .ddi-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .ddi-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
+      font-size: 12.5px; color: var(--ddi-brand); padding: 3px 0; }
+    @media (max-width: 900px) { .ddi-split { grid-template-columns: minmax(0,1fr); } }
+    .ddi-menu-wrap { position: relative; }
+    .ddi-menu-btn { display: inline-grid; place-items: center; min-width: 26px; height: 24px;
       border: 0; border-radius: 6px; background: transparent; cursor: pointer;
-      font-size: 15px; line-height: 1; color: var(--dti-text-mute); padding: 0 4px; transition: background .15s, color .15s; }
-    .dti-menu-btn:hover, .dti-menu-btn[aria-expanded="true"] { background: var(--dti-hover); color: var(--dti-text); }
+      font-size: 15px; line-height: 1; color: var(--ddi-text-mute); padding: 0 4px; transition: background .15s, color .15s; }
+    .ddi-menu-btn:hover, .ddi-menu-btn[aria-expanded="true"] { background: var(--ddi-hover); color: var(--ddi-text); }
     /* Dropdown menu, CapGen style: a rounded card of icon+label rows, a hairline
        divider before the destructive/hibernate group, and a hover tint per row. */
-    .dti-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px;
+    .ddi-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px;
       display: flex; flex-direction: column; padding: 6px;
-      background: var(--dti-card); border: 0.5px solid var(--dti-line-soft);
+      background: var(--ddi-card); border: 0.5px solid var(--ddi-line-soft);
       border-radius: 12px; box-shadow: 0 12px 32px rgba(15,17,21,.16), 0 2px 6px rgba(15,17,21,.08); }
-    .dti-menu-item { display: flex; align-items: center; gap: 10px; width: 100%;
+    .ddi-menu-item { display: flex; align-items: center; gap: 10px; width: 100%;
       border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit;
-      font-size: 13px; line-height: 20px; color: var(--dti-text); padding: 8px 10px; border-radius: 8px;
+      font-size: 13px; line-height: 20px; color: var(--ddi-text); padding: 8px 10px; border-radius: 8px;
       transition: background .15s, color .15s; }
-    .dti-menu-item:hover, .dti-menu-item:focus-visible { background: var(--dti-hover); outline: none; }
-    .dti-menu-icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--dti-text-mute); }
-    .dti-menu-icon svg { width: 18px; height: 18px; display: block; }
-    .dti-menu-item:hover .dti-menu-icon { color: var(--dti-text); }
-    .dti-menu-sep { height: 1px; margin: 6px 6px; background: var(--dti-line-soft); }
-    .dti-menu-danger { color: var(--dti-err); }
-    .dti-menu-danger .dti-menu-icon { color: var(--dti-err); }
-    .dti-menu-danger:hover, .dti-menu-danger:focus-visible { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
-    .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
+    .ddi-menu-item:hover, .ddi-menu-item:focus-visible { background: var(--ddi-hover); outline: none; }
+    .ddi-menu-icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--ddi-text-mute); }
+    .ddi-menu-icon svg { width: 18px; height: 18px; display: block; }
+    .ddi-menu-item:hover .ddi-menu-icon { color: var(--ddi-text); }
+    .ddi-menu-sep { height: 1px; margin: 6px 6px; background: var(--ddi-line-soft); }
+    .ddi-menu-danger { color: var(--ddi-err); }
+    .ddi-menu-danger .ddi-menu-icon { color: var(--ddi-err); }
+    .ddi-menu-danger:hover, .ddi-menu-danger:focus-visible { background: color-mix(in srgb, var(--ddi-err) 10%, var(--ddi-card)); }
+    .ddi-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
     /* Table container mirrors CapGen's .capital-automation-table: one card with
        a single outer border, the header ruled by the soft line. */
     /* Menus fly out of the row; clipping the table cuts them off on the last rows. */
-    .dti-table { overflow: visible; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-th { border: 0; background: transparent; padding: 0; font: inherit;
-      font-size: 11.5px; color: var(--dti-caption); cursor: pointer; text-align: left; }
-    .dti-th:hover { color: var(--dti-text); }
-    .dti-th-on { color: var(--dti-text); font-weight: 500; }
-    .dti-th-on::after { content: ' ↓'; font-size: 10px; }
-    /* These tracks must match .dti-task-row exactly: the header labels sit over
+    .ddi-table { overflow: visible; border: 0.5px solid var(--ddi-line-soft);
+      border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
+    .ddi-th { border: 0; background: transparent; padding: 0; font: inherit;
+      font-size: 11.5px; color: var(--ddi-caption); cursor: pointer; text-align: left; }
+    .ddi-th:hover { color: var(--ddi-text); }
+    .ddi-th-on { color: var(--ddi-text); font-weight: 500; }
+    .ddi-th-on::after { content: ' ↓'; font-size: 10px; }
+    /* These tracks must match .ddi-task-row exactly: the header labels sit over
        the row cells, so a different ratio drifts every label off its column. */
-    .dti-table-head { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
-      align-items: center; gap: 14px; padding: 8px 16px; font-size: 11.5px; color: var(--dti-caption);
-      border-bottom: 0.5px solid var(--dti-line-soft); }
+    .ddi-table-head { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
+      align-items: center; gap: 14px; padding: 8px 16px; font-size: 11.5px; color: var(--ddi-caption);
+      border-bottom: 0.5px solid var(--ddi-line-soft); }
     /* Page-level banner: a host-wide problem (storage down, load failed) has to
        surface once at the top, not only inside the block that noticed it. */
-    .dti-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box;
-      width: 100%; padding: 10px 13px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-panel); background: var(--dti-card);
-      color: var(--dti-text-dim); font-size: 12px; line-height: 19px; }
-    .dti-banner-warn { border-color: color-mix(in srgb, var(--dti-warn) 38%, var(--dti-line-soft)); color: var(--dti-warn); }
-    .dti-banner-err { border-color: color-mix(in srgb, var(--dti-err) 38%, var(--dti-line-soft)); color: var(--dti-err); }
-    .dti-banner-text { flex: 1; min-width: 0; }
-    .dti-banner-close { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0;
+    .ddi-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box;
+      width: 100%; padding: 10px 13px; border: 0.5px solid var(--ddi-line-soft);
+      border-radius: var(--ddi-radius-panel); background: var(--ddi-card);
+      color: var(--ddi-text-dim); font-size: 12px; line-height: 19px; }
+    .ddi-banner-warn { border-color: color-mix(in srgb, var(--ddi-warn) 38%, var(--ddi-line-soft)); color: var(--ddi-warn); }
+    .ddi-banner-err { border-color: color-mix(in srgb, var(--ddi-err) 38%, var(--ddi-line-soft)); color: var(--ddi-err); }
+    .ddi-banner-text { flex: 1; min-width: 0; }
+    .ddi-banner-close { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0;
       border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 15px; line-height: 1;
       cursor: pointer; opacity: .7; }
-    .dti-banner-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
-    .dti-pick { width: 14px; height: 14px; margin: 0; cursor: pointer; accent-color: var(--dti-business); }
-    .dti-row-picked { background: var(--dti-hover); }
-    .dti-bulk-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-      border: 0.5px solid var(--dti-business); border-radius: var(--dti-radius-card);
-      background: color-mix(in srgb, var(--dti-business) 8%, transparent); }
-    .dti-detail-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .dti-action { display: inline-flex; align-items: center; gap: 8px; }
-    .dti-action-error { font-size: 11.5px; color: var(--dti-err); }
+    .ddi-banner-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+    .ddi-pick { width: 14px; height: 14px; margin: 0; cursor: pointer; accent-color: var(--ddi-business); }
+    .ddi-row-picked { background: var(--ddi-hover); }
+    .ddi-bulk-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      border: 0.5px solid var(--ddi-business); border-radius: var(--ddi-radius-card);
+      background: color-mix(in srgb, var(--ddi-business) 8%, transparent); }
+    .ddi-detail-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .ddi-action { display: inline-flex; align-items: center; gap: 8px; }
+    .ddi-action-error { font-size: 11.5px; color: var(--ddi-err); }
     /* The form reads in two columns: what the task is on the left, when it runs
        on the right. One long column buried the trigger settings. */
     /* Rows, not columns: title/category, then the description across, then the
        order beside the right panel. Each row aligns on its own top edge. */
-    .dti-form-grid { display: flex; flex-direction: column; gap: 14px; }
-    .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
+    .ddi-form-grid { display: flex; flex-direction: column; gap: 14px; }
+    .ddi-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
       gap: 12px; align-items: start; }
     /* The four schedule controls read as one band: category, cadence, clock, zone. */
-    .dti-schedule-row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.9fr) minmax(100px,.7fr) minmax(0,1fr);
+    .ddi-schedule-row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.9fr) minmax(100px,.7fr) minmax(0,1fr);
       gap: 12px; align-items: start; }
-    .dti-schedule-row .dti-input-time { width: 100%; }
-    .dti-form-span { display: block; }
-    .dti-form-split { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
+    .ddi-schedule-row .ddi-input-time { width: 100%; }
+    .ddi-form-span { display: block; }
+    .ddi-form-split { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
       gap: 18px; align-items: start; }
-    .dti-form-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    .dti-form-note { font-size: 11.5px; line-height: 17px; color: var(--dti-text-mute); margin-top: -6px; }
-    .dti-form-actions { display: flex; align-items: center; gap: 10px;
-      padding-top: 10px; margin-top: 4px; border-top: 0.5px solid var(--dti-line-soft); }
-    .dti-form-section { display: flex; flex-direction: column; gap: 2px; padding-top: 6px;
-      border-top: 0.5px solid var(--dti-line-soft); }
-    .dti-form-card > .dti-field + .dti-field { padding-top: 10px; border-top: 0.5px solid var(--dti-line-soft); }
-    .dti-form-card { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; flex: 1 1 auto;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-surface-alt); }
-    .dti-count { margin-left: auto; font-weight: 400; color: var(--dti-caption); }
-    .dti-static { font-size: 12.5px; color: var(--dti-text-dim); }
-    .dti-static-control { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
-      border-radius: 6px; background: var(--dti-surface-alt);
-      box-shadow: inset 0 0 0 0.5px var(--dti-line-soft); white-space: nowrap; }
-    .dti-static-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
-      border-radius: 6px; background: var(--dti-surface-alt); width: 100%; }
-    .dti-field-note { font-size: 11px; line-height: 16px; color: var(--dti-caption); }
-    .dti-trigger-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
-    .dti-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .dti-inline-label { font-size: 11px; color: var(--dti-caption); }
-    .dti-row-between { justify-content: space-between; width: 100%; }
+    .ddi-form-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .ddi-form-note { font-size: 11.5px; line-height: 17px; color: var(--ddi-text-mute); margin-top: -6px; }
+    .ddi-form-actions { display: flex; align-items: center; gap: 10px;
+      padding-top: 10px; margin-top: 4px; border-top: 0.5px solid var(--ddi-line-soft); }
+    .ddi-form-section { display: flex; flex-direction: column; gap: 2px; padding-top: 6px;
+      border-top: 0.5px solid var(--ddi-line-soft); }
+    .ddi-form-card > .ddi-field + .ddi-field { padding-top: 10px; border-top: 0.5px solid var(--ddi-line-soft); }
+    .ddi-form-card { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; flex: 1 1 auto;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-surface-alt); }
+    .ddi-count { margin-left: auto; font-weight: 400; color: var(--ddi-caption); }
+    .ddi-static { font-size: 12.5px; color: var(--ddi-text-dim); }
+    .ddi-static-control { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
+      border-radius: 6px; background: var(--ddi-surface-alt);
+      box-shadow: inset 0 0 0 0.5px var(--ddi-line-soft); white-space: nowrap; }
+    .ddi-static-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
+      border-radius: 6px; background: var(--ddi-surface-alt); width: 100%; }
+    .ddi-field-note { font-size: 11px; line-height: 16px; color: var(--ddi-caption); }
+    .ddi-trigger-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .ddi-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .ddi-inline-label { font-size: 11px; color: var(--ddi-caption); }
+    .ddi-row-between { justify-content: space-between; width: 100%; }
     /* One row per notification: label left, switch right, like a settings list. */
-    .dti-notify-row { display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 0.5px solid var(--dti-line-soft);
+    .ddi-notify-row { display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 0.5px solid var(--ddi-line-soft);
       background: transparent; font: inherit; cursor: pointer; text-align: left; }
-    .dti-notify-row:first-of-type { border-top: 0; }
-    .dti-notify-label { font-size: 12.5px; color: var(--dti-text); }
-    .dti-notify-row .dti-switch-on { background: var(--dti-business); box-shadow: none; }
-    .dti-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
-    @media (max-width: 900px) { .dti-form-split, .dti-form-row2, .dti-schedule-row { grid-template-columns: minmax(0,1fr); }
-      .dti-run-summary { grid-template-columns: minmax(0,1fr); }
-      .dti-run-actions { grid-template-columns: minmax(0,1fr); } }
-    .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-field { display: flex; flex-direction: column; gap: 6px; }
-    .dti-field-label { display: flex; align-items: baseline; justify-content: space-between;
-      gap: 6px; font-size: 12px; line-height: 18px; color: var(--dti-text-dim); font-weight: 500; }
-    .dti-input, .dti-select, .dti-textarea { font-size: 13px; color: var(--dti-text);
-      background: var(--dti-surface); border: 0.5px solid var(--dti-border);
+    .ddi-notify-row:first-of-type { border-top: 0; }
+    .ddi-notify-label { font-size: 12.5px; color: var(--ddi-text); }
+    .ddi-notify-row .ddi-switch-on { background: var(--ddi-business); box-shadow: none; }
+    .ddi-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
+    @media (max-width: 900px) { .ddi-form-split, .ddi-form-row2, .ddi-schedule-row { grid-template-columns: minmax(0,1fr); }
+      .ddi-run-summary { grid-template-columns: minmax(0,1fr); }
+      .ddi-run-actions { grid-template-columns: minmax(0,1fr); } }
+    .ddi-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-card); }
+    .ddi-field { display: flex; flex-direction: column; gap: 6px; }
+    .ddi-field-label { display: flex; align-items: baseline; justify-content: space-between;
+      gap: 6px; font-size: 12px; line-height: 18px; color: var(--ddi-text-dim); font-weight: 500; }
+    .ddi-input, .ddi-select, .ddi-textarea { font-size: 13px; color: var(--ddi-text);
+      background: var(--ddi-surface); border: 0.5px solid var(--ddi-border);
       border-radius: 6px; font-family: inherit; box-sizing: border-box;
       transition: border-color .15s; }
-    .dti-input, .dti-select { height: 30px; padding: 0 10px; }
-    .dti-textarea { padding: 7px 10px; resize: vertical; line-height: 19px; }
-    .dti-input:focus, .dti-select:focus, .dti-textarea:focus { outline: none; border-color: var(--dti-brand); }
-    .dti-input:focus-visible, .dti-select:focus-visible, .dti-textarea:focus-visible { outline: 2px solid color-mix(in srgb, var(--dti-brand) 22%, transparent); outline-offset: 0; border-color: var(--dti-brand); }
+    .ddi-input, .ddi-select { height: 30px; padding: 0 10px; }
+    .ddi-textarea { padding: 7px 10px; resize: vertical; line-height: 19px; }
+    .ddi-input:focus, .ddi-select:focus, .ddi-textarea:focus { outline: none; border-color: var(--ddi-brand); }
+    .ddi-input:focus-visible, .ddi-select:focus-visible, .ddi-textarea:focus-visible { outline: 2px solid color-mix(in srgb, var(--ddi-brand) 22%, transparent); outline-offset: 0; border-color: var(--ddi-brand); }
     /* Keyboard focus was invisible on the card and button surfaces. */
-    .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
-    .dti-btn:focus-visible, .dti-filter:focus-visible, .dti-day:focus-visible,
-    .dti-rail-link:focus-visible, .dti-rail-toggle:focus-visible, .dti-menu-btn:focus-visible,
-    .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
-      outline: 2px solid var(--dti-focus); outline-offset: -2px; }
-    .dti-input-time { width: 120px; }
-    .dti-select { width: 120px; }
-    .dti-days { display: flex; gap: 6px; }
-    .dti-day { width: 30px; height: 30px; font-size: 12px; border-radius: 8px; cursor: pointer;
-      color: var(--dti-text-dim); background: var(--dti-surface);
-      border: 0.5px solid var(--dti-border); }
-    .dti-day-on { color: var(--dti-brand); border-color: var(--dti-brand); }
+    .ddi-card-click:focus-visible, .ddi-task-main:focus-visible, .ddi-stat-btn:focus-visible,
+    .ddi-btn:focus-visible, .ddi-filter:focus-visible, .ddi-day:focus-visible,
+    .ddi-rail-link:focus-visible, .ddi-rail-toggle:focus-visible, .ddi-menu-btn:focus-visible,
+    .ddi-menu-item:focus-visible, .ddi-heat-cell:focus-visible {
+      outline: 2px solid var(--ddi-focus); outline-offset: -2px; }
+    .ddi-input-time { width: 120px; }
+    .ddi-select { width: 120px; }
+    /* Card selects read full-width: workspace and mode titles are long and the
+       fixed 120px above clipped them inside the side card. */
+    .ddi-select-block { width: 100%; min-width: 0; }
+    .ddi-days { display: flex; gap: 6px; }
+    .ddi-day { width: 30px; height: 30px; font-size: 12px; border-radius: 8px; cursor: pointer;
+      color: var(--ddi-text-dim); background: var(--ddi-surface);
+      border: 0.5px solid var(--ddi-border); }
+    .ddi-day-on { color: var(--ddi-brand); border-color: var(--ddi-brand); }
     /* A switch reads as state at a glance; a checkbox next to a label does not. */
-    .dti-notify { display: flex; flex-direction: column; gap: 6px; }
-    .dti-switch { display: flex; align-items: center; gap: 10px; padding: 0; border: 0;
+    .ddi-notify { display: flex; flex-direction: column; gap: 6px; }
+    .ddi-switch { display: flex; align-items: center; gap: 10px; padding: 0; border: 0;
       background: transparent; font: inherit; cursor: pointer; text-align: left; }
-    .dti-switch-track { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
-      background: var(--dti-surface-alt); box-shadow: inset 0 0 0 0.5px var(--dti-border);
+    .ddi-switch-track { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
+      background: var(--ddi-surface-alt); box-shadow: inset 0 0 0 0.5px var(--ddi-border);
       transition: background .15s; }
-    .dti-switch-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
-      border-radius: 50%; background: var(--dti-card); box-shadow: 0 1px 2px rgba(0,0,0,.2);
+    .ddi-switch-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--ddi-card); box-shadow: 0 1px 2px rgba(0,0,0,.2);
       transition: transform .15s; }
-    .dti-switch-on .dti-switch-track { background: var(--dti-business); box-shadow: none; }
-    .dti-switch-on .dti-switch-knob { transform: translateX(14px); }
-    .dti-switch-label { font-size: 12.5px; color: var(--dti-text); }
-    .dti-switch:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
-    .dti-form-foot { display: flex; align-items: center; gap: 12px; }
-    .dti-form-ok { font-size: 11.5px; color: var(--dti-ok); }
-    .dti-advanced { border: 0.5px solid var(--dti-border); border-radius: 8px; padding: 8px 12px; }
-    .dti-advanced summary { cursor: pointer; }
-    .dti-limit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 10px; }
-    .dti-tpl-section { display: flex; flex-direction: column; gap: 8px; }
+    .ddi-switch-on .ddi-switch-track { background: var(--ddi-business); box-shadow: none; }
+    .ddi-switch-on .ddi-switch-knob { transform: translateX(14px); }
+    .ddi-switch-label { font-size: 12.5px; color: var(--ddi-text); }
+    .ddi-switch:focus-visible { outline: 2px solid var(--ddi-focus); outline-offset: 2px; }
+    .ddi-form-foot { display: flex; align-items: center; gap: 12px; }
+    .ddi-form-ok { font-size: 11.5px; color: var(--ddi-ok); }
+    .ddi-advanced { border: 0.5px solid var(--ddi-border); border-radius: 8px; padding: 8px 12px; }
+    .ddi-advanced summary { cursor: pointer; }
+    /* Advanced settings now span the full form width, so let the number fields
+       flow into a row that wraps instead of locking two narrow columns. */
+    .ddi-limit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; padding-top: 10px; }
+    /* Overview: stat strip, then stacked panels (recent runs, execution env). */
+    .ddi-overview { display: flex; flex-direction: column; gap: 8px; }
+    .ddi-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
+      background: var(--ddi-card); }
+    .ddi-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .ddi-panel-title { font-size: 13px; font-weight: 600; color: var(--ddi-text); }
+    .ddi-panel-subtitle { font-size: 12px; font-weight: 600; color: var(--ddi-text-mute); margin-top: 4px; }
+    .ddi-panel-empty { font-size: 12.5px; line-height: 19px; color: var(--ddi-text-mute); padding: 4px 0 2px; }
+    .ddi-panel-divider { height: 0.5px; background: var(--ddi-line-soft); margin: 6px 0 2px; }
+    .ddi-linkbtn { border: 0; background: transparent; cursor: pointer; font: inherit;
+      font-size: 12px; color: var(--ddi-brand); padding: 0; white-space: nowrap; }
+    .ddi-linkbtn:hover { text-decoration: underline; }
+    .ddi-env-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 24px; }
+    .ddi-env-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .ddi-env-label { font-size: 11.5px; line-height: 17px; color: var(--ddi-caption); }
+    .ddi-env-value { font-size: 13px; line-height: 19px; color: var(--ddi-text); word-break: break-word; }
+    .ddi-tech-block { display: flex; flex-direction: column; }
+    .ddi-run-mini-list { display: flex; flex-direction: column; }
+    .ddi-run-mini { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center;
+      gap: 10px; padding: 9px 0; border-top: 0.5px solid var(--ddi-line-soft); }
+    .ddi-run-mini:first-child { border-top: 0; }
+    .ddi-run-mini-status { width: 6px; height: 6px; border-radius: 50%; background: var(--ddi-text-mute); }
+    .ddi-run-mini-status[data-status="succeeded"] { background: var(--ddi-ok); }
+    .ddi-run-mini-status[data-status="failed"], .ddi-run-mini-status[data-status="timed_out"],
+    .ddi-run-mini-status[data-status="canceled"], .ddi-run-mini-status[data-status="blocked_requires_user"] { background: var(--ddi-err); }
+    .ddi-run-mini-status[data-status="queued"], .ddi-run-mini-status[data-status="starting"],
+    .ddi-run-mini-status[data-status="running"] { background: var(--ddi-business); }
+    .ddi-run-mini-title { font-size: 12.5px; color: var(--ddi-text); min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ddi-run-mini-meta { font-size: 11.5px; color: var(--ddi-caption); white-space: nowrap;
+      font-variant-numeric: tabular-nums; }
+    /* Recent-runs list reuses the runs-page RunRow; inside the panel its card
+       chrome is flattened so it reads as a divided list, not a card in a card. */
+    .ddi-recent-runs { margin: 0 -16px -8px; }
+    /* Task-detail runs pane reuses the same flat, divided list as the runs page. */
+    .ddi-run-flat { display: flex; flex-direction: column; border: 0.5px solid var(--ddi-line-soft);
+      border-radius: var(--ddi-radius-card); background: var(--ddi-card); overflow: hidden; }
+    .ddi-run-flat .ddi-card.ddi-run-row { border-left: 0; border-right: 0; border-top: 0;
+      border-radius: 0; background: transparent; }
+    .ddi-run-flat .ddi-card.ddi-run-row:last-child { border-bottom: 0; }
+    .ddi-recent-runs .ddi-card.ddi-run-row { border-left: 0; border-right: 0; border-top: 0;
+      border-radius: 0; background: transparent; }
+    .ddi-recent-runs .ddi-card.ddi-run-row:last-child { border-bottom: 0; }
+    /* Header row: title beside category; schedule lives in the trigger card. */
+    .ddi-form-headrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
+      gap: 12px; align-items: start; }
+    /* Workspace and mode share one row, each half width, with no card frame. */
+    .ddi-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    .ddi-trigger-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .ddi-trigger-cols .ddi-input-time, .ddi-trigger-cols .ddi-select { width: 100%; }
+    @media (max-width: 900px) {
+      .ddi-form-headrow, .ddi-trigger-cols, .ddi-field-row, .ddi-env-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    .ddi-tpl-section { display: flex; flex-direction: column; gap: 8px; }
     /* 12-month activity calendar: a wide panel with a weekday gutter on the
        left and a horizontally scrollable grid of week columns on the right.
        Dots ride a green ramp by volume; a failed day is a red-outlined cell. */
@@ -888,158 +964,158 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        a weekday gutter, a month row and a column-major week grid. Cells ride a
        white-to-green ramp by daily volume; a failed day keeps that volume colour
        and gains a red inset ring, so the ring never hides how busy it was. */
-    .dti-heat { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card);
-      --dti-heat-gap: 3px; --dti-heat-month-h: 16px; }
-    .dti-heat-full { width: 100%; }
-    .dti-heat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
-    .dti-heat-headtit { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-    .dti-heat-title { font-size: 13.5px; font-weight: 600; color: var(--dti-text); }
-    .dti-heat-sub { font-size: 11.5px; color: var(--dti-caption); }
-    .dti-heat-stats { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--dti-text-dim); flex-wrap: wrap; }
-    .dti-heat-stat { display: inline-flex; align-items: center; gap: 5px; }
-    .dti-heat-stat b { font-weight: 600; color: var(--dti-text); font-variant-numeric: tabular-nums; }
-    .dti-heat-stat-total { color: var(--dti-caption); padding-left: 14px; border-left: 0.5px solid var(--dti-border); }
-    .dti-heat-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-    .dti-heat-dot-ok { background: var(--dti-ok); }
-    .dti-heat-dot-err { background: var(--dti-err); }
-    .dti-heat-body { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-    .dti-heat-weekdays { flex: none; display: grid; grid-template-rows: repeat(7, 1fr); gap: var(--dti-heat-gap);
-      width: 26px; align-self: stretch; padding-top: calc(var(--dti-heat-month-h) + 6px);
-      color: var(--dti-caption); font-size: 10.5px; line-height: 1; }
-    .dti-heat-weekday { display: flex; align-items: center; justify-content: flex-end; padding-right: 2px; }
-    .dti-heat-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
-    .dti-heat-canvas { min-width: 620px; }
-    .dti-heat-months { display: grid; gap: var(--dti-heat-gap); height: var(--dti-heat-month-h); margin-bottom: 6px; }
-    .dti-heat-month { color: var(--dti-caption); font-size: 10.5px; line-height: var(--dti-heat-month-h);
+    .ddi-heat { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card);
+      --ddi-heat-gap: 3px; --ddi-heat-month-h: 16px; }
+    .ddi-heat-full { width: 100%; }
+    .ddi-heat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+    .ddi-heat-headtit { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .ddi-heat-title { font-size: 13.5px; font-weight: 600; color: var(--ddi-text); }
+    .ddi-heat-sub { font-size: 11.5px; color: var(--ddi-caption); }
+    .ddi-heat-stats { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--ddi-text-dim); flex-wrap: wrap; }
+    .ddi-heat-stat { display: inline-flex; align-items: center; gap: 5px; }
+    .ddi-heat-stat b { font-weight: 600; color: var(--ddi-text); font-variant-numeric: tabular-nums; }
+    .ddi-heat-stat-total { color: var(--ddi-caption); padding-left: 14px; border-left: 0.5px solid var(--ddi-border); }
+    .ddi-heat-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .ddi-heat-dot-ok { background: var(--ddi-ok); }
+    .ddi-heat-dot-err { background: var(--ddi-err); }
+    .ddi-heat-body { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+    .ddi-heat-weekdays { flex: none; display: grid; grid-template-rows: repeat(7, 1fr); gap: var(--ddi-heat-gap);
+      width: 26px; align-self: stretch; padding-top: calc(var(--ddi-heat-month-h) + 6px);
+      color: var(--ddi-caption); font-size: 10.5px; line-height: 1; }
+    .ddi-heat-weekday { display: flex; align-items: center; justify-content: flex-end; padding-right: 2px; }
+    .ddi-heat-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
+    .ddi-heat-canvas { min-width: 620px; }
+    .ddi-heat-months { display: grid; gap: var(--ddi-heat-gap); height: var(--ddi-heat-month-h); margin-bottom: 6px; }
+    .ddi-heat-month { color: var(--ddi-caption); font-size: 10.5px; line-height: var(--ddi-heat-month-h);
       white-space: nowrap; justify-self: start; letter-spacing: .01em; }
-    .dti-heat-grid { display: grid; grid-template-rows: repeat(7, auto); gap: var(--dti-heat-gap); }
-    .dti-heat-cell { display: block; min-width: 0; aspect-ratio: 1 / 1; border-radius: 2.5px; box-sizing: border-box;
-      background: var(--dti-heat-0); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 45%, transparent);
+    .ddi-heat-grid { display: grid; grid-template-rows: repeat(7, auto); gap: var(--ddi-heat-gap); }
+    .ddi-heat-cell { display: block; min-width: 0; aspect-ratio: 1 / 1; border-radius: 2.5px; box-sizing: border-box;
+      background: var(--ddi-heat-0); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ddi-border) 45%, transparent);
       transition: background .12s, box-shadow .12s, outline-color .12s; }
-    .dti-heat-l0 { background: var(--dti-heat-0); }
-    .dti-heat-l1 { background: var(--dti-heat-1); }
-    .dti-heat-l2 { background: var(--dti-heat-2); }
-    .dti-heat-l3 { background: var(--dti-heat-3); }
-    .dti-heat-l4 { background: var(--dti-heat-4); }
-    .dti-heat-fail { box-shadow: inset 0 0 0 1.5px var(--dti-err); }
+    .ddi-heat-l0 { background: var(--ddi-heat-0); }
+    .ddi-heat-l1 { background: var(--ddi-heat-1); }
+    .ddi-heat-l2 { background: var(--ddi-heat-2); }
+    .ddi-heat-l3 { background: var(--ddi-heat-3); }
+    .ddi-heat-l4 { background: var(--ddi-heat-4); }
+    .ddi-heat-fail { box-shadow: inset 0 0 0 1.5px var(--ddi-err); }
     /* Days after today: keep the year's shape without pretending they are quiet. */
-    .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 28%, transparent); }
+    .ddi-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ddi-border) 28%, transparent); }
     /* Hovering a day draws a dark frame around the point (kept outside the cell
        so a failed day's red inset ring still shows). */
-    .dti-heat-cell:hover { outline: 1.5px solid var(--dti-text); outline-offset: 1px; }
-    .dti-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap;
-      color: var(--dti-caption); font-size: 11px; line-height: 16px; }
-    .dti-heat-range { font-variant-numeric: tabular-nums; }
-    .dti-heat-tip { position: absolute; z-index: 5; min-width: 128px; max-width: 220px; padding: 7px 9px;
-      border: 0.5px solid var(--dti-line); border-radius: 9px; background: var(--dti-card);
-      box-shadow: 0 8px 22px color-mix(in srgb, var(--dti-text) 26%, transparent);
-      color: var(--dti-text); pointer-events: none; transform: translate(-50%, -100%); }
-    .dti-heat-tipdate { display: block; font-size: 11.5px; font-weight: 600; line-height: 16px; white-space: nowrap; }
-    .dti-heat-tipmeta { display: block; margin-top: 2px; color: var(--dti-caption); font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-notices-inrail { padding: 0; border: 0; background: transparent; }
-    .dti-notices-inrail .dti-notice-title { max-width: none; }
-    .dti-notice-list { display: flex; flex-direction: column; gap: 6px; }
+    .ddi-heat-cell:hover { outline: 1.5px solid var(--ddi-text); outline-offset: 1px; }
+    .ddi-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap;
+      color: var(--ddi-caption); font-size: 11px; line-height: 16px; }
+    .ddi-heat-range { font-variant-numeric: tabular-nums; }
+    .ddi-heat-tip { position: absolute; z-index: 5; min-width: 128px; max-width: 220px; padding: 7px 9px;
+      border: 0.5px solid var(--ddi-line); border-radius: 9px; background: var(--ddi-card);
+      box-shadow: 0 8px 22px color-mix(in srgb, var(--ddi-text) 26%, transparent);
+      color: var(--ddi-text); pointer-events: none; transform: translate(-50%, -100%); }
+    .ddi-heat-tipdate { display: block; font-size: 11.5px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+    .ddi-heat-tipmeta { display: block; margin-top: 2px; color: var(--ddi-caption); font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ddi-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
+    .ddi-notices-inrail { padding: 0; border: 0; background: transparent; }
+    .ddi-notices-inrail .ddi-notice-title { max-width: none; }
+    .ddi-notice-list { display: flex; flex-direction: column; gap: 6px; }
     /* Severity ladder on the notice row: a neutral bar for info, then warn/err
        recolour the bar and tint the row. info stays neutral (not ok-green)
        because paused / never-run are not a success signal. */
-    .dti-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0;
-      padding: 6px 10px 6px 12px; border-left: 2px solid var(--dti-border); border-radius: 6px; }
-    .dti-notice-row:has(.dti-pill-warn) { border-left-color: var(--dti-warn);
-      background: color-mix(in srgb, var(--dti-warn) 14%, transparent); }
-    .dti-notice-row:has(.dti-pill-err) { border-left-color: var(--dti-err);
-      background: color-mix(in srgb, var(--dti-err) 14%, transparent); }
-    .dti-notice-title { font-size: 13px; color: var(--dti-text); white-space: nowrap;
+    .ddi-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0;
+      padding: 6px 10px 6px 12px; border-left: 2px solid var(--ddi-border); border-radius: 6px; }
+    .ddi-notice-row:has(.ddi-pill-warn) { border-left-color: var(--ddi-warn);
+      background: color-mix(in srgb, var(--ddi-warn) 14%, transparent); }
+    .ddi-notice-row:has(.ddi-pill-err) { border-left-color: var(--ddi-err);
+      background: color-mix(in srgb, var(--ddi-err) 14%, transparent); }
+    .ddi-notice-title { font-size: 13px; color: var(--ddi-text); white-space: nowrap;
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
-    .dti-notice-row .dti-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
-    .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
-    .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
-    .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }
-    .dti-heat-sample { width: 10px; height: 10px; flex: none; border-radius: 2px;
-      box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 30%, transparent); }
-    .dti-heat-failbox { width: 10px; height: 10px; flex: none; border-radius: 2px;
-      background: var(--dti-heat-0); box-shadow: inset 0 0 0 1.5px var(--dti-err); }
-    .dti-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-    .dti-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
-    .dti-tpl-main { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0;
+    .ddi-notice-row .ddi-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ddi-pill-warn { color: var(--ddi-warn); border-color: var(--ddi-warn); }
+    .ddi-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
+    .ddi-heat-legendlabel { font-size: 11px; color: var(--ddi-caption); }
+    .ddi-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--ddi-caption); }
+    .ddi-heat-sample { width: 10px; height: 10px; flex: none; border-radius: 2px;
+      box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ddi-border) 30%, transparent); }
+    .ddi-heat-failbox { width: 10px; height: 10px; flex: none; border-radius: 2px;
+      background: var(--ddi-heat-0); box-shadow: inset 0 0 0 1.5px var(--ddi-err); }
+    .ddi-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .ddi-tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px;
+    .ddi-tpl-main { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0;
       background: transparent; text-align: left; cursor: pointer; color: inherit; font: inherit; }
-    .dti-tpl-main:hover .dti-tpl-title { color: var(--dti-brand); }
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); transition: border-color .15s, background .15s; }
-    .dti-tpl-card:hover { border-color: var(--dti-line); }
-    .dti-tpl-head { display: flex; align-items: center; gap: 8px; }
-    .dti-tpl-title { font-size: 13px; font-weight: 600; color: var(--dti-text); }
-    .dti-tpl-summary { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
+    .ddi-tpl-main:hover .ddi-tpl-title { color: var(--ddi-brand); }
+      border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card); transition: border-color .15s, background .15s; }
+    .ddi-tpl-card:hover { border-color: var(--ddi-line); }
+    .ddi-tpl-head { display: flex; align-items: center; gap: 8px; }
+    .ddi-tpl-title { font-size: 13px; font-weight: 600; color: var(--ddi-text); }
+    .ddi-tpl-summary { font-size: 12px; line-height: 18px; color: var(--ddi-text-dim);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     /* The meta line is long ("内置模板 · 每周一 09:00"); without letting it
        shrink it squeezes the two buttons until they overlap. */
-    .dti-tpl-foot { display: flex; align-items: center; justify-content: space-between;
+    .ddi-tpl-foot { display: flex; align-items: center; justify-content: space-between;
       gap: 10px; margin-top: auto; flex-wrap: wrap; }
-    .dti-tpl-foot .dti-card-meta { min-width: 0; flex: 1 1 90px; white-space: normal; }
-    .dti-tpl-foot .dti-row-gap { flex: none; flex-wrap: nowrap; }
-    .dti-pre { font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; margin: 0;
-      color: var(--dti-text); font-family: inherit; }
-    .dti-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
+    .ddi-tpl-foot .ddi-card-meta { min-width: 0; flex: 1 1 90px; white-space: normal; }
+    .ddi-tpl-foot .ddi-row-gap { flex: none; flex-wrap: nowrap; }
+    .ddi-pre { font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; margin: 0;
+      color: var(--ddi-text); font-family: inherit; }
+    .ddi-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      color: var(--dti-text); background: var(--dti-surface);
-      border: 0.5px solid var(--dti-border); white-space: nowrap;
+      color: var(--ddi-text); background: var(--ddi-surface);
+      border: 0.5px solid var(--ddi-border); white-space: nowrap;
       transition: background .15s, border-color .15s, color .15s; }
-    .dti-btn:hover:not(:disabled) { background: var(--dti-hover); }
-    .dti-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .dti-btn-primary { background: var(--dti-business); color: var(--dti-surface); border-color: transparent; }
-    .dti-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--dti-business) 88%, var(--dti-text)); }
-    .dti-card { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card);
+    .ddi-btn:hover:not(:disabled) { background: var(--ddi-hover); }
+    .ddi-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .ddi-btn-primary { background: var(--ddi-business); color: var(--ddi-surface); border-color: transparent; }
+    .ddi-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ddi-business) 88%, var(--ddi-text)); }
+    .ddi-card { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border: 0.5px solid var(--ddi-line-soft);
+      border-radius: var(--ddi-radius-card); background: var(--ddi-card);
       transition: border-color .15s, background .15s; }
-    .dti-card-click { cursor: pointer; }
-    .dti-card-click:hover { background: var(--dti-hover); }
-    .dti-card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-    .dti-card-title { font-size: 13px; font-weight: 500; color: var(--dti-text);
+    .ddi-card-click { cursor: pointer; }
+    .ddi-card-click:hover { background: var(--ddi-hover); }
+    .ddi-card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+    .ddi-card-title { font-size: 13px; font-weight: 500; color: var(--ddi-text);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-      font-size: 12px; line-height: 18px; color: var(--dti-text-mute); }
-    .dti-pill { display: inline-flex; align-items: center; justify-content: center; justify-self: start;
+    .ddi-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      font-size: 12px; line-height: 18px; color: var(--ddi-text-mute); }
+    .ddi-pill { display: inline-flex; align-items: center; justify-content: center; justify-self: start;
       font-size: 11px; font-weight: 500; line-height: 17px; padding: 1px 6px;
-      border-radius: var(--dti-radius-pill); white-space: nowrap;
-      color: var(--dti-text-dim); background: var(--dti-surface-sunken); }
-    .dti-pill-ok { color: var(--dti-ok); background: var(--dti-ok-soft); }
+      border-radius: var(--ddi-radius-pill); white-space: nowrap;
+      color: var(--ddi-text-dim); background: var(--ddi-surface-sunken); }
+    .ddi-pill-ok { color: var(--ddi-ok); background: var(--ddi-ok-soft); }
     /* Text and fill used the same token, so the label vanished. Tint the fill
        from the error colour instead. */
-    .dti-pill-err { color: var(--dti-err); background: color-mix(in srgb, var(--dti-err) 14%, transparent); }
-    .dti-empty-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px;
-      font-size: 20px; line-height: 1; color: var(--dti-business);
-      background: color-mix(in srgb, var(--dti-business) 12%, var(--dti-card)); }
+    .ddi-pill-err { color: var(--ddi-err); background: color-mix(in srgb, var(--ddi-err) 14%, transparent); }
+    .ddi-empty-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px;
+      font-size: 20px; line-height: 1; color: var(--ddi-business);
+      background: color-mix(in srgb, var(--ddi-business) 12%, var(--ddi-card)); }
     /* A dashed frame reads as "nothing here yet" instead of an unloaded page. */
-    .dti-empty { display: flex; flex-direction: column; align-items: center; gap: 6px;
+    .ddi-empty { display: flex; flex-direction: column; align-items: center; gap: 6px;
       padding: 42px 20px; text-align: center;
-      border: 0.5px dashed var(--dti-line); border-radius: var(--dti-radius-card); }
+      border: 0.5px dashed var(--ddi-line); border-radius: var(--ddi-radius-card); }
     /* Host SegmentedControl exposes no size prop and draws a rounded-rect container
        with no border. Align to CapGen's pill (999px) + hairline border through
        className + structural selectors. The sliding indicator's 4px inset is tied
        to the host's 4px container padding, so that padding stays untouched and the
        selected-state colour remains host-controlled. */
-    .dti-root .dti-segmented { border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-pill); }
-    .dti-segmented [role="tab"] { border-radius: var(--dti-radius-pill); padding: 0 14px; font-size: 12.5px; }
-    .dti-segmented > span[aria-hidden="true"] { border-radius: var(--dti-radius-pill); }
-    .dti-empty-title { font-size: 13px; font-weight: 500; color: var(--dti-text-dim); }
-    .dti-empty-hint { font-size: 12px; line-height: 18px; color: var(--dti-text-mute); max-width: 420px; }
-    .dti-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 14px;
-      border: 0.5px solid var(--dti-err); border-radius: var(--dti-radius-card);
+    .ddi-root .ddi-segmented { border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-pill); }
+    .ddi-segmented [role="tab"] { border-radius: var(--ddi-radius-pill); padding: 0 14px; font-size: 12.5px; }
+    .ddi-segmented > span[aria-hidden="true"] { border-radius: var(--ddi-radius-pill); }
+    .ddi-empty-title { font-size: 13px; font-weight: 500; color: var(--ddi-text-dim); }
+    .ddi-empty-hint { font-size: 12px; line-height: 18px; color: var(--ddi-text-mute); max-width: 420px; }
+    .ddi-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 14px;
+      border: 0.5px solid var(--ddi-err); border-radius: var(--ddi-radius-card);
       /* Fill and text were the same token, so the message was invisible. */
-      background: color-mix(in srgb, var(--dti-err) 12%, var(--dti-card)); }
-    .dti-error-text { font-size: 13px; line-height: 20px; color: var(--dti-err); }
-    .dti-detail-body { padding: 16px 18px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-md { font-size: 13px; line-height: 1.7; color: var(--dti-text); }
-    .dti-md-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--dti-surface-sunken); }
-    .dti-md-link { color: var(--dti-brand); text-decoration: none; }
-    .dti-md-link:hover { text-decoration: underline; }
-    .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dti-text-mute); margin-top: 26px;
-      padding-bottom: 6px; border-bottom: 0.5px solid var(--dti-line-soft); }
-    .dti-spinner { font-size: 13px; color: var(--dti-text-mute); padding: 32px 0; text-align: center; }
+      background: color-mix(in srgb, var(--ddi-err) 12%, var(--ddi-card)); }
+    .ddi-error-text { font-size: 13px; line-height: 20px; color: var(--ddi-err); }
+    .ddi-detail-body { padding: 16px 18px; border: 0.5px solid var(--ddi-line-soft);
+      border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
+    .ddi-md { font-size: 13px; line-height: 1.7; color: var(--ddi-text); }
+    .ddi-md-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--ddi-surface-sunken); }
+    .ddi-md-link { color: var(--ddi-brand); text-decoration: none; }
+    .ddi-md-link:hover { text-decoration: underline; }
+    .ddi-section-label { font-size: 12px; font-weight: 600; color: var(--ddi-text-mute); margin-top: 26px;
+      padding-bottom: 6px; border-bottom: 0.5px solid var(--ddi-line-soft); }
+    .ddi-spinner { font-size: 13px; color: var(--ddi-text-mute); padding: 32px 0; text-align: center; }
   `;
 
 
@@ -1050,6 +1126,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (Number.isNaN(date.getTime())) return String(value);
     const pad = n => String(n).padStart(2, '0');
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  /** Compact run timestamp: MM/DD HH:mm, matching the runs list. */
+  function formatRunTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    const pad = n => String(n).padStart(2, '0');
+    return pad(date.getMonth() + 1) + '/' + pad(date.getDate()) +
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
@@ -1087,7 +1173,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /** Sidebar glyph. Must be the row's direct icon child: a wrapper lifts it above the label. */
-  function DtiPanelIcon({ size }) {
+  function DdiPanelIcon({ size }) {
     return h(IconClockOutlineRegular, { size });
   }
 
@@ -1102,7 +1188,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   const PAGE_CACHE = new Map(); // path -> { data, status, updatedAt }
   const IN_FLIGHT = new Map(); // in-flight request per path (dedupe)
   const SNAPSHOT_VERSION = 1;
-  const SNAPSHOT_KEY_PREFIX = 'dti.page.snapshot.v1';
+  const SNAPSHOT_KEY_PREFIX = 'ddi.page.snapshot.v1';
   const SNAPSHOT_TTL_MS = 10 * 60 * 1000; // 10 minutes
   const SNAPSHOT_MAX_BYTES = 200 * 1024; // one snapshot entry, serialised length
   // Snapshot only carries display fields: never tokens, prompts, HTML or raw text.
@@ -1214,6 +1300,47 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /**
+   * Hard reload for the page: drop this plugin's client caches and local
+   * storage, then reload with a cache-busting query. This lets an edited client
+   * bundle load without restarting the host.
+   */
+  function forceReloadPage() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (key && key.indexOf('ddi.') === 0) keys.push(key);
+        }
+        keys.forEach(key => localStorage.removeItem(key));
+      }
+    } catch {}
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+        const keys = [];
+        for (let i = 0; i < sessionStorage.length; i += 1) {
+          const key = sessionStorage.key(i);
+          if (key && key.indexOf('ddi.') === 0) keys.push(key);
+        }
+        keys.forEach(key => sessionStorage.removeItem(key));
+      }
+    } catch {}
+    clearPageCache();
+    try {
+      if (typeof caches !== 'undefined' && caches && typeof caches.keys === 'function') {
+        caches.keys().then(names => names.forEach(name => { try { caches.delete(name) } catch {} })).catch(() => {});
+      }
+    } catch {}
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('__ddi_reload', String(Date.now()));
+      window.location.replace(url.toString());
+    } catch {
+      try { window.location.reload(); } catch {}
+    }
+  }
+
+  /**
    * fetchPage(path[, snapshot]) -> Promise<body>. One request per path: callers
    * that arrive while a request is in flight join it instead of starting another.
    */
@@ -1321,9 +1448,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   function ActionButton({ label, onClick, primary, busyLabel }) {
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
-    return h('span', { className: 'dti-action' },
+    return h('span', { className: 'ddi-action' },
       h('button', {
-        className: 'dti-btn' + (primary ? ' dti-btn-primary' : '') + ' dti-btn-sm',
+        className: 'ddi-btn' + (primary ? ' ddi-btn-primary' : '') + ' ddi-btn-sm',
         type: 'button',
         disabled: busy,
         onClick: async () => {
@@ -1333,15 +1460,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           finally { setBusy(false); }
         },
       }, busy ? (busyLabel || '…') : label),
-      error ? h('span', { className: 'dti-action-error' }, error) : null);
+      error ? h('span', { className: 'ddi-action-error' }, error) : null);
   }
 
   /** A non-destructive failure note: the page keeps its last good data below it. */
   function ErrorBanner({ message, code, onRetry }) {
     const text = code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message });
-    return h('div', { className: 'dti-banner dti-banner-err dti-error-banner', role: 'alert' },
-      h('span', { className: 'dti-banner-text' }, text),
-      onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
+    return h('div', { className: 'ddi-banner ddi-banner-err ddi-error-banner', role: 'alert' },
+      h('span', { className: 'ddi-banner-text' }, text),
+      onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
   }
 
   function StateBlock({ state, onRetry, skeleton, children }) {
@@ -1350,14 +1477,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (state.status === 'error') {
       // A failed revalidation must not blank a page that already has data.
       if (state.data != null) {
-        return h('div', { className: 'dti-state-with-error' },
+        return h('div', { className: 'ddi-state-with-error' },
           h(ErrorBanner, { message: state.error, code: state.code, onRetry }),
           children(state.data));
       }
       const message = state.code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message: state.error });
-      return h('div', { className: 'dti-error' },
-        h('div', { className: 'dti-error-text' }, message),
-        h('button', { className: 'dti-btn', type: 'button', onClick: onRetry }, t('retry')));
+      return h('div', { className: 'ddi-error' },
+        h('div', { className: 'ddi-error-text' }, message),
+        h('button', { className: 'ddi-btn', type: 'button', onClick: onRetry }, t('retry')));
     }
     return children(state.data);
   }
@@ -1375,7 +1502,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // the same failures persist; a genuinely new failure brings it back.
     const [dismissedIssues, setDismissedIssues] = React.useState(() => {
       try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('dti.banners.issues.dismissed') : null;
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ddi.banners.issues.dismissed') : null;
         const list = raw ? JSON.parse(raw) : [];
         return Array.isArray(list) ? list : [];
       } catch { return []; }
@@ -1383,59 +1510,59 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const issueKey = issue => String(issue && issue.taskId || '') + '|' + String(issue && issue.startedAt || '') + '|' + String(issue && issue.status || '');
     const banners = [];
     if (health && health.unavailable) {
-      banners.push(h('div', { key: 'unavailable', className: 'dti-banner dti-banner-warn' },
-        h('span', { className: 'dti-banner-text' }, t('bannerScheduleUnavailable'))));
+      banners.push(h('div', { key: 'unavailable', className: 'ddi-banner ddi-banner-warn' },
+        h('span', { className: 'ddi-banner-text' }, t('bannerScheduleUnavailable'))));
     }
     const issues = health && Array.isArray(health.recentIssues) ? health.recentIssues : [];
     const dismissed = new Set(dismissedIssues);
     const unseen = issues.filter(issue => !dismissed.has(issueKey(issue)));
     if (issues.length > 0 && unseen.length > 0) {
-      banners.push(h('div', { key: 'issues', className: 'dti-banner dti-banner-warn' },
-        h('span', { className: 'dti-banner-text' }, t('bannerRecentIssues', { count: issues.length })),
+      banners.push(h('div', { key: 'issues', className: 'ddi-banner ddi-banner-warn' },
+        h('span', { className: 'ddi-banner-text' }, t('bannerRecentIssues', { count: issues.length })),
         h('button', {
-          type: 'button', className: 'dti-banner-close',
+          type: 'button', className: 'ddi-banner-close',
           'aria-label': t('dismissBanner'), title: t('dismissBanner'),
           onClick: () => {
             const keys = issues.map(issueKey);
             setDismissedIssues(keys);
-            try { if (typeof localStorage !== 'undefined') localStorage.setItem('dti.banners.issues.dismissed', JSON.stringify(keys)); } catch {}
+            try { if (typeof localStorage !== 'undefined') localStorage.setItem('ddi.banners.issues.dismissed', JSON.stringify(keys)); } catch {}
           },
         }, '\u00d7')));
     }
     if (loadError && !loadErrorDismissed) {
-      banners.push(h('div', { key: 'load', className: 'dti-banner dti-banner-err' },
-        h('span', { className: 'dti-banner-text' }, loadError),
-        onRetry ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
+      banners.push(h('div', { key: 'load', className: 'ddi-banner ddi-banner-err' },
+        h('span', { className: 'ddi-banner-text' }, loadError),
+        onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
         h('button', {
-          type: 'button', className: 'dti-banner-close',
+          type: 'button', className: 'ddi-banner-close',
           'aria-label': t('dismissBanner'), title: t('dismissBanner'),
           onClick: () => setLoadErrorDismissed(true),
         }, '\u00d7')));
     }
     if (banners.length === 0) return null;
-    return h('div', { className: 'dti-banners' }, banners);
+    return h('div', { className: 'ddi-banners' }, banners);
   }
 
   function Empty({ title, hint, icon }) {
-    return h('div', { className: 'dti-empty' },
-      icon ? h('div', { className: 'dti-empty-icon' }, icon) : null,
-      h('div', { className: 'dti-empty-title' }, title),
-      hint ? h('div', { className: 'dti-empty-hint' }, hint) : null);
+    return h('div', { className: 'ddi-empty' },
+      icon ? h('div', { className: 'ddi-empty-icon' }, icon) : null,
+      h('div', { className: 'ddi-empty-title' }, title),
+      hint ? h('div', { className: 'ddi-empty-hint' }, hint) : null);
   }
 
   /** Small stat tile used by the board and the task overview. */
-  function Stat({ label, value, hint, tone, onClick }) {
-    const body = h('div', { className: 'dti-stat' + (onClick ? ' dti-stat-link' : '') },
-      h('div', { className: 'dti-stat-label' }, label),
-      h('div', { className: 'dti-stat-value' + (tone ? ' dti-stat-' + tone : '') }, String(value)),
-      hint ? h('div', { className: 'dti-stat-hint' }, hint) : null);
+  function Stat({ label, value, hint, tone, size, onClick }) {
+    const body = h('div', { className: 'ddi-stat' + (onClick ? ' ddi-stat-link' : '') },
+      h('div', { className: 'ddi-stat-label' }, label),
+      h('div', { className: 'ddi-stat-value' + (size === 'sm' ? ' ddi-stat-value-sm' : '') + (tone ? ' ddi-stat-' + tone : '') }, String(value)),
+      hint ? h('div', { className: 'ddi-stat-hint' }, hint) : null);
     if (!onClick) return body;
-    return h('button', { type: 'button', className: 'dti-stat-btn', onClick }, body);
+    return h('button', { type: 'button', className: 'ddi-stat-btn', onClick }, body);
   }
 
   function jumpTo(anchor) {
     try {
-      const node = typeof document !== 'undefined' && document.getElementById('dti-anchor-' + anchor);
+      const node = typeof document !== 'undefined' && document.getElementById('ddi-anchor-' + anchor);
       if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {}
   }
@@ -1469,11 +1596,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const count = Number(rows) || 3;
     const parts = [];
     for (let index = 0; index < count; index += 1) {
-      parts.push(h('div', { key: String(index), className: 'dti-skeleton-row' },
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-lg' }),
-        h('div', { className: 'dti-skeleton-bar dti-skeleton-sm' })));
+      parts.push(h('div', { key: String(index), className: 'ddi-skeleton-row' },
+        h('div', { className: 'ddi-skeleton-bar ddi-skeleton-lg' }),
+        h('div', { className: 'ddi-skeleton-bar ddi-skeleton-sm' })));
     }
-    return h('div', { className: 'dti-skeleton' }, parts);
+    return h('div', { className: 'ddi-skeleton' }, parts);
   }
 
   // ---------------------------------------------------------------------------
@@ -1485,100 +1612,100 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const style = {};
     if (width) style.width = width;
     if (height) style.height = height;
-    return h('div', { className: 'dti-skel-bar', style: Object.keys(style).length ? style : undefined });
+    return h('div', { className: 'ddi-skel-bar', style: Object.keys(style).length ? style : undefined });
   }
 
   function BoardSkeleton() {
     const stats = [];
     for (let index = 0; index < 6; index += 1) {
-      stats.push(h('div', { key: 'stat' + index, className: 'dti-skel-stat' },
+      stats.push(h('div', { key: 'stat' + index, className: 'ddi-skel-stat' },
         h(SkeletonBar, { width: '44%' }),
         h(SkeletonBar, { width: '70%', height: 8 })));
     }
     const cards = [];
     for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'card' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
+      cards.push(h('div', { key: 'card' + index, className: 'ddi-skel-card' },
+        h('div', { className: 'ddi-skel-card-head' },
+          h('span', { className: 'ddi-skel-chip' }),
           h(SkeletonBar, { width: '28%', height: 8 })),
         h(SkeletonBar, { width: '74%' }),
         h(SkeletonBar, { width: '94%', height: 8 })));
     }
     const side = [];
     for (let index = 0; index < 3; index += 1) {
-      side.push(h('div', { key: 'side' + index, className: 'dti-skel-card' },
+      side.push(h('div', { key: 'side' + index, className: 'ddi-skel-card' },
         h(SkeletonBar, { width: '54%' }),
         h(SkeletonBar, { width: '82%', height: 8 }),
         h(SkeletonBar, { width: '66%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-board-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-stats' }, stats),
-      h('div', { className: 'dti-skel-split' },
-        h('div', { className: 'dti-skel-main' }, cards),
-        h('div', { className: 'dti-skel-side' }, side)));
+    return h('div', { className: 'ddi-skel ddi-board-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-stats' }, stats),
+      h('div', { className: 'ddi-skel-split' },
+        h('div', { className: 'ddi-skel-main' }, cards),
+        h('div', { className: 'ddi-skel-side' }, side)));
   }
 
   function TasksSkeleton() {
-    const filters = h('div', { className: 'dti-skel-filters' },
-      [0, 1, 2].map(index => h('span', { key: 'f' + index, className: 'dti-skel-filter' })),
-      h('span', { className: 'dti-skel-search' }));
+    const filters = h('div', { className: 'ddi-skel-filters' },
+      [0, 1, 2].map(index => h('span', { key: 'f' + index, className: 'ddi-skel-filter' })),
+      h('span', { className: 'ddi-skel-search' }));
     const rows = [];
     for (let index = 0; index < 6; index += 1) {
-      rows.push(h('div', { key: 'row' + index, className: 'dti-skel-trow' },
-        h('span', { className: 'dti-skel-chip' }),
-        h('span', { className: 'dti-skel-chip' }),
+      rows.push(h('div', { key: 'row' + index, className: 'ddi-skel-trow' },
+        h('span', { className: 'ddi-skel-chip' }),
+        h('span', { className: 'ddi-skel-chip' }),
         h(SkeletonBar, { width: '82%' }),
         h(SkeletonBar, { width: '64%', height: 8 }),
         h(SkeletonBar, { width: '58%', height: 8 }),
-        h('span', { className: 'dti-skel-chip' })));
+        h('span', { className: 'ddi-skel-chip' })));
     }
-    return h('div', { className: 'dti-skel dti-tasks-skeleton', role: 'status', 'aria-label': t('loading') },
+    return h('div', { className: 'ddi-skel ddi-tasks-skeleton', role: 'status', 'aria-label': t('loading') },
       filters,
-      h('div', { className: 'dti-skel-thead' }),
+      h('div', { className: 'ddi-skel-thead' }),
       rows);
   }
 
   function RunsSkeleton() {
     const rows = [];
     for (let index = 0; index < 5; index += 1) {
-      rows.push(h('div', { key: 'run' + index, className: 'dti-skel-run' },
-        h('div', { className: 'dti-skel-card-head' },
+      rows.push(h('div', { key: 'run' + index, className: 'ddi-skel-run' },
+        h('div', { className: 'ddi-skel-card-head' },
           h(SkeletonBar, { width: '26%' }),
-          h('span', { className: 'dti-skel-chip' })),
+          h('span', { className: 'ddi-skel-chip' })),
         h(SkeletonBar, { width: '88%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-runs-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-heat' }),
+    return h('div', { className: 'ddi-skel ddi-runs-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-heat' }),
       rows);
   }
 
   function ReportsSkeleton() {
     const cards = [];
     for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'report' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
+      cards.push(h('div', { key: 'report' + index, className: 'ddi-skel-card' },
+        h('div', { className: 'ddi-skel-card-head' },
+          h('span', { className: 'ddi-skel-chip' }),
           h(SkeletonBar, { width: '22%', height: 8 })),
         h(SkeletonBar, { width: '68%', height: 12 }),
         h(SkeletonBar, { width: '96%', height: 8 }),
         h(SkeletonBar, { width: '84%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-reports-skeleton', role: 'status', 'aria-label': t('loading') }, cards);
+    return h('div', { className: 'ddi-skel ddi-reports-skeleton', role: 'status', 'aria-label': t('loading') }, cards);
   }
 
   function DetailSkeleton() {
     const lines = [];
     for (let index = 0; index < 4; index += 1) {
-      lines.push(h('div', { key: 'line' + index, className: 'dti-skel-line-row' },
+      lines.push(h('div', { key: 'line' + index, className: 'ddi-skel-line-row' },
         h(SkeletonBar, { width: '18%', height: 8 }),
         h(SkeletonBar, { width: index % 2 === 0 ? '72%' : '58%', height: 8 })));
     }
-    return h('div', { className: 'dti-skel dti-detail-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-detail-head' },
+    return h('div', { className: 'ddi-skel ddi-detail-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-detail-head' },
         h(SkeletonBar, { width: '16%', height: 8 }),
         h(SkeletonBar, { width: '48%', height: 16 }),
         h(SkeletonBar, { width: '64%', height: 8 })),
-      h('div', { className: 'dti-skel-card dti-skel-body' }, lines));
+      h('div', { className: 'ddi-skel-card ddi-skel-body' }, lines));
   }
 
   function ReportViewSkeleton() {
@@ -1587,11 +1714,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     for (let index = 0; index < widths.length; index += 1) {
       lines.push(h(SkeletonBar, { key: 'p' + index, width: widths[index], height: 9 }));
     }
-    return h('div', { className: 'dti-skel dti-reportview-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-article' },
+    return h('div', { className: 'ddi-skel ddi-reportview-skeleton', role: 'status', 'aria-label': t('loading') },
+      h('div', { className: 'ddi-skel-article' },
         h(SkeletonBar, { width: '58%', height: 18 }),
         h(SkeletonBar, { width: '28%', height: 8 }),
-        h('div', { className: 'dti-skel-article-body' }, lines)));
+        h('div', { className: 'ddi-skel-article-body' }, lines)));
   }
 
   /** Timed-brief style relative time; falls back to the report date. */
@@ -1621,12 +1748,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       if (state.items.length === 0) {
         if (state.status !== 'error') {
           // Graded: no report yet means the user needs a task, not a blank list.
-          parts.push(h('div', { className: 'dti-empty' },
-            h('div', { className: 'dti-empty-icon' }, '◷'),
-            h('div', { className: 'dti-empty-title' }, t('listEmpty')),
-            h('div', { className: 'dti-empty-hint' }, t('listHint')),
-            h('div', { className: 'dti-empty-actions' },
-              h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
+          parts.push(h('div', { className: 'ddi-empty' },
+            h('div', { className: 'ddi-empty-icon' }, '◷'),
+            h('div', { className: 'ddi-empty-title' }, t('listEmpty')),
+            h('div', { className: 'ddi-empty-hint' }, t('listHint')),
+            h('div', { className: 'ddi-empty-actions' },
+              h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
                 t('viewTasks') + ' →'))));
         }
       } else {
@@ -1639,30 +1766,30 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           return h('button', {
             key: report.key || report.date,
             type: 'button',
-            className: 'dti-brief-card' + (report.date === today ? ' dti-report-today' : ''),
+            className: 'ddi-brief-card' + (report.date === today ? ' ddi-report-today' : ''),
             title: report.title || report.date,
             onClick: () => onOpen(report.key || report.date),
           },
-            h('span', { className: 'dti-brief-top' },
+            h('span', { className: 'ddi-brief-top' },
               h(KindIcon, { category }),
-              h('span', { className: 'dti-brief-kind' }, kinds[category] || category),
-              h('span', { className: 'dti-cat' }, t('scheduled')),
-              h('span', { className: 'dti-brief-spacer' }),
-              h('span', { className: 'dti-brief-time' }, briefTime(report)),
-              h('span', { className: 'dti-brief-open', 'aria-hidden': 'true' }, '↗')),
-            h('span', { className: 'dti-brief-title' }, report.title || report.date),
-            h('span', { className: 'dti-brief-summary' },
+              h('span', { className: 'ddi-brief-kind' }, kinds[category] || category),
+              h('span', { className: 'ddi-cat' }, t('scheduled')),
+              h('span', { className: 'ddi-brief-spacer' }),
+              h('span', { className: 'ddi-brief-time' }, briefTime(report)),
+              h('span', { className: 'ddi-brief-open', 'aria-hidden': 'true' }, '↗')),
+            h('span', { className: 'ddi-brief-title' }, report.title || report.date),
+            h('span', { className: 'ddi-brief-summary' },
               report.summary || t('items', { count: report.items })));
         });
-        parts.push(h('div', { className: 'dti-brief-list' }, ...rows));
-        parts.push(h('div', { className: 'dti-pager' },
-          h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
+        parts.push(h('div', { className: 'ddi-brief-list' }, ...rows));
+        parts.push(h('div', { className: 'ddi-pager' },
+          h('span', { className: 'ddi-card-meta' }, state.items.length + ' / ' + state.total),
           state.hasMore
-            ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
+            ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
             : null));
       }
     }
-    return h('div', { className: 'dti-reports-page' }, parts);
+    return h('div', { className: 'ddi-reports-page' }, parts);
   }
 
   function ReportView({ date, onBack }) {
@@ -1693,17 +1820,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         setOpenError(err && err.message ? err.message : String(err));
       }
     };
-    return h('div', { className: 'dti-report-detail' },
-      h('div', { className: 'dti-report-detail-bar' },
-        h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
-        h('span', { className: 'dti-detail-spacer', 'aria-hidden': 'true' }),
-        openError ? h('span', { className: 'dti-action-error' }, openError) : null,
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
+    return h('div', { className: 'ddi-report-detail' },
+      h('div', { className: 'ddi-report-detail-bar' },
+        h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
+        h('span', { className: 'ddi-detail-spacer', 'aria-hidden': 'true' }),
+        openError ? h('span', { className: 'ddi-action-error' }, openError) : null,
+        h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
-        ? h('div', { className: 'dti-error' }, h('div', { className: 'dti-error-text' }, t('loadFailed', { message: error })))
+        ? h('div', { className: 'ddi-error' }, h('div', { className: 'ddi-error-text' }, t('loadFailed', { message: error })))
         : state.status === 'loading'
           ? h(ReportViewSkeleton)
-          : h('iframe', { className: 'dti-report-frame dti-report-frame-page', srcDoc: html, title: date }));
+          : h('iframe', { className: 'ddi-report-frame ddi-report-frame-page', srcDoc: html, title: date }));
   }
 
   function NoticesSection({ version, inRail }) {
@@ -1712,19 +1839,19 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
     const shown = notices.slice(0, 4);
     const rest = notices.length - shown.length;
-    const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
-    return h('div', { className: inRail ? 'dti-notices dti-notices-inrail' : 'dti-notices' },
-      inRail ? null : h('div', { className: 'dti-section-label' }, t('notices')),
+    const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
+    return h('div', { className: inRail ? 'ddi-notices ddi-notices-inrail' : 'ddi-notices' },
+      inRail ? null : h('div', { className: 'ddi-section-label' }, t('notices')),
       shown.length === 0
-        ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
-        : h('div', { className: 'dti-notice-list' }, shown.map((notice, index) => h('div', {
+        ? h('div', { className: 'ddi-empty-hint' }, t('noticesEmpty'))
+        : h('div', { className: 'ddi-notice-list' }, shown.map((notice, index) => h('div', {
             key: notice.kind + '-' + index,
-            className: 'dti-notice-row',
+            className: 'ddi-notice-row',
           },
-            h('span', { className: 'dti-pill' + tone(notice.level) }, noticeLabel(notice)),
-            h('span', { className: 'dti-notice-title' }, notice.title),
-            h('span', { className: 'dti-card-meta' }, notice.detail)))),
-      rest > 0 ? h('div', { className: 'dti-empty-hint' }, t('noticeMore', { count: rest })) : null);
+            h('span', { className: 'ddi-pill' + tone(notice.level) }, noticeLabel(notice)),
+            h('span', { className: 'ddi-notice-title' }, notice.title),
+            h('span', { className: 'ddi-card-meta' }, notice.detail)))),
+      rest > 0 ? h('div', { className: 'ddi-empty-hint' }, t('noticeMore', { count: rest })) : null);
   }
   /**
    * Runs per day for the trailing window. Intensity comes from the real count
@@ -1750,9 +1877,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // Absolute levels, not a share of the peak: a single run must read as green.
     const level = total => (total <= 0 ? 0 : total === 1 ? 1 : total === 2 ? 2 : total <= 4 ? 3 : 4);
     // A failed day keeps its volume colour and gains the fail ring on top.
-    const cellClass = cell => 'dti-heat-cell dti-heat-l' + level(cell.total)
-      + (cell.failed > 0 ? ' dti-heat-fail' : '')
-      + (cell.future && cell.total === 0 ? ' dti-heat-future' : '');
+    const cellClass = cell => 'ddi-heat-cell ddi-heat-l' + level(cell.total)
+      + (cell.failed > 0 ? ' ddi-heat-fail' : '')
+      + (cell.future && cell.total === 0 ? ' ddi-heat-future' : '');
     const weekdayIndex = date => (new Date(date + 'T00:00:00').getDay() + 6) % 7;
     const pad = weekdayIndex(cells[0].date);
     const slots = [];
@@ -1813,11 +1940,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const weeksStyle = { gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))' };
     const monthRow = [];
     monthCells.forEach(cell => {
-      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
+      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'ddi-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
     });
     const gutter = [];
     weekdays.forEach((label, index) => {
-      if (label) gutter.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridRow: index + 1 } }, label));
+      if (label) gutter.push(h('span', { key: 'w' + index, className: 'ddi-heat-weekday', style: { gridRow: index + 1 } }, label));
     });
     const gridCells = [];
     for (let week = 0; week < weeks; week += 1) {
@@ -1835,38 +1962,38 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     }
     const legend = [];
     if (summary.failed > 0) {
-      legend.push(h('span', { key: 'fk', className: 'dti-heat-key' },
-        h('span', { className: 'dti-heat-failbox' }), t('hasFailure')));
+      legend.push(h('span', { key: 'fk', className: 'ddi-heat-key' },
+        h('span', { className: 'ddi-heat-failbox' }), t('hasFailure')));
     }
-    legend.push(h('span', { key: 'll', className: 'dti-heat-legendlabel' }, t('less')));
-    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', { key: 'l' + l, className: 'dti-heat-sample dti-heat-l' + l })));
-    legend.push(h('span', { key: 'lm', className: 'dti-heat-legendlabel' }, t('heatMore')));
-    return h('div', { className: 'dti-heat', ref: cardRef },
-      h('div', { className: 'dti-heat-head' },
-        h('div', { className: 'dti-heat-headtit' },
-          h('span', { className: 'dti-heat-title' }, t('heatmap')),
-          h('span', { className: 'dti-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
-        h('div', { className: 'dti-heat-stats' },
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-ok', 'aria-hidden': 'true' }),
+    legend.push(h('span', { key: 'll', className: 'ddi-heat-legendlabel' }, t('less')));
+    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', { key: 'l' + l, className: 'ddi-heat-sample ddi-heat-l' + l })));
+    legend.push(h('span', { key: 'lm', className: 'ddi-heat-legendlabel' }, t('heatMore')));
+    return h('div', { className: 'ddi-heat', ref: cardRef },
+      h('div', { className: 'ddi-heat-head' },
+        h('div', { className: 'ddi-heat-headtit' },
+          h('span', { className: 'ddi-heat-title' }, t('heatmap')),
+          h('span', { className: 'ddi-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
+        h('div', { className: 'ddi-heat-stats' },
+          h('span', { className: 'ddi-heat-stat' },
+            h('span', { className: 'ddi-heat-dot ddi-heat-dot-ok', 'aria-hidden': 'true' }),
             h('b', null, String(summary.success)), t('success')),
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-err', 'aria-hidden': 'true' }),
+          h('span', { className: 'ddi-heat-stat' },
+            h('span', { className: 'ddi-heat-dot ddi-heat-dot-err', 'aria-hidden': 'true' }),
             h('b', null, String(summary.failed)), t('failed')),
-          h('span', { className: 'dti-heat-stat dti-heat-stat-total' },
+          h('span', { className: 'ddi-heat-stat ddi-heat-stat-total' },
             h('b', null, String(summary.total)), t('totalRuns')))),
-      h('div', { className: 'dti-heat-body' },
-        h('div', { className: 'dti-heat-weekdays', 'aria-hidden': 'true' }, gutter),
-        h('div', { className: 'dti-heat-scroll' },
-          h('div', { className: 'dti-heat-canvas' },
-            h('div', { className: 'dti-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
-            h('div', { className: 'dti-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap'), onMouseLeave: () => setTip(null) }, gridCells)))),
-      h('div', { className: 'dti-heat-foot' },
-        h('span', { className: 'dti-heat-range' }, rangeLabel),
-        h('span', { className: 'dti-heat-legend' }, legend)),
-      tip === null ? null : h('div', { className: 'dti-heat-tip', role: 'tooltip', style: { left: tip.left + 'px', top: tip.top + 'px' } },
-        h('span', { className: 'dti-heat-tipdate' }, tipDate(tip.cell)),
-        h('span', { className: 'dti-heat-tipmeta' }, tipMeta(tip.cell))));
+      h('div', { className: 'ddi-heat-body' },
+        h('div', { className: 'ddi-heat-weekdays', 'aria-hidden': 'true' }, gutter),
+        h('div', { className: 'ddi-heat-scroll' },
+          h('div', { className: 'ddi-heat-canvas' },
+            h('div', { className: 'ddi-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
+            h('div', { className: 'ddi-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap'), onMouseLeave: () => setTip(null) }, gridCells)))),
+      h('div', { className: 'ddi-heat-foot' },
+        h('span', { className: 'ddi-heat-range' }, rangeLabel),
+        h('span', { className: 'ddi-heat-legend' }, legend)),
+      tip === null ? null : h('div', { className: 'ddi-heat-tip', role: 'tooltip', style: { left: tip.left + 'px', top: tip.top + 'px' } },
+        h('span', { className: 'ddi-heat-tipdate' }, tipDate(tip.cell)),
+        h('span', { className: 'ddi-heat-tipmeta' }, tipMeta(tip.cell))));
   }
 
 
@@ -1880,30 +2007,30 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const labels = COPY[locale()].state || {};
     // Inside the right rail the section title lives in the rail head, so the
     // panel drops its own title and card chrome to avoid a nested box.
-    const parts = inRail ? [] : [h('div', { className: 'dti-section-label' }, t('runHealth'))];
-    parts.push(h('div', { className: 'dti-health-chips' }, states.map(key =>
-      h('span', { key, className: 'dti-health-chip' },
-        h('span', { className: 'dti-health-num' }, String(counts[key])),
-        h('span', { className: 'dti-health-label' }, labels[key] || key)))));
+    const parts = inRail ? [] : [h('div', { className: 'ddi-section-label' }, t('runHealth'))];
+    parts.push(h('div', { className: 'ddi-health-chips' }, states.map(key =>
+      h('span', { key, className: 'ddi-health-chip' },
+        h('span', { className: 'ddi-health-num' }, String(counts[key])),
+        h('span', { className: 'ddi-health-label' }, labels[key] || key)))));
     if (issues.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('recentIssues')),
-        issues.map((issue, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-pill dti-pill-err' }, labels[issue.status] || issue.status),
-          h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
-          h('span', { className: 'dti-card-meta' }, formatTime(issue.startedAt))))));
+      parts.push(h('div', { className: 'ddi-health-block' },
+        h('div', { className: 'ddi-health-title' }, t('recentIssues')),
+        issues.map((issue, index) => h('div', { key: String(index), className: 'ddi-health-row' },
+          h('span', { className: 'ddi-pill ddi-pill-err' }, labels[issue.status] || issue.status),
+          h('span', { className: 'ddi-health-name' }, issue.title || issue.taskId || '—'),
+          h('span', { className: 'ddi-card-meta' }, formatTime(issue.startedAt))))));
     }
     if (nextRuns.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('nextRuns')),
-        nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-health-name' }, task.title || task.id),
-          h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
+      parts.push(h('div', { className: 'ddi-health-block' },
+        h('div', { className: 'ddi-health-title' }, t('nextRuns')),
+        nextRuns.map((task, index) => h('div', { key: String(index), className: 'ddi-health-row' },
+          h('span', { className: 'ddi-health-name' }, task.title || task.id),
+          h('span', { className: 'ddi-card-meta' }, formatTime(task.nextRunAt))))));
     }
     if (states.length === 0 && issues.length === 0) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
+      parts.push(h('div', { className: 'ddi-empty-hint' }, t('noRunRecord')));
     }
-    return h('div', { className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
+    return h('div', { className: inRail ? 'ddi-health ddi-health-inrail' : 'ddi-health' }, parts);
   }
 
   /** Full-width stat strip: six counters spanning the whole board page. */
@@ -1922,7 +2049,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
         { label: t('dedupTotal'), value: dedupData.total ?? '—', hint: dedupData.lastRunId ? t('dedupLast') + ' ' + dedupData.lastRunId : t('dedupEmpty') },
       ];
-      return h('div', { className: 'dti-stats dti-stats-full' }, cards.map(card => h(Stat, {
+      return h('div', { className: 'ddi-stats ddi-stats-full' }, cards.map(card => h(Stat, {
         key: card.label, label: card.label, value: card.value, hint: card.hint,
         tone: card.tone,
         onClick: card.jump === 'tasks' && onGotoTasks
@@ -1934,8 +2061,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   /** Board: the report reading column; stats and rail live outside it. */
   function BoardView({ version, days, onOpenReport, onGotoTasks }) {
-    return h('div', { className: 'dti-page-body' },
-      h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
+    return h('div', { className: 'ddi-page-body' },
+      h('div', { id: 'ddi-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
   }
 
   /** Persisted boolean: a preference the user sets should survive a reload. */
@@ -1958,18 +2085,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const state = useEndpoint('/summary', version);
     if (collapsed) {
       return h('button', {
-        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
+        className: 'ddi-rail-toggle', type: 'button', title: t('expandRail'),
         onClick: onToggle,
       }, '‹');
     }
     const health = state.data && state.data.health ? state.data.health : null;
     const parts = [
-      h('div', { className: 'dti-rail-head' },
-        h('span', { className: 'dti-section-label' }, t('runHealth')),
-        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
+      h('div', { className: 'ddi-rail-head' },
+        h('span', { className: 'ddi-section-label' }, t('runHealth')),
+        h('button', { className: 'ddi-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
     ];
     if (!health) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
+      parts.push(h('div', { className: 'ddi-empty-hint' }, t('loading')));
     } else {
       // The full health panel (counts, recent issues, next runs) lives here;
       // the reading column stays focused on stats and reports.
@@ -1977,10 +2104,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     }
     // Notices move to the rail too. The anchor stays here so the "累计错误"
     // stat card can still scroll to it.
-    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
-      h('div', { className: 'dti-section-label' }, t('notices')),
+    parts.push(h('div', { id: 'ddi-anchor-notices', className: 'ddi-rail-block' },
+      h('div', { className: 'ddi-section-label' }, t('notices')),
       h(NoticesSection, { version, inRail: true })));
-    return h('aside', { className: 'dti-rail' }, parts);
+    return h('aside', { className: 'ddi-rail' }, parts);
   }
 
   /** Compact per-row menu: the frequent actions without opening the detail page. */
@@ -1995,7 +2122,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   };
 
   function MenuGlyph({ name }) {
-    return h('span', { className: 'dti-menu-icon', 'aria-hidden': 'true' },
+    return h('span', { className: 'ddi-menu-icon', 'aria-hidden': 'true' },
       h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
         h('path', { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })));
   }
@@ -2029,12 +2156,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     };
     const item = (glyph, label, onClick, extraClass) => h('button', {
       type: 'button',
-      className: 'dti-menu-item' + (extraClass ? ' ' + extraClass : ''),
+      className: 'ddi-menu-item' + (extraClass ? ' ' + extraClass : ''),
       onClick,
     }, h(MenuGlyph, { name: glyph }), h('span', null, label));
     const parts = [
       h('button', {
-        className: 'dti-menu-btn', type: 'button', title: t('more'),
+        className: 'ddi-menu-btn', type: 'button', title: t('more'),
         'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
         onClick: event => { event.stopPropagation(); setOpen(v => !v); },
       }, busy || '⋯'),
@@ -2048,51 +2175,51 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         item('copy', t('duplicate'), () => act('duplicate')),
       ];
       if (task.origin === 'builtin') {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
+        menuItems.push(h('div', { key: 'sep', className: 'ddi-menu-sep' }));
         menuItems.push(item('sync', t('syncTemplate'), () => act('sync')));
         menuItems.push(item('hibernate', t('hibernate'), () => act('hibernate')));
       } else {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
+        menuItems.push(h('div', { key: 'sep', className: 'ddi-menu-sep' }));
         menuItems.push(item('trash', t('deleteTask'), () => {
           if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
           act('delete', '…');
-        }, 'dti-menu-danger'));
+        }, 'ddi-menu-danger'));
       }
-      parts.push(h('div', { className: 'dti-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
+      parts.push(h('div', { className: 'ddi-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
     }
-    if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
-    return h('div', { className: 'dti-menu-wrap' }, parts);
+    if (error) parts.push(h('span', { className: 'ddi-action-error' }, error));
+    return h('div', { className: 'ddi-menu-wrap' }, parts);
   }
 
   /** One task row: the six columns the list needs, plus an inline action menu. */
   function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
-    const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
+    const pillClass = task.status === 'active' ? ' ddi-pill-ok' : task.status === 'ended' ? ' ddi-pill-err' : '';
     const open = () => onOpen(task);
-    return h('div', { className: 'dti-task-row' + (picked ? ' dti-row-picked' : '') },
+    return h('div', { className: 'ddi-task-row' + (picked ? ' ddi-row-picked' : '') },
       h('input', {
-        className: 'dti-pick', type: 'checkbox', checked: picked === true,
+        className: 'ddi-pick', type: 'checkbox', checked: picked === true,
         'aria-label': task.title || task.id,
         onChange: () => onPick && onPick(),
         onClick: event => event.stopPropagation(),
       }),
-      h('div', { className: 'dti-task-iconcell' }, h(KindIcon, { category: task.category })),
-      h('div', { className: 'dti-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
+      h('div', { className: 'ddi-task-iconcell' }, h(KindIcon, { category: task.category })),
+      h('div', { className: 'ddi-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } },
-        h('div', { className: 'dti-task-namerow' },
-          h('span', { className: 'dti-card-title' }, task.title || task.id),
-          task.category ? h('span', { className: 'dti-cat dti-cat-' + String(task.category) },
+        h('div', { className: 'ddi-task-namerow' },
+          h('span', { className: 'ddi-card-title' }, task.title || task.id),
+          task.category ? h('span', { className: 'ddi-cat ddi-cat-' + String(task.category) },
             (COPY[locale()].categories || {})[task.category] || task.category) : null,
-          task.origin === 'builtin' ? h('span', { className: 'dti-tag' }, t('builtin')) : null),
-        task.description ? h('div', { className: 'dti-task-desc' }, task.description) : null),
-      h('div', { className: 'dti-task-sched' },
-        h('div', { className: 'dti-task-sched-trigger' }, task.trigger || '—'),
-        task.timeZone ? h('div', { className: 'dti-task-sched-zone' }, task.timeZone) : null),
-      h('div', { className: 'dti-task-next' },
-        h('div', { className: 'dti-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
-        task.nextRunAt ? h('div', { className: 'dti-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
-      h('div', { className: 'dti-task-statuscell' },
-        h('span', { className: 'dti-pill' + pillClass }, statusLabel),
+          task.origin === 'builtin' ? h('span', { className: 'ddi-tag' }, t('builtin')) : null),
+        task.description ? h('div', { className: 'ddi-task-desc' }, task.description) : null),
+      h('div', { className: 'ddi-task-sched' },
+        h('div', { className: 'ddi-task-sched-trigger' }, task.trigger || '—'),
+        task.timeZone ? h('div', { className: 'ddi-task-sched-zone' }, task.timeZone) : null),
+      h('div', { className: 'ddi-task-next' },
+        h('div', { className: 'ddi-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
+        task.nextRunAt ? h('div', { className: 'ddi-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
+      h('div', { className: 'ddi-task-statuscell' },
+        h('span', { className: 'ddi-pill' + pillClass }, statusLabel),
         h(TaskRowMenu, { task, onOpen, onRefresh })));
   }
 
@@ -2138,7 +2265,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const [notify, setNotify] = React.useState(() => ({
       inApp: task.notifications?.inApp !== false,
       onFailure: task.notifications?.onFailure !== false,
-      onSuccess: task.notifications?.onSuccess === true,
+      onSuccess: task.notifications?.onSuccess !== false,
       feishu: task.notifications?.feishu !== false,
     }));
     const [notifyError, setNotifyError] = React.useState('');
@@ -2262,71 +2389,49 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         [t('maxSteps'), maxSteps, setMaxSteps],
         [t('maxToolCalls'), maxToolCalls, setMaxToolCalls],
       ];
-      const inputs = fields.map(([label, value, setter]) => h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, label),
-        h('input', { className: 'dti-input', type: 'number', value,
+      const inputs = fields.map(([label, value, setter]) => h('label', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, label),
+        h('input', { className: 'ddi-input', type: 'number', value,
           onChange: event => { setter(event.target.value); schedule(); } })));
-      return h('details', { className: 'dti-advanced' },
-        h('summary', { className: 'dti-field-label' }, t('advanced')),
-        h('div', { className: 'dti-limit-grid' }, inputs));
+      return h('details', { className: 'ddi-advanced' },
+        h('summary', { className: 'ddi-field-label' }, t('advanced')),
+        h('div', { className: 'ddi-limit-grid' }, inputs));
     };
 
-    // Two columns, like the reference: the fields that describe the task read on
-    // the left, the ones that decide when and where it runs sit in a card on the
-    // right. Stacking all of it made the form a long undifferentiated list.
-    const titleField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' },
+    // Header row: title beside category. The description runs full width; the
+    // instruction keeps the wide column and the execution controls sit in a card
+    // on the right, matching the CapGen config pane.
+    const titleField = h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' },
         t('taskTitle'),
-        h('span', { className: 'dti-count' }, String(title.length) + '/120')),
-      h('input', { className: 'dti-input', value: title, maxLength: 120,
-        onChange: event => { setTitle(event.target.value); schedule(); } }));
+        h('span', { className: 'ddi-count' }, String(title.length) + '/120')),
+      h('input', { className: 'ddi-input', value: title, maxLength: 120,
+        onChange: event => { setTitle(event.target.value); schedule(); } }),
+      builtin ? h('span', { className: 'ddi-field-note' }, t('builtinNote')) : null);
 
-    const categoryField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, t('categoryField')),
+    const categoryField = h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' }, t('categoryField')),
       builtin
-        ? h('select', { className: 'dti-select', value: category, disabled: true },
+        ? h('select', { className: 'ddi-select ddi-select-block', value: category, disabled: true },
             h('option', { value: category }, cats[category] || category))
-        : h('select', { className: 'dti-select', value: category,
+        : h('select', { className: 'ddi-select ddi-select-block', value: category,
             onChange: event => { setCategory(event.target.value); schedule(); } },
-            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
-      // One note, under the field it explains, instead of beside the title.
-      builtin ? h('span', { className: 'dti-field-note' }, t('categoryFixed')) : null);
+            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))));
 
-    const descriptionField = h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' },
+    const descriptionField = h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' },
         t('taskDescription'),
-        h('span', { className: 'dti-count' }, String(description.length) + '/500')),
-      h('textarea', { className: 'dti-textarea dti-textarea-sm', rows: 1, value: description,
+        h('span', { className: 'ddi-count' }, String(description.length) + '/500')),
+      h('textarea', { className: 'ddi-textarea ddi-textarea-sm', rows: 1, value: description,
         placeholder: t('descriptionPlaceholder'), maxLength: 500,
         onChange: event => { setDescription(event.target.value); schedule(); } }));
 
-    const scheduleRow = h('div', { className: 'dti-schedule-row' },
-      categoryField,
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('freqLabel')),
-        h('select', { className: 'dti-select', value: freq,
-          onChange: event => { setFreq(event.target.value); schedule(); } },
-          h('option', { value: 'daily' }, t('freqDaily')),
-          h('option', { value: 'weekly' }, t('freqWeekly')),
-          h('option', { value: 'monthly' }, t('freqMonthly')),
-          h('option', { value: 'once' }, t('freqOnce')))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('timeLabel')),
-        h('input', { className: 'dti-input dti-input-time', type: 'time', value: time,
-          onChange: event => { setTime(event.target.value); schedule(); } })),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('timeZone')),
-        h('select', { className: 'dti-select', value: timeZone,
-          onChange: event => { setTimeZone(event.target.value); schedule() } },
-          TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone)))));
-
-    const promptField = h('label', { className: 'dti-field dti-field-grow' },
-      h('span', { className: 'dti-field-label' }, t('taskPrompt')),
-      h('textarea', { className: 'dti-textarea', rows: 9, value: prompt,
+    const promptField = h('label', { className: 'ddi-field ddi-field-grow' },
+      h('span', { className: 'ddi-field-label' }, t('taskPrompt')),
+      h('textarea', { className: 'ddi-textarea', rows: 9, value: prompt,
         onChange: event => { setPrompt(event.target.value); schedule(); } }));
 
-    // The schedule band below carries category/cadence/clock/zone. The side
-    // card keeps only execution environment and limits, so nothing is duplicated.
+    // Workspace + mode card, then the trigger card: when and where it runs.
     const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces)
       ? workspacesState.data.workspaces : [];
     const workspaceOptions = workspaceRows.slice();
@@ -2338,11 +2443,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (!modeOptions.some(row => String(row.id) === String(mode)) && mode) {
       modeOptions.push({ id: mode, title: mode });
     }
-    const workspaceCard = h('div', { className: 'dti-form-card' },
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('workspace')),
+    const workspaceFields = h('div', { className: 'ddi-field-row' },
+      h('label', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, t('workspace')),
         h('select', {
-          className: 'dti-select', value: workspace,
+          className: 'ddi-select ddi-select-block', value: workspace,
           onChange: event => {
             const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
             setWorkspace(event.target.value);
@@ -2353,60 +2458,149 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h('option', { value: '' }, t('followDefault')),
           workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
             row.title || row.path || String(row.id))))),
-      h('label', { className: 'dti-field' },
-        h('span', { className: 'dti-field-label' }, t('mode')),
-        h('select', { className: 'dti-select', value: mode, onChange: event => { setMode(event.target.value); schedule() } },
+      h('label', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, t('mode')),
+        h('select', { className: 'ddi-select ddi-select-block', value: mode,
+          onChange: event => { setMode(event.target.value); schedule(); } },
           modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-            row.title || String(row.id))))),
-      h('div', { className: 'dti-form-note' }, t('followDefault')));
+            row.title || String(row.id))))));
+
+    const triggerCard = h('div', { className: 'ddi-form-card' },
+      h('div', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, t('trigger')),
+        h('div', { className: 'ddi-trigger-cols' },
+          h('label', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('freqLabel')),
+            h('select', { className: 'ddi-select', value: freq,
+              onChange: event => { setFreq(event.target.value); schedule(); } },
+              h('option', { value: 'daily' }, t('freqDaily')),
+              h('option', { value: 'weekly' }, t('freqWeekly')),
+              h('option', { value: 'monthly' }, t('freqMonthly')),
+              h('option', { value: 'once' }, t('freqOnce')))),
+          h('label', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('timeLabel')),
+            h('input', { className: 'ddi-input ddi-input-time', type: 'time', value: time,
+              onChange: event => { setTime(event.target.value); schedule(); } })),
+          h('label', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('timeZone')),
+            h('select', { className: 'ddi-select', value: timeZone,
+              onChange: event => { setTimeZone(event.target.value); schedule() } },
+              TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone))))),
+        freq === 'weekly'
+          ? h('div', { className: 'ddi-field' },
+              h('span', { className: 'ddi-field-label' }, t('weekdays')),
+              h('div', { className: 'ddi-days' }, WEEKDAYS.map(day => h('button', {
+                key: day.value, type: 'button',
+                className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
+                onClick: () => { toggleDay(day.value); schedule(); },
+              }, day.label))))
+          : null));
 
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
       ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
       h('button', {
         key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-        className: 'dti-notify-row', onClick: () => toggleNotify(key),
-      }, h('span', { className: 'dti-notify-label' }, label),
-         h('span', { className: 'dti-switch-track' + (notify[key] ? ' dti-switch-on' : '') },
-           h('span', { className: 'dti-switch-knob' }))));
+        className: 'ddi-notify-row', onClick: () => toggleNotify(key),
+      }, h('span', { className: 'ddi-notify-label' }, label),
+         h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
+           h('span', { className: 'ddi-switch-knob' }))));
 
-    return h('div', { className: 'dti-form' },
-      // The reference puts category at the top of the right column, level with the
-      // title. Keeping it on the left left the right column two items short, so it
-      // ended well above the left and the page read as unbalanced.
-      // Three rows, like the reference: title and category side by side, the
-      // description across the full width, then the order beside the right panel.
-      // A two-column split put the panel next to the title and left it short.
-      h('div', { className: 'dti-form-grid' },
-        h('div', { className: 'dti-form-span' }, titleField),
-        scheduleRow,
-        h('div', { className: 'dti-form-span' }, descriptionField),
-        h('div', { className: 'dti-form-split' },
+    return h('div', { className: 'ddi-form' },
+      h('div', { className: 'ddi-form-grid' },
+        h('div', { className: 'ddi-form-headrow' }, titleField, categoryField),
+        h('div', { className: 'ddi-form-span' }, descriptionField),
+        h('div', { className: 'ddi-form-split' },
           promptField,
-          h('div', { className: 'dti-form-side' }, workspaceCard, renderLimits()))),
-      h('div', { className: 'dti-form-section' },
-        h('div', { className: 'dti-section-label' }, t('notifySection')),
+          h('div', { className: 'ddi-form-side' }, workspaceFields, triggerCard)),
+        h('div', { className: 'ddi-form-span' }, renderLimits())),
+      h('div', { className: 'ddi-form-section' },
+        h('div', { className: 'ddi-section-label' }, t('notifySection')),
         notifyRows,
-        notify.feishu ? h('div', { className: 'dti-form-note' }, t('notifyFeishuHint')) : null,
-        h('div', { className: 'dti-form-actions' },
-          h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
+        notify.feishu ? h('div', { className: 'ddi-form-note' }, t('notifyFeishuHint')) : null,
+        h('div', { className: 'ddi-form-actions' },
+          h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
             disabled: feishuState === 'testing',
             onClick: testFeishu }, feishuState === 'testing' ? t('testing') : t('testFeishu')),
-          feishuState === 'ok' ? h('span', { className: 'dti-form-ok' }, t('feishuOk')) : null,
-          feishuState === 'fail' ? h('span', { className: 'dti-action-error' }, feishuMessage) : null),
-        notifyError ? h('span', { className: 'dti-action-error' }, notifyError) : null),
-      h('div', { className: 'dti-form-foot' },
-        h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
-        saveState === 'pending' ? h('span', { className: 'dti-card-meta' }, t('autosavePending')) : null,
-        saveState === 'saved' ? h('span', { className: 'dti-form-ok' }, t('autosaveSaved')) : null,
-        saveState === 'invalid' ? h('span', { className: 'dti-action-error' }, t('autosaveInvalid')) : null)
+          feishuState === 'ok' ? h('span', { className: 'ddi-form-ok' }, t('feishuOk')) : null,
+          feishuState === 'fail' ? h('span', { className: 'ddi-action-error' }, feishuMessage) : null),
+        notifyError ? h('span', { className: 'ddi-action-error' }, notifyError) : null),
+      h('div', { className: 'ddi-form-foot' },
+        h('span', { className: 'ddi-card-meta' }, t('autosaveHint')),
+        saveState === 'pending' ? h('span', { className: 'ddi-card-meta' }, t('autosavePending')) : null,
+        saveState === 'saved' ? h('span', { className: 'ddi-form-ok' }, t('autosaveSaved')) : null,
+        saveState === 'invalid' ? h('span', { className: 'ddi-action-error' }, t('autosaveInvalid')) : null)
     );
   }
 
-  function TaskDetail({ task, onBack, version, onChanged }) {
+  /** Schedule headline without the clock/zone: those live in the small hint. */
+  function scheduleHeadline(task) {
+    const kind = String(task && (task.kind || task.cadence) || 'daily');
+    if (kind === 'weekly') {
+      const days = Array.isArray(task.weekdays)
+        ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
+        : [];
+      const labels = days.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '')
+        .filter(Boolean).join('、');
+      return labels ? '每周' + labels : '每周';
+    }
+    if (kind === 'monthly' || kind === 'cron') return '每月';
+    if (kind === 'once' || kind === 'at') return '单次';
+    return '每天';
+  }
+
+  /** Last-run status word for the overview card, plus its run-status tone. */
+  function lastResultStatus(status) {
+    const raw = String(status || '').toLowerCase();
+    const normalized = ['success', 'passed', 'ok', 'done'].includes(raw) ? 'succeeded'
+      : ['error', 'errored'].includes(raw) ? 'failed'
+        : ['timeout'].includes(raw) ? 'timed_out'
+          : ['cancelled'].includes(raw) ? 'canceled' : raw;
+    if (normalized === 'succeeded') return { value: t('success'), tone: 'ok' };
+    if (['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(normalized)) {
+      return { value: t('failed'), tone: 'err' };
+    }
+    if (!normalized) return { value: t('notRunYet'), tone: '' };
+    return { value: (COPY[locale()].state || {})[normalized] || normalized, tone: '' };
+  }
+
+  /** CapGen-style overview: stat strip, recent runs, then execution environment. */
+  function DetailOverview({ stats, runs, runsLabel, emptyRunsLabel, onOpenRuns, onOpenSession, onCancelRun, exec, tech }) {
+    return h('div', { className: 'ddi-overview' },
+      h('div', { className: 'ddi-stats' }, (stats || []).map((item, index) =>
+        h(Stat, { key: String(index), label: item.label, value: item.value, hint: item.hint, tone: item.tone, size: item.size }))),
+      h('div', { className: 'ddi-panel' },
+        h('div', { className: 'ddi-panel-head' },
+          h('div', { className: 'ddi-panel-title' }, runsLabel),
+          onOpenRuns ? h('button', { type: 'button', className: 'ddi-linkbtn', onClick: onOpenRuns }, t('fullRecord') + ' ›') : null),
+        Array.isArray(runs) && runs.length > 0
+          ? h('div', { className: 'ddi-page-body ddi-recent-runs' }, runs.map((run, index) =>
+              h(RunRow, {
+                key: String(run.runId || run.sessionId || index), run,
+                onCancel: onCancelRun, onOpenSession: onOpenSession,
+              })))
+          : h('div', { className: 'ddi-panel-empty' }, emptyRunsLabel)),
+      h('div', { className: 'ddi-panel' },
+        h('div', { className: 'ddi-panel-title' }, t('execEnv')),
+        h('div', { className: 'ddi-env-grid' }, (exec || []).map((item, index) =>
+          h('div', { key: String(index), className: 'ddi-env-item' },
+            h('div', { className: 'ddi-env-label' }, item.label),
+            h('div', { className: 'ddi-env-value' }, item.value || '—')))),
+        Array.isArray(tech) && tech.length > 0
+          ? h('div', { className: 'ddi-tech-block' },
+              h('div', { className: 'ddi-panel-divider' }),
+              h('div', { className: 'ddi-panel-subtitle' }, t('techInfo')),
+              tech.map((row, index) =>
+                h('div', { key: String(index), className: 'ddi-kv' },
+                  h('span', { className: 'ddi-k' }, row.label),
+                  h('span', { className: 'ddi-v' }, row.value || '—'))))
+          : null));
+  }
+  function TaskDetail({ task, onBack, version, onChanged, onOpenSession }) {
     const [pane, setPane] = React.useState('overview');
     const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
     const noticesState = useEndpoint('/notices', version);
+    const modesState = useEndpoint('/modes', 0);
     const panes = [
       { value: 'overview', label: t('overview') },
       { value: 'config', label: t('config') },
@@ -2423,51 +2617,74 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         // match would leak another task's alerts into this pane.
         const mine = all.filter(item => String(item.taskId || '') === String(task.id || ''));
         if (mine.length === 0) return h(Empty, { title: t('noticesEmpty') });
-        const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
-        return h('div', { className: 'dti-detail-pane' }, mine.map((item, index) =>
-          h('div', { key: String(index), className: 'dti-notice-row' },
-            h('span', { className: 'dti-pill' + tone(item.level) }, item.level),
-            h('span', { className: 'dti-notice-title' }, item.title),
-            h('span', { className: 'dti-card-meta' }, item.detail))));
+        const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
+        return h('div', { className: 'ddi-detail-pane' }, mine.map((item, index) =>
+          h('div', { key: String(index), className: 'ddi-notice-row' },
+            h('span', { className: 'ddi-pill' + tone(item.level) }, item.level),
+            h('span', { className: 'ddi-notice-title' }, item.title),
+            h('span', { className: 'ddi-card-meta' }, item.detail))));
       });
     } else if (pane === 'runs') {
       body = h(StateBlock, { state: runsState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
         const runs = Array.isArray(data.runs) ? data.runs : [];
         if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
-        return h('div', { className: 'dti-detail-pane' }, runs.map((run, index) => h('div', { key: String(index), className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, '● ' + (run.title || task.title)),
-            h('div', { className: 'dti-card-meta' }, [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs), t('steps') + ' ' + run.steps, t('toolCalls') + ' ' + run.toolCalls].filter(Boolean).join(' · '))),
-          run.errorCount > 0 ? h('span', { className: 'dti-pill dti-pill-err' }, t('errors', { count: run.errorCount })) : null)));
+        return h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
+          h(RunRow, {
+            key: String(run.runId || run.sessionId || index), run,
+            onCancel: onChanged, onOpenSession: onOpenSession,
+          })));
       });
     } else {
-      body = h('div', { className: 'dti-detail-pane' },
-        h('div', { className: 'dti-stats' },
-          h(Stat, { label: t('status'), value: task.status === 'active' ? t('enabled') : t('paused') }),
-          h(Stat, { label: t('nextRun'), value: task.nextRunAt ? formatTime(task.nextRunAt) : '—' }),
-          h(Stat, { label: t('lastResult'), value: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('notRunYet') }),
-          h(Stat, { label: t('schedule'), value: task.trigger || '—' })),
-        h('div', { className: 'dti-section-label' }, t('execEnv')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('workspace')), h('span', { className: 'dti-v' }, task.workspaceTitle || task.workspace || t('followDefault'))),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('origin')),
-          h('span', { className: 'dti-v' }, task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—'))),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('categoryField')),
-          h('span', { className: 'dti-v' }, (COPY[locale()].categories || {})[task.category] || task.category || '—')),
-        h('div', { className: 'dti-kv' }, h('span', { className: 'dti-k' }, t('taskId')), h('span', { className: 'dti-v' }, task.id)));
+      const runs = runsState.data && Array.isArray(runsState.data.runs) ? runsState.data.runs : [];
+      const catLabel = (COPY[locale()].categories || {})[task.category] || task.category || '—';
+      const originLabel = task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—');
+      const modeHit = (modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : []).find(item => String(item.id) === String(task.mode));
+      const modeLabel = modeHit ? String(modeHit.title || modeHit.id) : (task.mode || t('autoMode'));
+      const stateLabel = task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused');
+      const nextValue = task.status === 'active'
+        ? (task.nextRunAt ? formatTime(task.nextRunAt) : t('notRunYet'))
+        : (task.status === 'paused' ? t('paused') : t('noRunHint'));
+      const last = lastResultStatus(task.lastDeliveryStatus || (task.lastDelivery ? task.lastDelivery.status : ''));
+      body = h(DetailOverview, {
+        stats: [
+          { label: t('status'), value: stateLabel, hint: originLabel, size: 'sm' },
+          { label: t('nextRun'), value: nextValue, hint: task.status === 'active' ? '' : t('noAutoRun'), size: 'sm' },
+          { label: t('lastResult'), value: last.value, tone: last.tone, hint: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('resultAfterRun'), size: 'sm' },
+          { label: t('schedule'), value: scheduleHeadline(task), hint: [task.time, task.timeZone].filter(Boolean).join(' · '), size: 'sm' },
+        ],
+        runs: runs.slice(0, 3),
+        runsLabel: t('recentRuns', { count: 3 }),
+        emptyRunsLabel: t('noRunRecord'),
+        onOpenRuns: () => setPane('runs'),
+        onOpenSession: onOpenSession,
+        onCancelRun: onChanged,
+        exec: [
+          { label: t('runMode'), value: modeLabel },
+          { label: t('workspace'), value: task.workspaceTitle || task.workspace || t('followDefault') },
+          { label: t('category'), value: catLabel },
+        ],
+        tech: [
+          { label: t('taskId'), value: task.id },
+          { label: t('origin'), value: originLabel },
+          task.sourceBuiltinId ? { label: t('templateId'), value: task.sourceBuiltinId } : null,
+          { label: t('createdAtLabel'), value: task.createdAt ? formatTime(task.createdAt) : '' },
+          { label: t('updatedAtLabel'), value: task.updatedAt ? formatTime(task.updatedAt) : '' },
+        ].filter(Boolean),
+      });
     }
-    return h('div', { className: 'dti-detail' },
-      h('div', null, h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
-      h('div', { className: 'dti-detail-head' },
-        h('div', { className: 'dti-detail-titlerow' },
-          h('div', { className: 'dti-detail-identity' },
+    return h('div', { className: 'ddi-detail' },
+      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
+      h('div', { className: 'ddi-detail-head' },
+        h('div', { className: 'ddi-detail-titlerow' },
+          h('div', { className: 'ddi-detail-identity' },
             h(KindIcon, { category: task.category, size: 'lg' }),
-            h('div', { className: 'dti-detail-heading' },
-              h('div', { className: 'dti-detail-namerow' },
-                h('h2', { className: 'dti-detail-title' }, task.title || task.id),
-                h('span', { className: 'dti-pill ' + (task.status === 'active' ? 'dti-pill-ok' : task.status === 'ended' ? 'dti-pill-err' : 'dti-pill-warn') },
+            h('div', { className: 'ddi-detail-heading' },
+              h('div', { className: 'ddi-detail-namerow' },
+                h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
+                h('span', { className: 'ddi-pill ' + (task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
                   task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
-              task.description ? h('div', { className: 'dti-detail-sub' }, task.description) : null)),
-          h('div', { className: 'dti-row-gap' },
+              task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
+          h('div', { className: 'ddi-row-gap' },
             h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
               onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
             h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
@@ -2489,12 +2706,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
                 onBack && onBack();
                 onChanged && onChanged();
               } }))),
-        h('div', { className: 'dti-card-meta' }, task.trigger || '')),
-      h(SegmentedControl, { id: 'dti-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'dti-segmented', onChange: setPane }),
+        h('div', { className: 'ddi-card-meta' }, task.trigger || '')),
+      h(SegmentedControl, { id: 'ddi-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
       body);
   }
 
-  function TasksView({ version, onRefresh }) {
+  function TasksView({ version, onRefresh, onOpenSession }) {
     const state = useEndpoint('/tasks', version);
     const [open, setOpen] = React.useState(null);
     const [openTemplate, setOpenTemplate] = React.useState(null);
@@ -2519,7 +2736,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       await postJson('/task/action', { id: task.id, action });
       onRefresh && onRefresh();
     };
-    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh });
+    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh, onOpenSession });
     if (openTemplate) return h(TemplateDetail, { template: openTemplate, onBack: () => setOpenTemplate(null), onAdded: onRefresh });
     const cats = COPY[locale()].categories || {};
     const pageParts = [
@@ -2529,20 +2746,20 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         const running = all.filter(task => task.running);
         const bodyParts = [];
         if (running.length > 0) {
-          bodyParts.push(h('div', { className: 'dti-running-bar' },
-            h('span', { className: 'dti-live-dot' }),
+          bodyParts.push(h('div', { className: 'ddi-running-bar' },
+            h('span', { className: 'ddi-live-dot' }),
             t('runningNow') + ' ' + running.length + ' · ' + running.map(x => x.title || x.id).join('、')));
         }
         if (all.length === 0) {
           // Graded empty state: a first-time user needs a next step, not a
           // sentence. Templates below are the fastest path; otherwise create.
-          bodyParts.push(h('div', { className: 'dti-empty' },
-            h('div', { className: 'dti-empty-icon' }, '☰'),
-            h('div', { className: 'dti-empty-title' }, t('tasksEmpty')),
-            h('div', { className: 'dti-empty-hint' }, t('tasksHint')),
-            h('div', { className: 'dti-empty-actions' },
-              h('span', { className: 'dti-card-meta' }, t('tasksFromTemplateOnly')))));
-          return h('div', { className: 'dti-page-body' }, bodyParts);
+          bodyParts.push(h('div', { className: 'ddi-empty' },
+            h('div', { className: 'ddi-empty-icon' }, '☰'),
+            h('div', { className: 'ddi-empty-title' }, t('tasksEmpty')),
+            h('div', { className: 'ddi-empty-hint' }, t('tasksHint')),
+            h('div', { className: 'ddi-empty-actions' },
+              h('span', { className: 'ddi-card-meta' }, t('tasksFromTemplateOnly')))));
+          return h('div', { className: 'ddi-page-body' }, bodyParts);
         }
         const counts = { all: all.length };
         for (const task of all) {
@@ -2584,42 +2801,42 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             setPicked(new Set());
             onRefresh && onRefresh();
           };
-          bodyParts.push(h('div', { className: 'dti-bulk-bar' },
-            h('span', { className: 'dti-card-meta' }, t('pickedCount', { count: picked.size })),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
-          if (bulkError) bodyParts.push(h('div', { className: 'dti-banner dti-banner-err' },
-            h('span', { className: 'dti-banner-text' }, bulkError)));
+          bodyParts.push(h('div', { className: 'ddi-bulk-bar' },
+            h('span', { className: 'ddi-card-meta' }, t('pickedCount', { count: picked.size })),
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
+          if (bulkError) bodyParts.push(h('div', { className: 'ddi-banner ddi-banner-err' },
+            h('span', { className: 'ddi-banner-text' }, bulkError)));
         }
-        bodyParts.push(h('div', { className: 'dti-task-filters' },
-          h('div', { className: 'dti-filter-row' },
-            h('span', { className: 'dti-card-meta' }, t('sortBy')),
+        bodyParts.push(h('div', { className: 'ddi-task-filters' },
+          h('div', { className: 'ddi-filter-row' },
+            h('span', { className: 'ddi-card-meta' }, t('sortBy')),
             [['recent', t('sortRecent')], ['title', t('sortTitle')], ['status', t('sortStatus')]].map(([key, label]) =>
               h('button', {
                 key, type: 'button',
-                className: 'dti-filter' + (sortBy === key ? ' dti-filter-on' : ''),
+                className: 'ddi-filter' + (sortBy === key ? ' ddi-filter-on' : ''),
                 onClick: () => setSortBy(key),
               }, label))),
-          h('div', { className: 'dti-type-filter-wrap' },
+          h('div', { className: 'ddi-type-filter-wrap' },
             h('select', {
-              className: 'dti-type-filter',
+              className: 'ddi-type-filter',
               value: filter,
               'aria-label': t('filterLabel'),
               onChange: event => setFilter(event.target.value),
             }, filters.map(key => h('option', { key, value: key },
               (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
-            h('svg', { className: 'dti-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
+            h('svg', { className: 'ddi-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
               h('path', { d: 'm6 9 6 6 6-6' }))),
-          h('label', { className: 'dti-search' },
+          h('label', { className: 'ddi-search' },
             h('svg', { viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
               h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' })),
             h('input', { type: 'search', value: query, placeholder: t('searchPlaceholder'),
               'aria-label': t('searchPlaceholder'), onChange: event => setQuery(event.target.value) }))));
         if (tasks.length === 0) {
-          bodyParts.push(h('div', { className: 'dti-empty-hint' },
+          bodyParts.push(h('div', { className: 'ddi-empty-hint' },
             t('noMatch'),
-            h('button', { className: 'dti-btn dti-btn-sm', type: 'button',
+            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
               onClick: () => { setFilter('all'); setQuery(''); } }, t('clearFilter'))));
         } else {
           // CapGen renders a column header above the rows so the four fields
@@ -2630,14 +2847,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           // The two sortable headers double as the sort control, which is where
           // a table user looks first; the toolbar keeps the explicit buttons.
           const sortHead = (label, key) => h('button', {
-            className: 'dti-th' + (sortBy === key ? ' dti-th-on' : ''), type: 'button',
+            className: 'ddi-th' + (sortBy === key ? ' ddi-th-on' : ''), type: 'button',
             onClick: () => setSortBy(key),
             'aria-label': t('sortBy') + ': ' + label,
           }, label);
           // Four data cells, matching the row exactly: the row carries no
           // separate trigger column (the trigger sits in the title's meta line),
           // so a trigger header would push every later label one column right.
-          const tableParts = [h('div', { className: 'dti-table-head' },
+          const tableParts = [h('div', { className: 'ddi-table-head' },
             h('span', null, ''),
             h('span', null, ''),
             h('span', null, sortHead(t('taskCol'), 'title')),
@@ -2648,13 +2865,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
               picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
           }
-          bodyParts.push(h('div', { className: 'dti-table' }, tableParts));
+          bodyParts.push(h('div', { className: 'ddi-table' }, tableParts));
         }
-        return h('div', { className: 'dti-page-body' }, bodyParts);
+        return h('div', { className: 'ddi-page-body' }, bodyParts);
       }),
-      h('div', { id: 'dti-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate })),
+      h('div', { id: 'ddi-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate })),
     ];
-    return h('div', { className: 'dti-tasks-page' }, pageParts);
+    return h('div', { className: 'ddi-tasks-page' }, pageParts);
   }
 
   /**
@@ -2666,21 +2883,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const [open, setOpen] = React.useState(false)
     const message = String(item.message || '')
     const long = message.length > 160 || message.includes('\n')
-    return h('div', { className: 'dti-run-error', 'data-severity': item.severity || 'error' },
-      h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
-      h('span', { className: 'dti-run-errorbody' },
-        h('span', { className: 'dti-run-errorhead' },
-          item.tool ? h('span', { className: 'dti-run-errortool' }, item.tool) : null,
-          item.call ? h('span', { className: 'dti-run-errorcall', title: item.call }, item.call) : null),
+    return h('div', { className: 'ddi-run-error', 'data-severity': item.severity || 'error' },
+      h('span', { className: 'ddi-run-errordot', 'aria-hidden': 'true' }),
+      h('span', { className: 'ddi-run-errorbody' },
+        h('span', { className: 'ddi-run-errorhead' },
+          item.tool ? h('span', { className: 'ddi-run-errortool' }, item.tool) : null,
+          item.call ? h('span', { className: 'ddi-run-errorcall', title: item.call }, item.call) : null),
         h('span', {
-          className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
+          className: 'ddi-run-errormessage' + (long && !open ? ' ddi-clamped' : ''),
           onClick: long ? () => setOpen(value => !value) : undefined,
           title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
         }, message),
         long ? h('button', {
-          className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
+          className: 'ddi-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
         }, open ? t('collapseError') : t('expandError')) : null),
-      item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
+      item.code ? h('code', { className: 'ddi-run-errorcode', title: item.code }, item.code) : null)
   }
 
   function RunRow({ run, onCancel, onOpenSession }) {
@@ -2714,38 +2931,38 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
     const errorBadge = errorCount > 0 ? h('button', {
-      type: 'button', className: 'dti-run-errorbadge', 'data-tone': isFailure ? 'error' : 'warn',
+      type: 'button', className: 'ddi-run-errorbadge', 'data-tone': isFailure ? 'error' : 'warn',
       'aria-expanded': errorsOpen ? 'true' : 'false',
       title: errorsOpen ? t('hideErrorDetails') : t('showErrorDetails'),
       onClick: toggleErrors,
-    }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'dti-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
+    }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'ddi-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
     const actionButton = isLive && run.sessionId
       ? h('button', {
-          className: 'dti-btn dti-btn-sm dti-btn-danger', type: 'button', disabled: busy,
+          className: 'ddi-btn ddi-btn-sm ddi-btn-danger', type: 'button', disabled: busy,
           onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
         }, busy ? '…' : t('runCancel'))
       : (run.sessionId && onOpenSession
         ? h('button', {
-            className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
+            className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
             onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
           }, '↗ ' + t('openSession'))
         : null);
-    return h('div', { className: 'dti-card dti-run-row' },
-      h('div', { className: 'dti-run-summary' },
-        h('div', { className: 'dti-run-main' },
-          h('div', { className: 'dti-run-titleline' },
-            h('span', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
-            h('span', { className: 'dti-run-status', 'data-status': status },
-              h('span', { className: 'dti-run-statusdot', 'aria-hidden': 'true' }), statusLabel)),
-          h('div', { className: 'dti-run-metaline' },
-            h('span', { className: 'dti-run-meta' }, formatTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
-            h('span', { className: 'dti-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
-            h('span', { className: 'dti-run-meta' }, t('steps') + ' ' + (run.steps || 0) + ' · ' + t('toolCalls') + ' ' + (run.toolCalls || 0)),
+    return h('div', { className: 'ddi-card ddi-run-row' },
+      h('div', { className: 'ddi-run-summary' },
+        h('div', { className: 'ddi-run-main' },
+          h('div', { className: 'ddi-run-titleline' },
+            h('span', { className: 'ddi-card-title' }, run.title || run.taskId || '—'),
+            h('span', { className: 'ddi-run-status', 'data-status': status },
+              h('span', { className: 'ddi-run-statusdot', 'aria-hidden': 'true' }), statusLabel)),
+          h('div', { className: 'ddi-run-metaline' },
+            h('span', { className: 'ddi-run-meta' }, formatRunTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
+            h('span', { className: 'ddi-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
+            h('span', { className: 'ddi-run-meta' }, t('steps') + ' ' + (run.steps || 0) + ' · ' + t('toolCalls') + ' ' + (run.toolCalls || 0)),
             errorBadge)),
-        h('div', { className: 'dti-run-headactions' }, actionButton)),
-      errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
+        h('div', { className: 'ddi-run-headactions' }, actionButton)),
+      errorsOpen && errorList.length > 0 ? h('div', { className: 'ddi-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
         errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
-      error ? h('div', { className: 'dti-action-error' }, error) : null);
+      error ? h('div', { className: 'ddi-action-error' }, error) : null);
   }
 
   /** Paged list state derived from one payload; keeps the page cache shape stable. */
@@ -2846,17 +3063,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (heatmap) parts.push(heatmap);
     // Header: title + hint on the left, the status filter as counted chips on the
     // right (CapGen's RunsPage), then a secondary task/time row beneath it.
-    parts.push(h('div', { className: 'dti-runs-head' },
-      h('div', { className: 'dti-runs-headtext' },
-        h('h2', { className: 'dti-runs-title' }, t('runsTitle')),
-        h('span', { className: 'dti-runs-hint' }, t('runsHint'))),
-      h('div', { className: 'dti-run-filters', role: 'group', 'aria-label': t('runFilterLabel') },
+    parts.push(h('div', { className: 'ddi-runs-head' },
+      h('div', { className: 'ddi-runs-headtext' },
+        h('h2', { className: 'ddi-runs-title' }, t('runsTitle')),
+        h('span', { className: 'ddi-runs-hint' }, t('runsHint'))),
+      h('div', { className: 'ddi-run-filters', role: 'group', 'aria-label': t('runFilterLabel') },
         filters.map(([id, label, count]) => h('button', {
-          key: id, type: 'button', className: 'dti-run-filter',
+          key: id, type: 'button', className: 'ddi-run-filter',
           'aria-pressed': status === id ? 'true' : 'false',
           onClick: () => setStatus(id),
-        }, h('span', { className: 'dti-run-filterlabel' }, label),
-          count > 0 ? h('span', { className: 'dti-run-filtercount' }, String(count)) : null)))));
+        }, h('span', { className: 'ddi-run-filterlabel' }, label),
+          count > 0 ? h('span', { className: 'ddi-run-filtercount' }, String(count)) : null)))));
     if (state.status === 'loading') parts.push(h(RunsSkeleton));
     else {
       if (state.status === 'error') {
@@ -2869,15 +3086,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           key: String(run.runId || run.sessionId || index), run,
           onCancel: reload, onOpenSession,
         }));
-        parts.push(h('div', { className: 'dti-page-body' }, rows));
-        parts.push(h('div', { className: 'dti-pager' },
-          h('span', { className: 'dti-card-meta' }, state.items.length + ' / ' + state.total),
+        parts.push(h('div', { className: 'ddi-run-flat' }, rows));
+        parts.push(h('div', { className: 'ddi-pager' },
+          h('span', { className: 'ddi-card-meta' }, state.items.length + ' / ' + state.total),
           state.hasMore
-            ? h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
+            ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
             : null));
       }
     }
-    return h('div', { className: 'dti-runs-page' }, parts);
+    return h('div', { className: 'ddi-runs-page' }, parts);
   }
 
   /**
@@ -2895,7 +3112,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const [time, setTime] = React.useState('09:00');
     const [weekdays, setWeekdays] = React.useState([1]);
     const [category, setCategory] = React.useState('research');
-    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: false });
+    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: true });
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     const cats = COPY[locale()].categories || {};
@@ -2909,7 +3126,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       setTime('09:00');
       setWeekdays([1]);
       setCategory('research');
-      setNotify({ inApp: true, onFailure: true, onSuccess: false });
+      setNotify({ inApp: true, onFailure: true, onSuccess: true });
       setBusy(false);
       setError('');
     }, [open]);
@@ -2944,75 +3161,75 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       } finally { setBusy(false); }
     };
 
-    const field = (label, node) => h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, label), node);
+    const field = (label, node) => h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' }, label), node);
 
     return h('div', {
-      className: 'dti-modal-backdrop',
+      className: 'ddi-modal-backdrop',
       onMouseDown: event => { if (!busy && event.target === event.currentTarget) onClose(); },
     },
-    h('div', { className: 'dti-modal dti-modal-new', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('newTaskTitle') },
-      h('div', { className: 'dti-modal-head' },
-        h('h2', { className: 'dti-detail-title' }, t('newTaskTitle')),
-        h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
-      h('div', { className: 'dti-modal-headline' },
+    h('div', { className: 'ddi-modal ddi-modal-new', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('newTaskTitle') },
+      h('div', { className: 'ddi-modal-head' },
+        h('h2', { className: 'ddi-detail-title' }, t('newTaskTitle')),
+        h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
+      h('div', { className: 'ddi-modal-headline' },
         h(KindIcon, { category, size: 'lg' }),
         h('input', {
-          className: 'dti-input dti-modal-title', value: title, maxLength: 120,
+          className: 'ddi-input ddi-modal-title', value: title, maxLength: 120,
           placeholder: t('titlePlaceholder'), 'aria-label': t('taskTitle'),
           onChange: event => setTitle(event.target.value),
         })),
       field(t('descriptionField'), h('input', {
-        className: 'dti-input', value: description, maxLength: 100,
+        className: 'ddi-input', value: description, maxLength: 100,
         placeholder: t('descriptionPlaceholder'),
         onChange: event => setDescription(event.target.value),
       })),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('trigger')),
-        h('div', { className: 'dti-form-row2' },
-          h('select', { className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value) },
+      h('div', { className: 'ddi-modal-section' },
+        h('span', { className: 'ddi-field-label' }, t('trigger')),
+        h('div', { className: 'ddi-form-row2' },
+          h('select', { className: 'ddi-select', value: freq, onChange: event => setFreq(event.target.value) },
             h('option', { value: 'daily' }, t('freqDaily')),
             h('option', { value: 'weekly' }, t('freqWeekly')),
             h('option', { value: 'monthly' }, t('freqMonthly'))),
-          h('input', { className: 'dti-input dti-input-time', type: 'time', value: time, onChange: event => setTime(event.target.value) }),
-          h('span', { className: 'dti-static dti-static-control' }, 'Asia/Shanghai')),
+          h('input', { className: 'ddi-input ddi-input-time', type: 'time', value: time, onChange: event => setTime(event.target.value) }),
+          h('span', { className: 'ddi-static ddi-static-control' }, 'Asia/Shanghai')),
         freq === 'weekly'
-          ? h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
+          ? h('div', { className: 'ddi-days' }, WEEKDAYS.map(day => h('button', {
               key: day.value, type: 'button',
-              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
+              className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
               onClick: () => toggleDay(day.value),
             }, day.label)))
           : null),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('instructionField')),
+      h('div', { className: 'ddi-modal-section' },
+        h('span', { className: 'ddi-field-label' }, t('instructionField')),
         h('textarea', {
-          className: 'dti-textarea', rows: 7, value: instruction, maxLength: 1000,
+          className: 'ddi-textarea', rows: 7, value: instruction, maxLength: 1000,
           placeholder: t('instructionPlaceholder'),
           onChange: event => setInstruction(event.target.value),
         }),
-        h('div', { className: 'dti-prompt-toolbar' },
+        h('div', { className: 'ddi-prompt-toolbar' },
           h('span', null, t('workspace') + '：' + t('followDefault')),
           h('span', null, t('categoryField') + '：'),
-          h('select', { className: 'dti-select', value: category, onChange: event => setCategory(event.target.value) },
+          h('select', { className: 'ddi-select', value: category, onChange: event => setCategory(event.target.value) },
             Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
-          h('span', { className: 'dti-pill' }, '✦ ' + t('autoMode')))),
-      h('details', { className: 'dti-advanced' },
-        h('summary', { className: 'dti-field-label' }, t('advanced')),
-        h('p', { className: 'dti-empty-hint' }, t('tasksHint'))),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('notifySection')),
+          h('span', { className: 'ddi-pill' }, '✦ ' + t('autoMode')))),
+      h('details', { className: 'ddi-advanced' },
+        h('summary', { className: 'ddi-field-label' }, t('advanced')),
+        h('p', { className: 'ddi-empty-hint' }, t('tasksHint'))),
+      h('div', { className: 'ddi-modal-section' },
+        h('span', { className: 'ddi-field-label' }, t('notifySection')),
         [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')], ['onSuccess', t('notifyOnSuccess')]].map(([key, label]) =>
           h('button', {
             key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-            className: 'dti-notify-row', onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
-          }, h('span', { className: 'dti-notify-label' }, label),
-             h('span', { className: 'dti-switch-track' + (notify[key] ? ' dti-switch-on' : '') },
-               h('span', { className: 'dti-switch-knob' })))),
-        h('p', { className: 'dti-empty-hint' }, t('notifyHint'))),
-      error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
-      h('div', { className: 'dti-modal-actions' },
-        h('button', { className: 'dti-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
-        h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: create, disabled: busy },
+            className: 'ddi-notify-row', onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
+          }, h('span', { className: 'ddi-notify-label' }, label),
+             h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
+               h('span', { className: 'ddi-switch-knob' })))),
+        h('p', { className: 'ddi-empty-hint' }, t('notifyHint'))),
+      error ? h('div', { className: 'ddi-action-error', role: 'alert' }, error) : null,
+      h('div', { className: 'ddi-modal-actions' },
+        h('button', { className: 'ddi-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
+        h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: create, disabled: busy },
           busy ? t('creating') : t('create')))));
   }
 
@@ -3037,6 +3254,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const modesState = useEndpoint('/modes', 0);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
+    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: true });
+    const [pane, setPane] = React.useState('overview');
 
     React.useEffect(() => {
       setTitle(template.title || '');
@@ -3049,6 +3268,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       setWorkspace('');
       setWorkspaceTitle('');
       setMode('dsh-dti-intel');
+      setNotify({ inApp: true, onFailure: true, onSuccess: true });
       setBusy(false);
       setError('');
     }, [template]);
@@ -3062,9 +3282,36 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
     }
     const modeOptions = modeRows.slice();
+    const modeHit = modeRows.find(item => String(item.id) === String(mode));
+    const modeLabel = modeHit ? String(modeHit.title || modeHit.id) : (mode || t('autoMode'));
+    const defaultWorkspaceId = workspacesState.data ? String(workspacesState.data.defaultWorkspace || '') : '';
+    const effectiveWorkspaceId = workspace || defaultWorkspaceId;
+    const effectiveWorkspaceRow = workspaceRows.find(row => String(row.id) === String(effectiveWorkspaceId));
+    const workspaceLabel = effectiveWorkspaceId
+      ? (workspaceTitle || (effectiveWorkspaceRow && (effectiveWorkspaceRow.title || effectiveWorkspaceRow.path)) || effectiveWorkspaceId)
+      : t('followDefault');
     if (mode && !modeOptions.some(row => String(row.id) === String(mode))) {
       modeOptions.push({ id: mode, title: mode });
     }
+
+    // Default workspace comes from the plugin config; the default mode is the
+    // plugin's own agent preset (DTi 情报站).
+    React.useEffect(() => {
+      const data = workspacesState.data;
+      if (!data) return;
+      const fallback = String(data.defaultWorkspace || '');
+      if (!fallback || workspace) return;
+      const row = (Array.isArray(data.workspaces) ? data.workspaces : []).find(item => String(item.id) === fallback);
+      setWorkspace(fallback);
+      setWorkspaceTitle(row ? (row.title || row.path || fallback) : '');
+    }, [workspacesState.data, workspace]);
+    React.useEffect(() => {
+      const rows = modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : [];
+      if (rows.length === 0) return;
+      if (rows.some(item => String(item.id) === String(mode))) return;
+      const preset = rows.find(item => String(item.title || item.name || '') === 'DTi 情报站');
+      if (preset) setMode(String(preset.id));
+    }, [modesState.data, mode]);
 
     const toggleDay = day => setWeekdays(current => current.includes(day)
       ? (current.length === 1 ? current : current.filter(value => value !== day))
@@ -3084,6 +3331,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           workspace,
           workspaceTitle,
           mode,
+          notifications: notify,
           trigger: {
             cadence: freq,
             time,
@@ -3097,11 +3345,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       finally { setBusy(false); }
     };
 
-    const field = (label, node) => h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, label), node);
+    const field = (label, node) => h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' }, label), node);
 
     const workspaceSelect = h('select', {
-      className: 'dti-select', value: workspace,
+      className: 'ddi-select ddi-select-block', value: workspace,
       onChange: event => {
         const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
         setWorkspace(event.target.value);
@@ -3113,108 +3361,163 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         row.title || row.path || String(row.id))));
 
     const modeSelect = h('select', {
-      className: 'dti-select', value: mode, onChange: event => setMode(event.target.value),
+      className: 'ddi-select ddi-select-block', value: mode, onChange: event => setMode(event.target.value),
     }, modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
       row.title || String(row.id))));
 
-    const head = h('div', { className: 'dti-detail-head' },
-      h('div', { className: 'dti-detail-titlerow' },
-        h('div', { className: 'dti-detail-identity' },
-          h(KindIcon, { category: categoryOf(), size: 'lg' }),
-          h('div', { className: 'dti-detail-heading' },
-            h('div', { className: 'dti-detail-namerow' },
-              h('h2', { className: 'dti-detail-title' }, template.title || template.id),
-              h('span', { className: 'dti-pill' }, t('builtin'))),
-            h('div', { className: 'dti-detail-sub' }, template.summary || ''))),
-        h('div', { className: 'dti-row-gap' },
-          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', disabled: busy, onClick: add },
-            busy ? '…' : '+ ' + t('addTemplate')))));
+    const catLabel = cats[template.category] || template.category || '—';
+    const overview = h(DetailOverview, {
+      stats: [
+        { label: t('status'), value: t('notAdded'), hint: template.builtin ? t('builtin') : t('manual'), size: 'sm' },
+        { label: t('nextRun'), value: t('noRunHint'), hint: t('noAutoRun'), size: 'sm' },
+        { label: t('lastResult'), value: t('notRunYet'), hint: t('resultAfterRun'), size: 'sm' },
+        { label: t('schedule'), value: scheduleHeadline({ kind: template.cadence || (template.timing ? template.timing.kind : 'daily'), weekdays: template.weekdays }), hint: [template.time, template.timeZone].filter(Boolean).join(' · '), size: 'sm' },
+      ],
+      runs: [],
+      runsLabel: t('recentRuns', { count: 3 }),
+      emptyRunsLabel: t('noRunRecord'),
+      onOpenRuns: null,
+      exec: [
+        { label: t('runMode'), value: modeLabel },
+        { label: t('workspace'), value: workspaceLabel },
+        { label: t('category'), value: catLabel },
+      ],
+      tech: [
+        { label: t('templateId'), value: template.id },
+        { label: t('origin'), value: template.builtin ? t('originBuiltin') : t('originCustom') },
+        { label: t('versionLabel'), value: template.version ? String(template.version) : '' },
+        { label: t('createdAtLabel'), value: '' },
+        { label: t('updatedAtLabel'), value: '' },
+      ],
+    });
 
-    const form = h('div', { className: 'dti-form' },
-      field(t('taskTitle'), h('input', {
-        className: 'dti-input', value: title, maxLength: 120,
-        onChange: event => setTitle(event.target.value),
-      })),
-      field(t('descriptionField'), h('input', {
-        className: 'dti-input', value: description, maxLength: 100,
-        placeholder: t('descriptionPlaceholder'),
-        onChange: event => setDescription(event.target.value),
-      })),
-      h('div', { className: 'dti-schedule-row' },
-        field(t('categoryField'), h('select', {
-          className: 'dti-select', value: category,
-          onChange: event => setCategory(event.target.value),
-        }, Object.keys(cats).map(key => h('option', { key, value: key }, cats[key])))),
-        field(t('freqLabel'), h('select', {
-          className: 'dti-select', value: freq, onChange: event => setFreq(event.target.value),
-        },
-          h('option', { value: 'daily' }, t('freqDaily')),
-          h('option', { value: 'weekly' }, t('freqWeekly')),
-          h('option', { value: 'monthly' }, t('freqMonthly')))),
-        field(t('timeLabel'), h('input', {
-          className: 'dti-input dti-input-time', type: 'time', value: time,
-          onChange: event => setTime(event.target.value),
-        })),
-        field(t('timeZone'), h('span', { className: 'dti-static dti-static-control' }, template.timeZone || 'Asia/Shanghai'))),
-      freq === 'weekly'
-        ? h('div', { className: 'dti-field' },
-            h('span', { className: 'dti-field-label' }, t('weekdays')),
-            h('div', { className: 'dti-days' }, WEEKDAYS.map(day => h('button', {
-              key: day.value, type: 'button',
-              className: 'dti-day' + (weekdays.includes(day.value) ? ' dti-day-on' : ''),
-              onClick: () => toggleDay(day.value),
-            }, day.label))))
-        : null,
-      field(t('instructionField'), h('textarea', {
-        className: 'dti-textarea', rows: 8, value: instruction, maxLength: 1000,
+    const titleField = h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' }, t('taskTitle')),
+      h('input', { className: 'ddi-input', value: title, maxLength: 120,
+        onChange: event => setTitle(event.target.value) }),
+      template.builtin ? h('span', { className: 'ddi-field-note' }, t('builtinNote')) : null);
+    const categoryField = field(t('categoryField'), h('select', {
+      className: 'ddi-select ddi-select-block', value: category,
+      onChange: event => setCategory(event.target.value),
+    }, Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))));
+    const descriptionField = field(t('descriptionField'), h('input', {
+      className: 'ddi-input', value: description, maxLength: 100,
+      placeholder: t('descriptionPlaceholder'),
+      onChange: event => setDescription(event.target.value),
+    }));
+    const promptField = h('label', { className: 'ddi-field ddi-field-grow' },
+      h('span', { className: 'ddi-field-label' }, t('instructionField')),
+      h('textarea', {
+        className: 'ddi-textarea', rows: 9, value: instruction, maxLength: 1000,
         placeholder: t('instructionPlaceholder'),
         onChange: event => setInstruction(event.target.value),
-      })),
-      h('div', { className: 'dti-prompt-toolbar' },
-        field(t('workspace'), workspaceSelect),
-        field(t('mode'), modeSelect)));
+      }));
+    const workspaceFields = h('div', { className: 'ddi-field-row' },
+      field(t('workspace'), workspaceSelect),
+      field(t('mode'), modeSelect));
+    const triggerCard = h('div', { className: 'ddi-form-card' },
+      h('div', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, t('trigger')),
+        h('div', { className: 'ddi-trigger-cols' },
+          field(t('freqLabel'), h('select', {
+            className: 'ddi-select', value: freq, onChange: event => setFreq(event.target.value),
+          },
+            h('option', { value: 'daily' }, t('freqDaily')),
+            h('option', { value: 'weekly' }, t('freqWeekly')),
+            h('option', { value: 'monthly' }, t('freqMonthly')))),
+          field(t('timeLabel'), h('input', {
+            className: 'ddi-input ddi-input-time', type: 'time', value: time,
+            onChange: event => setTime(event.target.value),
+          })),
+          field(t('timeZone'), h('span', { className: 'ddi-static ddi-static-control' }, template.timeZone || 'Asia/Shanghai')))),
+      freq === 'weekly'
+        ? h('div', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('weekdays')),
+            h('div', { className: 'ddi-days' }, WEEKDAYS.map(day => h('button', {
+              key: day.value, type: 'button',
+              className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
+              onClick: () => toggleDay(day.value),
+            }, day.label))))
+        : null);
+    const configForm = h('div', { className: 'ddi-form' },
+      h('div', { className: 'ddi-form-grid' },
+        h('div', { className: 'ddi-form-headrow' }, titleField, categoryField),
+        h('div', { className: 'ddi-form-span' }, descriptionField),
+        h('div', { className: 'ddi-form-split' },
+          promptField,
+          h('div', { className: 'ddi-form-side' }, workspaceFields, triggerCard)),
+        h('div', { className: 'ddi-form-span' },
+          h('details', { className: 'ddi-advanced' },
+            h('summary', { className: 'ddi-field-label' }, t('advanced')),
+            h('p', { className: 'ddi-empty-hint' }, t('templateLimitsNote'))))),
+      h('div', { className: 'ddi-form-section' },
+        h('div', { className: 'ddi-section-label' }, t('notifySection')),
+        [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')], ['onSuccess', t('notifyOnSuccess')]].map(([key, label]) =>
+          h('button', {
+            key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
+            className: 'ddi-notify-row', onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
+          }, h('span', { className: 'ddi-notify-label' }, label),
+             h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
+               h('span', { className: 'ddi-switch-knob' })))),
+        h('p', { className: 'ddi-empty-hint' }, t('notifyHint'))));
 
-    const back = h('div', null,
-      h('button', { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back')));
+    const head = h('div', { className: 'ddi-detail-head' },
+      h('div', { className: 'ddi-detail-titlerow' },
+        h('div', { className: 'ddi-detail-identity' },
+          h(KindIcon, { category: categoryOf(), size: 'lg' }),
+          h('div', { className: 'ddi-detail-heading' },
+            h('div', { className: 'ddi-detail-namerow' },
+              h('h2', { className: 'ddi-detail-title' }, template.title || template.id),
+              h('span', { className: 'ddi-pill' }, template.builtin ? t('builtin') : t('manual'))),
+            h('div', { className: 'ddi-detail-sub' }, template.summary || ''))),
+        h('div', { className: 'ddi-row-gap' },
+          h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', disabled: busy, onClick: add },
+            busy ? '…' : '+ ' + t('addTemplate')))));
 
-    return h('div', { className: 'dti-detail' },
+    const panes = [
+      { value: 'overview', label: t('overview') },
+      { value: 'config', label: t('config') },
+    ];
+
+    return h('div', { className: 'ddi-detail' },
+      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
       head,
-      form,
-      error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
-      back);
+      h(SegmentedControl, { id: 'ddi-template-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
+      pane === 'config' ? configForm : overview,
+      error ? h('div', { className: 'ddi-action-error', role: 'alert' }, error) : null);
   }
 
   function TemplatesSection({ version, onRefresh, onOpen }) {
     const state = useEndpoint('/templates', version);
     if (state.status === 'error' && !state.data) return null;
     const templates = state.data && Array.isArray(state.data.templates) ? state.data.templates : [];
-    return h('div', { className: 'dti-tpl-section' },
-      h('div', { className: 'dti-section-label' }, t('sectionTemplates')),
+    return h('div', { className: 'ddi-tpl-section' },
+      h('div', { className: 'ddi-section-label' }, t('sectionTemplates')),
       templates.length === 0
         // Every template is already in use: say so, otherwise the section looks
         // broken rather than finished.
-        ? h('div', { className: 'dti-empty-hint' }, state.data?.total > 0 ? t('allTemplatesAdded') : t('noTemplatesHint'))
-        : h('div', { className: 'dti-tpl-grid' }, templates.map(tpl => h('div', { key: tpl.id, className: 'dti-tpl-card' },
+        ? h('div', { className: 'ddi-empty-hint' }, state.data?.total > 0 ? t('allTemplatesAdded') : t('noTemplatesHint'))
+        : h('div', { className: 'ddi-tpl-grid' }, templates.map(tpl => h('div', { key: tpl.id, className: 'ddi-tpl-card' },
             h('button', {
-              className: 'dti-tpl-main', type: 'button',
+              className: 'ddi-tpl-main', type: 'button',
               onClick: () => onOpen && onOpen(tpl),
               'aria-label': tpl.title,
             },
-              h('div', { className: 'dti-tpl-head' },
+              h('div', { className: 'ddi-tpl-head' },
                 h(KindIcon, { category: tpl.category || tpl.cadence || 'daily', size: 'sm' }),
-                h('span', { className: 'dti-tpl-title' }, tpl.title),
-                tpl.category ? h('span', { className: 'dti-pill' }, tpl.category) : null),
-              h('div', { className: 'dti-tpl-summary' }, tpl.summary || '—')),
-            h('div', { className: 'dti-tpl-foot' },
-              h('span', { className: 'dti-card-meta' }, [tpl.builtin ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
+                h('span', { className: 'ddi-tpl-title' }, tpl.title),
+                tpl.category ? h('span', { className: 'ddi-pill' }, tpl.category) : null),
+              h('div', { className: 'ddi-tpl-summary' }, tpl.summary || '—')),
+            h('div', { className: 'ddi-tpl-foot' },
+              h('span', { className: 'ddi-card-meta' }, [tpl.builtin ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
               h('button', {
-                className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
+                className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
                 disabled: !tpl.timing,
                 onClick: () => onOpen && onOpen(tpl),
               }, '+ ' + t('addTemplate')))))));
   }
 
-  function DtiDailyPage(props) {
+  function DdiDailyPage(props) {
     ensureStyle();
     // Injected by the host slot; opens a finished run's own session. Optional.
     const openSession = props && typeof props.openSession === 'function' ? props.openSession : null;
@@ -3230,7 +3533,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       { value: 'runs', label: t('viewRuns') },
     ];
 
-    const [railCollapsed, setRailCollapsed] = usePersistedFlag('dti.rail.collapsed', false);
+    const [railCollapsed, setRailCollapsed] = usePersistedFlag('ddi.rail.collapsed', false);
     // Board time-range filter, lifted so the stats strip and the report list
     // share one window; the filter sits above the stats.
     const [reportDays, setReportDays] = React.useState('0');
@@ -3247,7 +3550,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       const stamp = nowMs();
       const start = lastTabClickAt || pageBootAt;
       if (typeof window !== 'undefined') {
-        window.__DTI_LAST_TIMING__ = {
+        window.__DDI_LAST_TIMING__ = {
           clickToMountMs: Math.max(0, stamp - start),
           mountToBoardMs: null,
           at: new Date().toISOString(),
@@ -3260,9 +3563,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       if (!boardState.data) return;
       boardReadyRef.current = true;
       const stamp = nowMs();
-      const previous = typeof window !== 'undefined' && window.__DTI_LAST_TIMING__ ? window.__DTI_LAST_TIMING__ : {};
+      const previous = typeof window !== 'undefined' && window.__DDI_LAST_TIMING__ ? window.__DDI_LAST_TIMING__ : {};
       if (typeof window !== 'undefined') {
-        window.__DTI_LAST_TIMING__ = {
+        window.__DDI_LAST_TIMING__ = {
           clickToMountMs: typeof previous.clickToMountMs === 'number'
             ? previous.clickToMountMs
             : Math.max(0, mountAtRef.current - (lastTabClickAt || pageBootAt)),
@@ -3275,7 +3578,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // The 12-month heatmap lives on the Runs page as a full-width panel above
     // the run list; a picked day narrows the list below it. The picked day is
     // lifted here so the calendar and the run list share it.
-    const onHeatmap = () => h('div', { id: 'dti-anchor-heatmap', className: 'dti-heat-full' },
+    const onHeatmap = () => h('div', { id: 'ddi-anchor-heatmap', className: 'ddi-heat-full' },
       h(HeatmapSection, { version }));
 
     const showBoardSkeleton = tab === 'board' && !openDate && !boardState.data
@@ -3290,7 +3593,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           : h(BoardView, {
               version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
             });
-    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1) });
+    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1), onOpenSession: openSession });
     else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession });
 
     // The rail only belongs on the board: task and run pages already fill the width.
@@ -3303,20 +3606,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // The time-range filter that drives both the stats and the report list sits
     // directly above the stats strip, board only.
     const boardFilterRow = showRail
-      ? h('div', { className: 'dti-filter-row dti-board-filter' },
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '7' ? ' dti-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '30' ? ' dti-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
-          h('button', { type: 'button', className: 'dti-filter' + (reportDays === '0' ? ' dti-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')))
+      ? h('div', { className: 'ddi-filter-row ddi-board-filter' },
+          h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '7' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
+          h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '30' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
+          h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '0' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')),
+          h('button', { type: 'button', className: 'ddi-btn ddi-btn-sm ddi-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
       : null;
     // Filter sits directly on top of the stats, tighter than the page rhythm.
     const boardHead = showRail
-      ? h('div', { className: 'dti-board-head' }, boardFilterRow, statsRow)
+      ? h('div', { className: 'ddi-board-head' }, boardFilterRow, statsRow)
       : null;
 
     const mainRow = showRail
-      ? h('div', { className: 'dti-split' },
-          h('div', { className: 'dti-split-main' }, body),
-          h('div', { className: 'dti-split-rail' },
+      ? h('div', { className: 'ddi-split' },
+          h('div', { className: 'ddi-split-main' }, body),
+          h('div', { className: 'ddi-split-rail' },
             h(BoardRail, {
               version, collapsed: railCollapsed,
               onToggle: () => setRailCollapsed(!railCollapsed),
@@ -3331,25 +3635,25 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
     const openNewTask = () => setShowNewTask(true);
 
-    return h('div', { className: 'dti-page dti-root' },
-      h('div', { className: 'dti-page-head' },
-        h('div', { className: 'dti-page-titles' },
-          h('h1', { className: 'dti-page-title' }, t('title')),
-          h('div', { className: 'dti-page-sub' }, t('subtitle'))),
-        h('div', { className: 'dti-page-nav' },
+    return h('div', { className: 'ddi-page ddi-root' },
+      h('div', { className: 'ddi-page-head' },
+        h('div', { className: 'ddi-page-titles' },
+          h('h1', { className: 'ddi-page-title' }, t('title')),
+          h('div', { className: 'ddi-page-sub' }, t('subtitle'))),
+        h('div', { className: 'ddi-page-nav' },
           h(SegmentedControl, {
-            id: 'dti-page-tabs',
+            id: 'ddi-page-tabs',
             value: tab,
             options,
             label: t('title'),
             disabled: false,
-            className: 'dti-segmented',
+            className: 'ddi-segmented',
             onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); },
           })),
-        h('div', { className: 'dti-page-actions' },
-          h('button', { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
+        h('div', { className: 'ddi-page-actions' },
+          h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
-      h('div', { className: 'dti-page-scroll' },
+      h('div', { className: 'ddi-page-scroll' },
         h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
         showBoardSkeleton ? null : boardHead,
         renderedMainRow),
@@ -3360,7 +3664,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       }));
   }
 
-  const PAGE_LOCALE_NS = 'dti.page';
+  const PAGE_LOCALE_NS = 'ddi.page';
 
   /** Register the page's dictionaries with the host locale channel and follow switches. */
   function installLocale(ctx) {
@@ -3388,7 +3692,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       id: PANEL_ID,
       order: 30,
       label: () => t('panel'),
-    }, DtiPanelIcon));
+    }, DdiPanelIcon));
 
     ctx.slots.inject('main', () => ctx.slots.register({
       name: 'main',
@@ -3409,7 +3713,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           return false
         },
       }),
-    }, DtiDailyPage));
+    }, DdiDailyPage));
 
     // Warm the two hottest endpoints after first paint. Idle callback keeps the
     // warm-up off the critical path; browsers without it fall back to a timer.
@@ -3424,16 +3728,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     }
   }
 
-  exports.name = 'dti-daily-page';
+  exports.name = 'ddi-daily-page';
   exports.apply = apply;
   exports.inject = ['slots', 'locale'];
-  exports.DtiDailyPage = DtiDailyPage;
+  exports.DdiDailyPage = DdiDailyPage;
   // Exported for the render harness: the detail view is a pure function of a
   // task, so it can be rendered without driving the list's state.
   exports.TaskDetail = TaskDetail;
   exports.TasksView = TasksView;
   exports.TaskConfigForm = TaskConfigForm;
-  exports.DtiPanelIcon = DtiPanelIcon;
+  exports.DdiPanelIcon = DdiPanelIcon;
   exports.PANEL_ID = PANEL_ID;
   exports.PAGE_ROUTE = PAGE_ROUTE;
   // P6 test hooks: pure handles over the snapshot/cache layer so the vm harness

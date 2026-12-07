@@ -1,11 +1,11 @@
 ---
-name: dti-task-template
-description: DTi 情报站（DTI）任务模板创建指引：在对话里快速产出一个可被插件列出、可从「从模板创建」添加并运行的模板文件，含两种模板格式、字段 schema、六个角色、占位符、校验与常见错误。
+name: ddi-task-template
+description: DTi 情报站（DDI）任务模板创建指引：在对话里快速产出一个可被插件列出、可从「从模板创建」添加并运行的模板文件，含两种模板格式、字段 schema、六个角色、占位符、校验与常见错误。
 ---
 
-# DTI 任务模板创建
+# DDI 任务模板创建
 
-本 skill 用于「通过对话快速创建一个 DTI 任务模板」。目标：产出一个格式正确、通过校验、能在看板「从模板创建」里出现并被添加成定时任务的文件。
+本 skill 用于「通过对话快速创建一个 DDI 任务模板」。目标：产出一个格式正确、通过校验、能在看板「从模板创建」里出现并被添加成定时任务的文件。
 
 模板本质是「一个任务等待被创建」：有对应任务后模板从列表消失，删除该任务后模板重新出现。
 
@@ -16,7 +16,7 @@ description: DTi 情报站（DTI）任务模板创建指引：在对话里快速
 | 用户 JSON 模板（简单，推荐用于自定义） | `<pipelineRoot>/templates/<id>.json` | 单波、单 agent 运行；字段简单 | 否 |
 | 打包 Markdown 富模板（多波编排） | `automation/templates/<id>.md` | 多波 roles/waves、完整 instruction + 正文 | 是：需更新 `test/templates.test.mjs` 期望的内置 id 列表 |
 
-- `pipelineRoot` 默认 `~/.dsh/automation/digital-twin-intel-pipeline`（环境变量 `DTI_PIPELINE_ROOT` 可覆盖）。
+- `pipelineRoot` 默认 `~/.dsh/automation/digital-twin-intel-pipeline`（环境变量 `DDI_PIPELINE_ROOT` 可覆盖）。
 - 页面「从模板创建」列表 = `listTemplates(<pipelineRoot>/templates)`（只读 `.json`）+ `listMarkdownTemplates(打包 automation/templates)`（只读 `.md`）。
 - 因此：**用户自定义快速模板用 JSON 放 pipelineRoot/templates**；**要像日报/周报那样多波编排的，才用打包 Markdown**。
 
@@ -73,19 +73,19 @@ timezone: Asia/Shanghai
 weekdays: [1]                 # weekly 必填（1..7）；daily/monthly 用 []
 output: reports/{{week}}-my-research.md
 roles:
-  - id: dti-collector-cn
+  - id: ddi-collector-cn
     wave: 1
     output: candidates_zh.json
-  - id: dti-collector-en
+  - id: ddi-collector-en
     wave: 1
     output: candidates_en.json
-  - id: dti-verifier
+  - id: ddi-verifier
     wave: 2
     output: verified_items.json
-  - id: dti-analyst
+  - id: ddi-analyst
     wave: 3
     output: analysis.json
-  - id: dti-research-writer
+  - id: ddi-research-writer
     wave: 4
     output: reports/{{week}}-my-research.md
 instruction: 给用户看的一句话任务说明（页面「改为我的任务」时展示）。
@@ -108,12 +108,12 @@ run_id：{{runId}}
 
 ## 4. 角色清单（roles.id 只能取这六个）
 
-- `dti-collector-cn`：中文源采集，产出 `candidates_*.json`（wave 1）
-- `dti-collector-en`：英文源采集，产出 `candidates_*.json`（wave 1）
-- `dti-verifier`：去重、核验首发日期与来源分级，产出 `verified_items.json`（wave 2）
-- `dti-analyst`：聚类、排序、给趋势与反例，产出 `analysis.json`（wave 3）
-- `dti-daily-writer`：写日报（wave 4）
-- `dti-research-writer`：写研究/周报/月报（wave 4）
+- `ddi-collector-cn`：中文源采集，产出 `candidates_*.json`（wave 1）
+- `ddi-collector-en`：英文源采集，产出 `candidates_*.json`（wave 1）
+- `ddi-verifier`：去重、核验首发日期与来源分级，产出 `verified_items.json`（wave 2）
+- `ddi-analyst`：聚类、排序、给趋势与反例，产出 `analysis.json`（wave 3）
+- `ddi-daily-writer`：写日报（wave 4）
+- `ddi-research-writer`：写研究/周报/月报（wave 4）
 
 ## 5. 占位符（运行时由 defaultVars 提供）
 
@@ -140,7 +140,7 @@ JSON 用户模板（写完可让页面直接读到）：
 ```bash
 node --input-type=module -e '
 import { listTemplates } from "./plugin-page/data.js"
-console.log(listTemplates(process.env.DTI_PIPELINE_ROOT ? process.env.DTI_PIPELINE_ROOT + "/templates" : process.env.HOME + "/.dsh/automation/digital-twin-intel-pipeline/templates").find(r => r.id === "my-watch"))
+console.log(listTemplates(process.env.DDI_PIPELINE_ROOT ? process.env.DDI_PIPELINE_ROOT + "/templates" : process.env.HOME + "/.dsh/automation/digital-twin-intel-pipeline/templates").find(r => r.id === "my-watch"))
 '
 ```
 

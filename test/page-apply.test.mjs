@@ -9,7 +9,7 @@ import { apply } from '../plugin-page/index.js'
 /**
  * Cordis throws on direct context-property reads that were not declared with
  * `inject`, e.g. `ctx.credentials`. The page row must probe with `ctx.get()`
- * only; a direct read took the whole row down and left every /dti-page request
+ * only; a direct read took the whole row down and left every /ddi-page request
  * at 404.
  */
 function guardedContext() {
@@ -28,7 +28,7 @@ function guardedContext() {
         webServer: {
           register: options => {
             assert.equal(options.kind, 'prefix')
-            assert.equal(options.path, '/dti-page')
+            assert.equal(options.path, '/ddi-page')
             assert.equal(typeof options.handler, 'function')
             return { dispose() {} }
           },
@@ -51,7 +51,7 @@ function guardedContext() {
 }
 
 test('apply never reads inject-gated context properties', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dti-page-apply-'))
+  const dir = mkdtempSync(join(tmpdir(), 'ddi-page-apply-'))
   try {
     assert.doesNotThrow(() => apply(guardedContext(), { pipelineRoot: dir }))
   } finally {
@@ -59,8 +59,8 @@ test('apply never reads inject-gated context properties', () => {
   }
 })
 
-test('apply registers the /dti-page prefix exactly once', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dti-page-apply-'))
+test('apply registers the /ddi-page prefix exactly once', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ddi-page-apply-'))
   let registrations = 0
   const ctx = {
     get: () => undefined,

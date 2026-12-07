@@ -8,7 +8,7 @@ import { runOnce } from '../automation/lib/runner.js'
 import { buildRunPrompt, PUSH_GATE_LINE } from '../automation/lib/prompt-builder.js'
 
 function tempRoot() {
-  return mkdtempSync(join(tmpdir(), 'dti-config-'))
+  return mkdtempSync(join(tmpdir(), 'ddi-config-'))
 }
 
 test('config.apply publishes the settings snapshot for execution consumers', () => {
@@ -34,9 +34,9 @@ test('config.apply unwraps volatile references before publishing', () => {
   apply(undefined, {})
 })
 
-test('only the two configured fields reach the runtime snapshot', () => {
-  apply(undefined, { pushEnabled: true, feishuHomeChatId: '' })
-  assert.deepEqual(Object.keys(getRuntimeConfig()).sort(), ['feishuHomeChatId', 'pushEnabled'])
+test('only the configured fields reach the runtime snapshot', () => {
+  apply(undefined, {})
+  assert.deepEqual(Object.keys(getRuntimeConfig()).sort(), ['defaultWorkspace', 'feishuHomeChatId', 'idleTimeoutMinutes', 'inAppNotify', 'maxSteps', 'maxToolCalls', 'pushEnabled', 'runTimeoutMinutes'])
   apply(undefined, {})
 })
 

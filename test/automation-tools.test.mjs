@@ -28,13 +28,13 @@ const TOOL_MODULES = [
 ]
 
 const TOOL_NAMES = [
-  'dti_template_list',
-  'dti_template_preview',
-  'dti_task_create',
-  'dti_task_list',
-  'dti_secret_status',
-  'dti_secret_set',
-  'dti_secret_clear',
+  'ddi_template_list',
+  'ddi_template_preview',
+  'ddi_task_create',
+  'ddi_task_list',
+  'ddi_secret_status',
+  'ddi_secret_set',
+  'ddi_secret_clear',
 ]
 
 test('three tool family modules exist and export their register functions', async () => {
@@ -68,7 +68,7 @@ test('all seven automation tool names live in the tool family modules', async ()
     assert.ok(combined.includes("name: '" + toolName + "'"), 'missing tool definition: ' + toolName)
   }
   assert.equal(
-    (combined.match(/name: 'dti_/g) || []).length,
+    (combined.match(/name: 'ddi_/g) || []).length,
     TOOL_NAMES.length,
     'tool family modules must define exactly the seven automation tools',
   )
@@ -111,7 +111,7 @@ test('session runner keeps exactly its four public runtime exports', async () =>
 test('automation entry keeps name, inject, Config and apply exports', async () => {
   const source = await sourceOf('index.ts')
   for (const marker of [
-    "export const name = 'dti-automation'",
+    "export const name = 'ddi-automation'",
     "export const inject = ['tools', 'schedule', 'credentials']",
     'export const Config = z.object(',
     'export function apply(',
