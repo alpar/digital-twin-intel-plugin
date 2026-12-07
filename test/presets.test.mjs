@@ -5,15 +5,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PATCH = join(ROOT, 'preset/digital-twin-intel/agent.patch.yml')
+const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')
 
 async function readPatch() { return await readFile(PATCH, 'utf8') }
 
 test('declares seven presets', async () => {
   const text = await readPatch()
-  const ids = [...text.matchAll(/^        id: (dti-[a-z-]+|digital-twin-intel)$/gm)].map(m => m[1])
+  const ids = [...text.matchAll(/^        id: (dti-[a-z-]+|dsh-dti-intel)$/gm)].map(m => m[1])
   assert.equal(new Set(ids).size, 7)
-  for (const id of ['digital-twin-intel','dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
+  for (const id of ['dsh-dti-intel','dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
     assert.ok(ids.includes(id), 'missing preset ' + id)
   }
 })
@@ -38,9 +38,9 @@ test('every preset has persona and skill rows', async () => {
   }
 })
 
-test('the main preset is named 数字孪生情报 without the 自动模式 suffix', async () => {
-  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
-  assert.match(patch, /id: digital-twin-intel\n\s+name: 数字孪生情报\n/)
+test('the main preset is named DTi 情报站 without the 自动模式 suffix', async () => {
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
+  assert.match(patch, /id: dsh-dti-intel\n\s+name: DTi 情报站\n/)
   assert.equal(patch.includes('数字孪生情报·自动模式'), false, 'old suffix still present')
 })
 
@@ -50,7 +50,7 @@ test('order does not decide visibility; the roster filter does', async () => {
   // order has no effect on registration or visibility — built-in presets with
   // positive orders are listed normally. Visibility comes from the roster
   // filter in lib/index.js, so that is what this test pins.
-  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   const rows = [...patch.matchAll(/id: (dti-[\w-]+)\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/g)]
   assert.equal(rows.length, 6, 'expected six internal roles, got ' + rows.length)
   for (const [, id] of rows) {
@@ -63,7 +63,7 @@ test('order does not decide visibility; the roster filter does', async () => {
 })
 
 test('every internal role is still reachable through an agentPreset pointer', async () => {
-  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   // A role that is registered but never pointed at is dead weight; one that is
   // pointed at but not registered fails at spawn time.
   for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
@@ -74,19 +74,19 @@ test('every internal role is still reachable through an agentPreset pointer', as
 
 test('the plugin list shows a Chinese alias', async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
-  assert.ok(pkg.description.startsWith('数字孪生情报（DTI）'), 'description must lead with the alias')
-  assert.equal(pkg.displayName, '数字孪生情报（DTI）')
+  assert.ok(pkg.description.startsWith('DTi 情报站（DTi）'), 'description must lead with the alias')
+  assert.equal(pkg.displayName, 'DTi 情报站')
 })
 
-test('the sidebar entry is named 数字孪生情报', async () => {
+test('the sidebar entry is named DTi 情报站', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes("panel: '数字孪生情报'"), 'sidebar label not renamed')
-  assert.ok(page.includes("title: '数字孪生情报'"), 'page title not renamed')
+  assert.ok(page.includes("panel: 'DTi 情报站'"), 'sidebar label not renamed')
+  assert.ok(page.includes("title: 'DTi 情报站'"), 'page title not renamed')
   assert.equal(page.includes("'数字孪生日报'"), false, 'old sidebar label still present')
 })
 
 test('every internal role documents that it is delegated, not hand-picked', async () => {
-  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   // The host has no hidden flag and refuses an inline persona
   // ("tool-subagent: persona is no longer supported"), so a role must stay a
   // registered preset. The description is the only place left to tell the user
@@ -102,7 +102,7 @@ test('roster filter hides exactly the six delegated roles', async () => {
   const { filterPresetRoster, INTERNAL_ROLE_PRESET_IDS } = await import('../lib/index.js')
   const roster = {
     presets: [
-      { id: 'digital-twin-intel' },
+      { id: 'dsh-dti-intel' },
       { id: 'standard' },
       ...INTERNAL_ROLE_PRESET_IDS.map(id => ({ id })),
       { id: 'ptc' },
@@ -110,7 +110,7 @@ test('roster filter hides exactly the six delegated roles', async () => {
   }
   const out = filterPresetRoster(roster)
   const ids = out.presets.map(r => r.id)
-  assert.deepEqual(ids, ['digital-twin-intel', 'standard', 'ptc'])
+  assert.deepEqual(ids, ['dsh-dti-intel', 'standard', 'ptc'])
   // The caller's array must not be mutated: the registry still owns it.
   assert.equal(roster.presets.length, 9)
 })
@@ -127,7 +127,7 @@ test('roster filter passes unknown shapes through untouched', async () => {
 
 test('every internal id in the filter is a declared preset', async () => {
   const { INTERNAL_ROLE_PRESET_IDS } = await import('../lib/index.js')
-  const patch = await readFile(join(ROOT, 'preset/digital-twin-intel/agent.patch.yml'), 'utf8')
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   for (const id of INTERNAL_ROLE_PRESET_IDS) {
     assert.ok(patch.includes('id: ' + id + '\n'), id + ' must stay declared so spawn resolves it')
   }
@@ -142,7 +142,7 @@ test('patch JS expressions evaluate without a require binding', async () => {
   // which is exactly why a require-based path broke both runs after restart.
   // Use a real URL so createRequire(baseUrl).resolve('@dti/...') can find the
   // linked plugin from this checkout, as it does in the live host.
-  const baseUrl = new URL('../preset/digital-twin-intel/agent.patch.yml', import.meta.url).href
+  const baseUrl = new URL('../preset/dsh-dti-intel/agent.patch.yml', import.meta.url).href
   for (const expression of expressions) {
     const fn = new Function('process', 'baseUrl', 'require', 'return (' + expression + ')')
     const evaluate = () => fn(process, baseUrl, undefined)

@@ -39,6 +39,8 @@ const FORBIDDEN = [
   /^\.tmp\//,
   /node_modules/,
   /\.tgz$/,
+  /probe-subagent-api\.mjs$/,
+  /e0-probe-plugin\.mjs$/,
 ]
 
 function listTarball() {

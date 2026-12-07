@@ -39,7 +39,6 @@ export interface AutomationConfig {
   templateDir: string
   pipelineRoot: string
   defaultCwd: string
-  defaultPreset?: string
   timezone?: string
   locale?: string
   useOwnScheduler?: boolean

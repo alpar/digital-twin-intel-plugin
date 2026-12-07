@@ -57,7 +57,6 @@ const ROUTES: readonly RouteSpec[] = Object.freeze([
   { method: 'GET', path: '/summary', handler: 'board.summary' },
   { method: 'GET', path: '/board', handler: 'board.aggregate' },
   { method: 'GET', path: '/logs', handler: 'system.logs' },
-  { method: 'GET', path: '/feishu/status', handler: 'feishu.status' },
 
   // Writes
   { method: 'POST', path: '/run/cancel', handler: 'runs.cancel', write: true },
@@ -73,8 +72,6 @@ const ROUTES: readonly RouteSpec[] = Object.freeze([
   { method: 'POST', path: '/task/from-template', handler: 'tasks.fromTemplate', write: true },
   { method: 'POST', path: '/runs/append', handler: 'runs.append', write: true },
   { method: 'POST', path: '/feishu/test', handler: 'feishu.test', write: true },
-  { method: 'POST', path: '/feishu/connect', handler: 'feishu.connect', write: true },
-  { method: 'POST', path: '/feishu/disconnect', handler: 'feishu.disconnect', write: true },
 ])
 
 export const ROUTE_TABLE: readonly RouteSpec[] = ROUTES
@@ -115,11 +112,6 @@ export function matchRoute(method: RouteMethod, sub: string): RouteMatch | undef
   return undefined
 }
 
-/** Methods a path supports, for the 405 hint. */
-export function allowedMethods(sub: string): RouteMethod[] {
-  return ROUTES.filter(route => route.params === undefined ? route.path === sub : matchPattern(route.path, sub) !== undefined)
-    .map(route => route.method)
-}
 
 /** Error body for an unknown route; kept here so the 404 shape is contractual. */
 export function notFoundBody(pathname: string): { error: string; path: string } {

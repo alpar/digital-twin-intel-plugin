@@ -24,7 +24,7 @@ npm run build
 装进某个 profile 调试：
 
 ~~~bash
-dsh plugin --profile dti add /absolute/path/to/digital-twin-intel-plugin
+dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 ~~~
 
 只有 `dsh-base` 的空 profile 会让 preset 停在 pending，必须选带页面服务的 profile。
@@ -59,7 +59,7 @@ src/                     TypeScript 宿主源码（唯一手写来源）
   feishu/                飞书客户端与连接服务
   plugin-page/           页面路由、dispatcher、service/*、server/*
 lib/                     tsc 构建产物（禁止手改）
-preset/digital-twin-intel/   agent.patch.yml 与 skills/
+preset/dsh-dti-intel/   agent.patch.yml 与 skills/
 plugin-page/client-src/  页面客户端分片（13 个文件）
 config-ui/src/           配置卡源码
 scripts/                 构建与运维脚本
@@ -75,7 +75,7 @@ test/                    node:test 用例
 | 报告渲染 | `src/plugin-page/server/reports.ts` |
 | 运行执行 / 错误采集 | `src/automation/lib/session-runner.ts` 与 `session-runner-support.ts` |
 | 自动化工具 | `src/automation/tools/*.ts` |
-| 写作人设 / 技能 | `preset/digital-twin-intel/agent.patch.yml`、`preset/.../skills/` |
+| 写作人设 / 技能 | `preset/dsh-dti-intel/agent.patch.yml`、`preset/.../skills/` |
 | 页面交互 | `plugin-page/client-src/*.js` |
 | 任务模板 | `automation/templates/<id>.md` 或 `<pipelineRoot>/templates/<id>.json`（见第 6 节） |
 
@@ -146,7 +146,7 @@ test/                    node:test 用例
 ---
 id: my-research
 version: 1
-title: 数字孪生 · 我的研究
+title: 情报站 · 我的研究
 description: 一句话说明频率与产出
 category: weekly
 cadence: weekly            # daily | weekly | monthly
@@ -171,7 +171,7 @@ instruction: 页面「改为我的任务」时展示的一句话说明
 variables: [week, runId, pipelineRoot]
 ---
 
-【数字孪生 · 我的研究 · 自动任务】
+【DTi 情报站 · 我的研究 · 自动任务】
 
 周：{{week}}
 run_id：{{runId}}
@@ -209,7 +209,7 @@ run_id：{{runId}}
 - 解析与渲染：`src/automation/lib/template-engine.ts`（`loadTemplates`、`renderTemplate`、`unresolvedVars`、`nextStart`、`buildRrule`、`defaultVars`）
 - 列表合并：`src/plugin-page/service/context.ts`
 - 模板工具：`src/automation/tools/template.ts`
-- 写作指引：`preset/digital-twin-intel/skills/dti-task-template/SKILL.md`（完整字段与示例）
+- 写作指引：`preset/dsh-dti-intel/skills/dti-task-template/SKILL.md`（完整字段与示例）
 
 ## 7. 数据与存储
 

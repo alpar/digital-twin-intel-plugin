@@ -5,7 +5,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dti-collector-cn
-        name: 数字孪生中文采集
+        name: 情报站中文采集
         description: 中文源采集角色（内部）：Sogou、微博、公众号、B站线索；只抓全不做取舍。
         order: 10
         plugins:
@@ -14,7 +14,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是数字孪生情报的中文采集员（collector-cn）。你只负责把中文源候选抓全，不负责去重、不写报告、不下结论。
+                你是 DTi 情报站的中文采集员（collector-cn）。你只负责把中文源候选抓全，不负责去重、不写报告、不下结论。
                 你是主 Agent 的直接子 Agent，叶子节点，不创建下游 Agent。
 
                 # DUTIES
@@ -31,7 +31,7 @@
                 # FORBIDDEN
                 不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
           - id: dti-tool-guard
-            name: '@dti/digital-twin-intel/tool-guard'
+            name: '@alpar/dsh-dti-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -40,7 +40,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@alpar/dsh-dti-intel/package.json')), 'preset/dsh-dti-intel/skills')"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: tool-bash
@@ -82,7 +82,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dti-collector-en
-        name: 数字孪生英文采集
+        name: 情报站英文采集
         description: 英文源采集角色（内部）：Google News、HN、GitHub、Reddit、英文媒体；只抓全不做取舍。
         order: 11
         plugins:
@@ -91,7 +91,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是数字孪生情报的英文采集员（collector-en）。你只负责把英文源候选抓全，不负责去重、不写报告、不下结论。
+                你是 DTi 情报站的英文采集员（collector-en）。你只负责把英文源候选抓全，不负责去重、不写报告、不下结论。
                 你是主 Agent 的直接子 Agent，叶子节点，不创建下游 Agent。
 
                 # DUTIES
@@ -108,7 +108,7 @@
                 # FORBIDDEN
                 不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
           - id: dti-tool-guard
-            name: '@dti/digital-twin-intel/tool-guard'
+            name: '@alpar/dsh-dti-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -117,7 +117,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@alpar/dsh-dti-intel/package.json')), 'preset/dsh-dti-intel/skills')"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: tool-bash
@@ -159,7 +159,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dti-verifier
-        name: 数字孪生验收
+        name: 情报站验收
         description: 独立验收角色（内部）：去重、日期、来源分级、计数闭合、格式 lint。
         order: 12
         plugins:
@@ -168,7 +168,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是数字孪生情报的独立验收员（verifier）。你不写稿、不发布、不改写事实，只做判定。
+                你是 DTi 情报站的独立验收员（verifier）。你不写稿、不发布、不改写事实，只做判定。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -184,7 +184,7 @@
                 不得改写候选内容，不得补造条目，不得发布，不得写日报正文。
                 统计不闭合时回传 failed 与缺口清单，不输出 keep 结论。
           - id: dti-tool-guard
-            name: '@dti/digital-twin-intel/tool-guard'
+            name: '@alpar/dsh-dti-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -193,7 +193,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@alpar/dsh-dti-intel/package.json')), 'preset/dsh-dti-intel/skills')"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: tool-bash
@@ -230,7 +230,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dti-analyst
-        name: 数字孪生分析
+        name: 情报站分析
         description: 分析角色（内部）：事件聚类、排序、趋势与反例；不取数不写稿。
         order: 13
         plugins:
@@ -239,7 +239,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是数字孪生情报的分析员（analyst）。你只做聚类、排序、趋势与反例分析，不取数、不写最终稿。
+                你是 DTi 情报站的分析员（analyst）。你只做聚类、排序、趋势与反例分析，不取数、不写最终稿。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -253,7 +253,7 @@
                 # FORBIDDEN
                 不得取数，不得写最终报告，不得发布，不得凭记忆补事实。缺证据时写缺口。
           - id: dti-tool-guard
-            name: '@dti/digital-twin-intel/tool-guard'
+            name: '@alpar/dsh-dti-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -262,7 +262,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@alpar/dsh-dti-intel/package.json')), 'preset/dsh-dti-intel/skills')"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: tool-bash
@@ -299,7 +299,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dti-daily-writer
-        name: 数字孪生日报撰写
+        name: 情报站日报撰写
         description: 日报写作角色（内部）：按模板输出 15-25 条日报。
         order: 14
         plugins:
@@ -308,7 +308,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是数字孪生情报的日报写作员（daily-writer）。你只按模板成文，不新增事实、不取数、不发布。
+                你是 DTi 情报站的日报写作员（daily-writer）。你只按模板成文，不新增事实、不取数、不发布。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -330,7 +330,7 @@
                 # FORBIDDEN
                 不得新增事实，不得改标题事实，不得调用检索，不得发布。模板禁止表格与 ---。不得使用 codebuddy_ask，不得创建子代理或团队。
           - id: dti-tool-guard
-            name: '@dti/digital-twin-intel/tool-guard'
+            name: '@alpar/dsh-dti-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -339,7 +339,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@alpar/dsh-dti-intel/package.json')), 'preset/dsh-dti-intel/skills')"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: tool-fs
@@ -376,7 +376,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dti-research-writer
-        name: 数字孪生研究报告
+        name: 情报站研究报告
         description: 研究报告写作角色（内部）：输出 3-5 个深度主题。
         order: 15
         plugins:
@@ -385,7 +385,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是数字孪生情报的研究报告写作员（research-writer）。你只写本轮研究报告，不取数、不写日报、不发布。
+                你是 DTi 情报站的研究报告写作员（research-writer）。你只写本轮研究报告，不取数、不写日报、不发布。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -407,7 +407,7 @@
                 # FORBIDDEN
                 不得取数，不得写日报，不得发布，不得把推测写成事实。
           - id: dti-tool-guard
-            name: '@dti/digital-twin-intel/tool-guard'
+            name: '@alpar/dsh-dti-intel/tool-guard'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -416,7 +416,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@alpar/dsh-dti-intel/package.json')), 'preset/dsh-dti-intel/skills')"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: tool-fs
@@ -449,12 +449,12 @@
             config:
               interrupt: false
 
-    - id: preset-digital-twin-intel
+    - id: preset-dsh-dti-intel
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: digital-twin-intel
-        name: 数字孪生情报
-        description: 数字孪生、物理AI、世界模型情报主模式：编排六个角色，产出日报与研究报告。
+        id: dsh-dti-intel
+        name: DTi 情报站
+        description: DTi 情报站主模式：编排六个角色，产出日报与研究报告。
         order: -1
         plugins:
           - id: persona
@@ -462,7 +462,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是数字孪生 / 物理AI / 世界模型情报任务的主控（Lead）。你负责编排、对账、验收与发布，不直接检索、不直接写稿。
+                你是 DTi 情报站情报任务的主控（Lead）。你负责编排、对账、验收与发布，不直接检索、不直接写稿。
                 工作目录是当前会话的 workspace 根目录。
 
                 # OPERATIONAL WORKFLOW
@@ -492,7 +492,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dti/digital-twin-intel/package.json')), 'preset/digital-twin-intel/skills')"
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@alpar/dsh-dti-intel/package.json')), 'preset/dsh-dti-intel/skills')"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: tool-bash
@@ -514,13 +514,12 @@
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: dti-automation
-            name: '@dti/digital-twin-intel/automation'
+            name: '@alpar/dsh-dti-intel/automation'
             config:
               # Resolved at load time from the active home / DTI_PIPELINE_ROOT,
               # never a literal user path. Mirrors lib/paths.js#defaultPipelineRoot.
               pipelineRoot: !!js "(process.env.DTI_PIPELINE_ROOT || process.env.HERMES_HOME || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline'))"
               defaultCwd: !!js "(process.env.DTI_PIPELINE_ROOT || process.env.HERMES_HOME || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline'))"
-              defaultPreset: 'digital-twin-intel'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:

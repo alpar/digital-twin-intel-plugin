@@ -5,77 +5,87 @@ import json
 import re
 import sys
 
-DAILY_TITLE = "## 数字孪生·物理AI·世界模型 行业情报 "
-RESEARCH_TITLE = "## 数字孪生·物理AI·世界模型 研究报告 "
+TITLE_RE = r"^## 📰 .+? \d{4}-(?:\d{2}-\d{2}|W\d{2}|\d{2})$"
 EMOJI_RE = r"([🏗🤖🌍🔗])(?:\ufe0f)?"
+LINK_RE = r"\[[^\]]+\]\(https?://[^)]+\)"
+LEAD_PREFIX_RE = r"^\s*>?\s*(?:今日判断|核心判断|结论先行|一句话结论)\s*[:：]"
+STANDALONE_SOURCE_RE = r"^\s*[-*+]\s*\*\*来源：\*\*"
+RESEARCH_SECTIONS = ["#### 事件链", "#### 影响判断", "#### 反例与不确定性", "#### 下周观察指标"]
+
+
+def numbered_headings(lines, errors):
+    """Parse H3 entries: '### N. <emoji> <title>' is the only accepted shape."""
+    headings = []
+    for i, line in enumerate(lines):
+        if not line.startswith("### "):
+            continue
+        m = re.match(r"^### (\d+)\. " + EMOJI_RE + r" (.+)$", line)
+        if not m:
+            errors.append("heading_format_invalid:" + str(i + 1))
+        else:
+            headings.append((i, m.group(1), m.group(3), m.group(2)))
+    return headings
+
+
+def block_for(lines, idx):
+    block = []
+    for line in lines[idx + 1:]:
+        if line.startswith("### "):
+            break
+        block.append(line)
+    return block
+
+
+def check_block(block, num, errors, require_source=True):
+    """Shared entry checks: inline citation, prose, no banned prefix or source row."""
+    block_text = "\n".join(block)
+    if require_source and not re.search(LINK_RE, block_text):
+        errors.append("missing_source:" + num)
+    if re.search(STANDALONE_SOURCE_RE, block_text, re.M):
+        errors.append("standalone_source_line:" + num)
+    if re.search(LEAD_PREFIX_RE, block_text, re.M):
+        errors.append("lead_prefix_not_allowed:" + num)
+    paragraphs = [l.strip() for l in block if l.strip() and not l.strip().startswith(("-", ">"))]
+    if not paragraphs:
+        errors.append("missing_summary:" + num)
 
 
 def lint_daily(lines):
     errors = []
     title = next((line for line in lines if line.startswith("## ")), "")
-    if not title.startswith(DAILY_TITLE):
+    if not re.match(TITLE_RE, title):
         errors.append("title_format_invalid")
     meta = next((line for line in lines if line.startswith("> ")), "")
     meta_match = re.match(r"^> .* \| 共 (\d+) 条 \| 数据源：.+", meta)
     expected = int(meta_match.group(1)) if meta_match else None
     if not meta_match:
         errors.append("meta_line_invalid")
-    headings = []
-    for i, line in enumerate(lines):
-        if line.startswith("### "):
-            m = re.match(r"^### (\d+)\. (.+?) " + EMOJI_RE + r"$", line)
-            if not m:
-                errors.append("heading_format_invalid:" + str(i + 1))
-            else:
-                headings.append((i, m.group(1), m.group(2), m.group(3)))
+    headings = numbered_headings(lines, errors)
     if expected is not None and expected != len(headings):
         errors.append("count_mismatch:meta=" + str(expected) + ",headings=" + str(len(headings)))
     for idx, num, title_text, emoji in headings:
-        block = []
-        for line in lines[idx + 1:]:
-            if line.startswith("### "):
-                break
-            block.append(line)
-        block_text = "\n".join(block)
-        if "- **来源：**" not in block_text:
-            errors.append("missing_source:" + num)
-        if "- **链接：** [阅读原文](" not in block_text:
-            errors.append("missing_link:" + num)
-        paragraphs = [l.strip() for l in block if l.strip() and not l.strip().startswith("-")]
-        if not paragraphs:
-            errors.append("missing_summary:" + num)
+        check_block(block_for(lines, idx), num, errors)
     return errors, len(headings)
 
 
 def lint_research(lines):
     errors = []
     title = next((line for line in lines if line.startswith("## ")), "")
-    if not title.startswith(RESEARCH_TITLE):
+    if not re.match(TITLE_RE, title):
         errors.append("title_format_invalid")
     meta = next((line for line in lines if line.startswith("> ")), "")
     meta_match = re.match(r"^> .* \| 共 (\d+) 个主题 \| 数据源：.+", meta)
     expected = int(meta_match.group(1)) if meta_match else None
     if not meta_match:
         errors.append("meta_line_invalid")
-    headings = []
-    for i, line in enumerate(lines):
-        if line.startswith("### "):
-            m = re.match(r"^### (\d+)\. (.+?) " + EMOJI_RE + r"$", line)
-            if not m:
-                errors.append("heading_format_invalid:" + str(i + 1))
-            else:
-                headings.append((i, m.group(1), m.group(2), m.group(3)))
+    headings = numbered_headings(lines, errors)
     if expected is not None and expected != len(headings):
         errors.append("count_mismatch:meta=" + str(expected) + ",headings=" + str(len(headings)))
-    required = ["#### 事件链", "#### 证据", "#### 影响判断", "#### 反例与不确定性", "#### 下周观察指标"]
     for idx, num, title_text, emoji in headings:
-        block = []
-        for line in lines[idx + 1:]:
-            if line.startswith("### "):
-                break
-            block.append(line)
+        block = block_for(lines, idx)
+        check_block(block, num, errors, require_source=False)
         block_text = "\n".join(block)
-        for section in required:
+        for section in RESEARCH_SECTIONS:
             if section not in block_text:
                 errors.append("missing_section:" + num + ":" + section.replace("#### ", ""))
     return errors, len(headings)
@@ -99,7 +109,7 @@ def main():
     title = next((line for line in lines if line.startswith("## ")), "")
     kind = args.kind
     if kind == "auto":
-        kind = "research" if "研究报告" in title else "daily"
+        kind = "research" if "研究" in title else "daily"
     if kind == "research":
         more, count = lint_research(lines)
     else:

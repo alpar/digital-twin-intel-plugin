@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { DAILY_CATEGORIES } from '../lib/automation/lib/report-gate.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PATCH = join(ROOT, 'preset/digital-twin-intel/agent.patch.yml')
-const SKILL = join(ROOT, 'preset/digital-twin-intel/skills/dti-report-templates/SKILL.md')
+const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')
+const SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/dti-report-templates/SKILL.md')
 
 function blockFor(text, id) {
   const marker = '        id: ' + id
@@ -36,7 +36,7 @@ test('research writer persona carries the report hierarchy and citation rules', 
 
 test('report template skill defines the style, hierarchy and citation protocol', async () => {
   const skill = await readFile(SKILL, 'utf8')
-  for (const marker of ['去 AI 味', '禁止套话', '视觉层级', '今日判断', '旁注', '关键数字用 **加粗**', '（[来源名](url)，YYYY-MM-DD）']) {
+  for (const marker of ['去 AI 味', '禁止套话', '视觉层级', '不要写「今日判断：」', '旁注', '关键数字用 **加粗**', '（[来源名](url)，YYYY-MM-DD）']) {
     assert.ok(skill.includes(marker), 'report skill missing ' + marker)
   }
   // The renderer keys off these prefixes; a renamed prefix would silently
@@ -44,6 +44,7 @@ test('report template skill defines the style, hierarchy and citation protocol',
   // Only the note keeps a quote prefix; the main line is prose and the report
   // lead is identified by position, so neither may be documented as a prefix.
   assert.ok(skill.includes('> 旁注：'), 'report skill must document the note prefix')
+  assert.equal(skill.includes('> 今日判断：'), false, 'lead prefixes are banned in report examples')
   assert.equal(skill.includes('> 影响：'), false, 'the 影响 prefix is retired')
   assert.ok(skill.includes('不要写「影响：」前缀'), 'skill must state the prefix is retired')
   for (const category of DAILY_CATEGORIES) {

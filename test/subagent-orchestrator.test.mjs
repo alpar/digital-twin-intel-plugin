@@ -196,7 +196,7 @@ test('createLauncher + runOnce: an errored leaf marks the run failed with its di
 test('role-guard denies a leaf identified only by its activation name', () => {
   const ctx = {
     get: (key) => {
-      if (key === 'agentPresets') return { composedPreset: () => 'digital-twin-intel' } // inherited parent preset
+      if (key === 'agentPresets') return { composedPreset: () => 'dsh-dti-intel' } // inherited parent preset
       if (key === 'subagents') return { namesOf: () => ({ self: 'lead/dti-collector-cn', parent: 'lead' }) }
       return undefined
     },
@@ -211,7 +211,7 @@ test('role-guard denies a leaf identified only by its activation name', () => {
 test('role-guard lets the root (self = lead) keep its tools', () => {
   const ctx = {
     get: (key) => {
-      if (key === 'agentPresets') return { composedPreset: () => 'digital-twin-intel' }
+      if (key === 'agentPresets') return { composedPreset: () => 'dsh-dti-intel' }
       if (key === 'subagents') return { namesOf: () => ({ self: 'lead' }) }
       return undefined
     },

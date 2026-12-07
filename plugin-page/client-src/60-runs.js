@@ -1,91 +1,3 @@
-  /** Saved deliveries for one task: the prompt each occurrence actually sent. */
-  function DeliveryHistory({ taskId }) {
-    const [state, setState] = React.useState({ status: 'idle', records: [], error: '' });
-    const [open, setOpen] = React.useState(false);
-    React.useEffect(() => {
-      if (!open || !taskId) return undefined;
-      let alive = true;
-      setState({ status: 'loading', records: [], error: '' });
-      fetch(PAGE_ROUTE + '/run/history?id=' + encodeURIComponent(taskId) + '&limit=10', { headers: { accept: 'application/json' } })
-        .then(async response => {
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
-        })
-        .then(body => {
-          if (!alive) return;
-          // A miss is not an error: the task may never have been saved.
-          if (Array.isArray(body.records)) setState({ status: 'ready', records: body.records, error: '' });
-          else setState({ status: 'ready', records: [], error: body.code || '' });
-        })
-        .catch(error => { if (alive) setState({ status: 'error', records: [], error: error.message || String(error) }); });
-      return () => { alive = false; };
-    }, [open, taskId]);
-    const parts = [
-      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
-        (open ? '− ' : '+ ') + t('deliveryHistory')),
-    ];
-    if (open) {
-      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
-      else if (state.records.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('deliveryHistoryEmpty')));
-      else {
-        parts.push(h('div', { className: 'dti-deliveries' }, state.records.map((record, index) =>
-          h('div', { key: String(index), className: 'dti-delivery' },
-            h('div', { className: 'dti-card-meta' }, [record.deliveredAt || record.scheduledAt, record.targetSessionId].filter(Boolean).join(' · ')),
-            record.prompt
-              ? h('pre', { className: 'dti-delivery-prompt' }, record.prompt)
-              : h('div', { className: 'dti-card-meta' }, t('deliveryPromptLegacy'))))));
-      }
-    }
-    return h('div', { className: 'dti-delivery-block' }, parts);
-  }
-
-  /**
-   * Wave detail for one run: lazy, fetched from `/runs/:id/waves` only when the
-   * user opens it. The endpoint always answers with a `waves` array, so an
-   * unknown or wave-less run degrades to an empty hint rather than an error.
-   */
-  function RunWaves({ runId }) {
-    const [state, setState] = React.useState({ status: 'idle', waves: [], error: '' });
-    const [open, setOpen] = React.useState(false);
-    React.useEffect(() => {
-      if (!open || !runId) return undefined;
-      let alive = true;
-      setState({ status: 'loading', waves: [], error: '' });
-      fetch(PAGE_ROUTE + '/runs/' + encodeURIComponent(runId) + '/waves', { headers: { accept: 'application/json' } })
-        .then(async response => {
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
-        })
-        .then(body => {
-          if (!alive) return;
-          const waves = Array.isArray(body.waves) ? body.waves : [];
-          setState({ status: 'ready', waves, error: '' });
-        })
-        .catch(error => { if (alive) setState({ status: 'error', waves: [], error: error.message || String(error) }); });
-      return () => { alive = false; };
-    }, [open, runId]);
-    const parts = [
-      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
-        (open ? '− ' : '+ ') + t('runWaves')),
-    ];
-    if (open) {
-      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
-      else if (state.waves.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('runWavesEmpty')));
-      else {
-        parts.push(h('div', { className: 'dti-waves' }, state.waves.map((wave, index) =>
-          h('div', { key: String(index), className: 'dti-wave' },
-            h('span', { className: 'dti-wave-no' }, t('waveLabel') + ' ' + String(wave.wave ?? (index + 1))),
-            h('span', { className: 'dti-pill' }, wave.status || '—'),
-            h('span', { className: 'dti-card-meta' }, (Array.isArray(wave.roles) && wave.roles.length ? wave.roles.join(', ') : t('waveRoles') + ': —'))))));
-      }
-    }
-    return h('div', { className: 'dti-wave-block' }, parts);
-  }
-
   /**
    * One recorded failure. A message long enough to explain the failure is worth
    * showing in full, but it must not push the list apart: it collapses to two
@@ -273,7 +185,6 @@
     // The 12-month run calendar leads the page; a picked day lists that day's
     // runs above the paged history so the calendar and the list share a focus.
     if (heatmap) parts.push(heatmap);
-    if (pickedDay) parts.push(h(DayRuns, { date: pickedDay, version }));
     // Header: title + hint on the left, the status filter as counted chips on the
     // right (CapGen's RunsPage), then a secondary task/time row beneath it.
     parts.push(h('div', { className: 'dti-runs-head' },

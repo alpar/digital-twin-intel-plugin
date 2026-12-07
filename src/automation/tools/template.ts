@@ -6,6 +6,7 @@
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { buildRunPrompt } from '../lib/prompt-builder.js'
+import { getRuntimeConfig } from '../../config/index.js'
 import { defaultVars, renderTemplate, unresolvedVars } from '../lib/template-engine.js'
 import type { TemplateArgs } from '../lib/template-engine.js'
 import { invalidInput } from '../lib/errors.js'
@@ -83,11 +84,13 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
         runId: vars.runId,
         occurrence: vars.runId,
         trigger: 'scheduled',
+        cadence: template.cadence,
         profileName: 'desktop',
         now: Date.now(),
         timeZone: template.timezone || deps.config.timezone,
         timeoutMinutes: 60,
         idleMinutes: 5,
+        pushEnabled: getRuntimeConfig().pushEnabled,
       })
       deps.log('info', deps.t('logs.templateRendered'), { id: template.id, unresolved: unresolvedList.length })
       return { id: template.id, title: template.title, prompt, unresolved: unresolvedList }

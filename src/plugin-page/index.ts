@@ -1,5 +1,5 @@
 /**
- * Host half of the Digital Twin Intel page bundle.
+ * Host half of the DTi Intel page bundle.
  *
  * The 1,135-line monolith now only assembles: one context, seven service maps
  * and one dispatcher. Every route's behaviour lives in `service/*.ts`; the
@@ -10,10 +10,8 @@ import z from '@deepseek-ai/schemastery'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { buildCard } from '../automation/lib/feishu.js'
 import { notConfigured } from '../automation/lib/errors.js'
-import { createFeishuService, type CredentialStore } from '../feishu/service.js'
-import { getRuntimeConfig, updateRuntimeConfig } from '../config/index.js'
+import { getRuntimeConfig } from '../config/index.js'
 import { defaultPipelineRoot } from '../paths.js'
 import { PANEL_ID, PAGE_ROUTE, PLUGIN_NAME } from './contract.js'
 import { createDispatcher, makeAuthorize } from './dispatcher.js'
@@ -39,17 +37,7 @@ export const BUNDLED_TEMPLATE_DIR = join(dirname(fileURLToPath(import.meta.url))
 
 export const Config = z.object({
   pipelineRoot: z.string().default(DEFAULT_PIPELINE_ROOT).volatile(),
-  scheduleFilter: z.string().default('[DTI] ').volatile(),
   maxReports: z.number().min(5).max(200).default(60).volatile(),
-  maxRuns: z.number().min(5).max(500).default(40).volatile(),
-  // One workspace has one bot, so the credential lives here and a task carries
-  // only a boolean. `volatile` here is schemastery's stable-reference mode, not
-  // a secrecy flag: the value is stored like any other field, so treat the
-  // plugin config as secret-bearing.
-  feishuWebhook: z.string().default('').volatile()
-    .description('飞书机器人 webhook。留空则任务里的飞书开关无效。'),
-  feishuTitlePrefix: z.string().default('数字孪生情报').volatile()
-    .description('推送卡片标题前缀。'),
 })
 
 /** .volatile() fields resolve to a wrapper with get(); a bare read yields the wrapper itself. */
@@ -180,73 +168,10 @@ function buildPageRunTask(ctx: PagePluginContext, pipelineRoot: string, explicit
   }
 }
 
-function isCredentialStore(value: unknown): value is CredentialStore {
-  if (!value || typeof value !== 'object') return false
-  const candidate = value as { describe?: unknown; set?: unknown; unset?: unknown }
-  return typeof candidate.describe === 'function' && typeof candidate.set === 'function' && typeof candidate.unset === 'function'
-}
-
-/** Prefer the injected service; a missing provider is a normal headless state. */
-function resolveCredentials(ctx: PagePluginContext): CredentialStore | undefined {
-  // Cordis context properties are inject-gated: reading `ctx.credentials`
-  // directly throws "cannot get property without inject" and takes the whole
-  // page row down. `ctx.get` is the safe service lookup used everywhere else.
-  try {
-    const found = ctx.get('credentials')
-    if (isCredentialStore(found)) return found
-  } catch {
-    /* not mounted on this row */
-  }
-  return undefined
-}
-
 export function apply(ctx: PagePluginContext, config?: Record<string, unknown>): void {
   const settings = config || {}
   const authorize = makeAuthorize(ctx)
   const pipelineRoot = String(readSetting(settings, 'pipelineRoot', DEFAULT_PIPELINE_ROOT))
-  const credentials = resolveCredentials(ctx)
-  // Connection actions must survive a restart: the runtime snapshot covers the
-  // current process, while the host settings form owns the durable profile
-  // patch. Both are updated; a minimal host without `settings` stays in-memory.
-  const settingsService = (() => {
-    try {
-      return ctx.get('settings') as { update?: (ns: string, patch: object) => Promise<void> } | undefined
-    } catch {
-      return undefined
-    }
-  })()
-  const persistConfig = async (patch: Record<string, unknown>): Promise<void> => {
-    updateRuntimeConfig(patch)
-    if (settingsService && typeof settingsService.update === 'function') {
-      try {
-        await settingsService.update('dti-config', patch)
-      } catch {
-        /* read-only or headless host: the runtime snapshot still applies */
-      }
-    }
-  }
-  const feishuService = credentials === undefined
-    ? undefined
-    : createFeishuService({
-      pipelineRoot,
-      getConfig: () => {
-        const runtime = getRuntimeConfig()
-        return {
-          feishuWebhook: runtime.feishuWebhook,
-          feishuAppId: runtime.feishuAppId,
-          feishuHomeChatId: runtime.feishuHomeChatId,
-          feishuDomain: runtime.feishuDomain,
-          feishuAppSecretRef: runtime.feishuAppSecretRef,
-          pushTimeoutMs: runtime.pushTimeoutMs,
-          pushRetryCount: runtime.pushRetryCount,
-          quietHoursStart: runtime.quietHoursStart,
-          quietHoursEnd: runtime.quietHoursEnd,
-        }
-      },
-      updateConfig: persistConfig,
-      credentials,
-      buildCard: input => buildCard(input),
-    })
   ctx.inject(['webServer'], injected => {
     const webCtx = injected as WebContext
     const register = (): unknown => webCtx.webServer.register({
@@ -255,7 +180,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
       handler: createPageHandler({
         pipelineRoot,
         maxReports: readSetting(settings, 'maxReports', 60),
-        getDefaultSchedule: () => ({ daily: getRuntimeConfig().dailySchedule, weekly: getRuntimeConfig().weeklySchedule }),
+        getDefaultSchedule: () => ({ daily: '08:00', weekly: 'MON 09:00' }),
         bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
         profileName: readSetting(settings, 'profileName', 'desktop'),
         authorize,
@@ -289,10 +214,6 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
             return workspace && workspace.title ? String(workspace.title) : ''
           } catch { return '' }
         },
-        ...(feishuService === undefined ? {} : { feishuService }),
-        feishuWebhook: String(readSetting(settings, 'feishuWebhook', '')),
-        feishuTitlePrefix: String(readSetting(settings, 'feishuTitlePrefix', '数字孪生情报')),
-        actorSessionId: readSetting(settings, 'actorSessionId', undefined),
         getSchedulerStatus: () => {
           try {
             const scheduler = ctx.get('dtiScheduler') as { status?: () => unknown } | undefined

@@ -15,6 +15,7 @@
  * or dereferenced by this module anymore.
  */
 import { buildRunPrompt } from './prompt-builder.js'
+import { getRuntimeConfig } from '../../config/index.js'
 import { DtiError } from './errors.js'
 import {
   STATES, LIMIT_DEFAULTS,
@@ -101,18 +102,21 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       instruction: resolved.instruction,
       workspace: resolved.workspace || '',
       workspaceTitle: resolved.workspaceTitle || '',
-      mode: resolved.mode || 'digital-twin-intel',
+      mode: resolved.mode || 'dsh-dti-intel',
       category: resolved.category,
       context: resolved.context,
       templateVersion: resolved.templateVersion,
       runId: runId || resolved.id,
       occurrence: runId || resolved.id,
       trigger: 'scheduled',
+      cadence: resolved.trigger.cadence,
       profileName,
       now: now(),
       timeZone: resolved.trigger.timeZone,
       timeoutMinutes: (resolved.effectiveLimits ?? LIMIT_DEFAULTS).runTimeoutMinutes,
       idleMinutes: (resolved.effectiveLimits ?? LIMIT_DEFAULTS).idleTimeoutMinutes,
+      pushEnabled: getRuntimeConfig().pushEnabled,
+      feishuEnabled: resolved.notifications?.feishu === true,
     })
   }
 

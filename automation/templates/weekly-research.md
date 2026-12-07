@@ -42,6 +42,6 @@ run_id：{{runId}}
 3. analyst 产出 3-5 个研究主题，每个主题包含事件链、证据、影响判断、反例与不确定性、下周观察指标。
 4. research-writer 写 reports/{{week}}-research-brief.md。
 5. Lead 验收：主题数 3-5、每个主题五要素齐全、所有判断有证据级别、无编造。
-6. 发布飞书周报卡片；不更新日报去重库，周报独立归档。
+6. 发布飞书周报卡片：运行 `node <PIPELINE_ROOT>/scripts/dsh_feishu_send.mjs --report <PIPELINE_ROOT>/reports/{{week}}-research-brief.md --task dti_builtin_weekly-research`。默认标题为 📰 + 任务名称 + 研究周，副标题为 DSH 自动生成 · 每周一 09:00。本轮若需特定措辞，可用 --title/--subtitle 传入覆盖；不传则按任务信息生成。不更新日报去重库，周报独立归档。
 
 硬约束：研究报不是日报合集；不得把推测写成事实；Lead 不直接检索。

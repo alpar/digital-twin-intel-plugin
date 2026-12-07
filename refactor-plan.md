@@ -1,7 +1,7 @@
 # DTI 重构方案
 
 > 版本：1.0 · 2026-12-04 09:46 (GMT+8)
-> 代码库：`digital-twin-intel-plugin`，分支 `main`，commit `b928970`
+> 代码库：`dsh-dti-intel`，分支 `main`，commit `b928970`
 > 依据：分析A《DTI 重构决策包》、分析B《DTI 任务执行引擎设计方案》，编号 A1-A21、B1-B7
 > 执行前提：当前 267 测试全过；未提交改动不触及核心执行模块（`git diff --name-only` 已核实）
 
@@ -294,7 +294,7 @@ S6 双写期两个都开，S7 后默认 `true`，S8 稳定后删除开关。
 ### 6.1 每阶段通用
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 npm test                    # 必须 ≥ 267 通过
 npm run check               # node --check 语法
 npm run check:rubric        # 100%

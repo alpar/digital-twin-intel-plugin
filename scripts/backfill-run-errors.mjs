@@ -17,6 +17,13 @@ const HOME = process.env.HOME
 const RUN_ROOT = join(HOME, '.dsh/automation/digital-twin-intel-pipeline/runs')
 const SESSION_ROOT = join(HOME, '.dsh/sessions')
 const DRY = process.argv.includes('--dry')
+// Optional single-run target: `--run <runId>` patches just that run, so an
+// operator can repair one report without rewriting the whole history.
+const runArg = process.argv.indexOf('--run')
+const ONLY_RUN = runArg >= 0 ? String(process.argv[runArg + 1] || '') : ''
+// A still-running run keeps appending; reconstructing now would be overwritten by
+// its terminal row. Leave it for the next backfill after it settles.
+const ACTIVE_STATUS = new Set(['queued', 'starting', 'running'])
 
 const MAX_MESSAGE = 2000
 const SECRET_PATTERNS = [
@@ -153,8 +160,12 @@ for (const [id, file] of sessions) {
   cache.set(id, events)
   const parent = parentOf(events)
   if (parent) {
-    if (!children.has(parent)) children.set(parent, [])
-    children.get(parent).push(id)
+    // A session directory key strips a leading `session-` prefix, but a header's
+    // `parentSession` keeps it. Normalize both sides or no subagent is ever
+    // linked to its root and every subagent failure is silently dropped.
+    const parentKey = String(parent).replace(/^session-/, '')
+    if (!children.has(parentKey)) children.set(parentKey, [])
+    children.get(parentKey).push(id)
   }
 }
 
@@ -187,6 +198,8 @@ for (const line of lines) {
 const report = []
 const patched = new Map()
 for (const [runId, row] of lastOf) {
+  if (ONLY_RUN && runId !== ONLY_RUN) continue
+  if (ACTIVE_STATUS.has(String(row.status || '').toLowerCase())) continue
   const sid = String(row.sessionId || '').replace(/^session-/, '')
   if (!sid) continue
   const found = treeFailures(sid)

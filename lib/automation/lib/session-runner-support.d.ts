@@ -54,7 +54,12 @@ export interface SessionControllerLike {
 export interface DshContext {
     [key: string]: unknown;
     get?: (name: string) => unknown;
-    on?: (event: string, handler: (...args: unknown[]) => void) => unknown;
+    /**
+     * Subscribe to a host event. `options.global` must be honoured: a scheduled
+     * run executes in a different context than a page-triggered one, and without
+     * it the `session/event` hook never sees the task session's own events.
+     */
+    on?: (event: string, handler: (...args: unknown[]) => void, options?: Record<string, unknown>) => unknown;
 }
 export interface RunTaskOptions {
     [key: string]: unknown;
@@ -67,19 +72,15 @@ export interface RunTaskOptions {
     profileName?: string;
     signal?: AbortSignal;
 }
-/** Runtime config snapshot consumed by delivery; values are normalized where read. */
+/** Runtime config snapshot recorded with a run; Feishu delivery is prompt-driven. */
 export interface RuntimeLike {
     pushEnabled?: boolean;
-    autoPublish?: boolean;
-    notifyOnFailure?: boolean;
-    feishuTitlePrefix?: string;
-    feishuWebhook?: string;
-    feishuAtAll?: boolean;
+    feishuHomeChatId?: string;
 }
 export interface RunErrorEntry {
     /** ISO time the failure was observed. */
     at: string;
-    /** Where the failure happened: turn / tool / timeout / storage / session / delivery. */
+    /** Where the failure happened: turn / tool / timeout / storage / session. */
     phase: string;
     severity: 'error' | 'warn';
     code: string;
@@ -170,8 +171,6 @@ export declare function makeRunId(taskId: unknown): string;
 export declare function runWorkspaceFor(ctx: DshContext, task: TaskRecord, fallbackPath: string): Promise<WorkspaceInfo>;
 /** Copy this run's workspace artifacts to the canonical pipeline root. */
 export declare function syncRunArtifacts(workspacePath: string, pipelineRoot: string, runId: string, startedAt: Date): Promise<void>;
-/** Deliver a finished run to Feishu when the task and runtime ask for it. */
-export declare function deliverRun(task: TaskRecord, runtime: RuntimeLike, pipelineRoot: string, status: string, runId: string, startedAt: Date): Promise<unknown>;
 export declare function sessionControllerOf(ctx: DshContext): SessionControllerLike;
 /** MM-DD + task name + a stable 8-hex run hash. */
 export declare function sessionTitle(task: TaskRecord | undefined, startedAt: Date, runId: string): string;

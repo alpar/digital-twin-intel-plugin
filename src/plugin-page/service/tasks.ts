@@ -114,7 +114,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           category: String(body.category ?? 'research'),
           workspace: String(body.workspace ?? '').trim(),
           workspaceTitle: String(body.workspaceTitle ?? '').trim(),
-          mode: String(body.mode ?? '').trim(),
+          mode: String(body.mode ?? '').trim() || 'dsh-dti-intel',
           trigger: body.trigger,
           notifications: body.notifications,
           limits: body.limits,

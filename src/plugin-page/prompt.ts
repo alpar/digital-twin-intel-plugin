@@ -15,5 +15,4 @@ export {
   formatLocal,
   buildRunPrompt,
   extractInstruction,
-  hasRuntimeContract,
 } from '../automation/lib/prompt-builder.js'

@@ -52,6 +52,5 @@ export declare function loadTemplates(dir: string): Promise<Template[]>;
 export declare function renderTemplate(template: Template, vars: Record<string, string>): string;
 export declare function unresolvedVars(text: string): string[];
 export declare function nextStart(template: Template, now?: Date): NextStart;
-export declare function buildRrule(template: Template, now?: Date): string;
 export declare function defaultVars(template: Template, args: TemplateArgs, config: TemplateConfig): TemplateDefaults;
 export {};

@@ -35,6 +35,7 @@ export interface HealthTask {
   title?: unknown
   status?: unknown
   nextRunAt?: unknown
+  notifications?: unknown
 }
 
 export interface RunHealthIssue {
@@ -177,6 +178,12 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
   const taskRows = (Array.isArray(tasks) ? tasks : []) as HealthTask[]
   const staleHours = Math.max(1, Number(options.staleHours) || 48)
   const now = options.now ? new Date(options.now as string | number | Date) : new Date()
+  const notifOf = (task: unknown): Record<string, unknown> => {
+    const n = (task as { notifications?: unknown }).notifications
+    return n && typeof n === 'object' ? n as Record<string, unknown> : {}
+  }
+  const isSuccessStatus = (status: unknown): boolean =>
+    ['succeeded', 'success', 'passed', 'ok', 'done'].includes(String(status || '').toLowerCase())
 
   // Newest run per task, so a single failure does not repeat in the list.
   const latest = new Map<string, { startedAt: string; status: string; errorCount: number }>()
@@ -192,12 +199,17 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
     const title = String(task?.title || task?.id || '')
     const key = String(task?.id || '')
     const last = latest.get(key)
+    const notif = notifOf(task)
+    if (notif.inApp === false) continue
     if (task.status === 'ended') {
       list.push({ level: 'warn', kind: 'ended', taskId: key, title, detail: '任务已结束，不再调度' })
       continue
     }
-    if (last && last.status === 'failed') {
+    if (last && last.status === 'failed' && notif.onFailure !== false) {
       list.push({ level: 'error', kind: 'failed', taskId: key, title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条' })
+    }
+    if (last && isSuccessStatus(last.status) && notif.onSuccess === true) {
+      list.push({ level: 'info', kind: 'succeeded', taskId: key, title, detail: '最近一次运行成功' })
     }
     // A paused task is only worth surfacing when it was never paused on purpose
     // — the page cannot know intent, so it states the fact and lets the user judge.
@@ -218,6 +230,7 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
     const key = String(task?.id || '')
     if (!key || latest.has(key)) continue
     if (task.status !== 'active') continue
+    if (notifOf(task).inApp === false) continue
     list.push({ level: 'info', kind: 'never', taskId: key, title: String(task?.title || key), detail: '尚未运行过' })
   }
 

@@ -169,11 +169,11 @@ test('/run/history clamps the limit and rejects a missing id', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the runs page renders saved deliveries with their prompt', async () => {
+test('the unreachable saved-delivery UI is removed', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const marker of ['DeliveryHistory', "run/history?id=", 'dti-delivery-prompt', 'deliveryHistory']) {
-    assert.ok(client.includes(marker), 'client missing ' + marker)
+  for (const gone of ['DeliveryHistory', 'dti-delivery-prompt', 'deliveryHistory']) {
+    assert.equal(client.includes(gone), false, 'dead delivery UI still present: ' + gone)
   }
 })
 
@@ -202,11 +202,11 @@ test('/runs/:id/waves serves the wave layer as an array', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the run detail renders a wave view backed by the waves endpoint', async () => {
+test('the unreachable wave-detail UI is removed', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const marker of ['function RunWaves', 'RunWaves', "'/runs/' + encodeURIComponent", '/waves', 'dti-wave', 'runWaves']) {
-    assert.ok(client.includes(marker), 'client missing ' + marker)
+  for (const gone of ['function RunWaves', 'RunWaves', 'runWaves', 'dti-wave']) {
+    assert.equal(client.includes(gone), false, 'dead wave UI still present: ' + gone)
   }
 })
 
@@ -252,7 +252,7 @@ test('/runs preserves runner execution fields for the expanded view', async () =
       waves: [{ wave: 1, status: 'succeeded' }, { wave: 2, status: 'failed' }],
       roles: [{ id: 'writer', status: 'failed' }],
       runtime: { reportLimit: 20, autoPublish: true },
-      delivery: { ok: false, code: 'quiet_hours' },
+      delivery: { ok: false, code: 'send_failed' },
       errorCount: 1,
     }) + '\n', 'utf8')
     const h = handlerFor(dir)
@@ -262,7 +262,7 @@ test('/runs preserves runner execution fields for the expanded view', async () =
     assert.equal(run.waves.length, 2)
     assert.equal(run.roles.length, 1)
     assert.equal(run.runtime.reportLimit, 20)
-    assert.equal(run.delivery.code, 'quiet_hours')
+    assert.equal(run.delivery.code, 'send_failed')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

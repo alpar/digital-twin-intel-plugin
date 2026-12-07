@@ -150,7 +150,7 @@
     const [instruction, setInstruction] = React.useState(template.instruction || template.summary || '');
     const [workspace, setWorkspace] = React.useState('');
     const [workspaceTitle, setWorkspaceTitle] = React.useState('');
-    const [mode, setMode] = React.useState('digital-twin-intel');
+    const [mode, setMode] = React.useState('dsh-dti-intel');
     const workspacesState = useEndpoint('/workspaces', 0);
     const modesState = useEndpoint('/modes', 0);
     const [busy, setBusy] = React.useState(false);
@@ -166,7 +166,7 @@
       setInstruction(template.instruction || template.summary || '');
       setWorkspace('');
       setWorkspaceTitle('');
-      setMode('digital-twin-intel');
+      setMode('dsh-dti-intel');
       setBusy(false);
       setError('');
     }, [template]);

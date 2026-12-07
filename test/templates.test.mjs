@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadTemplates, renderTemplate, unresolvedVars, buildRrule } from '../automation/lib/template-engine.js'
+import { loadTemplates, renderTemplate, unresolvedVars } from '../automation/lib/template-engine.js'
 import { runOnce } from '../automation/lib/runner.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -38,15 +38,6 @@ test('template copy stays in the digital-twin domain', async () => {
     assert.equal(copy.includes(term), false, 'stock-research term leaked into template copy: ' + term)
   }
   assert.ok(copy.includes('数字孪生'), 'template copy must keep the DTI domain')
-})
-
-test('builds valid rrule per cadence', async () => {
-  const list = await loadTemplates(TEMPLATES)
-  for (const t of list) {
-    const rule = buildRrule(t, new Date('2026-12-03T00:00:00+08:00'))
-    assert.ok(rule.startsWith('DTSTART;TZID=Asia/Shanghai:'))
-    assert.ok(rule.includes('RRULE:FREQ='))
-  }
 })
 
 test('every template declares a structured, multi-wave roles plan', async () => {

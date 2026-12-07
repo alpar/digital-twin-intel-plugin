@@ -110,43 +110,6 @@
           : h('iframe', { className: 'dti-report-frame dti-report-frame-page', srcDoc: html, title: date }));
   }
 
-  function TasksTab({ version }) {
-    const state = useEndpoint('/tasks', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
-      const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-      if (tasks.length === 0) return h(Empty, { title: t('tasksEmpty'), hint: t('tasksHint') });
-      return h('div', { className: 'dti-page-body' }, tasks.map(task => h('div', { key: task.id || task.title, className: 'dti-card' },
-        h('div', { className: 'dti-card-main' },
-          h('div', { className: 'dti-card-title' }, task.title || task.id),
-          h('div', { className: 'dti-card-meta' }, [task.scheduledAt, task.category].filter(Boolean).join(' · '))),
-        task.status ? h('span', {
-          className: 'dti-pill' + (task.status === 'active' ? ' dti-pill-ok' : ''),
-        }, task.status) : null)));
-    });
-  }
-
-  function LogsTab({ version }) {
-    const state = useEndpoint('/logs', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const entries = Array.isArray(data.entries) ? data.entries : [];
-      const files = Array.isArray(data.files) ? data.files : [];
-      if (entries.length === 0 && files.length === 0) return h(Empty, { title: t('logsEmpty'), hint: t('logsHint') });
-      return h('div', { className: 'dti-page-body' },
-        entries.length > 0 ? entries.map((entry, index) => h('div', { key: String(index), className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, entry.heading || '—'),
-            entry.details && entry.details.length > 0
-              ? h('div', { className: 'dti-card-meta' }, entry.details.slice(0, 3).join(' · '))
-              : null))) : null,
-        files.length > 0 ? h('div', { className: 'dti-section-label' }, t('logFiles')) : null,
-        files.map(file => h('div', { key: file.name, className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, file.name),
-            h('div', { className: 'dti-card-meta' }, (file.bytes / 1024).toFixed(1) + ' KB · ' + formatTime(file.modifiedAt)))))); 
-    });
-  }
-
   function NoticesSection({ version, inRail }) {
     const state = useEndpoint('/notices', version);
     if (!state.data) return null;
@@ -310,24 +273,6 @@
         h('span', { className: 'dti-heat-tipmeta' }, tipMeta(tip.cell))));
   }
 
-
-  /** Runs for one picked day; the list is a filter over real records, not a new query. */
-  function DayRuns({ date, version }) {
-    const state = useEndpoint('/runs', version);
-    if (!state.data) return null;
-    const runs = (Array.isArray(state.data?.runs) ? state.data.runs : [])
-      .filter(run => String(run.startedAt || "").slice(0, 10) === date);
-    return h("div", { className: "dti-dayruns" },
-      h("div", { className: "dti-section-label" }, t("dayRuns", { date })),
-      runs.length === 0
-        ? h("div", { className: "dti-empty-hint" }, t("dayEmpty"))
-        : h("div", { className: "dti-page-body" }, runs.map((run, index) => h("div", { key: String(index), className: "dti-card" },
-            h("div", { className: "dti-card-main" },
-              h("div", { className: "dti-card-title" }, run.title || run.taskId || "—"),
-              h("div", { className: "dti-card-meta" }, [formatTime(run.startedAt), t("duration") + " " + formatDuration(run.durationMs), t("steps") + " " + run.steps].filter(Boolean).join(" · "))),
-            h("span", { className: "dti-pill" + (run.status === "success" ? " dti-pill-ok" : " dti-pill-err") },
-              run.status === "success" ? t("success") : t("failed"))))));
-  }
 
   /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
   function RunHealthPanel({ health, inRail }) {

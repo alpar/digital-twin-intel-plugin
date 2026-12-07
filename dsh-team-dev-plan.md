@@ -2,7 +2,7 @@
 
 > 版本：1.0 · 2026-12-04 10:15 (GMT+8)
 > 输入 A：会话记忆 `session-84ea1f18-58c7-4add-a95c-25d3d96ff181`（52 轮 / 11,484 条记录）
-> 输入 B：`digital-twin-intel-plugin/refactor-plan.md`（389 行 / v1.0 / 2026-12-04 09:46）
+> 输入 B：`dsh-dti-intel/refactor-plan.md`（389 行 / v1.0 / 2026-12-04 09:46）
 > 代码基线：`main` @ `b928970d99a019868bfc853ca6a79fe29c32fcbe`，28 个测试文件 / 267 用例
 > 输入哈希：`refactor-plan.md` = `d0a6110e…c5f8f3`；会话原始包 = `e0a4d0e0…3852d`
 > 计划性质：只读调研后形成的执行计划，本文件不修改任何生产代码。
@@ -137,7 +137,7 @@
 |---|---|
 | 团队名 | `dti-refactor-team` |
 | 工作区 | `/Users/alpar.wen/Documents/deepseek-harness/default-workspace` |
-| 代码子目录 | `digital-twin-intel-plugin` |
+| 代码子目录 | `dsh-dti-intel` |
 | 分支 | `refactor/dti-engine`（从 `b928970` 创建，F0 快照当前工作树） |
 | 团队默认 `permissionPreset` | `workspace-write` |
 | 团队默认 `agentPreset` | `standard` |
@@ -257,7 +257,7 @@ P1 -> V1
 ### C0 基线
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 git status --porcelain          # 期望空
 npm test                        # 期望 267 pass / 0 fail
 git tag --list 'pre-refactor-baseline'
@@ -266,7 +266,7 @@ git tag --list 'pre-refactor-baseline'
 ### C1 S0 探针
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 # 方式 A：临时插件工具 dti_probe_subagents 的调用结果
 # 期望：startActivation: function
 # 期望：docs/dti-probe.md 记录 scheduleItemKeys（含或不含 nextFireAt）
@@ -276,21 +276,21 @@ node scripts/probe-subagent-api.mjs   # 脚本负责记录与断言，不单独�
 ### C2 S1 触发计算
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --test test/schedule-calc.test.mjs
 ```
 
 ### C3 S2 Runner 骨架
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --test test/runner.test.mjs
 ```
 
 ### C4 S3 子智能体编排
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --test test/subagent-orchestrator.test.mjs test/role-guard.test.mjs
 ! grep -q "agentPreset" automation/lib/subagent-orchestrator.js
 ```
@@ -298,7 +298,7 @@ node --test test/subagent-orchestrator.test.mjs test/role-guard.test.mjs
 ### C5 S4 四波编排
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --test test/templates.test.mjs test/runner.test.mjs
 grep -l '^roles:' automation/templates/*.md   # 期望三个模板都命中
 ```
@@ -306,21 +306,21 @@ grep -l '^roles:' automation/templates/*.md   # 期望三个模板都命中
 ### C6 S5 三层状态
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --test test/run-record.test.mjs test/page-data.test.mjs test/run-status.test.mjs
 ```
 
 ### C7 S6 调度器
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --test test/scheduler.test.mjs
 ```
 
 ### C8 S7 全量切换
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 test "$(grep -RInE 'schedule\.(list|create|edit|delete|run)' automation/index.js automation/lib/task-service.js plugin-page/index.js | wc -l | tr -d ' ')" = "0"
 node --test test/task-service.test.mjs test/plugin-page.test.mjs test/tools.test.mjs
 ```
@@ -328,7 +328,7 @@ node --test test/task-service.test.mjs test/plugin-page.test.mjs test/tools.test
 ### C9 S8 配置消费
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 test "$(grep -c 'ctx.config' automation/lib/runner.js)" -ge 1
 ! grep -q "export function apply() {}" config/index.js
 node --test test/config-consumption.test.mjs test/dedup-feishu.test.mjs
@@ -337,7 +337,7 @@ node --test test/config-consumption.test.mjs test/dedup-feishu.test.mjs
 ### C10 S9 页面
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --test test/runs-page.test.mjs test/plugin-page.test.mjs
 # 真实宿主挂载后：
 # curl -s "http://127.0.0.1:<port>/dti-page/runs/<runId>/waves" | grep -q '"waves"'
@@ -346,7 +346,7 @@ node --test test/runs-page.test.mjs test/plugin-page.test.mjs
 ### C11 全量门禁
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 npm test
 npm run check
 npm run check:rubric
@@ -359,7 +359,7 @@ npm run check:pack
 ### C12 端到端
 
 ```bash
-cd digital-twin-intel-plugin
+cd dsh-dti-intel
 node --input-type=module -e "
 import { runOnce } from './automation/lib/runner.js';
 const r = await runOnce({ taskId:'t1', instruction:'写一句话到 out.txt',

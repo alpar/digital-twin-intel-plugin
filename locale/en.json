@@ -2,19 +2,16 @@
   "meta": {
     "locale": "en",
     "name": "English",
-    "title": "Digital Twin Intelligence (DTI)",
-    "description": "Digital twin / physical AI / world model intelligence plugin: multi-role orchestration for daily and periodic research.",
+    "title": "DTi Intelligence",
+    "description": "A general intelligence station: multi-role orchestration for daily and periodic research reports.",
     "detail": "plugin-page/README.en.md"
   },
   "card": {
-    "title": "Digital Twin Intelligence",
+    "title": "DTi Intelligence",
     "unavailable": "dti-config namespace is unavailable",
-    "save": "Save settings and secret",
     "saving": "Saving…",
     "saved": "Settings saved",
     "saveFailed": "Save failed: {message}",
-    "secretSet": "Secret written to DSH credentials",
-    "secretFailed": "Secret write failed: {message}",
     "readOnly": "Read-only mode; settings cannot be changed",
     "discard": "Discard changes",
     "pluginUnavailable": "This plugin is not loaded, so it cannot be configured yet.",
@@ -22,92 +19,25 @@
     "saveFailedRetry": "The save did not go through; please try again.",
     "saveShort": "Save",
     "savingShort": "Saving…",
-    "heading": "Digital Twin Push Settings",
-    "headingHint": "Four sections: connection, push, report, quiet hours. The secret is written to DSH credentials and never shown.",
+    "heading": "DTi Push Settings",
+    "headingHint": "The push gate is the master switch for every task: when off, no task pushes to Feishu.",
     "tabsLabel": "Settings sections",
     "tabPush": "Push",
-    "tabFeishu": "Feishu",
-    "tabReport": "Report",
-    "tabQuiet": "Quiet hours"
+    "componentsTitle": "Components",
+    "componentsHint": "The component list is drawn by DSH and appears below."
   },
   "fields": {
     "pushEnabled": {
       "label": "Enable push",
-      "hint": "When off, no reports are sent"
-    },
-    "pushChannels": {
-      "label": "Push channels",
-      "hint": "Only feishu is supported; comma separated"
-    },
-    "pushTimeoutMs": {
-      "label": "Push timeout (ms)",
-      "hint": "1000–30000"
-    },
-    "pushRetryCount": {
-      "label": "Retry count",
-      "hint": "0–3"
-    },
-    "quietHoursStart": {
-      "label": "Quiet hours start",
-      "hint": "HH:mm; no push during this window"
-    },
-    "quietHoursEnd": {
-      "label": "Quiet hours end",
-      "hint": "HH:mm"
-    },
-    "feishuAppId": {
-      "label": "Feishu App ID",
-      "hint": "App ID from the open platform"
-    },
-    "feishuAppSecretRef": {
-      "label": "Secret reference",
-      "hint": "Reference name in DSH credentials"
+      "hint": "Master switch; when off, no task pushes to Feishu"
     },
     "feishuHomeChatId": {
       "label": "Feishu chat ID",
-      "hint": "chat_id starting with oc_"
-    },
-    "feishuDomain": {
-      "label": "Feishu domain",
-      "hint": "feishu or lark"
-    },
-    "feishuAtAll": {
-      "label": "Mention everyone",
-      "hint": "Enable only for important alerts"
-    },
-    "reportLimit": {
-      "label": "Daily item limit",
-      "hint": "15–25"
-    },
-    "dedupWindowDays": {
-      "label": "Dedup window (days)",
-      "hint": "1–7 days"
-    },
-    "autoPublish": {
-      "label": "Auto publish",
-      "hint": "Deliver automatically after generation"
-    },
-    "notifyOnFailure": {
-      "label": "Failure notification",
-      "hint": "Send an alert when a run fails"
-    },
-    "dailySchedule": {
-      "label": "Daily report time",
-      "hint": "HH:mm"
-    },
-    "weeklySchedule": {
-      "label": "Weekly report time",
-      "hint": "WEEKDAY HH:mm"
+      "hint": "chat_id starting with oc_; blank uses the feishu-im default chat"
     }
   },
-  "secret": {
-    "label": "Feishu App Secret",
-    "hint": "Written to DSH credentials; the page only shows configured or not, never plaintext.",
-    "configured": "Configured",
-    "notConfigured": "Not configured"
-  },
   "tools": {
-    "templateList": "List the digital-twin automation templates bundled with this plugin.",
+    "templateList": "List the automation templates bundled with this plugin.",
     "templatePreview": "Render one bundled automation template with variables and return the exact task prompt.",
     "taskCreate": "Create a scheduled automation task from a bundled template, stored in the local task table and run by the DTI scheduler.",
     "taskList": "List tasks in the local task table; hibernated templates do not appear.",

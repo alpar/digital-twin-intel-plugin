@@ -81,16 +81,7 @@ export interface NormalizedTask {
 
 /** Effective settings snapshot stamped on every run record. */
 export interface RunnerRuntimeConfig {
-  reportLimit: number
-  dedupWindowDays: number
   pushEnabled: boolean
-  autoPublish: boolean
-  notifyOnFailure: boolean
-  pushChannels: string[]
-  pushTimeoutMs: number
-  pushRetryCount: number
-  quietHoursStart: string
-  quietHoursEnd: string
 }
 
 /** Arguments handed to the launcher for one role. */
@@ -162,29 +153,13 @@ function isRoleStatus(value: unknown): value is RoleStatus {
 }
 
 /**
- * S8: read the effective settings from the injected execution context. The
- * runner is the first real consumer of the 17-field config card; values are
- * bounded here as a last line of defence for hand-edited profile files.
+ * Read the one effective setting from the injected execution context: the
+ * global push gate. It is the prefix of every task-level push switch.
  */
 function runtimeConfigOf(options: RunOptions): RunnerRuntimeConfig {
   const ctx = isObjectLike(options) ? options.ctx : undefined
   const config = isObjectLike(ctx) && isObjectLike(ctx.config) ? ctx.config : {}
-  const reportLimit = Number(config.reportLimit)
-  const dedupWindowDays = Number(config.dedupWindowDays)
-  const pushTimeoutMs = Number(config.pushTimeoutMs)
-  const pushRetryCount = Number(config.pushRetryCount)
-  return {
-    reportLimit: Number.isFinite(reportLimit) && reportLimit >= 15 && reportLimit <= 25 ? Math.floor(reportLimit) : 20,
-    dedupWindowDays: Number.isFinite(dedupWindowDays) && dedupWindowDays >= 1 && dedupWindowDays <= 7 ? Math.floor(dedupWindowDays) : 4,
-    pushEnabled: config.pushEnabled !== false,
-    autoPublish: config.autoPublish !== false,
-    notifyOnFailure: config.notifyOnFailure !== false,
-    pushChannels: Array.isArray(config.pushChannels) ? config.pushChannels.map(String) : ['feishu'],
-    pushTimeoutMs: Number.isFinite(pushTimeoutMs) && pushTimeoutMs >= 1000 && pushTimeoutMs <= 30000 ? Math.floor(pushTimeoutMs) : 10000,
-    pushRetryCount: Number.isFinite(pushRetryCount) && pushRetryCount >= 0 && pushRetryCount <= 3 ? Math.floor(pushRetryCount) : 2,
-    quietHoursStart: String(config.quietHoursStart || '22:00'),
-    quietHoursEnd: String(config.quietHoursEnd || '08:00'),
-  }
+  return { pushEnabled: config.pushEnabled !== false }
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -394,13 +369,9 @@ export async function runOnce(task: unknown, options: RunOptions = {}): Promise<
   const message = roleRows.find((row) => row.status !== 'succeeded')?.message
   if (message !== undefined) record.message = message
 
-  // A push switch turned off must not emit a delivery; an optional notifier is
-  // called only when the config allows it.
-  // Delivery is opt-in at three levels: push enabled, auto-publish enabled,
-  // and failure notifications enabled when the run actually failed.
+  // The global push gate is the prefix of every task-level push switch: a gate
+  // turned off must not emit a delivery through the optional notifier.
   const shouldNotify = runtimeConfig.pushEnabled
-    && runtimeConfig.autoPublish
-    && (status !== 'failed' || runtimeConfig.notifyOnFailure)
   if (shouldNotify && typeof options.onComplete === 'function') {
     try {
       const delivery = await options.onComplete(record, runtimeConfig)

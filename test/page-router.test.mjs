@@ -244,77 +244,15 @@ test('/board is empty-safe on a fresh pipeline root', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('feishu status reports an unconfigured view when no service is wired', async () => {
+test('feishu test route reports NO_REPORT when no report exists', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const handler = createPageHandler({ pipelineRoot: dir })
-    const status = await call(handler, 'GET', '/dti-page/feishu/status')
-    assert.equal(status.status, 200)
-    assert.equal(status.body.configured, false)
-    assert.equal(status.body.mode, 'webhook')
-    assert.deepEqual(status.body.secret, { configured: false, writable: false })
-
-    for (const [method, url] of [['POST', '/dti-page/feishu/test'], ['POST', '/dti-page/feishu/connect'], ['POST', '/dti-page/feishu/disconnect']]) {
-      const response = await call(handler, method, url, {})
-      assert.equal(response.status, 503, url + ' must be unavailable without a service')
-      assert.deepEqual(response.body, { error: 'feishu_unavailable' })
-    }
-  } finally { rmSync(dir, { recursive: true, force: true }) }
-})
-
-test('feishu routes delegate to the injected service', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
-  const calls = []
-  const status = {
-    mode: 'app', configured: true, verifiedAt: '2026-12-06T00:00:00.000Z', botName: 'DTI Bot',
-    domain: 'feishu', webhookMasked: '', secret: { configured: true, writable: true },
-  }
-  const fake = {
-    async status() { calls.push(['status']); return status },
-    async connect(input) { calls.push(['connect', input]); return { ok: true, code: 'connected', status } },
-    async test() { calls.push(['test']); return { ok: true, code: 'sent', status } },
-    async disconnect() { calls.push(['disconnect']); return { ok: true, status } },
-  }
-  try {
-    const handler = createPageHandler({ pipelineRoot: dir, feishuService: fake })
-    const got = await call(handler, 'GET', '/dti-page/feishu/status')
-    assert.equal(got.status, 200)
-    assert.equal(got.body.configured, true)
-    assert.equal(got.body.botName, 'DTI Bot')
-
-    const connected = await call(handler, 'POST', '/dti-page/feishu/connect', { mode: 'webhook', webhook: 'https://open.feishu.cn/open-apis/bot/v2/hook/x' })
-    assert.equal(connected.status, 200)
-    assert.equal(connected.body.ok, true)
-
-    const tested = await call(handler, 'POST', '/dti-page/feishu/test', {})
-    assert.equal(tested.status, 200)
-    assert.equal(tested.body.code, 'sent')
-
-    const disconnected = await call(handler, 'POST', '/dti-page/feishu/disconnect', {})
-    assert.equal(disconnected.status, 200)
-    assert.deepEqual(calls.map(callRow => callRow[0]), ['status', 'connect', 'test', 'disconnect'])
-    assert.equal(calls[1][1].mode, 'webhook')
-  } finally { rmSync(dir, { recursive: true, force: true }) }
-})
-
-test('feishu connect and test failures map to a 400 with the service code', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
-  const fake = {
-    async status() { return { mode: 'webhook', configured: false, verifiedAt: '', botName: '', domain: 'feishu', webhookMasked: '', secret: { configured: false, writable: false } } },
-    async connect() { return { ok: false, code: 'invalid_webhook', detail: 'bad webhook' } },
-    async test() { return { ok: false, code: 'not_configured', detail: '未配置' } },
-    async disconnect() { return { ok: true, status: null } },
-  }
-  try {
-    const handler = createPageHandler({ pipelineRoot: dir, feishuService: fake })
-    const connect = await call(handler, 'POST', '/dti-page/feishu/connect', {})
-    assert.equal(connect.status, 400)
-    assert.equal(connect.body.error, 'invalid_webhook')
-    assert.equal(connect.body.message, 'bad webhook')
-
-    const testResult = await call(handler, 'POST', '/dti-page/feishu/test', {})
-    assert.equal(testResult.status, 400)
-    assert.equal(testResult.body.error, 'not_configured')
+    const response = res()
+    await handler(req('POST', '/dti-page/feishu/test', {}), response)
+    assert.equal(response.statusCode, 400)
+    const body = JSON.parse(response.body)
+    assert.equal(body.code, 'NO_REPORT')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -331,17 +269,9 @@ test('apply keeps name/apply exports and registers the page prefix', async () =>
   assert.equal(typeof host.apply, 'function')
 
   let registration
-  const credentials = {
-    describe: () => ({ configured: false, writable: true }),
-    set: () => {},
-    unset: () => {},
-    resolve: () => undefined,
-  }
   const ctx = {
-    credentials,
     get(name) {
       if (name === 'connection') return undefined
-      if (name === 'credentials') return credentials
       return undefined
     },
     inject(deps, fn) {
@@ -358,8 +288,6 @@ test('apply keeps name/apply exports and registers the page prefix', async () =>
   assert.equal(registration.kind, 'prefix')
   assert.equal(registration.path, '/dti-page')
   const response = res()
-  await registration.handler({ method: 'GET', url: '/dti-page/feishu/status', headers: {} }, response)
-  const status = JSON.parse(response.body)
+  await registration.handler({ method: 'GET', url: '/dti-page/reports', headers: {} }, response)
   assert.equal(response.statusCode, 200)
-  assert.equal(status.configured, false)
 })

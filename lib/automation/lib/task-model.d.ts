@@ -48,29 +48,6 @@ export interface TaskTrigger {
     weekdays?: number[];
     dayOfMonth?: number | 'last';
 }
-export interface DailyTiming {
-    kind: 'daily';
-    daily: {
-        time: string;
-        time_zone: string;
-    };
-}
-export interface WeeklyTiming {
-    kind: 'weekly';
-    weekly: {
-        time: string;
-        time_zone: string;
-        weekdays: number[];
-    };
-}
-export interface CronTiming {
-    kind: 'cron';
-    cron: {
-        expression: string;
-        time_zone: string;
-    };
-}
-export type HostTiming = DailyTiming | WeeklyTiming | CronTiming;
 /** Settings card values may shift the inherited limit defaults. */
 export type TaskSettings = Record<string, unknown>;
 export type TaskOrigin = 'builtin' | 'custom';
@@ -166,8 +143,6 @@ export declare function limitsAreDefault(limits?: unknown, settings?: TaskSettin
  * guidance and the carrier can be created without re-deriving the rule.
  */
 export declare function normalizeTrigger(input?: unknown): TaskTrigger;
-/** Build the host `timing` union from a DTI trigger (monthly -> cron). */
-export declare function timingOf(trigger?: unknown): HostTiming;
 /** Minimal validation for the wire layer. Returns a field->message map. */
 export declare function validateWire(input?: unknown): Record<string, string>;
 /** Base config for a brand-new custom task. */

@@ -1,6 +1,6 @@
 # DTI 重构项目复盘（2026-12-04）
 
-> 复盘对象：`digital-twin-intel-plugin`
+> 复盘对象：`dsh-dti-intel`
 > 基线：`main @ b928970` → 重构分支 `refactor/dti-engine`
 > 唯一任务源：`dsh-team-dev-plan.md`（445 行，v1.0）
 > 复盘人：Lead · 时间：2026-12-04 12:25 (GMT+8)

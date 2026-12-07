@@ -51,14 +51,10 @@ async function main() {
 
   await check('Config rejects out-of-range values', () => {
     const bad = [
-      { pushTimeoutMs: 500 },
-      { pushTimeoutMs: 40000 },
-      { pushRetryCount: 9 },
-      { reportLimit: 100 },
-      { dedupWindowDays: 0 },
-      { quietHoursStart: '25:00' },
-      { dailySchedule: '8:00' },
-      { weeklySchedule: 'MON 25:00' },
+      { pushEnabled: 'yes' },
+      { pushEnabled: 1 },
+      { pushEnabled: 0 },
+      { feishuHomeChatId: 123 },
     ]
     for (const sample of bad) {
       let rejected = false
@@ -87,9 +83,10 @@ async function main() {
     }
   })
 
-  await check('secret is written through credentials, never returned', () => {
-    assert(client.includes('credentials.set'), 'client does not call credentials.set')
-    assert(!/return\s+\{?\s*value:\s*secretText/.test(client), 'client appears to return the plaintext secret')
+  await check('settings card detects the feishu-im plugin and holds no secret', () => {
+    assert(client.includes('dsh-plugin-feishu-im'), 'client must reference the feishu-im package')
+    assert(client.includes('listBundles'), 'client must detect the plugin via pluginManager')
+    assert(!client.includes('credentials.set'), 'client must not write secrets; credentials live in state.json')
   })
 
   await check('package declares the client bundle entry', () => {

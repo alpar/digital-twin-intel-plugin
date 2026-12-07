@@ -23,6 +23,6 @@ interface EffectContextLike {
 export declare function filterPresetRoster(value: unknown): unknown;
 export declare function installPresetRosterFilter(service: unknown, ctx: EffectContextLike | undefined): boolean;
 export declare function registerPresetRosterFilter(ctx: EffectContextLike | undefined): void;
-export declare const name = "dti-digital-twin-intel";
+export declare const name = "dsh-dti-intel";
 export declare function apply(ctx: EffectContextLike): void;
 export {};

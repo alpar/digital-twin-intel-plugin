@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   CATEGORIES, LIMIT_DEFAULTS, LIMIT_BOUNDS, NOTIFICATION_DEFAULTS,
-  clamp, normalizeLimits, limitsAreDefault, normalizeTrigger, timingOf,
+  clamp, normalizeLimits, limitsAreDefault, normalizeTrigger,
   validateWire, defaultCustomConfig, resolveTask, buildStoredPatch, copyAsMine,
 } from '../automation/lib/task-model.js'
 
@@ -53,19 +53,6 @@ test('normalizeTrigger keeps only cadence-relevant fields', () => {
   assert.deepEqual(weekly.weekdays, [1, 3], 'days are unique, sorted, in-range')
   const monthly = normalizeTrigger({ cadence: 'monthly', time: '10:00', dayOfMonth: 99 })
   assert.equal(monthly.dayOfMonth, 31)
-})
-
-test('timingOf maps daily/weekly/monthly to host shapes', () => {
-  assert.deepEqual(timingOf({ cadence: 'daily', time: '08:00', timeZone: 'Asia/Shanghai' }),
-    { kind: 'daily', daily: { time: '08:00:00', time_zone: 'Asia/Shanghai' } })
-  const weekly = timingOf({ cadence: 'weekly', time: '09:00', weekdays: [1, 3], timeZone: 'Asia/Shanghai' })
-  assert.equal(weekly.kind, 'weekly')
-  assert.deepEqual(weekly.weekly.weekdays, [1, 3])
-  const monthly = timingOf({ cadence: 'monthly', time: '10:00', dayOfMonth: 1, timeZone: 'Asia/Shanghai' })
-  assert.equal(monthly.kind, 'cron')
-  assert.equal(monthly.cron.expression, '0 10 1 * *')
-  const monthEnd = timingOf({ cadence: 'monthly', time: '10:00', dayOfMonth: 'last' })
-  assert.equal(monthEnd.cron.expression, '0 10 28 * *', 'month-end uses a day present in every month')
 })
 
 test('validateWire reports required fields and unknown category', () => {
@@ -149,7 +136,7 @@ test('workspace and workspaceTitle round-trip through resolve and stored patch',
 test('mode defaults to the DTI preset and round-trips through the stored patch', () => {
   const resolved = resolveTask({ id: 't', origin: 'custom', state: 'active', category: 'daily',
     custom: { title: '日报', instruction: 'x', category: 'daily', trigger: {} } }, null, {})
-  assert.equal(resolved.mode, 'digital-twin-intel')
+  assert.equal(resolved.mode, 'dsh-dti-intel')
   const patch = buildStoredPatch({ mode: 'research-mode' }, 'custom', {})
   assert.equal(patch.custom.mode, 'research-mode')
 })

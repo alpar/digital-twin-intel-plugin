@@ -1,12 +1,12 @@
-> **Note**: Digital Twin Intelligence (DTI) is an intelligence-curation plugin. It gives no investment advice and does not guarantee the completeness or accuracy of sources. Verify every claim against its original source.
+> **Note**: DTi Intelligence (DTi) is an intelligence-curation plugin. It gives no investment advice and does not guarantee the completeness or accuracy of sources. Verify every claim against its original source.
 
-Digital Twin Intelligence (DTI) runs in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for researchers tracking digital twins, physical AI, and world models. After install, a new **Digital Twin Intelligence · Auto** mode appears in new sessions.
+DTi Intelligence (DTi) runs in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for multi-domain intelligence curation. After install, a new **DTi Intelligence** mode appears in new sessions.
 
 ## First run
 
-1. Open "Plugins" → **Digital Twin Intelligence (DTI)**; the config card is **below this article**.
+1. Open "Plugins" → **DTi Intelligence**; the config card is **below this article**.
 2. Fill in the Feishu App ID and secret if needed. The secret is written only to DSH credentials and never echoed back.
-3. Save, start a new session, and select **Digital Twin Intelligence · Auto**.
+3. Save, start a new session, and select **DTi Intelligence**.
 
 Install and troubleshooting: [README quick start](../README.md#install).
 
@@ -25,7 +25,7 @@ Auto mode never searches directly, pads counts, fabricates, or recycles old news
 
 ## Automation tasks
 
-Three built-in templates: daily report, weekly research, monthly deep dive. The task page is under the "Digital Twin Intelligence" sidebar → "Tasks" tab:
+Three built-in templates: daily report, weekly research, monthly deep dive. The task page is under the "DTi Intelligence" sidebar → "Tasks" tab:
 
 - **Add** a template = enable the built-in task (dormant→active, no new record).
 - **Copy as my task** = create an editable copy; change its category and instruction.
@@ -47,7 +47,7 @@ Field bounds live in `config/plugin-config.schema.json` (machine readable); fiel
 
 ~~~bash
 # uninstall
-dsh plugin --profile dti remove @dti/digital-twin-intel
+dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ~~~
 
 ## More

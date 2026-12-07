@@ -108,42 +108,6 @@ function index(entries: readonly DedupEntry[]): DedupIndex {
   return { byTitle, byUrl }
 }
 
-/**
- * Split candidates into new and already-seen. `runId` is recorded on new rows so
- * a later run can tell which run first surfaced a title.
- */
-export function partition<T extends DedupCandidate>(
-  root: string,
-  candidates: readonly T[] | null | undefined,
-  runId: unknown,
-): PartitionResult<T> {
-  const state = load(root)
-  const { byTitle, byUrl } = index(state.entries)
-  const fresh: T[] = []
-  const seen: Array<T & { firstSeen: string; firstRunId: string }> = []
-  for (const item of Array.isArray(candidates) ? candidates : []) {
-    const t = normalizeTitle(item.title)
-    const u = normalizeUrl(item.url)
-    const hit = (t && byTitle.get(t)) || (u && byUrl.get(u))
-    if (hit) {
-      seen.push({ ...item, firstSeen: hit.firstSeen, firstRunId: hit.runId })
-      continue
-    }
-    fresh.push(item)
-    // A candidate repeated inside the same batch must not be counted twice.
-    const row: DedupEntry = {
-      title: String(item.title || ''),
-      url: String(item.url || ''),
-      firstSeen: (item.date || '') as string,
-      runId: String(runId || ''),
-    }
-    state.entries.push(row)
-    if (t) byTitle.set(t, row)
-    if (u) byUrl.set(u, row)
-  }
-  save(root, state)
-  return { fresh, seen, total: state.entries.length }
-}
 
 /** Read-only view for the page: how many titles are recorded, and the latest. */
 export function stats(root: string): DedupStats {

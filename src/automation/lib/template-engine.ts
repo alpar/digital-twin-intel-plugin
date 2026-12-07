@@ -1,5 +1,5 @@
 /**
- * Pure template engine for Digital Twin Intel automation templates.
+ * Pure template engine for DTi Intel automation templates.
  * No DSH imports: testable in isolation.
  */
 import { readFile, readdir } from 'node:fs/promises'
@@ -224,20 +224,6 @@ export function nextStart(template: Template, now: Date = new Date()): NextStart
     throw invalidInput('unsupported cadence: ' + template.cadence, { cadence: template.cadence })
   }
   return { date: date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()), time: pad(hour) + ':' + pad(minute) + ':00' }
-}
-
-export function buildRrule(template: Template, now: Date = new Date()): string {
-  const start = nextStart(template, now)
-  const stamp = start.date.replace(/-/g, '') + 'T' + start.time.replace(/:/g, '')
-  const head = 'DTSTART;TZID=' + template.timezone + ':' + stamp
-  if (template.cadence === 'daily') return head + '\nRRULE:FREQ=DAILY;INTERVAL=1'
-  if (template.cadence === 'weekly') {
-    const names = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
-    const weekdays = template.weekdays.length > 0 ? template.weekdays : [1]
-    return head + '\nRRULE:FREQ=WEEKLY;BYDAY=' + weekdays.map(d => names[d]).join(',')
-  }
-  if (template.cadence === 'monthly') return head + '\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1'
-  throw invalidInput('unsupported cadence: ' + template.cadence, { cadence: template.cadence })
 }
 
 export function defaultVars(template: Template, args: TemplateArgs, config: TemplateConfig): TemplateDefaults {

@@ -26,9 +26,9 @@
 
   const COPY = {
     zh: {
-      panel: '数字孪生情报',
-      title: '数字孪生情报',
-      subtitle: '物理 AI / 世界模型 / 数字孪生情报',
+      panel: 'DTi 情报站',
+      title: 'DTi 情报站',
+      subtitle: '多领域情报 · 日报 · 周期研究',
       tabList: '列表', tabTasks: '任务', tabLogs: '日志',
       refresh: '刷新',
       newTask: '新建任务',
@@ -61,7 +61,7 @@
       weekdayShort: ['周日','周一','周二','周三','周四','周五','周六'], heatFuture: '未来', heatNoRuns: '无运行',
       notices: '通知中心', noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
-      dayRuns: '{date} 的运行', dayEmpty: '当天没有运行记录',
+      
       legend: '少 → 多', added: '已添加', addFailed: '添加失败', toggleFailed: '操作失败',
       notRunYet: '尚未运行', openSession: '打开 session',
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
@@ -112,16 +112,16 @@
       tasksTitle: '任务', tasksHint: '点击任务行查看详情、运行记录和配置。', scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
       relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relHours: '{n} 小时后', relDaysAgo: '{n} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
-      newTask: '新建任务', newTaskTitle: '新建投研任务', newTaskDefaultTitle: '我的投研任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日数字孪生、物理 AI 与世界模型相关技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
+      newTask: '新建任务', newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
-      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt', runWaves: '波次详情', runWavesEmpty: '暂无波次记录', waveLabel: '波次', waveRoles: '角色',
+      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', 
     },
     en: {
-      panel: 'Digital Twin Daily',
-      title: 'Digital Twin Daily',
-      subtitle: 'Physical AI / world models / digital twins',
+      panel: 'DTi Intelligence',
+      title: 'DTi Intelligence',
+      subtitle: 'Multi-domain intelligence · daily · periodic',
       tabList: 'Reports', tabTasks: 'Tasks', tabLogs: 'Logs',
       refresh: 'Refresh',
       newTask: 'New task',
@@ -171,7 +171,7 @@
       weekdayShort: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], heatFuture: 'Future', heatNoRuns: 'No runs',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
       noticeStale: 'Stale', noticeNever: 'Never run',
-      dayRuns: 'Runs on {date}', dayEmpty: 'No runs that day',
+      
       legend: 'Less → More', added: 'Added', addFailed: 'Add failed', toggleFailed: 'Action failed',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
       trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', freqMonthly: 'Monthly', weekdays: 'Weekdays',
@@ -205,11 +205,11 @@
       tasksTitle: 'Tasks', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
       relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relHours: 'in {n}h', relDaysAgo: '{n} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
-      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s digital twin, physical AI and world model releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
+      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
-      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt', runWaves: 'Wave detail', runWavesEmpty: 'No wave records', waveLabel: 'Wave', waveRoles: 'Roles',
+      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', 
     },
   };
 

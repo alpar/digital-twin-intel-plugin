@@ -1,4 +1,4 @@
-window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: require => {
+window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require => {
   var module = { exports: {} };
   var exports = module.exports;
   Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
@@ -35,9 +35,9 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
 
   const COPY = {
     zh: {
-      panel: '数字孪生情报',
-      title: '数字孪生情报',
-      subtitle: '物理 AI / 世界模型 / 数字孪生情报',
+      panel: 'DTi 情报站',
+      title: 'DTi 情报站',
+      subtitle: '多领域情报 · 日报 · 周期研究',
       tabList: '列表', tabTasks: '任务', tabLogs: '日志',
       refresh: '刷新',
       newTask: '新建任务',
@@ -70,7 +70,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       weekdayShort: ['周日','周一','周二','周三','周四','周五','周六'], heatFuture: '未来', heatNoRuns: '无运行',
       notices: '通知中心', noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
-      dayRuns: '{date} 的运行', dayEmpty: '当天没有运行记录',
+      
       legend: '少 → 多', added: '已添加', addFailed: '添加失败', toggleFailed: '操作失败',
       notRunYet: '尚未运行', openSession: '打开 session',
       execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
@@ -121,16 +121,16 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       tasksTitle: '任务', tasksHint: '点击任务行查看详情、运行记录和配置。', scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
       relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relHours: '{n} 小时后', relDaysAgo: '{n} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
-      newTask: '新建任务', newTaskTitle: '新建投研任务', newTaskDefaultTitle: '我的投研任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日数字孪生、物理 AI 与世界模型相关技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
+      newTask: '新建任务', newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消', reset: '重置',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
-      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', deliveryHistory: '交付历史', deliveryHistoryEmpty: '没有已保存的交付记录', deliveryPromptLegacy: '旧记录未保存 prompt', runWaves: '波次详情', runWavesEmpty: '暂无波次记录', waveLabel: '波次', waveRoles: '角色',
+      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', 
     },
     en: {
-      panel: 'Digital Twin Daily',
-      title: 'Digital Twin Daily',
-      subtitle: 'Physical AI / world models / digital twins',
+      panel: 'DTi Intelligence',
+      title: 'DTi Intelligence',
+      subtitle: 'Multi-domain intelligence · daily · periodic',
       tabList: 'Reports', tabTasks: 'Tasks', tabLogs: 'Logs',
       refresh: 'Refresh',
       newTask: 'New task',
@@ -180,7 +180,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       weekdayShort: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], heatFuture: 'Future', heatNoRuns: 'No runs',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
       noticeStale: 'Stale', noticeNever: 'Never run',
-      dayRuns: 'Runs on {date}', dayEmpty: 'No runs that day',
+      
       legend: 'Less → More', added: 'Added', addFailed: 'Add failed', toggleFailed: 'Action failed',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
       trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', freqMonthly: 'Monthly', weekdays: 'Weekdays',
@@ -214,11 +214,11 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       tasksTitle: 'Tasks', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
       relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relHours: 'in {n}h', relDaysAgo: '{n} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
-      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s digital twin, physical AI and world model releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
+      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
-      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', deliveryHistory: 'Delivery history', deliveryHistoryEmpty: 'No saved deliveries', deliveryPromptLegacy: 'Legacy record has no prompt', runWaves: 'Wave detail', runWavesEmpty: 'No wave records', waveLabel: 'Wave', waveRoles: 'Roles',
+      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', 
     },
   };
 
@@ -750,13 +750,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-menu-danger { color: var(--dti-err); }
     .dti-menu-danger .dti-menu-icon { color: var(--dti-err); }
     .dti-menu-danger:hover, .dti-menu-danger:focus-visible { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
-    .dti-delivery-block { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
-    .dti-deliveries { display: flex; flex-direction: column; gap: 6px; }
-    .dti-delivery { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-delivery-prompt { margin: 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap;
-      max-height: 160px; overflow: auto; color: var(--dti-text-dim); }
     .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
     /* Table container mirrors CapGen's .capital-automation-table: one card with
        a single outer border, the header ruled by the soft line. */
@@ -962,7 +955,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
     .dti-notice-row .dti-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
-    .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
     .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }
@@ -1050,99 +1042,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     .dti-spinner { font-size: 13px; color: var(--dti-text-mute); padding: 32px 0; text-align: center; }
   `;
 
-
-  /**
-   * Minimal, safe markdown renderer.
-   *
-   * Escapes HTML first, so a report containing <script> or an onerror attribute
-   * cannot inject anything: every tag below is created by React, never parsed
-   * from the source text. Only the constructs our reports actually use are
-   * handled; anything else falls through as plain text.
-   */
-  function escapeHtml(text) {
-    return String(text)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  /** Inline spans: **bold**, `code`, [text](url). Input is already escaped. */
-  function renderInline(text, keyPrefix) {
-    const nodes = [];
-    const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
-    let last = 0;
-    let match;
-    let index = 0;
-    while ((match = pattern.exec(text)) !== null) {
-      if (match.index > last) nodes.push(text.slice(last, match.index));
-      const key = keyPrefix + '-i' + (index++);
-      if (match[1] !== undefined) nodes.push(h('strong', { key }, match[1]));
-      else if (match[2] !== undefined) nodes.push(h('code', { key, className: 'dti-md-code' }, match[2]));
-      else nodes.push(h('a', { key, className: 'dti-md-link', href: match[4], target: '_blank', rel: 'noopener noreferrer' }, match[3]));
-      last = match.index + match[0].length;
-    }
-    if (last < text.length) nodes.push(text.slice(last));
-    return nodes.length > 0 ? nodes : [text];
-  }
-
-  const MD_STYLES = {
-    h2: { fontSize: '16px', fontWeight: 700, margin: '18px 0 8px', color: 'var(--dti-text)' },
-    h3: { fontSize: '14px', fontWeight: 600, margin: '16px 0 6px', color: 'var(--dti-text)' },
-    h4: { fontSize: '13px', fontWeight: 600, margin: '12px 0 4px', color: 'var(--dti-text-dim)' },
-    p: { margin: '0 0 10px', lineHeight: 1.7 },
-    quote: { margin: '0 0 12px', padding: '8px 12px', borderLeft: '2px solid var(--dti-border)',
-      color: 'var(--dti-text-dim)', background: 'var(--dti-surface-sunken)', borderRadius: '0 6px 6px 0' },
-    ul: { margin: '0 0 10px', paddingLeft: '20px' },
-    li: { margin: '0 0 4px', lineHeight: 1.65 },
-    hr: { border: 'none', borderTop: '0.5px solid var(--dti-border)', margin: '16px 0' },
-  };
-
-  function renderMarkdown(source) {
-    const lines = String(source || '').split('\n');
-    const blocks = [];
-    let list = null;
-    let paragraph = [];
-
-    const flushParagraph = () => {
-      if (paragraph.length === 0) return;
-      const text = paragraph.join(' ');
-      blocks.push(h('p', { key: 'p' + blocks.length, style: MD_STYLES.p }, renderInline(text, 'p' + blocks.length)));
-      paragraph = [];
-    };
-    const flushList = () => {
-      if (!list) return;
-      blocks.push(h('ul', { key: 'u' + blocks.length, style: MD_STYLES.ul },
-        list.map((item, index) => h('li', { key: index, style: MD_STYLES.li }, renderInline(item, 'l' + blocks.length + '-' + index)))));
-      list = null;
-    };
-
-    for (const raw of lines) {
-      const line = raw.trimEnd();
-      if (line.trim() === '') { flushParagraph(); flushList(); continue; }
-      const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-      if (heading) {
-        flushParagraph(); flushList();
-        const level = heading[1].length;
-        const tag = level <= 2 ? 'h2' : level === 3 ? 'h3' : 'h4';
-        blocks.push(h(tag, { key: 'h' + blocks.length, style: MD_STYLES[tag] }, renderInline(heading[2], 'h' + blocks.length)));
-        continue;
-      }
-      if (/^---+$/.test(line.trim())) { flushParagraph(); flushList(); blocks.push(h('hr', { key: 'r' + blocks.length, style: MD_STYLES.hr })); continue; }
-      const bullet = /^[-*]\s+(.*)$/.exec(line.trim());
-      if (bullet) { flushParagraph(); (list = list || []).push(bullet[1]); continue; }
-      const quote = /^>\s?(.*)$/.exec(line.trim());
-      if (quote) {
-        flushParagraph(); flushList();
-        blocks.push(h('blockquote', { key: 'q' + blocks.length, style: MD_STYLES.quote }, renderInline(quote[1], 'q' + blocks.length)));
-        continue;
-      }
-      paragraph.push(line.trim());
-    }
-    flushParagraph(); flushList();
-    return blocks;
-  }
 
   /** ISO timestamps are unreadable; show local date and time instead. */
   function formatTime(value) {
@@ -1807,43 +1706,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
           : h('iframe', { className: 'dti-report-frame dti-report-frame-page', srcDoc: html, title: date }));
   }
 
-  function TasksTab({ version }) {
-    const state = useEndpoint('/tasks', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
-      const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-      if (tasks.length === 0) return h(Empty, { title: t('tasksEmpty'), hint: t('tasksHint') });
-      return h('div', { className: 'dti-page-body' }, tasks.map(task => h('div', { key: task.id || task.title, className: 'dti-card' },
-        h('div', { className: 'dti-card-main' },
-          h('div', { className: 'dti-card-title' }, task.title || task.id),
-          h('div', { className: 'dti-card-meta' }, [task.scheduledAt, task.category].filter(Boolean).join(' · '))),
-        task.status ? h('span', {
-          className: 'dti-pill' + (task.status === 'active' ? ' dti-pill-ok' : ''),
-        }, task.status) : null)));
-    });
-  }
-
-  function LogsTab({ version }) {
-    const state = useEndpoint('/logs', version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const entries = Array.isArray(data.entries) ? data.entries : [];
-      const files = Array.isArray(data.files) ? data.files : [];
-      if (entries.length === 0 && files.length === 0) return h(Empty, { title: t('logsEmpty'), hint: t('logsHint') });
-      return h('div', { className: 'dti-page-body' },
-        entries.length > 0 ? entries.map((entry, index) => h('div', { key: String(index), className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, entry.heading || '—'),
-            entry.details && entry.details.length > 0
-              ? h('div', { className: 'dti-card-meta' }, entry.details.slice(0, 3).join(' · '))
-              : null))) : null,
-        files.length > 0 ? h('div', { className: 'dti-section-label' }, t('logFiles')) : null,
-        files.map(file => h('div', { key: file.name, className: 'dti-card' },
-          h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, file.name),
-            h('div', { className: 'dti-card-meta' }, (file.bytes / 1024).toFixed(1) + ' KB · ' + formatTime(file.modifiedAt)))))); 
-    });
-  }
-
   function NoticesSection({ version, inRail }) {
     const state = useEndpoint('/notices', version);
     if (!state.data) return null;
@@ -2007,24 +1869,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         h('span', { className: 'dti-heat-tipmeta' }, tipMeta(tip.cell))));
   }
 
-
-  /** Runs for one picked day; the list is a filter over real records, not a new query. */
-  function DayRuns({ date, version }) {
-    const state = useEndpoint('/runs', version);
-    if (!state.data) return null;
-    const runs = (Array.isArray(state.data?.runs) ? state.data.runs : [])
-      .filter(run => String(run.startedAt || "").slice(0, 10) === date);
-    return h("div", { className: "dti-dayruns" },
-      h("div", { className: "dti-section-label" }, t("dayRuns", { date })),
-      runs.length === 0
-        ? h("div", { className: "dti-empty-hint" }, t("dayEmpty"))
-        : h("div", { className: "dti-page-body" }, runs.map((run, index) => h("div", { key: String(index), className: "dti-card" },
-            h("div", { className: "dti-card-main" },
-              h("div", { className: "dti-card-title" }, run.title || run.taskId || "—"),
-              h("div", { className: "dti-card-meta" }, [formatTime(run.startedAt), t("duration") + " " + formatDuration(run.durationMs), t("steps") + " " + run.steps].filter(Boolean).join(" · "))),
-            h("span", { className: "dti-pill" + (run.status === "success" ? " dti-pill-ok" : " dti-pill-err") },
-              run.status === "success" ? t("success") : t("failed"))))));
-  }
 
   /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
   function RunHealthPanel({ health, inRail }) {
@@ -2284,19 +2128,18 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [timeZone, setTimeZone] = React.useState(task.timeZone || 'Asia/Shanghai');
     const [workspace, setWorkspace] = React.useState(task.workspace || '');
     const [workspaceTitle, setWorkspaceTitle] = React.useState(task.workspaceTitle || '');
-    const [mode, setMode] = React.useState(task.mode || 'digital-twin-intel');
+    const [mode, setMode] = React.useState(task.mode || 'dsh-dti-intel');
     const workspacesState = useEndpoint('/workspaces', 0);
     const modesState = useEndpoint('/modes', 0);
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
-    const [limitsOpen, setLimitsOpen] = React.useState(false);
     // Push switches live on the task; the webhook itself is plugin config, so
     // this block never asks for a URL.
     const [notify, setNotify] = React.useState(() => ({
       inApp: task.notifications?.inApp !== false,
       onFailure: task.notifications?.onFailure !== false,
       onSuccess: task.notifications?.onSuccess === true,
-      feishu: task.notifications?.feishu === true,
+      feishu: task.notifications?.feishu !== false,
     }));
     const [notifyError, setNotifyError] = React.useState('');
     // A configured webhook is only worth trusting once it has answered.
@@ -2305,7 +2148,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const testFeishu = async () => {
       setFeishuState('testing'); setFeishuMessage('');
       try {
-        await postJson('/feishu/test', {});
+        await postJson('/feishu/test', { taskId: task.id, dryRun: false });
         setFeishuState('ok');
       } catch (error) {
         setFeishuState('fail');
@@ -2593,7 +2436,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
         if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
         return h('div', { className: 'dti-detail-pane' }, runs.map((run, index) => h('div', { key: String(index), className: 'dti-card' },
           h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, (run.status === 'success' ? '● ' : '● ') + (run.title || task.title)),
+            h('div', { className: 'dti-card-title' }, '● ' + (run.title || task.title)),
             h('div', { className: 'dti-card-meta' }, [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs), t('steps') + ' ' + run.steps, t('toolCalls') + ' ' + run.toolCalls].filter(Boolean).join(' · '))),
           run.errorCount > 0 ? h('span', { className: 'dti-pill dti-pill-err' }, t('errors', { count: run.errorCount })) : null)));
       });
@@ -2814,94 +2657,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     return h('div', { className: 'dti-tasks-page' }, pageParts);
   }
 
-  /** Saved deliveries for one task: the prompt each occurrence actually sent. */
-  function DeliveryHistory({ taskId }) {
-    const [state, setState] = React.useState({ status: 'idle', records: [], error: '' });
-    const [open, setOpen] = React.useState(false);
-    React.useEffect(() => {
-      if (!open || !taskId) return undefined;
-      let alive = true;
-      setState({ status: 'loading', records: [], error: '' });
-      fetch(PAGE_ROUTE + '/run/history?id=' + encodeURIComponent(taskId) + '&limit=10', { headers: { accept: 'application/json' } })
-        .then(async response => {
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
-        })
-        .then(body => {
-          if (!alive) return;
-          // A miss is not an error: the task may never have been saved.
-          if (Array.isArray(body.records)) setState({ status: 'ready', records: body.records, error: '' });
-          else setState({ status: 'ready', records: [], error: body.code || '' });
-        })
-        .catch(error => { if (alive) setState({ status: 'error', records: [], error: error.message || String(error) }); });
-      return () => { alive = false; };
-    }, [open, taskId]);
-    const parts = [
-      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
-        (open ? '− ' : '+ ') + t('deliveryHistory')),
-    ];
-    if (open) {
-      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
-      else if (state.records.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('deliveryHistoryEmpty')));
-      else {
-        parts.push(h('div', { className: 'dti-deliveries' }, state.records.map((record, index) =>
-          h('div', { key: String(index), className: 'dti-delivery' },
-            h('div', { className: 'dti-card-meta' }, [record.deliveredAt || record.scheduledAt, record.targetSessionId].filter(Boolean).join(' · ')),
-            record.prompt
-              ? h('pre', { className: 'dti-delivery-prompt' }, record.prompt)
-              : h('div', { className: 'dti-card-meta' }, t('deliveryPromptLegacy'))))));
-      }
-    }
-    return h('div', { className: 'dti-delivery-block' }, parts);
-  }
-
-  /**
-   * Wave detail for one run: lazy, fetched from `/runs/:id/waves` only when the
-   * user opens it. The endpoint always answers with a `waves` array, so an
-   * unknown or wave-less run degrades to an empty hint rather than an error.
-   */
-  function RunWaves({ runId }) {
-    const [state, setState] = React.useState({ status: 'idle', waves: [], error: '' });
-    const [open, setOpen] = React.useState(false);
-    React.useEffect(() => {
-      if (!open || !runId) return undefined;
-      let alive = true;
-      setState({ status: 'loading', waves: [], error: '' });
-      fetch(PAGE_ROUTE + '/runs/' + encodeURIComponent(runId) + '/waves', { headers: { accept: 'application/json' } })
-        .then(async response => {
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
-          return body;
-        })
-        .then(body => {
-          if (!alive) return;
-          const waves = Array.isArray(body.waves) ? body.waves : [];
-          setState({ status: 'ready', waves, error: '' });
-        })
-        .catch(error => { if (alive) setState({ status: 'error', waves: [], error: error.message || String(error) }); });
-      return () => { alive = false; };
-    }, [open, runId]);
-    const parts = [
-      h('button', { className: 'dti-btn dti-btn-sm', type: 'button', onClick: () => setOpen(v => !v) },
-        (open ? '− ' : '+ ') + t('runWaves')),
-    ];
-    if (open) {
-      if (state.status === 'loading') parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-      else if (state.status === 'error') parts.push(h('div', { className: 'dti-empty-hint' }, state.error));
-      else if (state.waves.length === 0) parts.push(h('div', { className: 'dti-empty-hint' }, t('runWavesEmpty')));
-      else {
-        parts.push(h('div', { className: 'dti-waves' }, state.waves.map((wave, index) =>
-          h('div', { key: String(index), className: 'dti-wave' },
-            h('span', { className: 'dti-wave-no' }, t('waveLabel') + ' ' + String(wave.wave ?? (index + 1))),
-            h('span', { className: 'dti-pill' }, wave.status || '—'),
-            h('span', { className: 'dti-card-meta' }, (Array.isArray(wave.roles) && wave.roles.length ? wave.roles.join(', ') : t('waveRoles') + ': —'))))));
-      }
-    }
-    return h('div', { className: 'dti-wave-block' }, parts);
-  }
-
   /**
    * One recorded failure. A message long enough to explain the failure is worth
    * showing in full, but it must not push the list apart: it collapses to two
@@ -3089,7 +2844,6 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     // The 12-month run calendar leads the page; a picked day lists that day's
     // runs above the paged history so the calendar and the list share a focus.
     if (heatmap) parts.push(heatmap);
-    if (pickedDay) parts.push(h(DayRuns, { date: pickedDay, version }));
     // Header: title + hint on the left, the status filter as counted chips on the
     // right (CapGen's RunsPage), then a secondary task/time row beneath it.
     parts.push(h('div', { className: 'dti-runs-head' },
@@ -3278,7 +3032,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
     const [instruction, setInstruction] = React.useState(template.instruction || template.summary || '');
     const [workspace, setWorkspace] = React.useState('');
     const [workspaceTitle, setWorkspaceTitle] = React.useState('');
-    const [mode, setMode] = React.useState('digital-twin-intel');
+    const [mode, setMode] = React.useState('dsh-dti-intel');
     const workspacesState = useEndpoint('/workspaces', 0);
     const modesState = useEndpoint('/modes', 0);
     const [busy, setBusy] = React.useState(false);
@@ -3294,7 +3048,7 @@ window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: requ
       setInstruction(template.instruction || template.summary || '');
       setWorkspace('');
       setWorkspaceTitle('');
-      setMode('digital-twin-intel');
+      setMode('dsh-dti-intel');
       setBusy(false);
       setError('');
     }, [template]);

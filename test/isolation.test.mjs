@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PATCH = join(ROOT, 'preset/digital-twin-intel/agent.patch.yml')
+const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')
 
 function blockFor(text, id) {
   const marker = '        id: ' + id
@@ -38,6 +38,6 @@ test('leaf roles use the DTI tool guard', async () => {
   const text = await readFile(PATCH, 'utf8')
   for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
     const block = blockFor(text, id)
-    assert.equal(block.includes("name: '@dti/digital-twin-intel/tool-guard'"), true, id + ' must guard inherited global tools')
+    assert.equal(block.includes("name: '@alpar/dsh-dti-intel/tool-guard'"), true, id + ' must guard inherited global tools')
   }
 })

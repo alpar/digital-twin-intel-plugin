@@ -18,7 +18,7 @@
  * runner already appends to, so this module keeps that path stable while adding
  * the wave and agent layers under a per-run directory.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { invalidInput } from './errors.js'
 
@@ -71,10 +71,6 @@ export interface AgentRow extends AgentRecordInput {
   status: string
 }
 
-export interface ReadAgentsOptions {
-  wave?: unknown
-}
-
 const trim = (value: unknown): string => String(value ?? '').trim()
 
 function appendJsonl(file: string, row: unknown): void {
@@ -82,27 +78,6 @@ function appendJsonl(file: string, row: unknown): void {
   appendFileSync(file, JSON.stringify(row) + '\n', 'utf8')
 }
 
-function readJsonl(file: string): Record<string, unknown>[] {
-  if (!existsSync(file)) return []
-  let text: string
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch {
-    return []
-  }
-  const rows: Record<string, unknown>[] = []
-  for (const line of text.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    try {
-      const parsed: unknown = JSON.parse(trimmed)
-      if (parsed && typeof parsed === 'object') rows.push(parsed as Record<string, unknown>)
-    } catch {
-      // A torn or hand-edited line is skipped, never fatal to the page.
-    }
-  }
-  return rows
-}
 
 /* ── writers ─────────────────────────────────────────────────────────────── */
 
@@ -160,36 +135,4 @@ export function writeAgent(runRoot: unknown, runId: unknown, agent: AgentRecordI
   }
   appendJsonl(join(root, id, 'agents.jsonl'), row)
   return row
-}
-
-/* ── readers ─────────────────────────────────────────────────────────────── */
-
-/** Raw run-level rows, file order (dedup/window lives in the page reader). */
-export function readRuns(runRoot: unknown): Record<string, unknown>[] {
-  const root = trim(runRoot)
-  if (!root) return []
-  return readJsonl(join(root, 'runs.jsonl'))
-}
-
-/** Wave rows for one run, file order. */
-export function readWaves(runRoot: unknown, runId: unknown): Record<string, unknown>[] {
-  const root = trim(runRoot)
-  const id = trim(runId)
-  if (!root || !id) return []
-  return readJsonl(join(root, id, 'waves.jsonl'))
-}
-
-/** Agent rows for one run; optionally scoped to a single wave. */
-export function readAgents(
-  runRoot: unknown,
-  runId: unknown,
-  options: ReadAgentsOptions = {},
-): Record<string, unknown>[] {
-  const root = trim(runRoot)
-  const id = trim(runId)
-  if (!root || !id) return []
-  const rows = readJsonl(join(root, id, 'agents.jsonl'))
-  const wave = Number(options?.wave)
-  if (Number.isFinite(wave)) return rows.filter((row) => Number(row.wave) === wave)
-  return rows
 }

@@ -1,5 +1,5 @@
 /**
- * Digital Twin Intel automation plane.
+ * DTi Intel automation plane.
  *
  * Entry point only: the plugin config schema, `apply`, and the wiring of the
  * three tool families. Tool definitions live in `./tools/*`; the task table,
@@ -34,7 +34,6 @@ export const Config = z.object({
   // Resolved at runtime so the plugin is portable across machines and users.
   pipelineRoot: z.string().default(defaultPipelineRoot()),
   defaultCwd: z.string().default(process.cwd()),
-  defaultPreset: z.string().default('digital-twin-intel'),
   timezone: z.string().default('Asia/Shanghai'),
   locale: z.string().default('zh'),
   // S7 own scheduler: the local task table is now the only execution source.

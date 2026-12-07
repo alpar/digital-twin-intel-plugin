@@ -1,4 +1,4 @@
-window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: require => {
+window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require => {
   var module = { exports: {} };
   var exports = module.exports;
   Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });

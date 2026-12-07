@@ -11,7 +11,6 @@ import { createTaskService, type TaskService } from '../../automation/lib/task-s
 import { normalizeRunStatus } from '../../automation/lib/run-status.js'
 import { nextFireAt } from '../../automation/lib/schedule-calc.js'
 import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js'
-import type { FeishuService } from '../../feishu/service.js'
 import { openInDefaultBrowser } from '../open-path.js'
 import {
   compareTemplates,
@@ -68,22 +67,17 @@ export type AuthorizeFn = (req: IncomingMessage) => number | undefined
 export interface PageHandlerOptions {
   pipelineRoot?: unknown
   maxReports?: unknown
-  maxRuns?: unknown
   bundledTemplateRoot?: unknown
   runTask?: (task: ResolvedTask) => unknown
   listWorkspaces?: () => unknown
   getWorkspaceTitle?: (id: string) => unknown
   listModes?: () => Promise<unknown> | unknown
-  actorSessionId?: unknown
   appendRun?: (row: unknown) => void
   authorize?: AuthorizeFn
   /** Open one host file in its default application; tests inject a stub. */
   openPath?: (filePath: string) => Promise<void> | void
   getSessionController?: () => SessionControllerLike | undefined
   getSchedulerStatus?: () => unknown
-  feishuService?: FeishuService
-  feishuWebhook?: string
-  feishuTitlePrefix?: string
   [key: string]: unknown
 }
 
@@ -111,9 +105,6 @@ export interface PageContext {
   readonly maxReports: number
   readonly maxRuns: number
   readonly profileName: string
-  readonly feishuWebhook: string
-  readonly feishuTitlePrefix: string
-  readonly feishuService?: FeishuService
   readonly taskStore: TaskStore
   getTaskService(): Promise<TaskService>
   listPageTasks(): Promise<PageTaskRow[]>
@@ -185,7 +176,7 @@ function convertTriggerFromTiming(timing: unknown, fallbackZone?: string): TaskT
 }
 
 /** Resolve one local task into the row shape the page has always rendered. */
-function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: string): PageTaskRow {
+function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: string): Omit<PageTaskRow, 'lastDelivery' | 'lastDeliveryStatus'> {
   const next = nextFireAt(model.trigger, new Date())
   const status = model.state === 'active' ? 'active' : 'paused'
   return {
@@ -194,7 +185,6 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
     status,
     enabled: status === 'active',
     running: false,
-    lastDeliveryStatus: '',
     kind: model.trigger?.cadence || 'daily',
     trigger: triggerText(model.trigger),
     scheduledAt: next ? next.toISOString() : '',
@@ -202,7 +192,6 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
     time: model.trigger?.time || '',
     weekdays: model.trigger?.weekdays || [],
     timeZone: model.trigger?.timeZone || '',
-    lastDelivery: null,
     createdAt: model.createdAt,
     updatedAt: model.updatedAt,
     prompt: svc.promptFor(model),
@@ -213,7 +202,7 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
     category: model.category,
     workspace: model.workspace || '',
     workspaceTitle: workspaceTitle || model.workspaceTitle || '',
-    mode: model.mode || '',
+    mode: model.mode || 'dsh-dti-intel',
     effectiveLimits: model.effectiveLimits,
     sourceBuiltinId: model.sourceBuiltinId,
     notifications: model.notifications,
@@ -224,7 +213,7 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
 export function createPageContext(options: PageHandlerOptions): PageContext {
   const pipelineRoot = String(options.pipelineRoot || '')
   const maxReports = Number(options.maxReports) || 60
-  const maxRuns = Number(options.maxRuns) || 40
+  const maxRuns = 40
   const profileName = String(options.profileName || 'desktop')
   const defaultSchedule = typeof options.getDefaultSchedule === 'function'
     ? options.getDefaultSchedule()
@@ -355,9 +344,6 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     maxRuns,
     profileName,
     defaultSchedule,
-    feishuWebhook: String(options.feishuWebhook || ''),
-    feishuTitlePrefix: String(options.feishuTitlePrefix || ''),
-    ...(options.feishuService === undefined ? {} : { feishuService: options.feishuService }),
     taskStore,
     getTaskService,
     listPageTasks,

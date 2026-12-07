@@ -46,7 +46,7 @@ function runFactory(descriptor) {
 test('plugin-page client factory loads and exports its components', () => {
   const descriptor = loadFactory('plugin-page/client.js')
   assert.ok(descriptor, 'module loader must receive a descriptor')
-  assert.equal(descriptor.id, '@dti/digital-twin-intel-page')
+  assert.equal(descriptor.id, '@alpar/dsh-dti-intel-page')
   const mod = runFactory(descriptor)
   assert.equal(typeof mod.apply, 'function')
   assert.equal(typeof mod.DtiDailyPage, 'function')
@@ -59,7 +59,7 @@ test('plugin-page client factory loads and exports its components', () => {
 test('config client factory loads and wires the host locale channel', async () => {
   const descriptor = loadFactory('lib/client.js')
   assert.ok(descriptor, 'module loader must receive a descriptor')
-  assert.equal(descriptor.id, '@dti/digital-twin-intel')
+  assert.equal(descriptor.id, '@alpar/dsh-dti-intel')
   const mod = runFactory(descriptor)
   assert.ok(Array.from(mod.inject).includes('locale'), 'config card must inject the host locale channel')
   assert.equal(typeof mod.apply, 'function')

@@ -34,7 +34,7 @@ function handler(overrides = {}) {
       bundledTemplateRoot: join(ROOT, 'automation/templates'),
       profileName: 'desktop',
       listWorkspaces: () => [{ id: 'ws-1', title: '投研区', path: '/tmp/dti-workspace' }],
-      listModes: () => [{ id: 'digital-twin-intel', title: '自动模式' }],
+      listModes: () => [{ id: 'dsh-dti-intel', title: '自动模式' }],
       ...overrides,
     }),
   }
@@ -509,13 +509,13 @@ test('the page exposes DSH modes and persists the selected mode', async () => {
   const { h } = handler()
   const modes = await call(h, 'GET', '/dti-page/modes')
   assert.equal(modes.statusCode, 200)
-  assert.equal(modes.body.modes[0].id, 'digital-twin-intel')
+  assert.equal(modes.body.modes[0].id, 'dsh-dti-intel')
   const created = await call(h, 'POST', '/dti-page/task/create', {
-    title: '模式任务', instruction: 'x', category: 'daily', mode: 'digital-twin-intel',
+    title: '模式任务', instruction: 'x', category: 'daily', mode: 'dsh-dti-intel',
     trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
   })
   assert.equal(created.statusCode, 200)
-  assert.equal(created.body.task.mode, 'digital-twin-intel')
+  assert.equal(created.body.task.mode, 'dsh-dti-intel')
 })
 
 
@@ -661,7 +661,7 @@ test('the heatmap and day filter live on the runs page, not the board', async ()
   const runs = page.slice(runsStart, page.indexOf('function NewTaskModal', runsStart))
   assert.ok(runs.includes('function RunsView({ version, heatmap, pickedDay, onOpenSession })'), 'RunsView must accept the heatmap and picked day')
   assert.ok(runs.includes('if (heatmap) parts.push(heatmap)'), 'runs page renders the heatmap first')
-  assert.ok(runs.includes('h(DayRuns, { date: pickedDay, version })'), 'a picked day lists that day on the runs page')
+  assert.equal(runs.includes('DayRuns'), false, 'the unreachable day-run list is removed')
   const boardStart = page.indexOf('function BoardView')
   const board = page.slice(boardStart, page.indexOf('function TaskRowMenu', boardStart))
   assert.equal(board.includes('HeatmapSection'), false, 'the board must not render the heatmap')

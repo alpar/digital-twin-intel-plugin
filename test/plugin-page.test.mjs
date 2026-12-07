@@ -218,7 +218,7 @@ test('clicking a report opens a dedicated HTML detail page', async () => {
   const list = page.slice(start, page.indexOf('function ReportView', start))
   assert.ok(list.includes('onClick: () => onOpen(report.key || report.date)'), 'a card opens the detail page')
   assert.equal(list.includes('setPreview'), false, 'no inline preview on the list')
-  const rv = page.slice(page.indexOf('function ReportView'), page.indexOf('function TasksTab'))
+  const rv = page.slice(page.indexOf('function ReportView'), page.indexOf('function NoticesSection'))
   assert.ok(rv.includes("'/report/html?date='"), 'detail fetches the HTML report')
   assert.ok(rv.includes('srcDoc: html'), 'detail renders the HTML via srcDoc')
   assert.ok(rv.includes('onClick: onBack'), 'detail has a back button')
@@ -229,7 +229,7 @@ test('clicking a report opens a dedicated HTML detail page', async () => {
 
 test('the page fetches every tab from the host route', async () => {
   const client = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  for (const path of ["'/reports'", "'/tasks'", "'/logs'", "'/report/html?date='"]) {
+  for (const path of ["'/reports'", "'/tasks'", "'/report/html?date='"]) {
     assert.ok(client.includes(path), 'client does not fetch ' + path)
   }
   assert.equal(client.includes('props.tasks'), false, 'page must not read injected props that nothing fills')
@@ -258,15 +258,21 @@ test('the settings card injects one stylesheet built from host tokens', async ()
   assert.ok(css.includes('0.5px solid var(--dsw-alias-border-l2)'), 'field separators must use the 0.5px border token')
 })
 
-test('boolean settings use the host Switch, not a raw checkbox', async () => {
+test('settings card reuses host primitives for DSH-native styling', async () => {
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  assert.ok(client.includes('Switch'), 'Switch must be imported')
+  assert.ok(client.includes("require('@deepseek-ai/dsh-client-ui-primitives')"), 'must reuse host UI primitives like CapGen')
+  for (const primitive of ['SettingsForm', 'SettingsFormModel', 'SegmentedControl', 'Switch']) {
+    assert.ok(client.includes(primitive), primitive + ' primitive missing')
+  }
+  assert.ok(client.includes('h(Switch,'), 'boolean rows must use host Switch')
+  assert.ok(client.includes('h(SegmentedControl,'), 'tabs must use host SegmentedControl')
+  assert.equal(client.includes('SettingsSecretField'), false, 'secret config UI must be gone')
   assert.equal(/type: 'checkbox'/.test(client), false, 'raw checkbox left in the settings card')
 })
 
 test('short numeric fields sit in an auto-fit grid', async () => {
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  assert.ok(client.includes('repeat(auto-fit, minmax(160px, 1fr))'), 'numeric grid missing')
+  assert.ok(/repeat\(auto-fit, minmax\(1\d\dpx, 1fr\)\)/.test(client), 'numeric grid missing')
   assert.ok(client.includes("className: 'dti-grid'"), 'grid class not used')
 })
 
@@ -306,35 +312,31 @@ test('the settings card hides the host rows it replaces', async () => {
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   // Without this the profile rows render under our card and the page shows each field twice.
   assert.ok(client.includes('section[data-plugin-rows]'), 'host rows must be hidden')
-  assert.ok(client.includes(':has(.dti-config-card)'), 'hide rule must key on our card')
+  assert.ok(client.includes(':has(.dti-config-card'), 'hide rule must key on our card')
 })
 
-test('markdown rendering cannot inject HTML', async () => {
+test('report HTML is escaped on the server, never injected by the client', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  // The only safe shape: escape the source, then build React elements. Any use of
-  // dangerouslySetInnerHTML would turn a report into an XSS vector.
+  const server = await readFile(join(ROOT, 'src/plugin-page/server/reports.ts'), 'utf8')
+  // The client only places server-rendered HTML in an isolated iframe; escaping
+  // belongs to the server renderer, not a dead in-browser markdown parser.
   assert.equal(page.includes('dangerouslySetInnerHTML'), false, 'raw HTML injection point')
-  assert.ok(page.includes('function escapeHtml'), 'source must be escaped first')
-  for (const pair of [["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ['"', "&quot;"]]) {
-    assert.ok(page.includes("replace(/" + pair[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "/g, '" + pair[1] + "')") || page.includes('&' + pair[1].slice(1)),
-      'escapeHtml must handle ' + pair[0])
-  }
-  assert.ok(page.includes('renderMarkdown'), 'markdown renderer missing')
-  // Links must not leak the opener.
-  assert.ok(page.includes("rel: 'noopener noreferrer'"), 'external links need rel=noopener')
+  assert.ok(page.includes('srcDoc: html'), 'client renders server html via srcDoc')
+  assert.ok(server.includes('function escapeHtml'), 'server escapes report text')
+  assert.ok(server.includes('rel="noreferrer"'), 'external links must not leak the opener')
 })
 
-test('log timestamps are formatted, not raw ISO', async () => {
+test('run timestamps are formatted, not raw ISO', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('function formatTime'), 'formatTime missing')
-  assert.ok(page.includes('formatTime(file.modifiedAt)'), 'log file times must be formatted')
+  assert.ok(page.includes('formatTime(run.startedAt)'), 'run times must be formatted')
 })
 
 test('locale files are exported so the host can read the display name', async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
   // readPluginMeta resolves <pkg>/locale/<lang>.json through the exports map.
   // Without this wildcard the host silently falls back to the package name, so
-  // the plugin list keeps showing "@dti/digital-twin-intel" no matter what the
+  // the plugin list keeps showing "@alpar/dsh-dti-intel" no matter what the
   // locale files contain.
   assert.ok(pkg.exports['./locale/*.json'], 'exports must map ./locale/*.json')
   for (const lang of ['zh', 'en']) {
@@ -345,7 +347,7 @@ test('locale files are exported so the host can read the display name', async ()
   }
   // English is the file the host reads first; without it the whole lookup is skipped.
   const en = JSON.parse(await readFile(join(ROOT, 'locale/en.json'), 'utf8'))
-  assert.ok(en.meta.title.includes('Digital Twin'), 'en title must be present')
+  assert.ok(en.meta.title.includes('DTi'), 'en title must be present')
 })
 
 test('every t() key used in the client exists in both locales', async () => {

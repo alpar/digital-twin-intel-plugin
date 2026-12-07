@@ -19,8 +19,6 @@ export declare function splitPagePath(pathname: string): string;
 export declare const ROUTE_TABLE: readonly RouteSpec[];
 /** Match a normalized sub-path against the table. Longest literal patterns win. */
 export declare function matchRoute(method: RouteMethod, sub: string): RouteMatch | undefined;
-/** Methods a path supports, for the 405 hint. */
-export declare function allowedMethods(sub: string): RouteMethod[];
 /** Error body for an unknown route; kept here so the 404 shape is contractual. */
 export declare function notFoundBody(pathname: string): {
     error: string;

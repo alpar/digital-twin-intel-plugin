@@ -15,7 +15,6 @@ export declare const TERMINAL: readonly ["succeeded", "failed", "canceled", "tim
 export type ActiveStatus = (typeof ACTIVE)[number];
 export type TerminalStatus = (typeof TERMINAL)[number];
 export type RunStatus = ActiveStatus | TerminalStatus | 'unknown';
-export declare const STATUSES: readonly string[];
 export declare function isActive(status: unknown): boolean;
 export declare function isTerminal(status: unknown): boolean;
 export interface OutcomeSignal {
@@ -29,21 +28,4 @@ export interface OutcomeSignal {
  * parity, trimmed to signals a DTI pipeline can actually observe).
  */
 export declare function outcomeOf(signal?: OutcomeSignal | null | undefined): TerminalStatus;
-/**
- * Idempotency key for one scheduled occurrence. Stable across process restarts
- * and independent of object key order, so a redelivered occurrence maps to the
- * same run and cannot be appended twice.
- */
-export declare function occurrenceKeyOf(profileKey: unknown, taskId: unknown, scheduleVersion: unknown, scheduledFor: unknown): string;
-export interface TriggerLike {
-    cadence?: unknown;
-    time?: unknown;
-    timeZone?: unknown;
-    weekdays?: unknown;
-    dayOfMonth?: unknown;
-}
-/** A stable, short digest of a trigger definition (used as scheduleVersion). */
-export declare function scheduleVersionOf(trigger: TriggerLike | null | undefined): string;
 export declare function normalizeRunStatus(value: unknown): RunStatus;
-/** Terminal status wins: a late write cannot downgrade a settled run. */
-export declare function settle(current: unknown, next: unknown): unknown;

@@ -25,12 +25,14 @@ export declare const DAILY_MIN_ITEMS = 15;
 export declare const DAILY_MAX_ITEMS = 25;
 /** Report kinds, matching the filename families the page lists. */
 export type ReportKind = 'daily' | 'weekly' | 'monthly' | 'research';
-/** The title each kind of report must carry, with the period filled in. */
-export declare const REPORT_TITLE_TEMPLATES: Readonly<Record<ReportKind, string>>;
 /** The emoji a document title may open with; kept beside the templates. */
 export declare const TITLE_EMOJI: readonly string[];
-/** The section names a research topic must carry, in order. */
-export declare const RESEARCH_SECTIONS: readonly string[];
+/** The emoji that opens every report title and every Feishu card title. */
+export declare const REPORT_TITLE_EMOJI = "\uD83D\uDCF0";
+/** The period token a report title carries: daily YYYY-MM-DD, weekly YYYY-Www, monthly YYYY-MM. */
+export declare function reportTitlePeriod(cadence: unknown, year: number, month: number, day: number): string;
+/** One report title everywhere: emoji + task name + period, the same as the Feishu card. */
+export declare function buildReportTitle(name: unknown, period: string, emoji?: string): string;
 /**
  * Prefixes a writer may still put on a conclusion. They are stripped before
  * rendering, because the position of the paragraph already says it is the lead.
@@ -40,12 +42,6 @@ export declare const LEAD_PREFIXES: readonly string[];
 export declare const SECONDARY_PREFIXES: Readonly<Record<string, string>>;
 /** The emoji character class shared by every heading parser. */
 export declare const EMOJI_CLASS = "[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]";
-/** The label of a category by key, falling back to the key itself. */
-export declare function categoryLabel(key: unknown): string;
-/** The emoji of a category by key, or the cross-topic marker when unknown. */
-export declare function categoryEmoji(key: unknown): string;
-/** Build the title for a report kind and period. */
-export declare function reportTitleFor(kind: ReportKind, period: string): string;
 /**
  * Which report kind a filename belongs to. Mirrors the filename families the
  * page lists, so a rule change lands in one place.

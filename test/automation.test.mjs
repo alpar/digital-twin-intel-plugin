@@ -40,7 +40,6 @@ const config = {
   // one root across parallel test files corrupts it via the atomic-write tmp.
   pipelineRoot: join(tmpdir(), 'dti-automation-test-' + process.pid),
   defaultCwd: '/tmp/work',
-  defaultPreset: 'digital-twin-intel',
   timezone: 'Asia/Shanghai',
 }
 

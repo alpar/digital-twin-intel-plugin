@@ -1,5 +1,5 @@
 /**
- * Typed error codes for the digital-twin intel plugin.
+ * Typed error codes for the DTi Intel plugin.
  *
  * Callers (and the agent itself) need to branch on WHY something failed, not
  * parse an English sentence. Three classes cover every failure this plugin has:
@@ -12,7 +12,6 @@ export declare const ErrorCode: {
     readonly NOT_CONFIGURED: "NOT_CONFIGURED";
     readonly UPSTREAM: "UPSTREAM";
 };
-export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
 /** The error every DTI module throws; `code` is one of `ErrorCode`. */
 export declare class DtiError extends Error {
     code: string;

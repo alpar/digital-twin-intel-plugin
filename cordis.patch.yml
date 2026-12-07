@@ -1,21 +1,17 @@
-# Host-plane configuration row for the Digital Twin Intel plugin.
-# Only non-secret push settings live here; the app secret lives in the credential provider.
+# Host-plane configuration row for the DTi Intel plugin.
+# The only global setting is the push gate; Feishu credentials and the target
+# chat live in the dsh-plugin-feishu-im state file / runtime script.
 - insert:
     - id: dti-config-ui
-      name: '@dti/digital-twin-intel'
+      name: '@alpar/dsh-dti-intel'
     - id: dti-config
-      name: '@dti/digital-twin-intel/config'
+      name: '@alpar/dsh-dti-intel/config'
       config:
         pushEnabled: true
-        pushChannels:
-          - feishu
-        feishuAppId: ''
-        feishuAppSecretRef: 'FEISHU_APP_SECRET'
         feishuHomeChatId: ''
-        feishuDomain: 'feishu'
 
 # ── Daily-report page (host plane) ────────────────────────────────────────────
-# Adds the "数字孪生情报" sidebar row plus its main panel.
+# Adds the "DTi 情报站" sidebar row plus its main panel.
 #
 # Host plane, not a preset row: client bundles are injected at index.html render
 # time, so a bundle mounted on a preset row never reaches an already-open page.

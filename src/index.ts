@@ -104,7 +104,7 @@ export function registerPresetRosterFilter(ctx: EffectContextLike | undefined): 
   })
 }
 
-export const name = 'dti-digital-twin-intel'
+export const name = 'dsh-dti-intel'
 
 export function apply(ctx: EffectContextLike): void {
   registerPresetRosterFilter(ctx)

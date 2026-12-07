@@ -17,8 +17,6 @@ export declare class PageError extends Error {
     constructor(code: ErrorCode | string, message: string, options?: PageErrorOptions);
 }
 export declare function badRequest(reason: string, options?: PageErrorOptions): PageError;
-export declare function notFound(code: ErrorCode | string, reason: string, options?: PageErrorOptions): PageError;
-export declare function unavailable(code: ErrorCode | string, reason: string, options?: PageErrorOptions): PageError;
 export declare function bodyTooLarge(): PageError;
 export declare function invalidJson(): PageError;
 /** Serialize any thrown value into the stable `{ error, reason }` response body. */

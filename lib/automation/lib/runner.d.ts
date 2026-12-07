@@ -31,16 +31,7 @@ export interface NormalizedTask {
 }
 /** Effective settings snapshot stamped on every run record. */
 export interface RunnerRuntimeConfig {
-    reportLimit: number;
-    dedupWindowDays: number;
     pushEnabled: boolean;
-    autoPublish: boolean;
-    notifyOnFailure: boolean;
-    pushChannels: string[];
-    pushTimeoutMs: number;
-    pushRetryCount: number;
-    quietHoursStart: string;
-    quietHoursEnd: string;
 }
 /** Arguments handed to the launcher for one role. */
 export interface LauncherArgs {

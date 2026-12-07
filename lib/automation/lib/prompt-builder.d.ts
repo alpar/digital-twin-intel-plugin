@@ -3,6 +3,12 @@ export declare const TASK_GUIDANCE: Readonly<Record<string, string>>;
 /** The unattended-run policy id, stated so the agent can cite it. */
 export declare const POLICY_ID = "automation-v1";
 /**
+ * The global push gate, stated as a hard run rule. It is the prefix of every
+ * task-level push switch: off means no Feishu delivery at all, and this line
+ * outranks any publish step in the task instruction. Exported for tests.
+ */
+export declare function PUSH_GATE_LINE(enabled: boolean, taskFeishu?: boolean): string;
+/**
  * DTI's own delegated roles, wired through the preset patch. These replace the
  * CapGen role names (data_collector / web_retriever / data_junior) that used to
  * be copied verbatim and pointed at presets this plugin never ships.
@@ -19,6 +25,7 @@ export interface RunPromptInput {
     runId?: unknown;
     occurrence?: unknown;
     trigger?: unknown;
+    cadence?: unknown;
     scheduledFor?: unknown;
     profileName?: unknown;
     now?: unknown;
@@ -31,6 +38,10 @@ export interface RunPromptInput {
     workspace?: unknown;
     workspaceTitle?: unknown;
     mode?: unknown;
+    /** Global push gate; false forbids any Feishu delivery this run. */
+    pushEnabled?: unknown;
+    /** Task-level Feishu switch; both it and the global gate must be on. */
+    feishuEnabled?: unknown;
 }
 /** Quote a value so a newline cannot impersonate a section of the contract. */
 export declare function promptData(value: unknown): string;
@@ -58,5 +69,3 @@ export declare function formatLocal(instant: unknown, timeZone?: unknown): strin
  */
 export declare function buildRunPrompt(input?: RunPromptInput | null): string;
 export declare function extractInstruction(prompt: unknown): string;
-/** True when a stored prompt already carries the runtime contract. */
-export declare function hasRuntimeContract(prompt: unknown): boolean;

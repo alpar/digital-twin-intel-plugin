@@ -2,19 +2,16 @@
   "meta": {
     "locale": "zh",
     "name": "简体中文",
-    "title": "数字孪生情报（DTI）",
-    "description": "数字孪生 / 物理AI / 世界模型情报插件：多角色编排，产出日报与周期性研究报告。",
+    "title": "DTi 情报站",
+    "description": "通用情报站：多角色编排，产出日报与周期性研究报告。",
     "detail": "plugin-page/README.zh.md"
   },
   "card": {
-    "title": "数字孪生情报",
+    "title": "DTi 情报站",
     "unavailable": "dti-config 配置命名空间不可用",
-    "save": "保存配置与密钥",
     "saving": "保存中…",
     "saved": "配置已保存",
     "saveFailed": "保存失败：{message}",
-    "secretSet": "密钥已写入 DSH credentials",
-    "secretFailed": "密钥写入失败：{message}",
     "readOnly": "当前为只读模式，无法修改配置",
     "discard": "放弃修改",
     "pluginUnavailable": "该插件当前未加载，暂时无法配置。",
@@ -22,92 +19,25 @@
     "saveFailedRetry": "没有保存成功，请再试一次。",
     "saveShort": "保存",
     "savingShort": "保存中…",
-    "heading": "数字孪生推送配置",
-    "headingHint": "分四个分区：连接、推送、报告、安静时段。密钥只写入 DSH credentials，不回显。",
+    "heading": "DTi 推送配置",
+    "headingHint": "推送总开关作为所有任务推送的前置开关：关闭后任何任务都不推送飞书。",
     "tabsLabel": "配置分区",
     "tabPush": "推送",
-    "tabFeishu": "飞书",
-    "tabReport": "报告",
-    "tabQuiet": "安静时段"
+    "componentsTitle": "包含的组件",
+    "componentsHint": "组件清单由 DSH 绘制，显示在下方。"
   },
   "fields": {
     "pushEnabled": {
       "label": "启用推送",
-      "hint": "关闭后不发送任何报告"
-    },
-    "pushChannels": {
-      "label": "推送通道",
-      "hint": "当前仅支持 feishu，逗号分隔"
-    },
-    "pushTimeoutMs": {
-      "label": "推送超时（毫秒）",
-      "hint": "1000–30000"
-    },
-    "pushRetryCount": {
-      "label": "重试次数",
-      "hint": "0–3"
-    },
-    "quietHoursStart": {
-      "label": "安静时段开始",
-      "hint": "HH:mm，该时段内不推送"
-    },
-    "quietHoursEnd": {
-      "label": "安静时段结束",
-      "hint": "HH:mm"
-    },
-    "feishuAppId": {
-      "label": "飞书 App ID",
-      "hint": "开放平台应用的 App ID"
-    },
-    "feishuAppSecretRef": {
-      "label": "密钥引用名",
-      "hint": "DSH credentials 中的引用名"
+      "hint": "总开关；关闭后所有任务都不推送飞书"
     },
     "feishuHomeChatId": {
       "label": "飞书群 ID",
-      "hint": "oc_ 开头的 chat_id"
-    },
-    "feishuDomain": {
-      "label": "飞书域名",
-      "hint": "feishu 或 lark"
-    },
-    "feishuAtAll": {
-      "label": "推送时 @所有人",
-      "hint": "仅在重要告警时建议开启"
-    },
-    "reportLimit": {
-      "label": "日报条数上限",
-      "hint": "15–25"
-    },
-    "dedupWindowDays": {
-      "label": "去重窗口天数",
-      "hint": "1–7 天"
-    },
-    "autoPublish": {
-      "label": "自动发布",
-      "hint": "生成后自动投递"
-    },
-    "notifyOnFailure": {
-      "label": "失败通知",
-      "hint": "任务失败时发送提醒"
-    },
-    "dailySchedule": {
-      "label": "日报时间",
-      "hint": "HH:mm"
-    },
-    "weeklySchedule": {
-      "label": "周报时间",
-      "hint": "WEEKDAY HH:mm"
+      "hint": "oc_ 开头的 chat_id；留空用 feishu-im 插件默认群"
     }
   },
-  "secret": {
-    "label": "飞书 App Secret",
-    "hint": "写入 DSH credentials；页面只显示已配置/未配置，不显示明文。",
-    "configured": "已配置",
-    "notConfigured": "未配置"
-  },
   "tools": {
-    "templateList": "列出插件内置的数字孪生自动化模板。",
+    "templateList": "列出插件内置的自动化模板。",
     "templatePreview": "用给定变量渲染一个模板，返回最终任务提示词。",
     "taskCreate": "基于模板创建定时任务，写入本地任务表并由 DTI 调度器执行。",
     "taskList": "列出本地任务表中的定时任务；休眠的模板不会出现在列表里。",

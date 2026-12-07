@@ -96,13 +96,6 @@
     .dti-menu-danger { color: var(--dti-err); }
     .dti-menu-danger .dti-menu-icon { color: var(--dti-err); }
     .dti-menu-danger:hover, .dti-menu-danger:focus-visible { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
-    .dti-delivery-block { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
-    .dti-deliveries { display: flex; flex-direction: column; gap: 6px; }
-    .dti-delivery { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-delivery-prompt { margin: 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap;
-      max-height: 160px; overflow: auto; color: var(--dti-text-dim); }
     .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
     /* Table container mirrors CapGen's .capital-automation-table: one card with
        a single outer border, the header ruled by the soft line. */
@@ -308,7 +301,6 @@
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
     .dti-notice-row .dti-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-pill-warn { color: var(--dti-warn); border-color: var(--dti-warn); }
-    .dti-dayruns { display: flex; flex-direction: column; gap: 8px; }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
     .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }

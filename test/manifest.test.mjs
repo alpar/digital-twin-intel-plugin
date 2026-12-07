@@ -8,7 +8,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('package declares a DSH bundle with existing patch files', async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@dti/digital-twin-intel')
+  assert.equal(pkg.name, '@alpar/dsh-dti-intel')
   assert.equal(typeof pkg.dsh?.bundle?.patch, 'object')
   for (const patch of pkg.dsh.bundle.patch) {
     await access(join(ROOT, patch))

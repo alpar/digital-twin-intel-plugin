@@ -31,14 +31,6 @@ export function badRequest(reason: string, options: PageErrorOptions = {}): Page
   return new PageError(ERROR_CODES.invalidRequest, reason, { status: 400, reason, ...options })
 }
 
-export function notFound(code: ErrorCode | string, reason: string, options: PageErrorOptions = {}): PageError {
-  return new PageError(code, reason, { status: 404, reason, ...options })
-}
-
-export function unavailable(code: ErrorCode | string, reason: string, options: PageErrorOptions = {}): PageError {
-  return new PageError(code, reason, { status: 503, reason, ...options })
-}
-
 export function bodyTooLarge(): PageError {
   return new PageError(ERROR_CODES.bodyTooLarge, 'request body exceeds the JSON body cap', { status: 413 })
 }

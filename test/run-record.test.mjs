@@ -1,15 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   writeRun,
   writeWave,
   writeAgent,
-  readRuns,
-  readWaves,
-  readAgents,
 } from '../automation/lib/run-record.js'
 import { readRunHistory } from '../plugin-page/data.js'
 
@@ -24,6 +21,10 @@ import { readRunHistory } from '../plugin-page/data.js'
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'dti-runrecord-'))
   return { root, done: () => rmSync(root, { recursive: true, force: true }) }
+}
+
+function jsonl(file) {
+  return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
 }
 
 /* ── three-layer writes ──────────────────────────────────────────────────── */
@@ -45,10 +46,10 @@ test('writes the run, wave and agent layers to their own files', () => {
     assert.ok(existsSync(join(root, 'run-1', 'waves.jsonl')), 'wave layer file')
     assert.ok(existsSync(join(root, 'run-1', 'agents.jsonl')), 'agent layer file')
 
-    assert.equal(readRuns(root).length, 1)
-    assert.deepEqual(readWaves(root, 'run-1').map((w) => w.wave), [1, 2])
-    assert.equal(readAgents(root, 'run-1').length, 2)
-    assert.deepEqual(readAgents(root, 'run-1', { wave: 1 }).map((a) => a.role), ['a'])
+    assert.equal(jsonl(join(root, 'runs.jsonl')).length, 1)
+    assert.deepEqual(jsonl(join(root, 'run-1', 'waves.jsonl')).map((w) => w.wave), [1, 2])
+    assert.equal(jsonl(join(root, 'run-1', 'agents.jsonl')).length, 2)
+    assert.deepEqual(jsonl(join(root, 'run-1', 'agents.jsonl')).filter((a) => a.wave === 1).map((a) => a.role), ['a'])
   } finally { done() }
 })
 
@@ -61,12 +62,14 @@ test('wave and agent layers are isolated per runId', () => {
     writeWave(root, 'run-b', { wave: 1, status: 'failed' })
     writeAgent(root, 'run-a', { wave: 1, role: 'x', status: 'succeeded' })
 
-    assert.equal(readWaves(root, 'run-a').length, 1)
-    assert.equal(readWaves(root, 'run-b').length, 1)
-    assert.equal(readWaves(root, 'run-a')[0].status, 'succeeded')
-    assert.equal(readWaves(root, 'run-b')[0].status, 'failed')
-    assert.equal(readAgents(root, 'run-b').length, 0, 'agents do not bleed across runs')
-    assert.equal(readRuns(root).length, 2)
+    const wavesA = jsonl(join(root, 'run-a', 'waves.jsonl'))
+    const wavesB = jsonl(join(root, 'run-b', 'waves.jsonl'))
+    assert.equal(wavesA.length, 1)
+    assert.equal(wavesB.length, 1)
+    assert.equal(wavesA[0].status, 'succeeded')
+    assert.equal(wavesB[0].status, 'failed')
+    assert.equal(existsSync(join(root, 'run-b', 'agents.jsonl')), false, 'agents do not bleed across runs')
+    assert.equal(jsonl(join(root, 'runs.jsonl')).length, 2)
   } finally { done() }
 })
 
@@ -128,14 +131,5 @@ test('readRunHistory keeps legacy rows without a runId distinct', () => {
     ].join('\n') + '\n')
     // Neither row carries a runId, so neither may be collapsed into the other.
     assert.equal(readRunHistory(root, 10).length, 2)
-  } finally { done() }
-})
-
-test('readers return [] for a run that has no wave/agent files yet', () => {
-  const { root, done } = workspace()
-  try {
-    assert.deepEqual(readWaves(root, 'missing'), [])
-    assert.deepEqual(readAgents(root, 'missing'), [])
-    assert.deepEqual(readRuns(root), [])
   } finally { done() }
 })

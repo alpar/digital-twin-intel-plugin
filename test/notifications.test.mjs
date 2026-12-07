@@ -1,0 +1,27 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildNotices } from '../plugin-page/data.js'
+
+const failRun = { taskId: 't1', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 2 }
+const okRun = { taskId: 't1', status: 'succeeded', startedAt: '2026-12-03T08:00:00Z', errorCount: 0 }
+const task = notifications => ({ id: 't1', title: 'T', status: 'active', notifications })
+
+test('inApp off suppresses every notice for that task', () => {
+  const out = buildNotices([failRun], [task({ inApp: false, onFailure: true, onSuccess: false, feishu: false })], { now: '2026-12-03T09:00:00Z' })
+  assert.equal(out.filter(n => n.taskId === 't1').length, 0)
+})
+
+test('onFailure off suppresses the failure notice', () => {
+  const out = buildNotices([failRun], [task({ inApp: true, onFailure: false, onSuccess: false, feishu: false })], { now: '2026-12-03T09:00:00Z' })
+  assert.equal(out.filter(n => n.kind === 'failed').length, 0)
+})
+
+test('onSuccess true adds a success notice', () => {
+  const out = buildNotices([okRun], [task({ inApp: true, onFailure: true, onSuccess: true, feishu: false })], { now: '2026-12-03T09:00:00Z' })
+  assert.equal(out.filter(n => n.kind === 'succeeded').length, 1)
+})
+
+test('a successful run is silent unless onSuccess is on', () => {
+  const out = buildNotices([okRun], [task({ inApp: true, onFailure: true, onSuccess: false, feishu: false })], { now: '2026-12-03T09:00:00Z' })
+  assert.equal(out.filter(n => n.kind === 'succeeded').length, 0)
+})

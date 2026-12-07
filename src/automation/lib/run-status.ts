@@ -25,8 +25,6 @@ export type ActiveStatus = (typeof ACTIVE)[number]
 export type TerminalStatus = (typeof TERMINAL)[number]
 export type RunStatus = ActiveStatus | TerminalStatus | 'unknown'
 
-export const STATUSES: readonly string[] = [...ACTIVE, ...TERMINAL]
-
 export function isActive(status: unknown): boolean {
   return (ACTIVE as readonly string[]).includes(String(status))
 }
@@ -68,46 +66,6 @@ export function outcomeOf(signal: OutcomeSignal | null | undefined = {}): Termin
   }
 }
 
-/**
- * Idempotency key for one scheduled occurrence. Stable across process restarts
- * and independent of object key order, so a redelivered occurrence maps to the
- * same run and cannot be appended twice.
- */
-export function occurrenceKeyOf(
-  profileKey: unknown,
-  taskId: unknown,
-  scheduleVersion: unknown,
-  scheduledFor: unknown,
-): string {
-  return [profileKey, taskId, scheduleVersion, scheduledFor].map(part => String(part ?? '')).join(':')
-}
-
-export interface TriggerLike {
-  cadence?: unknown
-  time?: unknown
-  timeZone?: unknown
-  weekdays?: unknown
-  dayOfMonth?: unknown
-}
-
-/** A stable, short digest of a trigger definition (used as scheduleVersion). */
-export function scheduleVersionOf(trigger: TriggerLike | null | undefined): string {
-  const t: TriggerLike = trigger && typeof trigger === 'object' ? trigger : {}
-  const weekdays = Array.isArray(t.weekdays) ? [...t.weekdays].sort((a, b) => Number(a) - Number(b)) : undefined
-  const canonical = JSON.stringify({
-    cadence: String(t.cadence ?? ''),
-    time: String(t.time ?? ''),
-    timeZone: String(t.timeZone ?? ''),
-    weekdays,
-    dayOfMonth: t.dayOfMonth ?? undefined,
-  })
-  let hash = 2166136261
-  for (let i = 0; i < canonical.length; i += 1) {
-    hash ^= canonical.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0')
-}
 
 /**
  * Canonicalize the many status spellings written by the pipeline scripts, the
@@ -138,10 +96,4 @@ const STATUS_ALIASES: Readonly<Record<string, RunStatus>> = {
 export function normalizeRunStatus(value: unknown): RunStatus {
   const raw = String(value ?? '').trim().toLowerCase()
   return STATUS_ALIASES[raw] ?? ((isTerminal(raw) || isActive(raw) ? (raw as RunStatus) : 'unknown'))
-}
-
-/** Terminal status wins: a late write cannot downgrade a settled run. */
-export function settle(current: unknown, next: unknown): unknown {
-  if (isTerminal(current)) return current
-  return isTerminal(next) ? next : (next || current)
 }

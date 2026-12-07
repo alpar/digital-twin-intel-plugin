@@ -176,7 +176,7 @@ export interface SubagentActivationSpec extends Omit<SubagentStartRequest, 'labe
 
 - dsh-tool-subagent/lib/index.js:468 — ctx.subagents.startActivation({...})（app 0.2.2-rc.5）
 - ScheduleCatalogEntry = ScheduleRecord & { target; involvedSessionIds; status; createdAt?; updatedAt?; executionActive?; deliveryFloorEndsAt?; lastDelivery? }（dsh-schedule/lib/typert.host.js:2316，app rc.5）
-- ~/.dsh/profiles/desktop/package.json — "@dti/digital-twin-intel": "link:<workspace>/digital-twin-intel-plugin"；node_modules/@dti/digital-twin-intel 为指向本仓库的 symlink。（活宿主加载的就是本仓库代码，改代码后需宿主重载才生效。）
+- ~/.dsh/profiles/desktop/package.json — "@alpar/dsh-dti-intel": "link:<workspace>/dsh-dti-intel"；node_modules/@alpar/dsh-dti-intel 为指向本仓库的 symlink。（活宿主加载的就是本仓库代码，改代码后需宿主重载才生效。）
 - 活宿主 0.2.2-rc.5 运行时证据：本探针会话自身即 `startActivation` 的产物（dsh-team spawn 出的真实 sub-agent 会话）；桌面宿主无法在会话内安全重启/重载插件（subagent 权限固定，审批类操作自动拒绝），故 rc.5 的 typeof 枚举以静态源码 + 本条运行时旁证为准。
 - 活宿主真实调度存储：`~/.dsh/storages/schedule.json`（unit schedule v2；record: id/kind/title/prompt/rrule/scheduledAt；条目壳: record/involvedSessionIds/status/createdAt/updatedAt/target/lastDelivery/deliveryHistory）。
 

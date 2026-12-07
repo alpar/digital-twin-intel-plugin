@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeRunStatus, outcomeOf, settle, isTerminal } from '../automation/lib/run-status.js'
+import { normalizeRunStatus, outcomeOf, isTerminal } from '../automation/lib/run-status.js'
 import { summarize, buildHeatmap, buildNotices, readRunHistory } from '../plugin-page/data.js'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -72,9 +72,8 @@ test('notices treat a succeeded last run as healthy and a failed one as error', 
   assert.equal(bad.filter(n => n.kind === 'failed').length, 1)
 })
 
-test('outcomeOf and settle stay consistent with the canonical vocabulary', () => {
+test('outcomeOf stays consistent with the canonical vocabulary', () => {
   assert.equal(outcomeOf({ kind: 'completed', hasTurnBoundary: true }), 'succeeded')
   assert.equal(normalizeRunStatus(outcomeOf({ kind: 'completed', hasTurnBoundary: true })), 'succeeded')
   assert.equal(isTerminal('succeeded'), true)
-  assert.equal(settle('succeeded', 'failed'), 'succeeded', 'terminal wins on late writes')
 })

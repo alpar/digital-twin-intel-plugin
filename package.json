@@ -1,7 +1,7 @@
 {
-  "name": "@dti/digital-twin-intel",
-  "version": "0.27.0",
-  "description": "数字孪生情报（DTI）：数字孪生 / 物理AI / 世界模型情报插件，多角色编排、日报与周期性研究模板",
+  "name": "@alpar/dsh-dti-intel",
+  "version": "0.28.0",
+  "description": "DTi 情报站（DTi）：通用情报站插件，多角色编排，产出日报与周期性研究报告",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -15,7 +15,7 @@
     "./package.json": "./package.json",
     "./config": "./config/index.js",
     "./client": "./config-ui/client.js",
-    "./tool-guard": "./preset/digital-twin-intel/tool-guard.js",
+    "./tool-guard": "./preset/dsh-dti-intel/tool-guard.js",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
@@ -41,7 +41,7 @@
     "bundle": {
       "patch": [
         "./cordis.patch.yml",
-        "./preset/digital-twin-intel/agent.patch.yml"
+        "./preset/dsh-dti-intel/agent.patch.yml"
       ]
     },
     "client": {
@@ -88,7 +88,7 @@
     "@deepseek-ai/schemastery": "^3.19.0",
     "zod": "^4.6.7"
   },
-  "displayName": "数字孪生情报（DTI）",
+  "displayName": "DTi 情报站",
   "devDependencies": {
     "@types/node": "^22.20.7",
     "esbuild": "^0.28.2",

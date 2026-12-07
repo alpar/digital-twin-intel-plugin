@@ -21,7 +21,6 @@ import {
   appendError,
   codeOf,
   dedupeErrors,
-  deliverRun,
   isObjectLike,
   lastTurnEnd,
   makeRunId,
@@ -99,6 +98,15 @@ function callSummaryOf(data: Record<string, unknown>): string {
 }
 
 /**
+ * Session ids appear both with and without a leading `session-` prefix: the main
+ * session keeps it, subagent ids may not, and a header's `parentSession` always
+ * keeps it. Compare one normalized form so a subagent's lineage is never missed.
+ */
+function normalizeSessionId(value: unknown): string {
+  return String(value ?? '').replace(/^session-/, '')
+}
+
+/**
  * Create and drive one run. Returns the same record shape as the wave runner.
  * `trigger` is `scheduled` for scheduler runs and `manual` for page actions.
  */
@@ -151,23 +159,25 @@ export async function runTaskInNewSession(
     try {
       const created = await sessionController.create({
         ...(workspace.id ? { workspaceId: workspace.id } : { cwd: workspace.path }),
-        agentPreset: String(task.mode || options.agentPreset || 'digital-twin-intel'),
+        agentPreset: String(task.mode || options.agentPreset || 'dsh-dti-intel'),
       })
       const createdRecord = created as { sessionId?: unknown }
       sessionId = String(createdRecord.sessionId || '')
       if (!sessionId) throw upstream('sessionController.create returned no sessionId')
-      trackedSessionIds.add(sessionId)
+      trackedSessionIds.add(normalizeSessionId(sessionId))
       // CapGen parity: collect failures from every session in this run's tree,
       // not just the main session. A subagent's search/tool failure reaches the
       // run record through `session/event` and the parentSession lineage.
       const trackSession = (session: unknown): boolean => {
         if (!isObjectLike(session)) return false
+        const selfId = normalizeSessionId(sessionId)
         let cursor: Record<string, unknown> | undefined = session
         const visited = new Set<string>()
         for (let hops = 0; cursor !== undefined && hops < 32; hops += 1) {
-          const id = String(cursor.id || '')
-          if (id.length === 0) return false
-          if (id === sessionId || trackedSessionIds.has(id)) {
+          const rawId = String(cursor.id || '')
+          if (rawId.length === 0) return false
+          const id = normalizeSessionId(rawId)
+          if (id === selfId || trackedSessionIds.has(id)) {
             trackedSessionIds.add(id)
             return true
           }
@@ -219,7 +229,7 @@ export async function runTaskInNewSession(
             ...(callId.length === 0 ? {} : { callId }),
             ...(toolCalls.get(callId) === undefined ? {} : { call: toolCalls.get(callId)! }),
           })
-        })
+        }, { global: true })
       }
       // Publish the live phase before the prompt. The page dedupes by runId and
       // keeps the last row, so this enables live polling and the cancel action;
@@ -264,6 +274,9 @@ export async function runTaskInNewSession(
       const taskTrigger = isObjectLike(task.trigger) ? task.trigger : undefined
       const taskLimits = isObjectLike(task.limits) ? task.limits : undefined
       const taskEffectiveLimits = isObjectLike(task.effectiveLimits) ? task.effectiveLimits : undefined
+      const taskNotifications = isObjectLike((task as { notifications?: unknown }).notifications)
+        ? (task as { notifications: Record<string, unknown> }).notifications
+        : {}
       let prompt = buildRunPrompt({
         id: task.id,
         title: '[DTI] ' + String(task.title || task.id || ''),
@@ -275,8 +288,9 @@ export async function runTaskInNewSession(
         runId,
         occurrence: runId,
         trigger: triggerLabel,
+        cadence: taskTrigger?.cadence,
         profileName: options.profileName || 'desktop',
-        mode: task.mode || 'digital-twin-intel',
+        mode: task.mode || 'dsh-dti-intel',
         workspaceTitle: workspace.title,
         workspace: outputRoot,
         pipelineRoot: pipelineRoot || outputRoot,
@@ -284,6 +298,8 @@ export async function runTaskInNewSession(
         timeZone: taskTrigger?.timeZone || task.timeZone || 'Asia/Shanghai',
         timeoutMinutes: taskEffectiveLimits?.runTimeoutMinutes || taskLimits?.runTimeoutMinutes || 60,
         idleMinutes: taskEffectiveLimits?.idleTimeoutMinutes || taskLimits?.idleTimeoutMinutes || 5,
+        pushEnabled: (runtime as { pushEnabled?: boolean }).pushEnabled,
+        feishuEnabled: taskNotifications.feishu === true,
       })
       // A task may carry an absolute pipeline path outside its order; the
       // session runs in its own workspace, so rewrite those paths too.
@@ -336,19 +352,6 @@ export async function runTaskInNewSession(
       message = 'no turn boundary was recorded'
       addError(message, 'NO_TURN_BOUNDARY')
     }
-    const delivery = await deliverRun(task, runtime, pipelineRoot, status, runId, startedAt)
-    // A push failure is part of the run's evidence trail even when the run
-    // itself succeeded. Expected off-states (disabled/quiet/not configured)
-    // are preferences, not failures.
-    if (isObjectLike(delivery) && delivery.ok === false) {
-      const code = String(delivery.code || 'delivery_failed')
-      if (!['push_disabled', 'channel_disabled', 'quiet_hours', 'not_configured'].includes(code)) {
-        pushRunError(errors, {
-          phase: 'delivery', severity: 'warn', code,
-          message: '飞书推送失败：' + String(delivery.detail || code),
-        })
-      }
-    }
     const errorList = dedupeErrors(errors)
     const record: SessionRunRecord = {
       runId,
@@ -368,7 +371,6 @@ export async function runTaskInNewSession(
       waves: [{ wave: 1, status, roles: ['main'] }],
       runtime,
       ...(errorList.length > 0 ? { errors: errorList } : {}),
-      ...(delivery === undefined ? {} : { delivery }),
     }
     if (message) record.message = message
     writeTerminalRun(runRoot, record)

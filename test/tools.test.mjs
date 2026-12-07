@@ -50,15 +50,13 @@ test('lint accepts a valid daily report', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dti-lint-'))
   const report = join(dir, 'good.md')
   await writeFile(report, [
-    '## 数字孪生·物理AI·世界模型 行业情报 2026-12-03 📰',
+    '## 📰 情报日报 2026-12-03',
     '',
     '> 2026-12-03 | 共 1 条 | 数据源：测试',
     '',
-    '### 1. 测试标题 🏗️',
-    '- **来源：** 测试媒体 · 2026-12-02',
-    '- **链接：** [阅读原文](https://example.com)',
+    '### 1. 🏗️ 测试标题',
     '',
-    '一段包含具体事实的摘要。',
+    '一段包含具体事实的摘要（[测试媒体](https://example.com)，2026-12-02）。',
   ].join('\n'))
   const out = execFileSync('python3', [join(ROOT, 'tools/lint_report.py'), '--report', report], { cwd: ROOT }).toString()
   assert.ok(out.includes('LINT_OK'))
@@ -68,7 +66,7 @@ test('lint rejects tables and horizontal rules', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dti-lint-bad-'))
   const report = join(dir, 'bad.md')
   await writeFile(report, [
-    '## 数字孪生·物理AI·世界模型 行业情报 2026-12-03 📰',
+    '## 📰 情报日报 2026-12-03',
     '',
     '> 2026-12-03 | 共 1 条 | 数据源：测试',
     '',
@@ -77,11 +75,9 @@ test('lint rejects tables and horizontal rules', async () => {
     '',
     '---',
     '',
-    '### 1. 测试标题 🏗️',
-    '- **来源：** 测试媒体 · 2026-12-02',
-    '- **链接：** [阅读原文](https://example.com)',
+    '### 1. 🏗️ 测试标题',
     '',
-    '摘要。',
+    '摘要（[测试媒体](https://example.com)，2026-12-02）。',
   ].join('\n'))
   let status = 0
   try {
@@ -98,8 +94,8 @@ test('render_report builds a daily report from analysis and verified items', asy
   const out = join(f.dir, 'daily.md')
   execFileSync('python3', [join(ROOT, 'tools/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'daily', '--date', '2026-12-03', '--out', out], { cwd: ROOT })
   const text = await readFile(out, 'utf8')
-  assert.ok(text.includes('## 数字孪生·物理AI·世界模型 行业情报 2026-12-03'))
-  assert.ok(text.includes('### 1. 新事件测试标题 🏗️'))
+  assert.ok(text.includes('## 📰 情报日报 2026-12-03'))
+  assert.ok(text.includes('### 1. 🏗️ 新事件测试标题'))
   assert.ok(text.includes('https://example.com/new'))
 })
 
@@ -107,17 +103,14 @@ test('lint accepts a valid research report', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dti-lint-research-'))
   const report = join(dir, 'research.md')
   await writeFile(report, [
-    '## 数字孪生·物理AI·世界模型 研究报告 2026-12-03 📰',
+    '## 📰 情报研究 2026-12-03',
     '',
     '> 2026-12-03 | 共 1 个主题 | 数据源：测试',
     '',
-    '### 1. 测试主题 🔗',
+    '### 1. 🔗 测试主题',
     '',
     '#### 事件链',
     '事件链内容。',
-    '',
-    '#### 证据',
-    '证据内容。',
     '',
     '#### 影响判断',
     '影响内容。',
@@ -138,8 +131,8 @@ test('render_report builds a research report from themes', async () => {
   const out = join(f.dir, 'research.md')
   execFileSync('python3', [join(ROOT, 'tools/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'research', '--period', '2026-12-03', '--out', out], { cwd: ROOT })
   const text = await readFile(out, 'utf8')
-  assert.ok(text.includes('## 数字孪生·物理AI·世界模型 研究报告 2026-12-03'))
-  assert.ok(text.includes('### 1. 测试主题 🔗'))
+  assert.ok(text.includes('## 📰 情报研究 2026-12-03'))
+  assert.ok(text.includes('### 1. 🔗 测试主题'))
   assert.ok(text.includes('#### 事件链'))
 })
 
@@ -175,7 +168,6 @@ test('dti_task_create/list use the local task table, never the host schedule', a
     templateDir: join(ROOT, 'automation/templates'),
     pipelineRoot: dir,
     defaultCwd: dir,
-    defaultPreset: 'digital-twin-intel',
     timezone: 'Asia/Shanghai',
     locale: 'zh',
     useOwnScheduler: false,

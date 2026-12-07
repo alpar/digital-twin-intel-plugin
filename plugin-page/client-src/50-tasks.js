@@ -143,19 +143,18 @@
     const [timeZone, setTimeZone] = React.useState(task.timeZone || 'Asia/Shanghai');
     const [workspace, setWorkspace] = React.useState(task.workspace || '');
     const [workspaceTitle, setWorkspaceTitle] = React.useState(task.workspaceTitle || '');
-    const [mode, setMode] = React.useState(task.mode || 'digital-twin-intel');
+    const [mode, setMode] = React.useState(task.mode || 'dsh-dti-intel');
     const workspacesState = useEndpoint('/workspaces', 0);
     const modesState = useEndpoint('/modes', 0);
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
-    const [limitsOpen, setLimitsOpen] = React.useState(false);
     // Push switches live on the task; the webhook itself is plugin config, so
     // this block never asks for a URL.
     const [notify, setNotify] = React.useState(() => ({
       inApp: task.notifications?.inApp !== false,
       onFailure: task.notifications?.onFailure !== false,
       onSuccess: task.notifications?.onSuccess === true,
-      feishu: task.notifications?.feishu === true,
+      feishu: task.notifications?.feishu !== false,
     }));
     const [notifyError, setNotifyError] = React.useState('');
     // A configured webhook is only worth trusting once it has answered.
@@ -164,7 +163,7 @@
     const testFeishu = async () => {
       setFeishuState('testing'); setFeishuMessage('');
       try {
-        await postJson('/feishu/test', {});
+        await postJson('/feishu/test', { taskId: task.id, dryRun: false });
         setFeishuState('ok');
       } catch (error) {
         setFeishuState('fail');
@@ -452,7 +451,7 @@
         if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
         return h('div', { className: 'dti-detail-pane' }, runs.map((run, index) => h('div', { key: String(index), className: 'dti-card' },
           h('div', { className: 'dti-card-main' },
-            h('div', { className: 'dti-card-title' }, (run.status === 'success' ? '● ' : '● ') + (run.title || task.title)),
+            h('div', { className: 'dti-card-title' }, '● ' + (run.title || task.title)),
             h('div', { className: 'dti-card-meta' }, [formatTime(run.startedAt), t('duration') + ' ' + formatDuration(run.durationMs), t('steps') + ' ' + run.steps, t('toolCalls') + ' ' + run.toolCalls].filter(Boolean).join(' · '))),
           run.errorCount > 0 ? h('span', { className: 'dti-pill dti-pill-err' }, t('errors', { count: run.errorCount })) : null)));
       });

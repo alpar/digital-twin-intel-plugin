@@ -42,6 +42,6 @@ run_id：{{runId}}
 3. analyst 识别 5 个跨月趋势、3 个反例与 2 个下月观察指标。
 4. research-writer 写 reports/{{month}}-deepdive.md。
 5. Lead 验收：趋势有数据支撑、反例不是装饰、质量审计有统计口径。
-6. 发布飞书月报卡片；月度报告单独归档。
+6. 发布飞书月报卡片：运行 `node <PIPELINE_ROOT>/scripts/dsh_feishu_send.mjs --report <PIPELINE_ROOT>/reports/{{month}}-deepdive.md --task dti_builtin_monthly-deepdive`。默认标题为 📰 + 任务名称 + 研究月，副标题为 DSH 自动生成 · 每月 1 日 10:00。本轮若需特定措辞，可用 --title/--subtitle 传入覆盖；不传则按任务信息生成。月度报告单独归档。
 
 硬约束：月度统计必须由脚本计算，禁止手填；数据不足时如实写缺口。

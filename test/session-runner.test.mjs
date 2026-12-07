@@ -60,7 +60,7 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.equal(calls.prompt[0].sessionId, 'session-1')
     assert.ok(calls.promptSignals[0] instanceof AbortSignal, 'prompt must receive an AbortSignal as its second argument')
     assert.equal(typeof calls.promptSignals[0].throwIfAborted, 'function')
-    assert.match(calls.prompt[0].content[0].text, /【数字孪生情报 · 自动任务】/)
+    assert.match(calls.prompt[0].content[0].text, /【DTi 情报站 · 自动任务】/)
     assert.match(calls.prompt[0].content[0].text, /工作区: "投研工作区"/)
     assert.match(calls.prompt[0].content[0].text, /任务指令（唯一可执行指令）:/)
     const runs = readFileSync(join(root, 'runs.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
@@ -226,36 +226,6 @@ test('uses the current title when the selected workspace was renamed', async () 
 })
 
 
-test('delivers a completed task to Feishu when the task switch is on', async () => {
-  const { calls, ctx } = fakeContext()
-  const root = mkdtempSync(join(tmpdir(), 'dti-feishu-run-'))
-  let fetched = 0
-  const original = globalThis.fetch
-  globalThis.fetch = async () => { fetched += 1; return { ok: true, status: 200, json: async () => ({ code: 0 }) } }
-  try {
-    const record = await runTaskInNewSession(ctx, {
-      id: 't-feishu', title: '飞书任务', instruction: 'x', category: 'daily',
-      workspace: 'ws-1', workspaceTitle: '投研工作区',
-      notifications: { inApp: true, onFailure: true, onSuccess: true, feishu: true },
-      trigger: { timeZone: 'Asia/Shanghai' },
-    }, {
-      runRoot: root,
-      runtime: {
-        pushEnabled: true, autoPublish: true, notifyOnFailure: true,
-        feishuWebhook: 'https://open.feishu.cn/open-apis/bot/v2/hook/abc',
-      },
-      trigger: 'manual',
-    })
-    assert.equal(record.status, 'succeeded')
-    assert.equal(record.delivery.ok, true)
-    assert.equal(fetched, 1)
-    assert.equal(calls.prompt.length, 1)
-  } finally {
-    globalThis.fetch = original
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
 test('subagent tree waiting keeps the service receiver', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-session-tree-'))
   try {
@@ -325,35 +295,6 @@ test('run records tool failures from subagent sessions with CapGen-shaped entrie
     assert.match(first.call, /world model video generation/)
     assert.match(second.call, /humanoid robots world model/)
     assert.match(second.call, /reddit/)
-  } finally { rmSync(root, { recursive: true, force: true }) }
-})
-
-test('run records a delivery failure without failing the run', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dti-session-delivery-errors-'))
-  try {
-    const { ctx } = fakeContext()
-    const record = await runTaskInNewSession(ctx, {
-      id: 't-delivery', title: '推送失败', instruction: 'x', category: 'daily',
-      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
-      notifications: { feishu: true },
-    }, {
-      runRoot: root,
-      trigger: 'manual',
-      runtime: {
-        pushEnabled: true,
-        autoPublish: true,
-        feishuWebhook: 'https://evil.example.com/hook',
-        pushTimeoutMs: 1000,
-        pushRetryCount: 0,
-      },
-    })
-    assert.equal(record.status, 'succeeded')
-    assert.equal(record.errorCount, 1)
-    const deliveryError = record.errors.find(item => item.phase === 'delivery')
-    assert.ok(deliveryError, 'delivery failure missing from errors')
-    assert.equal(deliveryError.severity, 'warn')
-    assert.equal(deliveryError.code, 'invalid_webhook')
-    assert.match(deliveryError.message, /飞书推送失败/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -456,3 +397,45 @@ test('a failure keeps the call target, the reason and a long message', async () 
     assert.ok(err.message.includes('198.18.6.237'), 'the cause survives')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('subscribes to session/event globally so a scheduled run sees its session tree', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-global-'))
+  try {
+    const { ctx } = fakeContext()
+    let seenOptions
+    ctx.on = (event, handler, options) => { if (event === 'session/event') seenOptions = options; return () => {} }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-global', title: '定时日报', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'scheduled' })
+    assert.equal(record.status, 'succeeded')
+    assert.deepEqual(seenOptions, { global: true }, 'the listener must opt into global dispatch or a scheduled run misses subagent events')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('matches a subagent whose parentSession omits the session- prefix', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-prefix-'))
+  try {
+    const { ctx } = fakeContext()
+    const listeners = new Map()
+    ctx.on = (event, handler) => { listeners.set(event, handler); return () => {} }
+    const controller = ctx.get('sessionController')
+    // The created id carries the prefix, but this host reports lineage without it.
+    controller.create = async () => ({ sessionId: 'session-9' })
+    controller.prompt = async (_request, signal) => {
+      signal.throwIfAborted()
+      const child = { id: 'kid-1', header: { id: 'kid-1', parentSession: '9' } }
+      listeners.get('session/event')(child, { type: 'tool/call', data: { callId: 'k1', name: 'web_fetch', arguments: JSON.stringify({ url: 'https://x.test/a' }) } })
+      listeners.get('session/event')(child, { type: 'tool/result', data: { message: { isError: true, toolCallId: 'k1', content: [{ type: 'text', text: 'fetch exploded' }] } } })
+      return { accepted: true }
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-prefix', title: '前缀', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'scheduled' })
+    assert.equal(record.errorCount, 1, 'a lineage without the session- prefix must still match its run')
+    assert.equal(record.errors[0].tool, 'web_fetch')
+    assert.match(record.errors[0].call, /x\.test/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+

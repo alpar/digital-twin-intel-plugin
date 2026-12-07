@@ -73,7 +73,7 @@ test('client-src exists and 00/90 keep the loader envelope complete', () => {
 
   const prelude = fragmentText('00-prelude.js')
   const firstLine = prelude.split('\n')[0]
-  assert.equal(firstLine, "window.__ModuleLoader__.load({ id: '@dti/digital-twin-intel-page', factory: require => {")
+  assert.equal(firstLine, "window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require => {")
   assert.ok(prelude.includes('var module = { exports: {} };'), 'module shell must live in the prelude')
   assert.ok(prelude.includes('var exports = module.exports;'), 'exports alias must live in the prelude')
   assert.ok(prelude.includes("const React = require('react');"), 'react must be required in the prelude')
@@ -123,7 +123,7 @@ test('the factory loads from the minified bundle', async () => {
   ensureBuild()
   const descriptor = loadFactory('plugin-page/client.js')
   assert.ok(descriptor, 'the bundle must register through window.__ModuleLoader__')
-  assert.equal(descriptor.id, '@dti/digital-twin-intel-page')
+  assert.equal(descriptor.id, '@alpar/dsh-dti-intel-page')
   assert.equal(typeof descriptor.factory, 'function')
 
   const stubComponent = () => null

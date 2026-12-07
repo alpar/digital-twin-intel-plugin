@@ -6,6 +6,8 @@ import os
 import re
 import sys
 
+LINK_RE = r"\[[^\]]+\]\(https?://[^)]+\)"
+
 
 def load_items(path):
     data = json.load(open(path, encoding="utf-8"))
@@ -27,36 +29,37 @@ def main():
     date = args.date or analysis.get("date", "")
     period = args.period or analysis.get("period", date)
     source_stats = analysis.get("source_stats", "候选验收包")
+    report_name = str(analysis.get("task_name") or ("情报研究" if args.kind == "research" else "情报日报"))
     lines = []
 
     if args.kind == "daily":
         clusters = analysis.get("clusters", [])
-        lines.append("## 数字孪生·物理AI·世界模型 行业情报 " + date + " 📰")
+        lines.append("## 📰 " + report_name + " " + date)
         lines.append("")
         lines.append("> " + date + " | 共 " + str(len(clusters)) + " 条 | 数据源：" + source_stats)
         lines.append("")
         for i, cluster in enumerate(clusters, 1):
             ref = items.get((cluster.get("item_ids") or [""])[0], {})
-            lines.append("### " + str(i) + ". " + cluster.get("title", "未命名") + " " + cluster.get("emoji", "🏗️"))
-            lines.append("- **来源：** " + ref.get("source", "待补") + " · " + ref.get("published_at", date))
-            lines.append("- **链接：** [阅读原文](" + ref.get("url", "#") + ")")
-            lines.append("")
-            lines.append(cluster.get("summary", ""))
+            lines.append("### " + str(i) + ". " + cluster.get("emoji", "🏗️") + " " + cluster.get("title", "未命名"))
+            summary = cluster.get("summary", "")
+            url = ref.get("url", "")
+            if url and url != "#" and not re.search(LINK_RE, summary):
+                source = ref.get("source") or "来源"
+                published = ref.get("published_at") or date
+                summary = summary.rstrip() + "（[" + source + "](" + url + ")，" + published + "）"
+            lines.append(summary)
             lines.append("")
     else:
         themes = analysis.get("themes", [])
-        lines.append("## 数字孪生·物理AI·世界模型 研究报告 " + period + " 📰")
+        lines.append("## 📰 " + report_name + " " + period)
         lines.append("")
         lines.append("> " + period + " | 共 " + str(len(themes)) + " 个主题 | 数据源：" + source_stats)
         lines.append("")
         for i, theme in enumerate(themes, 1):
-            lines.append("### " + str(i) + ". " + (theme.get("title") or theme.get("theme") or "未命名") + " " + theme.get("emoji", "🔗"))
+            lines.append("### " + str(i) + ". " + (theme.get("emoji") or "🔗") + " " + (theme.get("title") or theme.get("theme") or "未命名"))
             lines.append("")
             lines.append("#### 事件链")
             lines.append(theme.get("event_chain", ""))
-            lines.append("")
-            lines.append("#### 证据")
-            lines.append(theme.get("evidence", ""))
             lines.append("")
             lines.append("#### 影响判断")
             lines.append(theme.get("impact", ""))

@@ -41,18 +41,9 @@ export interface AgentRow extends AgentRecordInput {
     role: string;
     status: string;
 }
-export interface ReadAgentsOptions {
-    wave?: unknown;
-}
 /** Append one run-level record to <runRoot>/runs.jsonl. */
 export declare function writeRun(runRoot: unknown, record?: RunRecordInput): RunRow;
 /** Append one wave-level record to <runRoot>/<runId>/waves.jsonl. */
 export declare function writeWave(runRoot: unknown, runId: unknown, wave?: WaveRecordInput): WaveRow;
 /** Append one agent/role-level record to <runRoot>/<runId>/agents.jsonl. */
 export declare function writeAgent(runRoot: unknown, runId: unknown, agent?: AgentRecordInput): AgentRow;
-/** Raw run-level rows, file order (dedup/window lives in the page reader). */
-export declare function readRuns(runRoot: unknown): Record<string, unknown>[];
-/** Wave rows for one run, file order. */
-export declare function readWaves(runRoot: unknown, runId: unknown): Record<string, unknown>[];
-/** Agent rows for one run; optionally scoped to a single wave. */
-export declare function readAgents(runRoot: unknown, runId: unknown, options?: ReadAgentsOptions): Record<string, unknown>[];

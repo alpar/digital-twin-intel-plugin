@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { createTaskStore } from '../automation/lib/task-store.js'
 import { createTaskService, TASK_PREFIX, displayTitle } from '../automation/lib/task-service.js'
 import { LIMIT_DEFAULTS } from '../automation/lib/task-model.js'
+import { apply } from '../config/index.js'
 
 const BUILTIN = {
   'daily-news': {
@@ -193,6 +194,27 @@ test('syncTemplate re-applies the template while keeping the task state', async 
   assert.equal(synced.state, 'paused', 'sync does not change active/dormant state')
   assert.deepEqual((await h.store.get(builtin.id)).overrides, {})
   assert.equal((await h.svc.list()).length, 1, 'synced task stays in the task list')
+  await rm(h.dir, { recursive: true, force: true })
+})
+
+test('promptFor combines the global gate and the task Feishu switch', async () => {
+  const h = await harness()
+  const task = await h.svc.create({
+    title: '推送闸门测试', instruction: '只做这件事', category: 'daily',
+    trigger: { cadence: 'daily', time: '08:00' },
+  })
+  apply(undefined, { pushEnabled: false, feishuHomeChatId: '' })
+  try {
+    const off = h.svc.promptFor(task)
+    assert.ok(off.includes('总开关=关闭'), 'global off must win')
+  } finally {
+    apply(undefined, { pushEnabled: true, feishuHomeChatId: '' })
+  }
+  const onDefault = h.svc.promptFor(task)
+  assert.ok(onDefault.includes('总开关=开启'), 'the task Feishu switch defaults on, so pushing is allowed when the global gate is on')
+  const feishuOff = await h.svc.patch(task.id, { notifications: { inApp: true, onFailure: true, onSuccess: false, feishu: false } })
+  const off = h.svc.promptFor(feishuOff)
+  assert.ok(off.includes('任务开关=关闭'), 'turning the task switch off must surface')
   await rm(h.dir, { recursive: true, force: true })
 })
 

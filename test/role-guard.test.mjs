@@ -53,7 +53,7 @@ test('non-leaf tools stay allowed for a role', () => {
 })
 
 test('main preset and unknown identity fail open', () => {
-  for (const claim of ['digital-twin-intel', undefined, 'other-preset']) {
+  for (const claim of ['dsh-dti-intel', undefined, 'other-preset']) {
     const reason = roleGuardReasonFor(ctxFor(claim))
     assert.equal(reason({ name: 'interrupt_agent', agent: { ctx: {} } }), undefined)
   }

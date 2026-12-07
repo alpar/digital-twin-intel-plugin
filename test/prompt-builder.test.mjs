@@ -17,7 +17,6 @@ const config = {
   // Isolated per test process: parallel test files must not share the task table.
   pipelineRoot: join(tmpdir(), 'dti-prompt-builder-test-' + process.pid),
   defaultCwd: '/tmp/work',
-  defaultPreset: 'digital-twin-intel',
   timezone: 'Asia/Shanghai',
 }
 

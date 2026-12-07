@@ -2,7 +2,6 @@ import type { IncomingMessage } from 'node:http';
 import { type TaskStore } from '../../automation/lib/task-store.js';
 import { type TaskService } from '../../automation/lib/task-service.js';
 import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js';
-import type { FeishuService } from '../../feishu/service.js';
 import { type TemplateRow } from '../server/index.js';
 /** A page task row: the shape the Tasks tab has always rendered. */
 export interface PageTaskRow {
@@ -50,22 +49,17 @@ export type AuthorizeFn = (req: IncomingMessage) => number | undefined;
 export interface PageHandlerOptions {
     pipelineRoot?: unknown;
     maxReports?: unknown;
-    maxRuns?: unknown;
     bundledTemplateRoot?: unknown;
     runTask?: (task: ResolvedTask) => unknown;
     listWorkspaces?: () => unknown;
     getWorkspaceTitle?: (id: string) => unknown;
     listModes?: () => Promise<unknown> | unknown;
-    actorSessionId?: unknown;
     appendRun?: (row: unknown) => void;
     authorize?: AuthorizeFn;
     /** Open one host file in its default application; tests inject a stub. */
     openPath?: (filePath: string) => Promise<void> | void;
     getSessionController?: () => SessionControllerLike | undefined;
     getSchedulerStatus?: () => unknown;
-    feishuService?: FeishuService;
-    feishuWebhook?: string;
-    feishuTitlePrefix?: string;
     [key: string]: unknown;
 }
 /** One dispatched request; `body()` is lazy so read-only routes never buffer. */
@@ -90,9 +84,6 @@ export interface PageContext {
     readonly maxReports: number;
     readonly maxRuns: number;
     readonly profileName: string;
-    readonly feishuWebhook: string;
-    readonly feishuTitlePrefix: string;
-    readonly feishuService?: FeishuService;
     readonly taskStore: TaskStore;
     getTaskService(): Promise<TaskService>;
     listPageTasks(): Promise<PageTaskRow[]>;

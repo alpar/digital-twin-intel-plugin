@@ -31,7 +31,7 @@ test('P4 acceptance artifact records measured results and the token gap', async 
   assert.ok(data.acceptance.quality_100pct)
   assert.ok(data.acceptance.latency_under_20min)
   // Token usage is measured from DSH session logs; the milestone must carry the numbers.
-  const milestones = JSON.parse(await readFile(join(ROOT, '../docs/digital-twin-intel-plugin-milestones.json'), 'utf8'))
+  const milestones = JSON.parse(await readFile(join(ROOT, '../docs/dsh-dti-intel-milestones.json'), 'utf8'))
   const p4 = milestones.phases.find(p => p.id === 'P4')
   assert.equal(p4.status, 'done')
   assert.equal(p4.evidence.token_measured, true)

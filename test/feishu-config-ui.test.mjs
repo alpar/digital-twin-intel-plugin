@@ -26,61 +26,78 @@ function runFactory(descriptor) {
   return descriptor.factory(name => (name === 'react' ? react : primitives))
 }
 
-test('connection validation enforces the documented rules', async () => {
-  const mod = runFactory(loadFactory('config-ui/client.js'))
-  const validate = mod.__test__.validateConnection
-  assert.equal(validate('webhook', { webhook: 'https://open.feishu.cn/open-apis/bot/v2/hook/abc' }, false), '')
-  assert.match(validate('webhook', { webhook: 'https://evil.example.com/x' }, false), /webhook/)
-  assert.equal(validate('app', { appId: 'cli_abc123', appSecret: 'secret123', chatId: 'oc_x' }, false), '')
-  assert.match(validate('app', { appId: 'bad', appSecret: 'secret123', chatId: 'oc_x' }, false), /App ID/)
-  assert.match(validate('app', { appId: 'cli_abc', appSecret: 'short', chatId: 'oc_x' }, false), /至少 8 位/)
-  assert.match(validate('app', { appId: 'cli_abc', appSecret: 'secret123', chatId: 'nope' }, false), /oc_/)
-  assert.equal(validate('app', { appId: 'cli_abc', appSecret: '', chatId: 'oc_x' }, true), '')
-})
-
-test('quiet-hours validation rejects malformed or equal endpoints', async () => {
-  const mod = runFactory(loadFactory('config-ui/client.js'))
-  const validate = mod.__test__.validateQuietHours
-  assert.equal(validate('22:00', '08:00'), '')
-  assert.match(validate('25:00', '08:00'), /HH:mm/)
-  assert.match(validate('22:00', '22:00'), /不能相同/)
-})
-
-test('config card has the four tabs in the new order', async () => {
+test('config card has push and components tabs with the push gate first', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  const order = ["value: 'connect'", "value: 'push'", "value: 'report'", "value: 'quiet'"]
-  let cursor = -1
-  for (const marker of order) {
-    const at = source.indexOf(marker, cursor + 1)
-    assert.ok(at > cursor, `tab order drifted at ${marker}`)
-    cursor = at
-  }
-  assert.ok(source.includes('tabConnect'), 'connection tab copy missing')
+  assert.ok(source.includes("value: 'push'"), 'push tab missing')
+  assert.ok(source.includes("value: 'components'"), 'components tab missing')
+  assert.equal(source.includes("value: 'report'"), false, 'report tab must be removed')
+  assert.ok(source.includes('tabPush'), 'push tab copy missing')
+  assert.ok(source.includes('componentsTitle'), 'components tab copy missing')
+  assert.equal(source.includes("panel('quiet'"), false, 'quiet hours must not have its own tab')
+  assert.ok(source.includes('h(SettingsForm,'), 'native SettingsForm must own the single save button')
+  assert.equal(source.includes('dti-config-save'), false, 'no second manual save button')
 })
 
-test('connection status card and actions use the page feishu endpoints', async () => {
+test('the push gate is the first control in the push panel', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  for (const marker of [
-    "feishuApi('/feishu/status')",
-    "feishuApi('/feishu/connect'",
-    "feishuApi('/feishu/test'",
-    "feishuApi('/feishu/disconnect'",
-    'dti-conn-card', 'dti-conn-grid', 'dti-dot', 'dti-conn-actions',
-    'statusTitle', 'saveTest', 'verifySave', 'disconnect',
-  ]) {
-    assert.ok(source.includes(marker), `missing connection UI marker: ${marker}`)
+  const panel = source.slice(source.indexOf("panel('push'"))
+  const gate = panel.indexOf('onTogglePush')
+  const plugin = panel.indexOf("ct('pluginTitle')")
+  const chat = panel.indexOf("stageField('feishuHomeChatId'")
+  assert.ok(gate >= 0, 'push gate missing from push panel')
+  assert.ok(gate < plugin, 'push gate must precede the plugin detection card')
+  assert.ok(chat > plugin, 'chat id stays under the push section')
+})
+
+test('preference edits stage into the model for unified save', async () => {
+  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  assert.ok(source.includes('defaultValue: value'), 'preference inputs must be uncontrolled')
+  assert.ok(source.includes('const stageField ='), 'edits must stage into the model')
+  assert.ok(source.includes('const commitField ='), 'blurred fields must be validated')
+  assert.ok(source.includes('onSave: props.save'), 'native SettingsForm owns the single save action')
+  assert.ok(source.includes("props.edit(key, String(raw))"), 'staging must pass a non-empty string to light dirty')
+})
+
+test('connection section detects feishu-im and keeps the chat id', async () => {
+  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  assert.ok(source.includes('FEISHU_IM_PACKAGE'), 'must name the feishu-im plugin')
+  assert.ok(source.includes('listBundles'), 'must query installed bundles')
+  assert.ok(source.includes('plugin-manager/changed'), 'must refresh on plugin install changes')
+  assert.ok(source.includes('FEISHU_IM_REPO'), 'must offer an install guide link')
+  assert.ok(source.includes('pluginRecheck'), 'must offer a recheck action')
+  assert.ok(source.includes("stageField('feishuHomeChatId'"), 'chat id must stay editable')
+  const panel = source.slice(source.indexOf("panel('push'"))
+  for (const removed of ["feishuApi('/feishu/connect'", "feishuApi('/feishu/test'", 'SettingsSecretField', 'dti-feishu-secret']) {
+    assert.equal(panel.includes(removed), false, 'obsolete Feishu config remains in UI: ' + removed)
   }
 })
 
-test('connection copy is bilingual and mentions the secret-only-write rule', async () => {
+test('removed preference controls are gone from the UI', async () => {
+  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  for (const removed of ['quietHoursStart', 'quietHoursEnd', 'reportLimit', 'dedupWindowDays',
+    'autoPublish', 'notifyOnFailure', 'dailySchedule', 'weeklySchedule', 'pushTimeoutMs', 'pushRetryCount']) {
+    assert.equal(source.includes(removed), false, 'removed preference still in UI: ' + removed)
+  }
+})
+
+test('connection copy is bilingual', async () => {
   const mod = runFactory(loadFactory('config-ui/client.js'))
   const copy = mod.__test__.CONNECT_COPY
   assert.deepEqual(Object.keys(copy).sort(), ['en', 'zh'])
   for (const lang of ['zh', 'en']) {
-    for (const key of ['tabConnect', 'statusTitle', 'saveTest', 'verifySave', 'test', 'recheck', 'disconnect']) {
+    for (const key of ['tabPush', 'chatIdLabel', 'chatIdHint', 'pluginTitle', 'pluginInstalled',
+      'pluginMissing', 'pluginInstallDocs', 'pluginRecheck']) {
       assert.equal(typeof copy[lang][key], 'string', `${lang}.${key} missing`)
       assert.ok(copy[lang][key].length > 0)
     }
   }
-  assert.match(copy.zh.appHint, /只写不回显/)
+})
+
+test('push switch auto-saves and the components tab bridges the host rows', async () => {
+  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  assert.ok(source.includes("'data-dti-config-tab': tab"), 'card must expose the active tab for the host-rows rule')
+  assert.ok(source.includes("panel('components'"), 'components panel missing')
+  assert.ok(source.includes('bundleRowCount'), 'component count reader missing')
+  assert.ok(source.includes('saveConfig({ pushEnabled: value })'), 'push switch must write through saveConfig')
+  assert.ok(source.includes('clearTimeout(pushTimer.current)'), 'push auto-save must debounce')
 })

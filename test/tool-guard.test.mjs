@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apply } from '../preset/digital-twin-intel/tool-guard.js'
+import { apply } from '../preset/dsh-dti-intel/tool-guard.js'
 
 test('DTI leaf tool guard denies CodeBuddy and team tools but keeps role tools', () => {
   const calls = []

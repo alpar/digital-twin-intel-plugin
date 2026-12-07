@@ -35,24 +35,35 @@ export const DAILY_MAX_ITEMS = 25
 /** Report kinds, matching the filename families the page lists. */
 export type ReportKind = 'daily' | 'weekly' | 'monthly' | 'research'
 
-/** The title each kind of report must carry, with the period filled in. */
-export const REPORT_TITLE_TEMPLATES: Readonly<Record<ReportKind, string>> = {
-  daily: '📰 数字孪生·物理AI·世界模型 行业情报 {period}',
-  weekly: '📰 数字孪生·物理AI·世界模型 研究报告 {period}',
-  monthly: '📰 数字孪生·物理AI·世界模型 研究报告 {period}',
-  research: '📰 数字孪生·物理AI·世界模型 研究报告 {period}',
-}
-
 /** The emoji a document title may open with; kept beside the templates. */
 export const TITLE_EMOJI: readonly string[] = ['📰', '📊']
 
-/** The section names a research topic must carry, in order. */
-export const RESEARCH_SECTIONS: readonly string[] = [
-  '事件链',
-  '影响判断',
-  '反例与不确定性',
-  '观察指标',
-]
+/** The emoji that opens every report title and every Feishu card title. */
+export const REPORT_TITLE_EMOJI = '📰'
+
+/** ISO week number for a calendar date. */
+function isoWeek(y: number, m: number, d: number): number {
+  const date = new Date(Date.UTC(y, m - 1, d))
+  const day = date.getUTCDay() || 7
+  date.setUTCDate(date.getUTCDate() + 4 - day)
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1))
+  return Math.ceil((((date.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
+}
+
+/** The period token a report title carries: daily YYYY-MM-DD, weekly YYYY-Www, monthly YYYY-MM. */
+export function reportTitlePeriod(cadence: unknown, year: number, month: number, day: number): string {
+  const cad = String(cadence || 'daily')
+  const mm = String(month).padStart(2, '0')
+  if (cad === 'monthly') return year + '-' + mm
+  if (cad === 'weekly') return year + '-W' + String(isoWeek(year, month, day)).padStart(2, '0')
+  return year + '-' + mm + '-' + String(day).padStart(2, '0')
+}
+
+/** One report title everywhere: emoji + task name + period, the same as the Feishu card. */
+export function buildReportTitle(name: unknown, period: string, emoji: string = REPORT_TITLE_EMOJI): string {
+  const taskName = String(name ?? '').trim()
+  return (emoji + ' ' + taskName + (period ? ' ' + period : '')).trim()
+}
 
 /**
  * Prefixes a writer may still put on a conclusion. They are stripped before
@@ -68,24 +79,6 @@ export const SECONDARY_PREFIXES: Readonly<Record<string, string>> = {
 
 /** The emoji character class shared by every heading parser. */
 export const EMOJI_CLASS = '[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]'
-
-/** The label of a category by key, falling back to the key itself. */
-export function categoryLabel(key: unknown): string {
-  const found = REPORT_CATEGORIES.find(item => item.key === String(key))
-  return found ? found.label : String(key ?? '')
-}
-
-/** The emoji of a category by key, or the cross-topic marker when unknown. */
-export function categoryEmoji(key: unknown): string {
-  const found = REPORT_CATEGORIES.find(item => item.key === String(key))
-  return found ? found.emoji : '🔗'
-}
-
-/** Build the title for a report kind and period. */
-export function reportTitleFor(kind: ReportKind, period: string): string {
-  const template = REPORT_TITLE_TEMPLATES[kind] || REPORT_TITLE_TEMPLATES.daily
-  return template.replace('{period}', period)
-}
 
 /**
  * Which report kind a filename belongs to. Mirrors the filename families the

@@ -1,6 +1,6 @@
 ---
 name: dti-pipeline-roots
-description: 数字孪生情报流水线的项目根发现与路径约定：在任何机器、任何 profile、任何工作区下定位根目录与 DSH 工具，禁止硬编码用户目录。
+description: DTi 情报站流水线的项目根发现与路径约定：在任何机器、任何 profile、任何工作区下定位根目录与 DSH 工具，禁止硬编码用户目录。
 ---
 
 # 流水线根与工具定位
@@ -32,7 +32,7 @@ shell 中先 `cd "$ROOT"` 再用相对路径；不要拼接 `/Users/...` 或 `~/
 ## 4. 工具定位
 - MCP 检索：优先环境变量 `MCP_FREE_SEARCH_BIN`；否则在所有 `<home>/.dsh/profiles/*/node_modules/.bin/` 下找 `dsh-free-search-mcp`。profile 名不止 `desktop`，不要写死。
 - 飞书脚本：优先 `DSH_FEISHU_PLUGIN_DIR`；否则跨 profile 找 `dsh-plugin-feishu-im`。状态文件优先 `DSH_FEISHU_STATE`，默认 `<home>/.dsh/feishu-im/state.json`。
-- 插件包：跨 profile 找 `node_modules/@dti/digital-twin-intel`，用 `require.resolve('@dti/digital-twin-intel/package.json')` 取其真实目录。
+- 插件包：跨 profile 找 `node_modules/@alpar/dsh-dti-intel`，用 `require.resolve('@alpar/dsh-dti-intel/package.json')` 取其真实目录。
 
 ## 5. 任务工作区边界
 会话在任务选定的工作区运行，写文件只落在会话工作区内；流水线根的 `runs/`、`reports/` 由宿主在回合结束后同步。不要在 prompt 里要求 Agent 直接写流水线根，也不要为访问流水线根提权。

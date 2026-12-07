@@ -38,10 +38,5 @@ export interface DedupStats {
 export declare function normalizeTitle(title: unknown): string;
 /** Normalise a URL: drop the query and fragment, which are usually tracking. */
 export declare function normalizeUrl(url: unknown): string;
-/**
- * Split candidates into new and already-seen. `runId` is recorded on new rows so
- * a later run can tell which run first surfaced a title.
- */
-export declare function partition<T extends DedupCandidate>(root: string, candidates: readonly T[] | null | undefined, runId: unknown): PartitionResult<T>;
 /** Read-only view for the page: how many titles are recorded, and the latest. */
 export declare function stats(root: string): DedupStats;

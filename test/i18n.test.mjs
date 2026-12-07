@@ -62,7 +62,7 @@ test('placeholder substitution is literal and leaves unknown names intact', () =
 
 test('translator binds one locale', () => {
   const t = translator('en')
-  assert.equal(t('secret.label'), en.secret.label)
+  assert.equal(t('card.title'), en.card.title)
   assert.equal(resolveLocale('en'), 'en')
   assert.equal(resolveLocale('klingon'), 'zh')
   assert.deepEqual(Object.keys(LOCALES).sort(), ['en', 'zh'])
@@ -72,7 +72,7 @@ test('the client bundle carries the same tables and lookup semantics', async () 
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(client.includes('LOCALE_TABLES'), 'client must embed locale tables')
   // The embedded copy must contain the same top-level sections as the files.
-  for (const section of ['card', 'fields', 'secret', 'tools', 'errors', 'params', 'logs']) {
+  for (const section of ['card', 'fields', 'tools', 'errors', 'params', 'logs']) {
     assert.ok(client.includes('"' + section + '"'), 'client locale table missing section: ' + section)
   }
   assert.ok(client.includes('digLocale'), 'client must implement the same lookup helper')

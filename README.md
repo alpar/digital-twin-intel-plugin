@@ -1,6 +1,6 @@
-# Digital Twin Intel Plugin
+# DTi 情报站（DTi Intelligence）
 
-数字孪生 / 物理AI / 世界模型情报插件：主会话编排六个子智能体，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
+DTi 情报站（DTi）：通用情报站插件，主会话编排六个子智能体，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
 
 ## 架构
 
@@ -48,12 +48,12 @@ npm run rubric
 ## 安装
 
 ~~~bash
-dsh plugin --profile dti add /absolute/path/to/digital-twin-intel-plugin
+dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 ~~~
 
 安装目标必须是含 dsh-web-app / agentPresets 服务的 profile（如 web、desktop）。只有 dsh-base 的空 profile 会让七颗 preset 停在 pending。
 
-重启 DSH 后，在预设选择器中选择「数字孪生情报·自动模式」。
+重启 DSH 后，在预设选择器中选择「DTi 情报站」。
 
 ## 使用
 
@@ -84,13 +84,13 @@ dti_task_create({ id: "weekly-research" })
 ## 目录
 
 ~~~text
-digital-twin-intel-plugin/
+dsh-dti-intel/
   package.json
   tsconfig.json
   src/                      TypeScript 宿主源码
   lib/                      构建产物
-  preset/digital-twin-intel/agent.patch.yml
-  preset/digital-twin-intel/skills/
+  preset/dsh-dti-intel/agent.patch.yml
+  preset/dsh-dti-intel/skills/
   automation/templates/     运行时模板资产（构建时复制到 lib/automation/templates）
   config/plugin-config.schema.json
   config-ui/                配置卡源码与产物
@@ -128,7 +128,7 @@ npm test
 ## 回滚
 
 ~~~bash
-dsh plugin --profile dti remove @dti/digital-twin-intel
+dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ~~~
 
 ## 故障排查
@@ -162,4 +162,4 @@ npm run check:pack     # 发布包完整性
 
 ## 仓库
 
-https://github.com/alpar/digital-twin-intel-plugin
+https://github.com/alpar/dsh-dti-intel

@@ -1,6 +1,115 @@
 # Changelog
 
-本文件记录 digital-twin-intel 插件的可见变更。版本号遵循语义化版本。
+本文件记录 DTi 情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
+
+## [0.28.0] - 2026-12-07
+
+### 全量改名：DTi 情报站 / DTi Intelligence
+
+- **包与身份**：npm 包名 `@alpar/dsh-dti-intel`，显示名 `DTi 情报站`（英文 `DTi Intelligence`）；预设 id `dsh-dti-intel`，目录 `preset/dsh-dti-intel`
+- **面板与文案**：侧栏入口、页面标题、角色名（情报站中文采集 / 英文采集等）、persona 引导统一为带空格的「DTi 情报站」；中英副标题为「多领域情报 · 日报 · 周期研究」
+- **mode 默认值**：前端新建/编辑、服务端 task-service / task-model / session-runner / plugin-page 全部默认 `dsh-dti-intel`，不再留空
+- **报告标题**：统一为 `📰 <任务名> <周期>`，与飞书卡片标题一致（日报 YYYY-MM-DD、周报 YYYY-Www、月报 YYYY-MM）
+- **通知默认**：飞书推送与推送总开关默认开启
+- **文档**：README / CONTRIBUTING / RUBRIC / 报告格式文档全部改名；README 仓库链接指向 `alpar/dsh-dti-intel`
+- **GitHub 仓库**：由 `digital-twin-intel-plugin` 改名为 `dsh-dti-intel`（旧 URL 自动重定向）
+- **验证**：518 项测试通过；check / check:compat 8-8 / check:pack 156 / check:rubric 100% 全绿
+
+### 修复：英文占位文案与注释工程名
+
+- 配置页英文 `instructionPlaceholder` 原写着 digital twin / physical AI / world model，改为通用 relevant-domain，与中文对齐
+- `errors.ts`、`i18n.ts` 注释里的旧工程名统一为 DTi Intel
+
+### 飞书推送收敛为单一老脚本路径
+
+- **移除内置 deliverRun**：删除 `deliverRun`、`automation/lib/feishu.ts`（webhook buildCard/send）、`feishu-card-meta.ts` 及 `src/feishu/{service,client,state}.ts`；session-runner 不再在 run 终态自动推送
+- **移除冗余路由与字段**：删除 `/feishu/status|connect|disconnect` 三个路由与对应 service；config schema/fields/patch 只保留 `feishuHomeChatId`，删除 webhook/appId/appSecretRef/domain/atAll
+- **测试推送改走老脚本**：`/feishu/test` 重写为 execFile 调用 `dsh_feishu_send.mjs --report <最新报告> --task <id> [--chat <群>]`，与真实交付同一实现，不新建发送逻辑
+- **配置页保留**：检测 dsh-plugin-feishu-im 安装 + 引导 + 群 ID 输入（走 pluginManager，不依赖已删服务）
+- **验证**：521 项测试通过；`/feishu/test` 端到端 dry-run 返回 `📰 数字孪生日报 2026-12-07 / DSH 自动生成 · 每日 08:00`
+
+### 飞书大标题改为任务信息生成
+
+- 去掉报告 H1 作为大标题的来源，改为 `emoji + 任务名称 + 日期（周期）`：日报「📰 数字孪生日报 2026-12-07」、周报「📰 数字孪生周度研究 2026-W02」、月报「📰 数字孪生月度深潜 2026-12」
+- 任务名称取 tasks.json，周期从报告文件名提取（日报 YYYY-MM-DD、周报 YYYY-Wxx、月报 YYYY-MM），不再受报告 H1 写法影响
+- --title/--subtitle 可外部传入覆盖；不传时由脚本按任务信息生成
+- 同步修改 weekly/monthly 模板、task-prompt.md、RUNBOOK.md 的发布规范：只传 --report 与 --task，禁止自行拼接标题
+- 547 项测试通过，三份报告真实推送均成功
+
+### 修复：飞书大标题 emoji 位置不统一
+
+- **根因**：脚本照搬报告 H1，而三种报告的 📰 位置不一致（日报/周报在前、月报在末尾）。与 DSH 重启无关——运行时脚本每次执行都重新读取
+- **修复**：脚本新增 `normalizeTitle()`，把末尾的 📰 统一移到标题最前
+- **验证**：三种报告 dry-run 标题均以 📰 开头；重新真实推送三张卡片均成功
+
+### 修复：飞书副标题未按规定生成
+
+- **根因**：运行时脚本 `dsh_feishu_send.mjs` 的默认副标题过于笼统，agent 发周报时自行拼出「数字孪生周度研究 · 2026-W02 · 2026-12-07」。三条代码路径都没有强制规范，导致每次副标题都可能不同
+- **修复（运行时脚本）**：新增 `--task` 参数；副标题由脚本从 tasks.json 的 trigger 生成（每日/每周X/每月X日 + 时间），标题取报告 H1；`--subtitle` 可外部传入覆盖，不传时按任务信息生成
+- **修复（模板）**：weekly/monthly 模板的发布步骤改为明确的 `--task <id>` 命令，禁止 agent 传 `--title/--subtitle` 或自行拼接
+- **验证**：三种报告 dry-run 的标题与副标题均正确；乱拼副标题被拒绝；547 项测试通过
+
+### 运行失败采集：定时运行也记录 timeout / 失败 / 异常
+
+- **修复**：`session/event` 订阅改为 `{ global: true }`。定时触发（scheduler 上下文）的运行此前收不到任务会话及其子代理的事件，子代理的取数失败（Reddit 404、证书不匹配、SSRF、搜索超时等）全部漏采，运行列表把「有失败」误报成「无错误」。现在与页面手动运行一致地采集
+- **修复**：血缘判断在比较前归一化 `session-` 前缀——主会话 id 带前缀、子代理 id 可能不带、`parentSession` 恒带前缀，避免子代理不可达而丢失败
+- **修复**：`backfill-run-errors.mjs` 建子会话索引时同样归一化 `parentSession` 的 `session-` 前缀；此前回填永远无法沿血缘展开到子代理，历史 `runs.jsonl` 无法补齐失败
+- **新增**：`npm run backfill:runs -- --run <runId>` 定向回填单个运行；仍处于 running 的运行自动跳过，避免被其终态行覆盖
+- **说明**：运行状态仍只由 `turn/end` 决定（成功的运行可以带 `errors`）；工具失败只写入 `errors[]`，在运行页以「⚠ N」徽标展开、并按状态可筛选
+
+### 配置页飞书栏收敛
+
+- 飞书页签去掉 Webhook、App ID、App Secret、连接方式、@所有人等全部连接配置，只保留两项：检测 dsh-plugin-feishu-im 是否安装（经 remote.pluginManager.listBundles，监听 plugin-manager/changed 刷新）+ 安装引导（GitHub 文档链接、重新检测）；飞书群 ID 继续可编辑
+- 报告与安静时段页签、偏好字段与统一保存保持不变
+- 需安装 dsh-plugin-feishu-im 后推送才可用，群 ID 留空用插件默认群
+
+### 飞书卡片标题按任务信息生成
+
+- **修复**：卡片大标题不再用固定前缀拼接，改为优先取报告的 H1（日报=行业情报、周报=研究报告、月报=研究报告），回退任务标题、任务 id
+- **修复**：副标题写死的「DSH 自动生成 · 每日 08:00」改为依据 `task.trigger` 生成：每日 08:00 / 每周一 09:00 / 每月 1 日 10:00 / 每月末 10:00
+- **新增**：`src/automation/lib/feishu-card-meta.ts` 纯函数 `taskScheduleLabel` / `taskCardTitle`，配 6 条测试
+- **说明**：运行时旧脚本 `~/.dsh/automation/.../dsh_feishu_send.mjs` 里仍有写死的副标题，属于运行时数据、不在插件仓库，需单独处理
+
+### 配置页样式与交互（第二轮）
+
+- **修复**：输入框聚焦去掉浏览器默认黑色粗 outline，与 CapGen 一致
+- **修复**：双列字段去掉每个字段的上边框，改为行级分隔
+- **修复**：按钮 CSS 逐字对齐 CapGen 的 `capital-config-cache-button`（含 transition、focus outline），主按钮改用 `data-variant` 而非自定义类
+- **修复**：凭据服务未注入页面插件——`ctx.get('credentials')` 在 apply 顶部同步读取时拿不到，飞书所有写操作返回 503。改为把 `credentials` 加入 `ctx.inject` 依赖，在注入回调里构造 `feishuService`
+- **修复**：偏好改为统一保存——编辑时 `props.edit` stage 到宿主模型点亮原生保存按钮，保存时由模型逐字段写入；不再失焦即时写、保存按钮不再常驻灰态
+- **修复**：连接流程只清密钥草稿，不再 `discard` 误清偏好草稿
+- **待补**：群机器人 Webhook 地址由内部固定，UI 不再要求填写；实际地址待用户提供后填入配置
+
+### 修复：重启后配置项消失
+
+- **根因（真正）**：重构时删掉了局部变量 `channels`，但推送面板仍引用它。客户端渲染时抛 `ReferenceError: channels is not defined`，卡片注册存在但 `active: false`，整页配置项因此全部不显示。上一轮误判为字段注册不足
+- **修复**：补回 `channels` 定义，卡片恢复正常渲染
+- **回归**：新增 `test/config-card-render.test.mjs`，用桩化宿主原语真实渲染 summary/page/只读/不可用四种状态，任何渲染期抛错都会让测试失败——字符串断言无法发现这类未定义引用
+- **复核**：通过 Client Inspect 确认 `plugins.bundle.config` 下 `@alpar/dsh-dti-intel` 此前为 `active: false`，修复后渲染不再抛错
+
+### 修复：SettingsFormModel 字段注册
+
+- **根因**：上一轮把字段注册从全部 18 个删到只剩密钥字段
+- **修复**：恢复 18 个字段注册（与已发布 0.27.0 一致），偏好仍走失焦即时写入
+- **回归**：测试钉住 18 个字段必须注册并进入模型
+
+### 配置页样式对齐 DSH / CapGen
+
+- **修复**：配置页改回宿主原生控件（`SettingsForm` / `SettingsFormModel` / `SegmentedControl` / `Switch` / `SettingsSecretField`），与 CapGen 设置卡同一套外观与主题 token，浅色主题不再出现自绘深色按钮
+- **修复**：偏好字段改为非受控输入 + 失焦即时写入（CapGen 数据流），避免 store 发布时回弹用户输入；每个字段只校验自身格式，单个非法值不再卡住无关字段
+- **修复**：密钥由 `SettingsFormModel` 原生保存；`feishu/connect` 成功后 `discard` 暂存密钥，避免过期值被二次写入；保存密钥期间禁用密钥输入，切换连接方式时清理暂存
+- **修复**：连接表单补齐输入 id 与 label 关联；CSS 用 `--dsw-focus-ring-width` 等宿主 token
+
+### 插件配置页
+
+- **修复**：只保留一个「保存配置」按钮。连接页原来的「保存并测试」「验证并保存」改为「测试并连接」「校验并连接」，连接配置仍由飞书连接接口写入
+- **修复**：全局保存只提交推送与报告偏好字段，不再用旧草稿覆盖飞书 webhook / App ID / chat_id
+- **修复**：按钮与输入框改为原生控件 + 宿主主题 token（`--dsw-alias-*`），不再依赖 `@deepseek-ai/dsh-client-ui-primitives`，浅色主题不再出现深色实心按钮
+- **修复**：飞书页只保留必要项（webhook 或 App ID + App Secret + chat_id）；去掉 @所有人开关与域名选择器
+- **修复**：「报告」与「安静时段」合并为一个页签
+- **修复**：飞书应用模式不再把读取机器人信息当作连接成功的前提；只有 im 发消息权限的应用也能连上
+- **修复**：连接测试失败时仍刷新状态并提示「连接已保存，但测试消息发送失败」；凭据服务缺失时显示可读原因；只读模式显示说明
+- **回归**：534/534 测试、compat 8/8、pack 166 文件、rubric 100%
 
 ## [0.27.0] - 2026-12-06
 
@@ -846,7 +955,7 @@ CapGen 定义 6 个预设，界面只显示 3 个，差额正是三个正 order 
 
 宿主的 `readPluginMeta` 通过 `resolvePluginResource('<pkg>/locale/en.json')` 读取显示名，这个解析走 `exports` 映射。缺这条通配导出时解析失败，`meta` 为 `undefined`，客户端回退到包名——即使 `locale/*.json` 里写好了 `meta.title` 也不会被读到。
 
-0.7.1 只补了 locale 文件内容，没补导出，所以重启后仍显示 `@dti/digital-twin-intel`。
+0.7.1 只补了 locale 文件内容，没补导出，所以重启后仍显示 `@alpar/dsh-dti-intel`。
 
 ### 验证
 
@@ -1043,7 +1152,7 @@ i18n 与运行日志。功能行为不变。
 
 ### 新增
 
-- 插件骨架：`@dti/digital-twin-intel`，含 7 个 Agent 预设与角色树。
+- 插件骨架：`@alpar/dsh-dti-intel`，含 7 个 Agent 预设与角色树。
 - 自动任务：3 个模板（日报、周报、月度深挖），`dti_task_create` 绑定 `agentPreset`。
 - 详情页配置：`SettingsForm` + `SettingsSecretField`，密钥落 DSH credentials。
 - 数据契约：候选、校验、分析、报告四段流水线，含 schema。

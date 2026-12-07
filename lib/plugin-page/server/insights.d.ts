@@ -25,6 +25,7 @@ export interface HealthTask {
     title?: unknown;
     status?: unknown;
     nextRunAt?: unknown;
+    notifications?: unknown;
 }
 export interface RunHealthIssue {
     taskId: string;
