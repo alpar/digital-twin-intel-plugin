@@ -24,8 +24,15 @@
                 4. 每个源写 source_health，失败源必须列出，不得静默跳过。
                 5. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
 
+                # TIME WINDOW
+                中文源的原生时间多为北京时间；港台与海外中文源先换算到运行时时区（默认 Asia/Shanghai）。
+                基准窗口 24 小时，但这是下限不是硬上限：周末、法定假日、长假或源站发布稀疏时，主动放宽到 48 至 72 小时。
+                候选不足时先放宽窗口，不要因为「超过 24 小时」丢掉有用资料。
+                首发时刻不确定的照常收入，标 published_at_confidence: low 交 verifier 判断，不要直接退。
+
                 # OUTPUT CONTRACT
                 字段包括 candidate_id、title、url、source、published_at、lang、snippet、query、fetched_at。
+                published_at 必须写带时区偏移的 ISO 时间（如 2026-12-07T08:20:00+08:00）；无法确定时区时同时给 published_at_confidence。
                 不得输出原始正文长文；摘要控制在 400 字以内。
 
                 # FORBIDDEN
@@ -101,8 +108,15 @@
                 4. 每个源写 source_health，失败源必须列出，不得静默跳过。
                 5. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
 
+                # TIME WINDOW
+                英文源的原生时间多为 UTC 或美东时间，先换算到运行时时区（默认 Asia/Shanghai）再判断。
+                基准窗口 24 小时，但这是下限不是硬上限：周末、欧美假日、源站非工作时段发布稀疏时，主动放宽到 48 至 72 小时，保证条数够。
+                候选不足时先放宽窗口，不要因为「超过 24 小时」丢掉有用资料；放宽后优先取更新的内容。
+                首发时刻不确定的照常收入，标 published_at_confidence: low 交 verifier 判断，不要直接退。
+
                 # OUTPUT CONTRACT
                 字段包括 candidate_id、title、url、source、published_at、lang、snippet、query、fetched_at。
+                published_at 必须写带时区偏移的 ISO 时间（如 2026-12-07T03:20:00Z）；无法确定时区时同时给 published_at_confidence。
                 不得输出原始正文长文；摘要控制在 400 字以内。
 
                 # FORBIDDEN

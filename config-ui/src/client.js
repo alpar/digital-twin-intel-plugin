@@ -485,7 +485,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
           key: BUNDLE_NAME,
           locale: LOCALE_NS,
           inject: () => ({
-            hooks: { dtiCard: store },
+            hooks: { ddiCard: store },
             ...model.actions(),
             checkPlugin,
             bundleRowCount: readBundleRowCount,

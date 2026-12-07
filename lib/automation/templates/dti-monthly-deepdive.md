@@ -34,6 +34,7 @@ variables: [month, runId, pipelineRoot]
 研究月：{{month}}
 run_id：{{runId}}
 流水线根目录：{{pipelineRoot}}
+时区：Asia/Shanghai（所有时间判断以此为准）
 
 你是主会话 Lead。本轮产出月度深潜报告：
 

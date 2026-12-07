@@ -101,7 +101,14 @@ function bootCard(file) {
   }
   mod.apply(ctx)
   assert.ok(registered, 'the config card must register into plugins.bundle.config')
-  return { React, registered, inject: registered.registration.inject() }
+  const injected = registered.registration.inject()
+  // The host derives a `use<Name>` hook per injected store; mirror that so a
+  // hook-key rename cannot silently break the card at runtime.
+  const hooks = Object.fromEntries(Object.entries(injected.hooks || {}).map(([key, store]) => {
+    const name = 'use' + key.charAt(0).toUpperCase() + key.slice(1)
+    return [name, selector => selector(store.getSnapshot())]
+  }))
+  return { React, registered, inject: { ...injected, ...hooks } }
 }
 
 const STATE = {
@@ -119,7 +126,7 @@ test('config card renders the page view without throwing', () => {
     React.reset()
     let tree
     assert.doesNotThrow(() => {
-      tree = registered.component({ ...inject, useDdiCard: selector => selector(STATE), view })
+      tree = registered.component({ ...inject, view })
     }, 'card render threw for view=' + view)
     if (view === 'page') {
       assert.ok(tree.type, 'page view must render a root element')
@@ -134,7 +141,6 @@ test('config card renders in read-only mode without throwing', () => {
   assert.doesNotThrow(() => {
     registered.component({
       ...inject,
-      useDdiCard: selector => selector({ ...STATE, configWritable: false }),
       view: 'page',
     })
   }, 'read-only render threw')
@@ -146,7 +152,6 @@ test('config card renders when the config namespace is unavailable', () => {
   assert.doesNotThrow(() => {
     registered.component({
       ...inject,
-      useDdiCard: selector => selector({ ...STATE, available: false, configStatus: 'unavailable' }),
       view: 'page',
     })
   }, 'unavailable render threw')

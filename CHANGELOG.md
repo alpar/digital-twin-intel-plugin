@@ -2,6 +2,33 @@
 
 本文件记录 DTi 情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [0.29.1] - 2026-12-08
+
+### 修复：插件配置页空白
+
+- **根因**：改名后组件调用 `props.useDdiCard`，但注入键仍是 `hooks: { dtiCard }`，宿主据此只生成 `useDtiCard`，渲染时抛 `useDdiCard is not a function`
+- **修复**：注入键改为 `ddiCard`，与组件调用一致
+- **测试**：渲染测试改为从 `injected.hooks` 推导 hook 名（负向验证：改回旧名后三个测试全部失败），避免同类失配再次漏检
+- **运行环境**：profile 补齐缺失的 `ddi-config-ui` 行，清理 16 个已废弃配置字段
+
+### 模板文件名改为 dti- 前缀
+
+- `daily-news.md` / `weekly-research.md` / `monthly-deepdive.md` 改为 `dti-daily-news.md` / `dti-weekly-research.md` / `dti-monthly-deepdive.md`
+- 模板 frontmatter `id` 保持 `dti-` 前缀，文件名与 id 一致
+- `feishu.ts` 推送任务映射、模板正文 `--task` 参数、README 示例同步
+
+### 采集时间口径
+
+- 补齐时区约定：所有时间判断按运行时时区（默认 `Asia/Shanghai`），英文源 UTC / 美东时间先换算再比对
+- **窗口放宽**：24 小时为下限而非硬上限，遇周末、法定假日、长假或源站发布稀疏时主动放宽到 48 至 72 小时，避免空窗期缺料
+- 取消「缺时区即退回」：时标不确定的候选照常收入并标 `published_at_confidence: low`
+- 「旧闻 0 条」硬指标改为软约束：窗口内最新进展照收，条数不足优先放宽窗口取新料
+- 三个模板（日报 / 周报 / 月报）正文同步时间口径，并加 `时区：Asia/Shanghai`
+
+### 验证
+
+- 518 项测试通过；check:compat 8/8；check:pack 156 文件；check:rubric 100%
+
 ## [0.29.0] - 2026-12-07
 
 ### 命名空间改名：dti → ddi

@@ -8,7 +8,7 @@ DTi 情报站（DTi）：通用情报站插件，主会话编排六个子智能�
 - 角色 preset：ddi-collector-cn、ddi-collector-en、ddi-verifier、ddi-analyst、ddi-daily-writer、ddi-research-writer
 - 主 preset 挂六个专用 spawn 工具：subagent_ddi_collector_cn 等
 - 角色为叶子节点，maxDepth 1，不允许再创建子代理
-- 自动任务模板：`automation/templates/daily-news.md`、`weekly-research.md`、`monthly-deepdive.md`
+- 自动任务模板：`automation/templates/dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`
 - 模板工具：ddi_template_list、ddi_template_preview、ddi_task_create、ddi_task_list
 
 ## 工程结构（3.1 重构后）

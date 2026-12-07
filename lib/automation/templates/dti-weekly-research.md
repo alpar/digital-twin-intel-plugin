@@ -34,6 +34,7 @@ variables: [week, runId, pipelineRoot]
 研究周：{{week}}
 run_id：{{runId}}
 流水线根目录：{{pipelineRoot}}
+时区：Asia/Shanghai（所有时间判断以此为准）
 
 你是主会话 Lead。本轮产出周度研究报告，不重复日报的逐条罗列：
 
