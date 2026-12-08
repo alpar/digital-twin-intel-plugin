@@ -693,3 +693,139 @@ test('task list mirrors the reference columns: task, schedule, next run, status'
   assert.ok(page.includes("className: 'ddi-task-sched-zone'"), 'the schedule cell shows the timezone')
   assert.ok(page.includes("className: 'ddi-task-statuscell'"), 'status pill and menu share the last cell')
 })
+
+test('a monthly task keeps the day of month the form sent', async () => {
+  // Cron cannot spell "last day", and a numeric 28 in the expression would be
+  // read back as one. The form states the day directly, so the explicit value
+  // must win over anything derived from the expression.
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/ddi-page/task/create', {
+      title: '月度复盘', instruction: '每月复盘一次', category: 'monthly',
+      trigger: { cadence: 'monthly', time: '10:00', timeZone: 'Asia/Shanghai', dayOfMonth: 15 },
+    })
+    assert.equal(created.statusCode, 200)
+    const id = created.body.task.id
+    const rows = await call(h, 'GET', '/ddi-page/tasks')
+    const row = rows.body.tasks.find(item => item.id === id)
+    assert.equal(row.dayOfMonth, 15, 'the page must receive the saved day')
+    assert.equal(row.kind, 'monthly')
+    assert.ok(row.trigger.includes('15'), 'the headline names the day, got ' + row.trigger)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('an explicit day of 28 survives instead of becoming the last day', async () => {
+  // The cron expression writes 28 for both "the 28th" and "the last day", so the
+  // server has to take the explicit field rather than decode the expression.
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/ddi-page/task/create', {
+      title: '月末对账', instruction: '每月对账一次', category: 'monthly',
+      trigger: { cadence: 'monthly', time: '10:00', timeZone: 'Asia/Shanghai', dayOfMonth: 28 },
+    })
+    const id = created.body.task.id
+    const rows = await call(h, 'GET', '/ddi-page/tasks')
+    assert.equal(rows.body.tasks.find(item => item.id === id).dayOfMonth, 28)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the last day of the month is representable', async () => {
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/ddi-page/task/create', {
+      title: '月末结算', instruction: '月末结算一次', category: 'monthly',
+      trigger: { cadence: 'monthly', time: '23:00', timeZone: 'Asia/Shanghai', dayOfMonth: 'last' },
+    })
+    const id = created.body.task.id
+    const rows = await call(h, 'GET', '/ddi-page/tasks')
+    const row = rows.body.tasks.find(item => item.id === id)
+    assert.equal(row.dayOfMonth, 'last')
+    assert.ok(row.trigger.includes('月末'), 'the headline must say the last day, got ' + row.trigger)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('saving from the config form writes the picked day of month', async () => {
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/ddi-page/task/create', {
+      title: '月度研究', instruction: '每月研究一次', category: 'monthly',
+      trigger: { cadence: 'monthly', time: '09:00', timeZone: 'Asia/Shanghai', dayOfMonth: 1 },
+    })
+    const id = created.body.task.id
+    const saved = await call(h, 'POST', '/ddi-page/task/save', {
+      id,
+      timing: { kind: 'cron', cron: { expression: '0 9 28 * *', time_zone: 'Asia/Shanghai' } },
+      dayOfMonth: 20,
+    })
+    assert.equal(saved.statusCode, 200)
+    const rows = await call(h, 'GET', '/ddi-page/tasks')
+    assert.equal(rows.body.tasks.find(item => item.id === id).dayOfMonth, 20,
+      'the explicit day must beat the one decoded from the cron expression')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the config form offers a day picker only for monthly', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
+  assert.ok(page.includes("t('dayOfMonth')"), 'the day field needs a label')
+  assert.ok(page.includes("value: 'last'"), 'the picker must offer the last day')
+  assert.ok(page.includes('MONTH_DAYS'), 'the picker is built from a day list')
+  // Weekly keeps its weekday row; the two must not both render.
+  assert.ok(page.includes("freq === 'monthly'"), 'the day picker is gated on monthly')
+})
+
+test('the last day leads the month day picker and 1..31 follow', async () => {
+  // 'last' is the only value the trigger cannot express as a number, so it is
+  // the one shortcut worth its own row; it must be the first option offered.
+  const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
+  const fn = page.slice(page.indexOf('function monthDayOptions'))
+  const head = fn.slice(0, 400)
+  assert.ok(head.indexOf("value: 'last'") < head.indexOf('MONTH_DAYS'),
+    'the last-day option must be prepended before the numbered days')
+  // 月初/月中 are labelled on day 1 and day 15 rather than duplicated as extra
+  // options, which would collide with the numbered rows on the same value.
+  assert.ok(page.includes('monthDayLabelStart') && page.includes('monthDayLabelMid'))
+  assert.equal((page.match(/value: 'last'/g) || []).length >= 1, true)
+})
+
+test('the month day labels exist in both locales', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
+  assert.ok(page.includes('monthDayLabel: \'{day} 日\''), 'zh label must render the day')
+  assert.ok(page.includes('月初'), 'zh names the month start')
+  assert.ok(page.includes('月中'), 'zh names mid-month')
+  assert.ok(page.includes('month start'), 'en names the month start')
+  assert.ok(page.includes('mid-month'), 'en names mid-month')
+})
+
+test('the time zone picker offers CapGen\'s short list, not all 419 zones', async () => {
+  // A native select with every IANA zone is unusable, so the form keeps the
+  // short list CapGen shipped. The scheduler still accepts any IANA zone.
+  const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
+  assert.equal(page.includes("Intl.supportedValuesOf('timeZone')"), false,
+    'the full runtime list must not be rendered into the picker')
+  assert.equal(page.includes("h('optgroup'"), false, 'the picker is a flat list again')
+  const list = page.slice(page.indexOf('const TIMEZONES = ['), page.indexOf('const MONTH_DAYS'))
+  const zones = (list.match(/'[A-Za-z_]+\/[A-Za-z_]+'/g) || [])
+  assert.equal(zones.length, 8, 'CapGen lists eight Area/City zones plus UTC, got ' + zones.length)
+  for (const zone of ['Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Singapore',
+    'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles']) {
+    assert.ok(list.includes("'" + zone + "'"), 'a zone from CapGen\'s list is missing: ' + zone)
+  }
+  assert.ok(list.includes("'UTC'"), 'UTC must stay available')
+})
+
+
+test('built-in presets show localized names, not their ids', async () => {
+  // A shipped preset publishes no name; the roster hands back "standard", so a
+  // picker that prints the raw title would read "standard" instead of 标准模式.
+  const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
+  assert.ok(page.includes('BUILT_IN_MODE_KEYS'), 'the built-in id map must exist')
+  assert.ok(page.includes('function modeTitle'), 'the label resolver must exist')
+  for (const key of ['presetStandardName', 'presetPtcName', 'presetMinimalName', 'presetCordisName']) {
+    assert.ok(page.includes(key), 'missing locale key: ' + key)
+  }
+  for (const label of ['标准模式', 'PTC 模式', '极简模式', '创造模式']) {
+    assert.ok(page.includes(label), 'missing zh name: ' + label)
+  }
+  // The select must resolve through modeTitle, not print row.title raw.
+  assert.ok(page.includes('modeTitle(row.id, row.title)'), 'the mode select must localize built-ins')
+})

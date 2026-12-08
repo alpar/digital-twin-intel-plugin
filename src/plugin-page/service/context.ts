@@ -38,6 +38,7 @@ export interface PageTaskRow {
   nextRunAt: string
   time: string
   weekdays: number[]
+  dayOfMonth: number | 'last' | undefined
   timeZone: string
   lastDelivery: { deliveredAt: string; status: string } | null
   createdAt: string
@@ -127,9 +128,17 @@ export interface PageContext {
 /** Human-readable trigger, reusing the page's one formatter. */
 function triggerText(trigger: unknown): string {
   const t = trigger && typeof trigger === 'object' ? (trigger as Record<string, unknown>) : {}
+  // "Last day" has no cron spelling, so writing 28 into the expression and
+  // letting the formatter read it back would print a concrete 28th. Say it
+  // directly instead.
+  if (t.cadence === 'monthly' && t.dayOfMonth === 'last') {
+    const time = String(t.time || '08:00').slice(0, 5)
+    const zone = t.timeZone ? ' · ' + String(t.timeZone) : ''
+    return '每月月末 ' + time + zone
+  }
   const monthlyExpression = t.cadence === 'monthly'
     ? (String(t.time || '08:00').split(':').reverse().join(' ') + ' '
-      + (t.dayOfMonth === 'last' ? '28' : String(t.dayOfMonth || 1)) + ' * *')
+      + String(t.dayOfMonth || 1) + ' * *')
     : undefined
   return describeTrigger({
     kind: t.cadence === 'monthly' ? 'cron' : t.cadence,
@@ -166,7 +175,7 @@ function convertTriggerFromTiming(timing: unknown, fallbackZone?: string): TaskT
       cadence: 'monthly',
       time: String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0'),
       timeZone: zoneOf(cron),
-      dayOfMonth: dom === '28' ? 'last' : Number(dom) || 1,
+      dayOfMonth: Number(dom) || 1,
     }
   }
   const daily = blockOf(t.daily)
@@ -192,6 +201,7 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
     nextRunAt: next ? next.toISOString() : '',
     time: model.trigger?.time || '',
     weekdays: model.trigger?.weekdays || [],
+    dayOfMonth: model.trigger?.dayOfMonth,
     timeZone: model.trigger?.timeZone || '',
     createdAt: model.createdAt,
     updatedAt: model.updatedAt,

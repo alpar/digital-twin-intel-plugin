@@ -96,6 +96,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       sectionTemplates: '模板',
       runNow: '立即运行', running: '运行中…', pause: '暂停', resume: '启用',
       trigger: '触发器', freqDaily: '每天', freqWeekly: '每周', freqMonthly: '每月', weekdays: '星期',
+      dayOfMonth: '日期', dayOfMonthLast: '月末',
+      monthDayLabel: '{day} 日', monthDayLabelStart: '{day} 日（月初）', monthDayLabelMid: '{day} 日（月中）',
       delete: '删除', deleting: '删除中…', deleteConfirm: '删除任务「{title}」？此操作不可恢复。',
       save: '保存', saving: '保存中…', saved: '已保存',
       taskTitle: '任务标题', taskPrompt: '任务指令',
@@ -111,6 +113,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       testFeishu: '测试推送', testing: '测试中…', feishuOk: '已送达',
       dedupTotal: '去重库', dedupLast: '最近', dedupEmpty: '尚无记录',
       timeZone: '时区', workspace: '工作区', mode: '模式', autoMode: '自动模式', followDefault: '跟随默认工作区',
+      presetStandardName: '标准模式', presetPtcName: 'PTC 模式', presetMinimalName: '极简模式', presetCordisName: '创造模式',
       notifySectionOld: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
       notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
       notifyFeishuHint: '飞书 webhook 在插件设置里配置；未配置时此处开关不生效。',
@@ -195,6 +198,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       legend: 'Less → More', added: 'Added', addFailed: 'Add failed', toggleFailed: 'Action failed',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
       trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', freqMonthly: 'Monthly', weekdays: 'Weekdays',
+      dayOfMonth: 'Day', dayOfMonthLast: 'Last day',
+      monthDayLabel: '{day}', monthDayLabelStart: '{day} (month start)', monthDayLabelMid: '{day} (mid-month)',
       delete: 'Delete', deleting: 'Deleting…', deleteConfirm: 'Delete task "{title}"? This cannot be undone.',
       save: 'Save', saving: 'Saving…', saved: 'Saved',
       taskTitle: 'Task title', taskPrompt: 'Task prompt',
@@ -210,6 +215,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       testFeishu: 'Send test', testing: 'Testing…', feishuOk: 'Delivered',
       dedupTotal: 'Dedup store', dedupLast: 'Latest', dedupEmpty: 'Empty',
       timeZone: 'Time zone', workspace: 'Workspace', mode: 'Mode', autoMode: 'Auto mode', followDefault: 'Follow the default workspace',
+      presetStandardName: 'Standard', presetPtcName: 'PTC', presetMinimalName: 'Minimal', presetCordisName: 'Creator',
       notifySectionOld: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
       notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
       notifyFeishuHint: 'The Feishu webhook is set in the plugin settings; this switch does nothing until it is.',
@@ -2374,10 +2380,231 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
     { value: 7, label: '日' },
   ];
+  // CapGen's list: the handful of zones a scheduled task realistically lands
+  // on. The scheduler itself accepts any IANA zone, so a task already saved on
+  // another zone keeps working — only the picker is short.
   const TIMEZONES = [
     'Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Singapore',
     'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'UTC',
   ];
+
+  // A shipped preset publishes no name; the host resolves it from its locales
+  // (see agent-preset-registry/display). The registry roster therefore hands us
+  // the bare id, so without this table the picker would read "standard"
+  // instead of "标准模式". Same four ids the host treats as built-in.
+  const BUILT_IN_MODE_KEYS = {
+    standard: 'presetStandardName', ptc: 'presetPtcName',
+    minimal: 'presetMinimalName', cordis: 'presetCordisName',
+  };
+  /** Localized label for a mode id, falling back to the roster title or the id. */
+  function modeTitle(id, fallback) {
+    const key = BUILT_IN_MODE_KEYS[String(id)];
+    return key ? t(key) : String(fallback || id || '');
+  }
+
+  // Every day a month can have; a task on the 30th still fires in February's
+  // calendar as the 28th, which the scheduler already handles.
+  const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+
+  /**
+   * Day-of-month label. 月初/月中 are day 1 and day 15 rather than separate
+   * values — the trigger only stores a number or 'last' — so they are named on
+   * those rows instead of being duplicated as same-value options.
+   */
+  function monthDayLabel(day) {
+    const key = day === 1 ? 'monthDayLabelStart'
+      : day === 15 ? 'monthDayLabelMid' : 'monthDayLabel';
+    return t(key, { day });
+  }
+
+  /** Day choices: 'last' is its own value, so it leads; then 1..31 in order. */
+  function monthDayOptions() {
+    return [{ value: 'last', label: t('dayOfMonthLast') }]
+      .concat(MONTH_DAYS.map(day => ({ value: String(day), label: monthDayLabel(day) })));
+  }
+
+  /** Schedule headline without the clock/zone: those live in the small hint. */
+  function scheduleHeadline(task) {
+    const kind = String(task && (task.kind || task.cadence) || 'daily');
+    if (kind === 'weekly') {
+      const days = Array.isArray(task.weekdays)
+        ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
+        : [];
+      const labels = days.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '')
+        .filter(Boolean).join('、');
+      return labels ? '每周' + labels : '每周';
+    }
+    if (kind === 'monthly' || kind === 'cron') {
+      const dom = task.dayOfMonth;
+      if (dom === 'last') return '每月月末';
+      const day = Number(dom);
+      return Number.isFinite(day) && day >= 1 && day <= 31 ? '每月 ' + day + ' 日' : '每月';
+    }
+    if (kind === 'once' || kind === 'at') return '单次';
+    return '每天';
+  }
+
+  /** Last-run status word for the overview card, plus its run-status tone. */
+  function lastResultStatus(status) {
+    const raw = String(status || '').toLowerCase();
+    const normalized = ['success', 'passed', 'ok', 'done'].includes(raw) ? 'succeeded'
+      : ['error', 'errored'].includes(raw) ? 'failed'
+        : ['timeout'].includes(raw) ? 'timed_out'
+          : ['cancelled'].includes(raw) ? 'canceled' : raw;
+    if (normalized === 'succeeded') return { value: t('success'), tone: 'ok' };
+    if (['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(normalized)) {
+      return { value: t('failed'), tone: 'err' };
+    }
+    if (!normalized) return { value: t('notRunYet'), tone: '' };
+    return { value: (COPY[locale()].state || {})[normalized] || normalized, tone: '' };
+  }
+
+  /** CapGen-style overview: stat strip, recent runs, then execution environment. */
+  function DetailOverview({ stats, runs, runsLabel, emptyRunsLabel, onOpenRuns, onOpenSession, onCancelRun, exec, tech }) {
+    return h('div', { className: 'ddi-overview' },
+      h('div', { className: 'ddi-stats' }, (stats || []).map((item, index) =>
+        h(Stat, { key: String(index), label: item.label, value: item.value, hint: item.hint, tone: item.tone, size: item.size }))),
+      h('div', { className: 'ddi-panel' },
+        h('div', { className: 'ddi-panel-head' },
+          h('div', { className: 'ddi-panel-title' }, runsLabel),
+          onOpenRuns ? h('button', { type: 'button', className: 'ddi-linkbtn', onClick: onOpenRuns }, t('fullRecord') + ' ›') : null),
+        Array.isArray(runs) && runs.length > 0
+          ? h('div', { className: 'ddi-page-body ddi-recent-runs' }, runs.map((run, index) =>
+              h(RunRow, {
+                key: String(run.runId || run.sessionId || index), run,
+                onCancel: onCancelRun, onOpenSession: onOpenSession,
+              })))
+          : h('div', { className: 'ddi-panel-empty' }, emptyRunsLabel)),
+      h('div', { className: 'ddi-panel' },
+        h('div', { className: 'ddi-panel-title' }, t('execEnv')),
+        h('div', { className: 'ddi-env-grid' }, (exec || []).map((item, index) =>
+          h('div', { key: String(index), className: 'ddi-env-item' },
+            h('div', { className: 'ddi-env-label' }, item.label),
+            h('div', { className: 'ddi-env-value' }, item.value || '—')))),
+        Array.isArray(tech) && tech.length > 0
+          ? h('div', { className: 'ddi-tech-block' },
+              h('div', { className: 'ddi-panel-divider' }),
+              h('div', { className: 'ddi-panel-subtitle' }, t('techInfo')),
+              tech.map((row, index) =>
+                h('div', { key: String(index), className: 'ddi-kv' },
+                  h('span', { className: 'ddi-k' }, row.label),
+                  h('span', { className: 'ddi-v' }, row.value || '—'))))
+          : null));
+  }
+  function TaskDetail({ task, onBack, version, onChanged, onOpenSession }) {
+    const [pane, setPane] = React.useState('overview');
+    const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
+    const noticesState = useEndpoint('/notices', version);
+    const modesState = useEndpoint('/modes', 0);
+    const panes = [
+      { value: 'overview', label: t('overview') },
+      { value: 'config', label: t('config') },
+      { value: 'runs', label: t('runs') },
+      { value: 'notices', label: t('notices') },
+    ];
+    let body;
+    if (pane === 'config') {
+      body = h(TaskConfigForm, { task, onSaved: onChanged });
+    } else if (pane === 'notices') {
+      body = h(StateBlock, { state: noticesState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
+        const all = Array.isArray(data.notices) ? data.notices : [];
+        // Exact match on taskId: two tasks may share a title, and a substring
+        // match would leak another task's alerts into this pane.
+        const mine = all.filter(item => String(item.taskId || '') === String(task.id || ''));
+        if (mine.length === 0) return h(Empty, { title: t('noticesEmpty') });
+        const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
+        return h('div', { className: 'ddi-detail-pane' }, mine.map((item, index) =>
+          h('div', { key: String(index), className: 'ddi-notice-row' },
+            h('span', { className: 'ddi-pill' + tone(item.level) }, item.level),
+            h('span', { className: 'ddi-notice-title' }, item.title),
+            h('span', { className: 'ddi-card-meta' }, item.detail))));
+      });
+    } else if (pane === 'runs') {
+      body = h(StateBlock, { state: runsState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
+        const runs = Array.isArray(data.runs) ? data.runs : [];
+        if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
+        return h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
+          h(RunRow, {
+            key: String(run.runId || run.sessionId || index), run,
+            onCancel: onChanged, onOpenSession: onOpenSession,
+          })));
+      });
+    } else {
+      const runs = runsState.data && Array.isArray(runsState.data.runs) ? runsState.data.runs : [];
+      const catLabel = (COPY[locale()].categories || {})[task.category] || task.category || '—';
+      const originLabel = task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—');
+      const modeHit = (modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : []).find(item => String(item.id) === String(task.mode));
+      const modeLabel = task.mode ? modeTitle(task.mode, modeHit && (modeHit.title || modeHit.id)) : t('autoMode');
+      const stateLabel = task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused');
+      const nextValue = task.status === 'active'
+        ? (task.nextRunAt ? formatTime(task.nextRunAt) : t('notRunYet'))
+        : (task.status === 'paused' ? t('paused') : t('noRunHint'));
+      const last = lastResultStatus(task.lastDeliveryStatus || (task.lastDelivery ? task.lastDelivery.status : ''));
+      body = h(DetailOverview, {
+        stats: [
+          { label: t('status'), value: stateLabel, hint: originLabel, size: 'sm' },
+          { label: t('nextRun'), value: nextValue, hint: task.status === 'active' ? '' : t('noAutoRun'), size: 'sm' },
+          { label: t('lastResult'), value: last.value, tone: last.tone, hint: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('resultAfterRun'), size: 'sm' },
+          { label: t('schedule'), value: scheduleHeadline(task), hint: [task.time, task.timeZone].filter(Boolean).join(' · '), size: 'sm' },
+        ],
+        runs: runs.slice(0, 3),
+        runsLabel: t('recentRuns', { count: 3 }),
+        emptyRunsLabel: t('noRunRecord'),
+        onOpenRuns: () => setPane('runs'),
+        onOpenSession: onOpenSession,
+        onCancelRun: onChanged,
+        exec: [
+          { label: t('runMode'), value: modeLabel },
+          { label: t('workspace'), value: task.workspaceTitle || task.workspace || t('followDefault') },
+          { label: t('category'), value: catLabel },
+        ],
+        tech: [
+          { label: t('taskId'), value: task.id },
+          { label: t('origin'), value: originLabel },
+          task.sourceBuiltinId ? { label: t('templateId'), value: task.sourceBuiltinId } : null,
+          { label: t('createdAtLabel'), value: task.createdAt ? formatTime(task.createdAt) : '' },
+          { label: t('updatedAtLabel'), value: task.updatedAt ? formatTime(task.updatedAt) : '' },
+        ].filter(Boolean),
+      });
+    }
+    return h('div', { className: 'ddi-detail' },
+      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
+      h('div', { className: 'ddi-detail-head' },
+        h('div', { className: 'ddi-detail-titlerow' },
+          h('div', { className: 'ddi-detail-identity' },
+            h(KindIcon, { category: task.category, size: 'lg' }),
+            h('div', { className: 'ddi-detail-heading' },
+              h('div', { className: 'ddi-detail-namerow' },
+                h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
+                h('span', { className: 'ddi-pill ' + (task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
+                  task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
+              task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
+          h('div', { className: 'ddi-row-gap' },
+            h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
+              onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
+            h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
+              onClick: async () => { await postJson('/task/action', { id: task.id, action: task.status === 'active' ? 'pause' : 'resume' }); onChanged && onChanged(); } }),
+            task.origin === 'builtin'
+              ? h(ActionButton, { label: t('copyMine'),
+                  onClick: async () => { await postJson('/task/copy', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
+              : null,
+            task.origin === 'builtin'
+              ? h(ActionButton, { label: t('hibernate'),
+                  onClick: async () => { await postJson('/task/hibernate', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
+              : null,
+            // Deleting is the only destructive action here, and builtins are
+            // not deletable: they hibernate back into the template catalog.
+            task.origin === 'builtin' ? null : h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
+              onClick: async () => {
+                if (typeof window !== 'undefined' && !window.confirm(t('deleteConfirm', { title: task.title || task.id }))) return;
+                await postJson('/task/action', { id: task.id, action: 'delete' });
+                onBack && onBack();
+                onChanged && onChanged();
+              } }))),
+        h('div', { className: 'ddi-card-meta' }, task.trigger || '')),
+      h(SegmentedControl, { id: 'ddi-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
+      body);
+  }
 
   /**
    * Editable task configuration (CapGen ConfigTab parity). The instruction is
@@ -2405,6 +2632,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const modesState = useEndpoint('/modes', 0);
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
+    // Monthly tasks fire on one day of the month; the cron expression is built
+    // from this. 'last' means the final day, which a fixed 1..31 cannot express.
+    const [dayOfMonth, setDayOfMonth] = React.useState(
+      task.dayOfMonth === 'last' ? 'last' : (Number(task.dayOfMonth) >= 1 && Number(task.dayOfMonth) <= 31 ? Number(task.dayOfMonth) : 1));
     // Push switches live on the task; the webhook itself is plugin config, so
     // this block never asks for a URL.
     const [notify, setNotify] = React.useState(() => ({
@@ -2452,7 +2683,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const latest = React.useRef({});
     latest.current = {
       title, description, prompt, category, freq, time, timeZone, workspace, workspaceTitle, mode,
-      weekdays, runTimeout, idleTimeout, maxSteps, maxToolCalls,
+      weekdays, dayOfMonth, runTimeout, idleTimeout, maxSteps, maxToolCalls,
     };
 
     const toggleDay = day => {
@@ -2462,7 +2693,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     };
 
     const buildTiming = (state = latest.current) => {
-      const { freq, time, timeZone, weekdays } = state;
+      const { freq, time, timeZone, weekdays, dayOfMonth } = state;
       const clock = time.length === 5 ? time + ':00' : time;
       if (freq === 'once') {
         // ScheduleTiming.at takes AtInput = string | {date,time,time_zone}.
@@ -2484,7 +2715,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       }
       const zone = timeZone || 'Asia/Shanghai';
       if (freq === 'weekly') return { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } };
-      if (freq === 'monthly') return { kind: 'cron', cron: { expression: clock.split(':')[1] + ' ' + clock.split(':')[0] + ' 1 * *', time_zone: zone } };
+      if (freq === 'monthly') {
+        // The day-of-month is part of the rule, not a constant: 'last' has no
+        // cron syntax, so the caller reads it back from the trigger instead.
+        const dom = dayOfMonth === 'last' ? 'last' : Math.min(31, Math.max(1, Number(dayOfMonth) || 1));
+        return { kind: 'cron', cron: { expression: clock.split(':')[1] + ' ' + clock.split(':')[0] + ' ' + (dom === 'last' ? '28' : dom) + ' * *', time_zone: zone } };
+      }
       return { kind: 'daily', daily: { time: clock, time_zone: zone } };
     };
 
@@ -2503,6 +2739,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         workspaceTitle: state.workspaceTitle,
         mode: state.mode,
         timing: buildTiming(state),
+        // Cron cannot express "last day of month", and a numeric 28 in the
+        // expression is ambiguous. Send the real value alongside so the server
+        // does not have to guess it back.
+        ...(state.freq === 'monthly' ? { dayOfMonth: state.dayOfMonth } : {}),
         limits: {
           runTimeoutMinutes: Number(state.runTimeout), idleTimeoutMinutes: Number(state.idleTimeout),
           maxSteps: Number(state.maxSteps), maxToolCalls: Number(state.maxToolCalls),
@@ -2608,7 +2848,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         h('select', { className: 'ddi-select ddi-select-block', value: mode,
           onChange: event => { setMode(event.target.value); schedule(); } },
           modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-            row.title || String(row.id))))));
+            modeTitle(row.id, row.title))))));
 
     const triggerCard = h('div', { className: 'ddi-form-card' },
       h('div', { className: 'ddi-field' },
@@ -2639,6 +2879,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
                 className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
                 onClick: () => { toggleDay(day.value); schedule(); },
               }, day.label))))
+          : null,
+        freq === 'monthly'
+          ? h('div', { className: 'ddi-field' },
+              h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
+              h('select', {
+                className: 'ddi-select', value: String(dayOfMonth),
+                onChange: event => { setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)); schedule(); },
+              },
+              monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
           : null));
 
     // Notification rows read as label-left, switch-right, one per line.
@@ -2676,184 +2925,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         saveState === 'saved' ? h('span', { className: 'ddi-form-ok' }, t('autosaveSaved')) : null,
         saveState === 'invalid' ? h('span', { className: 'ddi-action-error' }, t('autosaveInvalid')) : null)
     );
-  }
-
-  /** Schedule headline without the clock/zone: those live in the small hint. */
-  function scheduleHeadline(task) {
-    const kind = String(task && (task.kind || task.cadence) || 'daily');
-    if (kind === 'weekly') {
-      const days = Array.isArray(task.weekdays)
-        ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
-        : [];
-      const labels = days.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '')
-        .filter(Boolean).join('、');
-      return labels ? '每周' + labels : '每周';
-    }
-    if (kind === 'monthly' || kind === 'cron') return '每月';
-    if (kind === 'once' || kind === 'at') return '单次';
-    return '每天';
-  }
-
-  /** Last-run status word for the overview card, plus its run-status tone. */
-  function lastResultStatus(status) {
-    const raw = String(status || '').toLowerCase();
-    const normalized = ['success', 'passed', 'ok', 'done'].includes(raw) ? 'succeeded'
-      : ['error', 'errored'].includes(raw) ? 'failed'
-        : ['timeout'].includes(raw) ? 'timed_out'
-          : ['cancelled'].includes(raw) ? 'canceled' : raw;
-    if (normalized === 'succeeded') return { value: t('success'), tone: 'ok' };
-    if (['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(normalized)) {
-      return { value: t('failed'), tone: 'err' };
-    }
-    if (!normalized) return { value: t('notRunYet'), tone: '' };
-    return { value: (COPY[locale()].state || {})[normalized] || normalized, tone: '' };
-  }
-
-  /** CapGen-style overview: stat strip, recent runs, then execution environment. */
-  function DetailOverview({ stats, runs, runsLabel, emptyRunsLabel, onOpenRuns, onOpenSession, onCancelRun, exec, tech }) {
-    return h('div', { className: 'ddi-overview' },
-      h('div', { className: 'ddi-stats' }, (stats || []).map((item, index) =>
-        h(Stat, { key: String(index), label: item.label, value: item.value, hint: item.hint, tone: item.tone, size: item.size }))),
-      h('div', { className: 'ddi-panel' },
-        h('div', { className: 'ddi-panel-head' },
-          h('div', { className: 'ddi-panel-title' }, runsLabel),
-          onOpenRuns ? h('button', { type: 'button', className: 'ddi-linkbtn', onClick: onOpenRuns }, t('fullRecord') + ' ›') : null),
-        Array.isArray(runs) && runs.length > 0
-          ? h('div', { className: 'ddi-page-body ddi-recent-runs' }, runs.map((run, index) =>
-              h(RunRow, {
-                key: String(run.runId || run.sessionId || index), run,
-                onCancel: onCancelRun, onOpenSession: onOpenSession,
-              })))
-          : h('div', { className: 'ddi-panel-empty' }, emptyRunsLabel)),
-      h('div', { className: 'ddi-panel' },
-        h('div', { className: 'ddi-panel-title' }, t('execEnv')),
-        h('div', { className: 'ddi-env-grid' }, (exec || []).map((item, index) =>
-          h('div', { key: String(index), className: 'ddi-env-item' },
-            h('div', { className: 'ddi-env-label' }, item.label),
-            h('div', { className: 'ddi-env-value' }, item.value || '—')))),
-        Array.isArray(tech) && tech.length > 0
-          ? h('div', { className: 'ddi-tech-block' },
-              h('div', { className: 'ddi-panel-divider' }),
-              h('div', { className: 'ddi-panel-subtitle' }, t('techInfo')),
-              tech.map((row, index) =>
-                h('div', { key: String(index), className: 'ddi-kv' },
-                  h('span', { className: 'ddi-k' }, row.label),
-                  h('span', { className: 'ddi-v' }, row.value || '—'))))
-          : null));
-  }
-  function TaskDetail({ task, onBack, version, onChanged, onOpenSession }) {
-    const [pane, setPane] = React.useState('overview');
-    const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
-    const noticesState = useEndpoint('/notices', version);
-    const modesState = useEndpoint('/modes', 0);
-    const panes = [
-      { value: 'overview', label: t('overview') },
-      { value: 'config', label: t('config') },
-      { value: 'runs', label: t('runs') },
-      { value: 'notices', label: t('notices') },
-    ];
-    let body;
-    if (pane === 'config') {
-      body = h(TaskConfigForm, { task, onSaved: onChanged });
-    } else if (pane === 'notices') {
-      body = h(StateBlock, { state: noticesState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
-        const all = Array.isArray(data.notices) ? data.notices : [];
-        // Exact match on taskId: two tasks may share a title, and a substring
-        // match would leak another task's alerts into this pane.
-        const mine = all.filter(item => String(item.taskId || '') === String(task.id || ''));
-        if (mine.length === 0) return h(Empty, { title: t('noticesEmpty') });
-        const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
-        return h('div', { className: 'ddi-detail-pane' }, mine.map((item, index) =>
-          h('div', { key: String(index), className: 'ddi-notice-row' },
-            h('span', { className: 'ddi-pill' + tone(item.level) }, item.level),
-            h('span', { className: 'ddi-notice-title' }, item.title),
-            h('span', { className: 'ddi-card-meta' }, item.detail))));
-      });
-    } else if (pane === 'runs') {
-      body = h(StateBlock, { state: runsState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
-        const runs = Array.isArray(data.runs) ? data.runs : [];
-        if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
-        return h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
-          h(RunRow, {
-            key: String(run.runId || run.sessionId || index), run,
-            onCancel: onChanged, onOpenSession: onOpenSession,
-          })));
-      });
-    } else {
-      const runs = runsState.data && Array.isArray(runsState.data.runs) ? runsState.data.runs : [];
-      const catLabel = (COPY[locale()].categories || {})[task.category] || task.category || '—';
-      const originLabel = task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—');
-      const modeHit = (modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : []).find(item => String(item.id) === String(task.mode));
-      const modeLabel = modeHit ? String(modeHit.title || modeHit.id) : (task.mode || t('autoMode'));
-      const stateLabel = task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused');
-      const nextValue = task.status === 'active'
-        ? (task.nextRunAt ? formatTime(task.nextRunAt) : t('notRunYet'))
-        : (task.status === 'paused' ? t('paused') : t('noRunHint'));
-      const last = lastResultStatus(task.lastDeliveryStatus || (task.lastDelivery ? task.lastDelivery.status : ''));
-      body = h(DetailOverview, {
-        stats: [
-          { label: t('status'), value: stateLabel, hint: originLabel, size: 'sm' },
-          { label: t('nextRun'), value: nextValue, hint: task.status === 'active' ? '' : t('noAutoRun'), size: 'sm' },
-          { label: t('lastResult'), value: last.value, tone: last.tone, hint: task.lastDelivery ? formatTime(task.lastDelivery.deliveredAt) : t('resultAfterRun'), size: 'sm' },
-          { label: t('schedule'), value: scheduleHeadline(task), hint: [task.time, task.timeZone].filter(Boolean).join(' · '), size: 'sm' },
-        ],
-        runs: runs.slice(0, 3),
-        runsLabel: t('recentRuns', { count: 3 }),
-        emptyRunsLabel: t('noRunRecord'),
-        onOpenRuns: () => setPane('runs'),
-        onOpenSession: onOpenSession,
-        onCancelRun: onChanged,
-        exec: [
-          { label: t('runMode'), value: modeLabel },
-          { label: t('workspace'), value: task.workspaceTitle || task.workspace || t('followDefault') },
-          { label: t('category'), value: catLabel },
-        ],
-        tech: [
-          { label: t('taskId'), value: task.id },
-          { label: t('origin'), value: originLabel },
-          task.sourceBuiltinId ? { label: t('templateId'), value: task.sourceBuiltinId } : null,
-          { label: t('createdAtLabel'), value: task.createdAt ? formatTime(task.createdAt) : '' },
-          { label: t('updatedAtLabel'), value: task.updatedAt ? formatTime(task.updatedAt) : '' },
-        ].filter(Boolean),
-      });
-    }
-    return h('div', { className: 'ddi-detail' },
-      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
-      h('div', { className: 'ddi-detail-head' },
-        h('div', { className: 'ddi-detail-titlerow' },
-          h('div', { className: 'ddi-detail-identity' },
-            h(KindIcon, { category: task.category, size: 'lg' }),
-            h('div', { className: 'ddi-detail-heading' },
-              h('div', { className: 'ddi-detail-namerow' },
-                h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
-                h('span', { className: 'ddi-pill ' + (task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
-                  task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
-              task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
-          h('div', { className: 'ddi-row-gap' },
-            h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
-              onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
-            h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
-              onClick: async () => { await postJson('/task/action', { id: task.id, action: task.status === 'active' ? 'pause' : 'resume' }); onChanged && onChanged(); } }),
-            task.origin === 'builtin'
-              ? h(ActionButton, { label: t('copyMine'),
-                  onClick: async () => { await postJson('/task/copy', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
-              : null,
-            task.origin === 'builtin'
-              ? h(ActionButton, { label: t('hibernate'),
-                  onClick: async () => { await postJson('/task/hibernate', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
-              : null,
-            // Deleting is the only destructive action here, and builtins are
-            // not deletable: they hibernate back into the template catalog.
-            task.origin === 'builtin' ? null : h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
-              onClick: async () => {
-                if (typeof window !== 'undefined' && !window.confirm(t('deleteConfirm', { title: task.title || task.id }))) return;
-                await postJson('/task/action', { id: task.id, action: 'delete' });
-                onBack && onBack();
-                onChanged && onChanged();
-              } }))),
-        h('div', { className: 'ddi-card-meta' }, task.trigger || '')),
-      h(SegmentedControl, { id: 'ddi-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
-      body);
   }
 
   function TasksView({ version, onRefresh, onOpenSession }) {
@@ -3256,6 +3327,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const [freq, setFreq] = React.useState('daily');
     const [time, setTime] = React.useState('09:00');
     const [weekdays, setWeekdays] = React.useState([1]);
+    const [dayOfMonth, setDayOfMonth] = React.useState(1);
     const [category, setCategory] = React.useState('research');
     const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: true });
     const [busy, setBusy] = React.useState(false);
@@ -3270,6 +3342,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       setFreq('daily');
       setTime('09:00');
       setWeekdays([1]);
+      setDayOfMonth(1);
       setCategory('research');
       setNotify({ inApp: true, onFailure: true, onSuccess: true });
       setBusy(false);
@@ -3297,6 +3370,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             time,
             timeZone: 'Asia/Shanghai',
             ...(freq === 'weekly' ? { weekdays } : {}),
+            ...(freq === 'monthly' ? { dayOfMonth } : {}),
           },
           notifications: notify,
         });
@@ -3344,6 +3418,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
               onClick: () => toggleDay(day.value),
             }, day.label)))
+          : null,
+        freq === 'monthly'
+          ? h('div', { className: 'ddi-field ddi-modal-inlinefield' },
+              h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
+              h('select', {
+                className: 'ddi-select', value: String(dayOfMonth),
+                onChange: event => setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)),
+              },
+              monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
           : null),
       h('div', { className: 'ddi-modal-section' },
         h('span', { className: 'ddi-field-label' }, t('instructionField')),
@@ -3391,6 +3474,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const [time, setTime] = React.useState(template.time || '08:00');
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
+    const [dayOfMonth, setDayOfMonth] = React.useState(
+      template.dayOfMonth === 'last' ? 'last' : (Number(template.dayOfMonth) >= 1 ? Number(template.dayOfMonth) : 1));
     const [instruction, setInstruction] = React.useState(template.instruction || template.summary || '');
     const [workspace, setWorkspace] = React.useState('');
     const [workspaceTitle, setWorkspaceTitle] = React.useState('');
@@ -3409,6 +3494,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       setFreq(template.cadence || 'daily');
       setTime(template.time || '08:00');
       setWeekdays(Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
+      setDayOfMonth(template.dayOfMonth === 'last' ? 'last' : (Number(template.dayOfMonth) >= 1 ? Number(template.dayOfMonth) : 1));
       setInstruction(template.instruction || template.summary || '');
       setWorkspace('');
       setWorkspaceTitle('');
@@ -3428,7 +3514,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     }
     const modeOptions = modeRows.slice();
     const modeHit = modeRows.find(item => String(item.id) === String(mode));
-    const modeLabel = modeHit ? String(modeHit.title || modeHit.id) : (mode || t('autoMode'));
+    const modeLabel = mode ? modeTitle(mode, modeHit && (modeHit.title || modeHit.id)) : t('autoMode');
     const defaultWorkspaceId = workspacesState.data ? String(workspacesState.data.defaultWorkspace || '') : '';
     const effectiveWorkspaceId = workspace || defaultWorkspaceId;
     const effectiveWorkspaceRow = workspaceRows.find(row => String(row.id) === String(effectiveWorkspaceId));
@@ -3482,6 +3568,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             time,
             timeZone: template.timeZone || 'Asia/Shanghai',
             ...(freq === 'weekly' ? { weekdays } : {}),
+            ...(freq === 'monthly' ? { dayOfMonth } : {}),
           },
         });
         onAdded && onAdded();
@@ -3583,6 +3670,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
               onClick: () => toggleDay(day.value),
             }, day.label))))
+        : null,
+      freq === 'monthly'
+        ? h('div', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
+            h('select', {
+              className: 'ddi-select', value: String(dayOfMonth),
+              onChange: event => setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)),
+            },
+            monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
         : null);
     const configForm = h('div', { className: 'ddi-form' },
       h('div', { className: 'ddi-form-grid' },

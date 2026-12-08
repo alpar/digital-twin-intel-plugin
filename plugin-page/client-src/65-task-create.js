@@ -12,6 +12,7 @@
     const [freq, setFreq] = React.useState('daily');
     const [time, setTime] = React.useState('09:00');
     const [weekdays, setWeekdays] = React.useState([1]);
+    const [dayOfMonth, setDayOfMonth] = React.useState(1);
     const [category, setCategory] = React.useState('research');
     const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: true });
     const [busy, setBusy] = React.useState(false);
@@ -26,6 +27,7 @@
       setFreq('daily');
       setTime('09:00');
       setWeekdays([1]);
+      setDayOfMonth(1);
       setCategory('research');
       setNotify({ inApp: true, onFailure: true, onSuccess: true });
       setBusy(false);
@@ -53,6 +55,7 @@
             time,
             timeZone: 'Asia/Shanghai',
             ...(freq === 'weekly' ? { weekdays } : {}),
+            ...(freq === 'monthly' ? { dayOfMonth } : {}),
           },
           notifications: notify,
         });
@@ -100,6 +103,15 @@
               className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
               onClick: () => toggleDay(day.value),
             }, day.label)))
+          : null,
+        freq === 'monthly'
+          ? h('div', { className: 'ddi-field ddi-modal-inlinefield' },
+              h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
+              h('select', {
+                className: 'ddi-select', value: String(dayOfMonth),
+                onChange: event => setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)),
+              },
+              monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
           : null),
       h('div', { className: 'ddi-modal-section' },
         h('span', { className: 'ddi-field-label' }, t('instructionField')),
@@ -147,6 +159,8 @@
     const [time, setTime] = React.useState(template.time || '08:00');
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
+    const [dayOfMonth, setDayOfMonth] = React.useState(
+      template.dayOfMonth === 'last' ? 'last' : (Number(template.dayOfMonth) >= 1 ? Number(template.dayOfMonth) : 1));
     const [instruction, setInstruction] = React.useState(template.instruction || template.summary || '');
     const [workspace, setWorkspace] = React.useState('');
     const [workspaceTitle, setWorkspaceTitle] = React.useState('');
@@ -165,6 +179,7 @@
       setFreq(template.cadence || 'daily');
       setTime(template.time || '08:00');
       setWeekdays(Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
+      setDayOfMonth(template.dayOfMonth === 'last' ? 'last' : (Number(template.dayOfMonth) >= 1 ? Number(template.dayOfMonth) : 1));
       setInstruction(template.instruction || template.summary || '');
       setWorkspace('');
       setWorkspaceTitle('');
@@ -184,7 +199,7 @@
     }
     const modeOptions = modeRows.slice();
     const modeHit = modeRows.find(item => String(item.id) === String(mode));
-    const modeLabel = modeHit ? String(modeHit.title || modeHit.id) : (mode || t('autoMode'));
+    const modeLabel = mode ? modeTitle(mode, modeHit && (modeHit.title || modeHit.id)) : t('autoMode');
     const defaultWorkspaceId = workspacesState.data ? String(workspacesState.data.defaultWorkspace || '') : '';
     const effectiveWorkspaceId = workspace || defaultWorkspaceId;
     const effectiveWorkspaceRow = workspaceRows.find(row => String(row.id) === String(effectiveWorkspaceId));
@@ -238,6 +253,7 @@
             time,
             timeZone: template.timeZone || 'Asia/Shanghai',
             ...(freq === 'weekly' ? { weekdays } : {}),
+            ...(freq === 'monthly' ? { dayOfMonth } : {}),
           },
         });
         onAdded && onAdded();
@@ -339,6 +355,15 @@
               className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
               onClick: () => toggleDay(day.value),
             }, day.label))))
+        : null,
+      freq === 'monthly'
+        ? h('div', { className: 'ddi-field' },
+            h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
+            h('select', {
+              className: 'ddi-select', value: String(dayOfMonth),
+              onChange: event => setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)),
+            },
+            monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
         : null);
     const configForm = h('div', { className: 'ddi-form' },
       h('div', { className: 'ddi-form-grid' },

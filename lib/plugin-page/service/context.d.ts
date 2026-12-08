@@ -17,6 +17,7 @@ export interface PageTaskRow {
     nextRunAt: string;
     time: string;
     weekdays: number[];
+    dayOfMonth: number | 'last' | undefined;
     timeZone: string;
     lastDelivery: {
         deliveredAt: string;
