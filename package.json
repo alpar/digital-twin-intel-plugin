@@ -32,6 +32,7 @@
     "README.md",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
+    "docs/images",
     "plugin-page/index.js",
     "plugin-page/client.js",
     "plugin-page/package.json",

@@ -2,6 +2,20 @@
 
 DTi 情报站（DTi Intelligence）：通用情报站插件，主会话编排六个子智能体，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
 
+## 界面
+
+页面分看板、任务、运行三块。看板按日报/周报/月报聚合已产出的报告；任务管模板与调度；运行留每一次执行的会话入口和工具错误明细。
+
+| 看板 | 任务列表 | 任务概览 |
+| --- | --- | --- |
+| ![看板：报告卡片与运行健康](docs/images/dashboard.png) | ![任务列表：启用中的任务与可添加模板](docs/images/tasks-list.png) | ![任务详情概览：状态、下次运行、最近三次运行](docs/images/task-overview.png) |
+
+| 任务配置 | 运行记录 | 运行历史 |
+| --- | --- | --- |
+| ![任务配置：说明、指令、触发频率与通知开关](docs/images/task-config.png) | ![运行记录：工具错误逐条列出错误码](docs/images/task-runs.png) | ![运行历史：全年热力图与运行列表](docs/images/runs.png) |
+
+截图取自本地运行实例，任务名为示例数据。
+
 ## 架构
 
 - 主 preset：digital-twin-intel（自动模式）
@@ -97,6 +111,7 @@ dsh-dti-intel/
   plugin-page/              页面宿主 shim、客户端分片与产物
   scripts/                  构建与运维脚本
   docs/                     设计与规范文档
+  docs/images/              README 界面截图
   test/
 ~~~
 
@@ -148,7 +163,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 383 项测试
+npm test           # 538 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
@@ -158,7 +173,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v0.24.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v0.30.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 
