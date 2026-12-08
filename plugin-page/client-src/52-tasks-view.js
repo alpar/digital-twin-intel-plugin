@@ -1,7 +1,6 @@
   function TasksView({ version, onRefresh, onOpenSession }) {
     const state = useEndpoint('/tasks', version);
     const [open, setOpen] = React.useState(null);
-    const [openTemplate, setOpenTemplate] = React.useState(null);
     const [filter, setFilter] = React.useState('all');
     const [query, setQuery] = React.useState('');
     // Sorting is client-side: the catalog is small and the order is a view
@@ -24,7 +23,6 @@
       onRefresh && onRefresh();
     };
     if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh, onOpenSession });
-    if (openTemplate) return h(TemplateDetail, { template: openTemplate, onBack: () => setOpenTemplate(null), onAdded: onRefresh });
     const cats = COPY[locale()].categories || {};
     const pageParts = [
       h(StateBlock, { state, onRetry: () => location.reload(), skeleton: h(TasksSkeleton) }, data => {
@@ -156,7 +154,7 @@
         }
         return h('div', { className: 'ddi-page-body' }, bodyParts);
       }),
-      h('div', { id: 'ddi-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpenTemplate })),
+      h('div', { id: 'ddi-anchor-templates' }, h(TemplatesSection, { version, onRefresh, onOpen: setOpen })),
     ];
     return h('div', { className: 'ddi-tasks-page' }, pageParts);
   }

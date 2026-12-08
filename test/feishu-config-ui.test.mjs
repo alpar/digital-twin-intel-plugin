@@ -101,6 +101,11 @@ test('push switch auto-saves and the components tab bridges the host rows', asyn
   assert.ok(source.includes("'data-ddi-config-tab': tab"), 'card must expose the active tab for the host-rows rule')
   assert.ok(source.includes("panel('components'"), 'components panel missing')
   assert.ok(source.includes('bundleRowCount'), 'component count reader missing')
-  assert.ok(source.includes('persist({ pushEnabled: value }'), 'push switch must write through saveConfig')
-  assert.ok(source.includes('clearTimeout(saveTimers.current.push)'), 'push auto-save must debounce')
+  // Every field now shares one debounced path, the push switch included.
+  assert.ok(source.includes("scheduleSave('push', { pushEnabled: value }, 1200"), 'push switch must debounce through scheduleSave')
+  assert.ok(source.includes('clearTimeout(saveTimers.current[key])'), 'fields debounce through one path')
+  // Leaving the panel or hiding the tab must persist, not drop, pending edits.
+  assert.ok(source.includes('const flushAll = () =>'), 'a flush path must exist')
+  assert.ok(source.includes('React.useEffect(() => () => { flushAll(); }, [])'), 'unmount must flush')
+  assert.ok(source.includes("addEventListener('visibilitychange'"), 'hiding the tab must flush')
 })

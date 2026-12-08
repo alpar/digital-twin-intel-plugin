@@ -427,7 +427,9 @@ test('creating from an unknown template is a 404, not a silent success', async (
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the templates endpoint carries a timing the host can accept', async () => {
+test('the template catalog is the dormant slice of the task table', async () => {
+  // A template is a dormant builtin record, not a second data source. Adding it
+  // activates that same record, so it leaves the catalog and joins the tasks.
   const dir = fixture()
   try {
     mkdirSync(join(dir, 'templates'), { recursive: true })
@@ -437,7 +439,17 @@ test('the templates endpoint carries a timing the host can accept', async () => 
     await handler({ method: 'GET', url: '/ddi-page/templates' }, res)
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.templates.length, 1)
-    assert.deepEqual(res.body.templates[0].timing, { kind: 'daily', daily: { time: '08:00:00', time_zone: 'Asia/Shanghai' } })
+    const tpl = res.body.templates[0]
+    assert.equal(tpl.state, 'dormant', 'a catalog entry is a dormant record')
+    assert.ok(tpl.trigger, 'the catalog row carries a schedule headline')
+
+    const activated = await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: tpl.sourceBuiltinId })
+    assert.equal(activated.statusCode, 200)
+    const after = await callRoute(handler, 'GET', '/ddi-page/templates')
+    assert.equal(after.body.templates.length, 0, 'adding a template removes it from the catalog')
+    const tasks = await callRoute(handler, 'GET', '/ddi-page/tasks')
+    assert.equal(tasks.body.total, 1, 'the activated record is now a task')
+    assert.equal(tasks.body.tasks[0].id, tpl.id, 'activation reuses the same record')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 test('the detail page exposes delete, and the endpoint supports it', async () => {
@@ -769,5 +781,38 @@ test('the heatmap endpoint serves a 12-month window with summary and range', asy
     assert.equal(res.body.summary.success, 1)
     assert.equal(res.body.summary.failed, 1)
     assert.equal(res.body.range.end, res.body.cells[res.body.cells.length - 1].date)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a dormant template keeps its edits, then returns to factory on hibernate', async () => {
+  // The catalog is the dormant slice of the task table. Editing a template saves
+  // to the same record; activating reuses it; hibernating clears the edits so a
+  // shipped instruction fix flows back.
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'templates'), { recursive: true })
+    writeFileSync(join(dir, 'templates/daily.json'), JSON.stringify({ title: '日报', prompt: '生成当日日报', trigger: '每天 08:00', builtin: true }))
+    const handler = host.createPageHandler({ pipelineRoot: dir })
+
+    const first = await callRoute(handler, 'GET', '/ddi-page/templates')
+    const second = await callRoute(handler, 'GET', '/ddi-page/templates')
+    assert.equal(first.body.templates.length, 1)
+    assert.equal(second.body.templates.length, 1, 'seeding is idempotent')
+    const id = first.body.templates[0].id
+
+    const saved = await callRoute(handler, 'POST', '/ddi-page/task/save', { id, title: '我的日报', prompt: '生成当日日报' })
+    assert.equal(saved.statusCode, 200)
+    const stillTemplate = await callRoute(handler, 'GET', '/ddi-page/templates')
+    assert.equal(stillTemplate.body.templates[0].title, '我的日报', '编辑留在同一记录上')
+
+    await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: 'daily', title: '我的日报', instruction: '生成当日日报' })
+    const asTask = await callRoute(handler, 'GET', '/ddi-page/tasks')
+    assert.equal(asTask.body.tasks[0].id, id, '激活复用同一条记录')
+    assert.equal(asTask.body.tasks[0].title, '我的日报')
+
+    await callRoute(handler, 'POST', '/ddi-page/task/hibernate', { id })
+    const back = await callRoute(handler, 'GET', '/ddi-page/templates')
+    assert.equal(back.body.templates.length, 1, '休眠退回模板区')
+    assert.equal(back.body.templates[0].title, '日报', '休眠清空覆盖，回到出厂定义')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

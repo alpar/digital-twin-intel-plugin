@@ -163,7 +163,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 548 项测试
+npm test           # 577 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
@@ -173,7 +173,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v0.31.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v0.32.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

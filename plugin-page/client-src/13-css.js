@@ -139,6 +139,11 @@
     .ddi-detail-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .ddi-action { display: inline-flex; align-items: center; gap: 8px; }
     .ddi-action-error { font-size: 11.5px; color: var(--ddi-err); }
+    /* Field-level validation: the message sits under its own control, and the
+       control takes a red ring so the eye lands on the right field. */
+    .ddi-field-error { font-size: 11.5px; line-height: 17px; color: var(--ddi-err); }
+    .ddi-input[aria-invalid="true"], .ddi-textarea[aria-invalid="true"] { border-color: var(--ddi-err); }
+    .ddi-modal-headline[data-invalid="true"] .ddi-input { border-color: var(--ddi-err); }
     /* The form reads in two columns: what the task is on the left, when it runs
        on the right. One long column buried the trigger settings. */
     /* Rows, not columns: title/category, then the description across, then the
@@ -151,7 +156,14 @@
       gap: 12px; align-items: start; }
     .ddi-schedule-row .ddi-input-time { width: 100%; }
     .ddi-form-span { display: block; }
-    .ddi-form-split { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(280px,1fr);
+    /* Left is the instruction box, right the workspace/mode/trigger column.
+       The right side carries three selects in a row, so it gets the wider
+       track; the instruction keeps a 280px floor. */
+    /* Left is the instruction box, right the workspace/mode/trigger column.
+       1fr : 1.35fr put the left track at 42.55% of the free space; the formula
+       below keeps that ratio and widens it by exactly 60px (20 + 40 on request). */
+    .ddi-form-split { display: grid;
+      grid-template-columns: minmax(280px, calc((100% - 18px) * 0.4255 + 60px)) minmax(0, 1fr);
       gap: 18px; align-items: start; }
     .ddi-form-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .ddi-form-note { font-size: 11.5px; line-height: 17px; color: var(--ddi-text-mute); margin-top: -6px; }
@@ -286,10 +298,33 @@
       gap: 12px; align-items: start; }
     /* Workspace and mode share one row, each half width, with no card frame. */
     .ddi-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
-    .ddi-trigger-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .ddi-trigger-cols .ddi-input-time, .ddi-trigger-cols .ddi-select { width: 100%; }
+    /* Trigger card: two rows, each label inline with its control, a hairline
+       between the rows. The first two controls share one fixed-width group so
+       they stay aligned whatever the cadence is. */
+    .ddi-trig-card { display: flex; flex-direction: column; gap: 10px;
+      padding: 10px 12px; border-radius: 12px;
+      background: var(--ddi-surface); border: 0.5px solid var(--ddi-border); }
+    .ddi-trig-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .ddi-trig-row + .ddi-trig-row { border-top: 0.5px solid var(--ddi-line-soft); padding-top: 10px; }
+    .ddi-trig-pair { display: flex; align-items: center; gap: 10px; width: 270px; flex: none; min-width: 0; }
+    .ddi-trig-clock { margin-left: auto; }
+    .ddi-trig-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ddi-trig-label { color: var(--ddi-text-mute); font-size: 12px; white-space: nowrap; flex: none; }
+    .ddi-trig-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px;
+      padding: 0 10px; border-radius: 8px; cursor: pointer; font: inherit;
+      font-size: 12.5px; color: var(--ddi-text);
+      background: var(--ddi-card); border: 0.5px solid var(--ddi-border); }
+    .ddi-trig-btn:hover { border-color: var(--ddi-brand); }
+    .ddi-trig-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--ddi-brand) 22%, transparent);
+      outline-offset: 0; border-color: var(--ddi-brand); }
+    .ddi-trig-value { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ddi-trig-caret { color: var(--ddi-text-mute); font-size: 11px; flex: none; }
+    .ddi-trig-time { width: 118px; }
     @media (max-width: 900px) {
-      .ddi-form-headrow, .ddi-trigger-cols, .ddi-field-row, .ddi-env-grid { grid-template-columns: minmax(0, 1fr); }
+      .ddi-form-headrow, .ddi-field-row, .ddi-env-grid { grid-template-columns: minmax(0, 1fr); }
+      .ddi-trig-row { flex-wrap: wrap; }
+      .ddi-trig-pair { width: 100%; }
+      .ddi-trig-clock { margin-left: 0; }
     }
     .ddi-tpl-section { display: flex; flex-direction: column; gap: 8px; }
     /* 12-month activity calendar: a wide panel with a weekday gutter on the

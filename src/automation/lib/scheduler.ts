@@ -65,9 +65,19 @@ export interface SchedulerLease {
 }
 
 /** Mutable scheduler state, reused across ticks and optionally persisted. */
+/** What a skipped occurrence reports back to the caller. */
+export interface SkippedOccurrence {
+  reason: 'skipped_overlap' | 'already_handled'
+  occurrenceKey: string
+  scheduledFor: string
+  runId?: string
+}
+
 export interface SchedulerState {
   lastFiredAt: Record<string, unknown>
   leases: Record<string, SchedulerLease>
+  /** Last occurrence key handled per task; survives a restart. */
+  lastHandled: Record<string, string>
   ticking: boolean
   counters: SchedulerCounters
 }
@@ -136,6 +146,14 @@ interface TickSummaryInternal {
   durationMs?: number
 }
 
+/** Cross-process ownership seam; the scheduler only needs the lease verbs. */
+export interface SchedulerOwnership {
+  readonly ownerId: string
+  acquire(): Promise<boolean>
+  renew(): Promise<boolean>
+  release?(): Promise<void>
+}
+
 export interface SchedulerStatus {
   mode: SchedulerMode
   ticking: boolean
@@ -144,6 +162,10 @@ export interface SchedulerStatus {
   runningTaskIds: string[]
   counters: SchedulerCounters
   lastTick: TickSummary | null
+  /** Owner id when a cross-process lease is in use, otherwise null. */
+  ownerId: string | null
+  /** Whether this process currently holds the lease. */
+  ownerActive: boolean
 }
 
 export interface StartOptions {
@@ -171,6 +193,12 @@ export interface SchedulerOptions {
   onStateChange?: (state: SchedulerState) => unknown
   intervalMs?: unknown
   leaseMs?: unknown
+  /** Optional cross-process lease; without it this process always ticks. */
+  ownership?: SchedulerOwnership
+  /** Prefix for occurrence keys, so two plugins cannot collide. */
+  keyPrefix?: string
+  /** Called when a due occurrence is not run, so the caller can record it. */
+  onSkipped?: (task: Record<string, unknown>, info: SkippedOccurrence) => unknown
 }
 
 export interface Scheduler {
@@ -206,15 +234,35 @@ function firstDefined(...values: unknown[]): unknown {
 }
 
 /** Repair the caller-owned state object in place, as the JS module always did. */
+/**
+ * Stable fingerprint of a schedule. Changing the trigger changes the version, so
+ * an occurrence key from the old schedule can never suppress a new one.
+ */
+function scheduleVersionOf(trigger: unknown): string {
+  const text = JSON.stringify(trigger ?? null)
+  let hash = 0x811c9dc5
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(36)
+}
+
+/** Occurrence identity: one scheduled instant of one task, CapGen's shape. */
+function occurrenceKeyOf(prefix: string, taskId: string, version: string, scheduledFor: string): string {
+  return `${prefix}:${taskId}:${version}:${scheduledFor}`
+}
+
 function normalizeState(input: SchedulerStateInput): SchedulerState {
   const state = input
   if (!state.lastFiredAt || typeof state.lastFiredAt !== 'object') state.lastFiredAt = {}
   if (!state.leases || typeof state.leases !== 'object') state.leases = {}
+  if (!state.lastHandled || typeof state.lastHandled !== 'object') state.lastHandled = {}
   if (typeof state.ticking !== 'boolean') state.ticking = false
   if (!state.counters || typeof state.counters !== 'object') {
     state.counters = { ticks: 0, skipped: 0, mismatches: 0, fired: 0, due: 0, errors: 0 }
   }
-  return state as SchedulerState
+  return state as unknown as SchedulerState
 }
 
 /**
@@ -236,6 +284,9 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     onStateChange,
     intervalMs = DEFAULT_INTERVAL_MS,
     leaseMs = DEFAULT_LEASE_MS,
+    ownership,
+    keyPrefix = 'ddi',
+    onSkipped,
   } = options
 
   if (typeof listTasks !== 'function') throw invalidInput('scheduler: listTasks() is required')
@@ -249,6 +300,7 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
   const tickInterval = Number(intervalMs) > 0 ? Number(intervalMs) : DEFAULT_INTERVAL_MS
 
   let lastTick: TickSummary | null = null
+  let ownerActive = false
   let timer: ReturnType<typeof setInterval> | null = null
   let activeIntervalMs: number | null = null
 
@@ -265,6 +317,17 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
       state.counters.skipped += 1
       log('warn', 'tick_skipped', { reason: 'tick_in_progress' })
       return { tickId: null, skipped: true, reason: 'tick_in_progress' }
+    }
+    // One process per profile may fire runs. Renew on every tick; a lost lease
+    // puts this process on standby instead of racing the real owner.
+    if (ownership !== undefined) {
+      const held = ownerActive ? await ownership.renew() : await ownership.acquire()
+      ownerActive = held
+      if (!held) {
+        state.counters.skipped += 1
+        log('warn', 'tick_skipped', { reason: 'not_owner', ownerId: ownership.ownerId })
+        return { tickId: null, skipped: true, reason: 'not_owner' }
+      }
     }
     state.ticking = true
     const startedAt = now()
@@ -358,6 +421,10 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
         summary.due += 1
         state.counters.due += 1
 
+        // Occurrence identity: one scheduled instant of one task.
+        const scheduledFor = isoOf(asMs(mine)) ?? '';
+        const occurrenceKey = occurrenceKeyOf(keyPrefix, String(task.id), scheduleVersionOf(task.trigger), scheduledFor);
+
         if (normalizedMode !== MODE_OWN) {
           // Dual-write: observe the due edge, but the host still owns the fire.
           log('info', 'trigger_due_observed', { taskId: String(task.id) })
@@ -373,6 +440,9 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
           if (blockedExternal) {
             summary.skippedRunning += 1
             log('info', 'task_skipped_external', { taskId: String(task.id) })
+            if (typeof onSkipped === 'function') {
+              try { await onSkipped(task, { reason: 'skipped_overlap', occurrenceKey, scheduledFor }) } catch { /* best-effort */ }
+            }
             continue
           }
         }
@@ -386,6 +456,16 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
             blocked = true
             summary.skippedRunning += 1
             log('info', 'task_skipped_lease', { taskId: key, runId: lease.runId == null ? null : String(lease.runId) })
+            if (typeof onSkipped === 'function') {
+              try {
+                await onSkipped(task, {
+                  reason: 'skipped_overlap',
+                  occurrenceKey,
+                  scheduledFor,
+                  ...(lease.runId == null ? {} : { runId: String(lease.runId) }),
+                })
+              } catch { /* best-effort */ }
+            }
           } else {
             delete state.leases[key]
             log('info', 'stale_lease_reclaimed', { taskId: key })
@@ -397,6 +477,20 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
           summary.errors += 1
           log('warn', 'run_task_missing', { taskId: key })
           continue
+        }
+
+        // Already handled: the same instant was claimed before a crash, so it
+        // must not fire twice. Never retried silently, same as CapGen.
+        if (state.lastHandled[key] === occurrenceKey) {
+          state.counters.skipped += 1
+          log('info', 'task_skipped_handled', { taskId: key, occurrenceKey })
+          continue
+        }
+        // Claim before firing so the record exists even if this process dies
+        // mid-run; the recovery path then settles it instead of re-firing.
+        state.lastHandled[key] = occurrenceKey
+        if (typeof onStateChange === 'function') {
+          try { await onStateChange(state) } catch { /* persistence is best-effort */ }
         }
 
         const runId = 'lease-' + key + '-' + nowDate.getTime()
@@ -456,6 +550,8 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
       runningTaskIds: Object.keys(state.leases),
       counters: { ...state.counters },
       lastTick: lastTick ? { ...lastTick } : null,
+      ownerId: ownership === undefined ? null : ownership.ownerId,
+      ownerActive,
     }
   }
 
@@ -472,6 +568,11 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
   }
 
   function stop(): SchedulerStatus {
+    // Give the lease up so another process can take over immediately.
+    if (ownership !== undefined && ownerActive) {
+      ownerActive = false
+      try { void ownership.release?.() } catch { /* best-effort */ }
+    }
     if (timer) {
       clearInterval(timer)
       timer = null

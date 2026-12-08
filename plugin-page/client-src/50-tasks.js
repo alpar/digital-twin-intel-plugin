@@ -233,6 +233,10 @@
     const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
     const noticesState = useEndpoint('/notices', version);
     const modesState = useEndpoint('/modes', 0);
+    // A template carries no workspace of its own: it runs in the default one the
+    // config card sets, so the overview has to name that workspace, not say
+    // "follow the default" and leave it at that.
+    const workspacesState = useEndpoint('/workspaces', 0);
     const panes = [
       { value: 'overview', label: t('overview') },
       { value: 'config', label: t('config') },
@@ -272,11 +276,21 @@
       const originLabel = task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—');
       const modeHit = (modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : []).find(item => String(item.id) === String(task.mode));
       const modeLabel = task.mode ? modeTitle(task.mode, modeHit && (modeHit.title || modeHit.id)) : t('autoMode');
-      const stateLabel = task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused');
-      const nextValue = task.status === 'active'
+      const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces) ? workspacesState.data.workspaces : [];
+      const defaultWorkspaceId = workspacesState.data && typeof workspacesState.data.defaultWorkspace === 'string'
+        ? workspacesState.data.defaultWorkspace : '';
+      const defaultWorkspace = defaultWorkspaceId
+        ? workspaceRows.find(row => String(row.id) === defaultWorkspaceId) : undefined;
+      const workspaceLabel = task.workspaceTitle || task.workspace
+        || (defaultWorkspace
+          ? String(defaultWorkspace.title || defaultWorkspace.path || defaultWorkspaceId) + '（' + t('defaultTag') + '）'
+          : t('followDefault'));
+      const dormant = task.state === 'dormant';
+      const stateLabel = dormant ? t('notAdded') : (task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'));
+      const nextValue = dormant ? t('noRunHint') : task.status === 'active'
         ? (task.nextRunAt ? formatTime(task.nextRunAt) : t('notRunYet'))
         : (task.status === 'paused' ? t('paused') : t('noRunHint'));
-      const last = lastResultStatus(task.lastDeliveryStatus || (task.lastDelivery ? task.lastDelivery.status : ''));
+      const last = dormant ? { value: t('notRunYet'), tone: '' } : lastResultStatus(task.lastDeliveryStatus || (task.lastDelivery ? task.lastDelivery.status : ''));
       body = h(DetailOverview, {
         stats: [
           { label: t('status'), value: stateLabel, hint: originLabel, size: 'sm' },
@@ -292,7 +306,7 @@
         onCancelRun: onChanged,
         exec: [
           { label: t('runMode'), value: modeLabel },
-          { label: t('workspace'), value: task.workspaceTitle || task.workspace || t('followDefault') },
+          { label: t('workspace'), value: workspaceLabel },
           { label: t('category'), value: catLabel },
         ],
         tech: [
@@ -313,25 +327,42 @@
             h('div', { className: 'ddi-detail-heading' },
               h('div', { className: 'ddi-detail-namerow' },
                 h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
-                h('span', { className: 'ddi-pill ' + (task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
-                  task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
+                h('span', { className: 'ddi-pill ' + (task.state === 'dormant' ? 'ddi-pill-warn' : task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
+                  task.state === 'dormant' ? t('notAdded') : task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
               task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
           h('div', { className: 'ddi-row-gap' },
-            h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
+            task.state === 'dormant'
+              ? h(ActionButton, { label: t('addTemplate'), primary: true, busyLabel: '…',
+                  onClick: async () => {
+                    // Goes through the template route so the server renders the
+                    // template body into the run context; the resolved fields
+                    // ride along so edits made while dormant survive.
+                    await postJson('/task/from-template', {
+                      templateId: task.sourceBuiltinId || task.id,
+                      title: task.title,
+                      description: task.description,
+                      instruction: task.instruction,
+                      category: task.category,
+                    });
+                    onBack && onBack();
+                    onChanged && onChanged();
+                  } })
+              : null,
+            task.state !== 'dormant' && h(ActionButton, { label: t('runNow'), primary: true, busyLabel: t('running'),
               onClick: async () => { await postJson('/task/action', { id: task.id, action: 'run' }); onChanged && onChanged(); } }),
-            h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
+            task.state !== 'dormant' && h(ActionButton, { label: task.status === 'active' ? t('pause') : t('resume'),
               onClick: async () => { await postJson('/task/action', { id: task.id, action: task.status === 'active' ? 'pause' : 'resume' }); onChanged && onChanged(); } }),
-            task.origin === 'builtin'
+            task.state !== 'dormant' && task.origin === 'builtin'
               ? h(ActionButton, { label: t('copyMine'),
                   onClick: async () => { await postJson('/task/copy', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
               : null,
-            task.origin === 'builtin'
+            task.state !== 'dormant' && task.origin === 'builtin'
               ? h(ActionButton, { label: t('hibernate'),
                   onClick: async () => { await postJson('/task/hibernate', { id: task.id }); onBack && onBack(); onChanged && onChanged(); } })
               : null,
             // Deleting is the only destructive action here, and builtins are
             // not deletable: they hibernate back into the template catalog.
-            task.origin === 'builtin' ? null : h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
+            task.state === 'dormant' || task.origin === 'builtin' ? null : h(ActionButton, { label: t('delete'), busyLabel: t('deleting'),
               onClick: async () => {
                 if (typeof window !== 'undefined' && !window.confirm(t('deleteConfirm', { title: task.title || task.id }))) return;
                 await postJson('/task/action', { id: task.id, action: 'delete' });

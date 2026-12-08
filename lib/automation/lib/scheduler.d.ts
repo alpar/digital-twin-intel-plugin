@@ -15,9 +15,18 @@ export interface SchedulerLease {
     startedAt?: unknown;
 }
 /** Mutable scheduler state, reused across ticks and optionally persisted. */
+/** What a skipped occurrence reports back to the caller. */
+export interface SkippedOccurrence {
+    reason: 'skipped_overlap' | 'already_handled';
+    occurrenceKey: string;
+    scheduledFor: string;
+    runId?: string;
+}
 export interface SchedulerState {
     lastFiredAt: Record<string, unknown>;
     leases: Record<string, SchedulerLease>;
+    /** Last occurrence key handled per task; survives a restart. */
+    lastHandled: Record<string, string>;
     ticking: boolean;
     counters: SchedulerCounters;
 }
@@ -62,6 +71,13 @@ export interface TickSummary {
     finishedAt?: string;
     durationMs?: number;
 }
+/** Cross-process ownership seam; the scheduler only needs the lease verbs. */
+export interface SchedulerOwnership {
+    readonly ownerId: string;
+    acquire(): Promise<boolean>;
+    renew(): Promise<boolean>;
+    release?(): Promise<void>;
+}
 export interface SchedulerStatus {
     mode: SchedulerMode;
     ticking: boolean;
@@ -70,6 +86,10 @@ export interface SchedulerStatus {
     runningTaskIds: string[];
     counters: SchedulerCounters;
     lastTick: TickSummary | null;
+    /** Owner id when a cross-process lease is in use, otherwise null. */
+    ownerId: string | null;
+    /** Whether this process currently holds the lease. */
+    ownerActive: boolean;
 }
 export interface StartOptions {
     intervalMs?: unknown;
@@ -94,6 +114,12 @@ export interface SchedulerOptions {
     onStateChange?: (state: SchedulerState) => unknown;
     intervalMs?: unknown;
     leaseMs?: unknown;
+    /** Optional cross-process lease; without it this process always ticks. */
+    ownership?: SchedulerOwnership;
+    /** Prefix for occurrence keys, so two plugins cannot collide. */
+    keyPrefix?: string;
+    /** Called when a due occurrence is not run, so the caller can record it. */
+    onSkipped?: (task: Record<string, unknown>, info: SkippedOccurrence) => unknown;
 }
 export interface Scheduler {
     tick(): Promise<TickSummary>;

@@ -1,29 +1,22 @@
 /**
- * Templates service: the catalog of templates that are not yet in use. A
- * template is a task waiting to be added; once a task exists for it the
- * template leaves the list, and deleting that task puts it back.
+ * Templates service: the catalog of templates that are not yet in use.
+ *
+ * A template is a dormant builtin task, not a second data source. The catalog
+ * is simply the dormant slice of the task table, so the same detail view and
+ * config form render a template and a live task alike. Adding a template flips
+ * it to active; hibernating a builtin task flips it back here.
  */
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
 export function createTemplatesService(ctx: PageContext): PageHandlers {
   return {
     async 'templates.list'(request: PageRequest): Promise<void> {
-      const all = ctx.listAllTemplates()
+      const dormant = await ctx.listPageTemplates()
       const tasks = await ctx.listPageTasks()
-      const taken = new Set<string>()
-      for (const item of tasks) {
-        const marker = String(item.sourceBuiltinId || '')
-        if (marker) taken.add(marker)
-        // Titles carry the template name; tolerate the copy suffix and the
-        // legacy [DDI] prefix from rows created before S7.
-        const title = String(item.title || '').replace(/^\[DDI\]\s*/, '').replace(/（副本）$/, '')
-        const hit = all.find(row => row.title === title)
-        if (hit) taken.add(hit.id)
-      }
       request.json(200, {
-        templates: all.filter(row => !taken.has(row.id)),
-        total: all.length,
-        added: taken.size,
+        templates: dormant,
+        total: dormant.length + tasks.filter(task => String(task.sourceBuiltinId || '') !== '').length,
+        added: tasks.filter(task => String(task.sourceBuiltinId || '') !== '').length,
       })
     },
   }

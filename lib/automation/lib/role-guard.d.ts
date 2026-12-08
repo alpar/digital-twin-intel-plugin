@@ -14,19 +14,21 @@
  * If neither source can be read, the guard returns undefined (allow) so it
  * never breaks an unrecognized session.
  */
-/**
- * DDI leaf role preset ids. Kept in sync with `src/index.ts#INTERNAL_ROLE_PRESET_IDS`
- * by test/role-guard.test.mjs (both must list the same six roles).
- */
 export declare const DDI_ROLE_PRESET_IDS: readonly ["ddi-collector-cn", "ddi-collector-en", "ddi-verifier", "ddi-analyst", "ddi-daily-writer", "ddi-research-writer"];
 export type DdiRolePresetId = (typeof DDI_ROLE_PRESET_IDS)[number];
 /** Tools welded by `tool-subagent-control` that a leaf must not use on peers. */
 export declare const SIBLING_DENIED_TOOLS: readonly ["interrupt_agent", "list_agents"];
 /** Filesystem write verbs a leaf report role must not call; it returns JSON via messages. */
 export declare const LEAF_WRITE_DENIED_TOOLS: readonly ["write", "edit"];
+/** Tools an unattended run may not call at all: nobody is there to answer. */
+export declare const UNATTENDED_BLOCKED_TOOLS: readonly ["ask_user_question"];
+/** Shell-family tools whose escalation arguments are refused unattended. */
+export declare const UNATTENDED_SHELL_TOOLS: readonly ["bash", "pwsh", "run_code"];
 export interface ToolExecutionLike {
     name?: unknown;
     agent?: unknown;
+    /** Tool arguments, used to spot a sandbox-escalation request. */
+    arguments?: unknown;
 }
 type GuardReason = (execution: ToolExecutionLike) => string | undefined;
 export interface GuardContextLike {
@@ -35,6 +37,15 @@ export interface GuardContextLike {
     tools?: unknown;
     effect?: (fn: () => unknown, label?: string) => unknown;
 }
+/**
+ * Unattended policy, CapGen's `policy.js` trimmed to DTI's business.
+ *
+ * A scheduled run has no one to answer a question and no business escalating its
+ * own sandbox: both would stall or over-reach silently. Writing files is NOT
+ * blocked here — the lead writes the report — which is where this deliberately
+ * departs from CapGen, whose reports are assembled by the service instead.
+ */
+export declare function unattendedGuardReasonFor(execution: ToolExecutionLike): string | undefined;
 /** Pure decision function, exported for tests. Returns a denial string or undefined. */
 export declare function roleGuardReasonFor(ctx: GuardContextLike | undefined): GuardReason;
 /** Install the guard once per root. Uses ctx.effect for cleanup when available. */

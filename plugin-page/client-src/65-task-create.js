@@ -6,18 +6,36 @@
    */
   /** Create a custom task from scratch, mirroring CapGen's NewTaskModal. */
   function NewTaskModal({ open, onClose, onCreated }) {
+    const cats = COPY[locale()].categories || {};
+    const workspacesState = useEndpoint('/workspaces', 0);
+    const modesState = useEndpoint('/modes', 0);
     const [title, setTitle] = React.useState('');
     const [description, setDescription] = React.useState('');
     const [instruction, setInstruction] = React.useState('');
     const [freq, setFreq] = React.useState('daily');
     const [time, setTime] = React.useState('09:00');
+    const [timeZone, setTimeZone] = React.useState('Asia/Shanghai');
     const [weekdays, setWeekdays] = React.useState([1]);
     const [dayOfMonth, setDayOfMonth] = React.useState(1);
+    const [workspace, setWorkspace] = React.useState('');
+    const [workspaceTitle, setWorkspaceTitle] = React.useState('');
+    // Mirrors the config page: the dialog opens on the configured default
+    // workspace, but an untouched prefill still creates a "follow default" task.
+    const workspacePrefilled = React.useRef(false);
+    const workspaceTouched = React.useRef(false);
+    const [mode, setMode] = React.useState('dsh-dti-intel');
     const [category, setCategory] = React.useState('research');
-    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: true });
+    const [limits, setLimits] = React.useState({
+      runTimeoutMinutes: 60, idleTimeoutMinutes: 5, maxSteps: 300, maxToolCalls: 1200,
+    });
+    // Same four switches the config page owns; they are independent there, so
+    // they stay independent here.
+    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: true, feishu: true });
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
-    const cats = COPY[locale()].categories || {};
+    // Field errors only surface after the field is blurred or the user submits,
+    // so a fresh dialog does not open covered in red.
+    const [touched, setTouched] = React.useState({});
 
     React.useEffect(() => {
       if (!open) return;
@@ -26,23 +44,46 @@
       setInstruction('');
       setFreq('daily');
       setTime('09:00');
+      setTimeZone('Asia/Shanghai');
       setWeekdays([1]);
       setDayOfMonth(1);
+      setWorkspace('');
+      setWorkspaceTitle('');
+      workspacePrefilled.current = false;
+      workspaceTouched.current = false;
+      setMode('dsh-dti-intel');
       setCategory('research');
-      setNotify({ inApp: true, onFailure: true, onSuccess: true });
+      setLimits({ runTimeoutMinutes: 60, idleTimeoutMinutes: 5, maxSteps: 300, maxToolCalls: 1200 });
+      setNotify({ inApp: true, onFailure: true, onSuccess: true, feishu: true });
       setBusy(false);
       setError('');
+      setTouched({});
     }, [open]);
+
+    React.useEffect(() => {
+      if (!open || workspacePrefilled.current) return;
+      const data = workspacesState.data;
+      if (!data) return;
+      workspacePrefilled.current = true;
+      if (workspaceTouched.current || workspace) return;
+      const defaultId = typeof data.defaultWorkspace === 'string' ? data.defaultWorkspace : '';
+      if (!defaultId) return;
+      const rows = Array.isArray(data.workspaces) ? data.workspaces : [];
+      const hit = rows.find(row => String(row.id) === defaultId);
+      setWorkspace(defaultId);
+      setWorkspaceTitle(hit ? String(hit.title || hit.path || defaultId) : defaultId);
+    }, [open, workspacesState.data, workspace]);
 
     if (!open) return null;
 
-    const toggleDay = day => setWeekdays(current => current.includes(day)
-      ? (current.length === 1 ? current : current.filter(value => value !== day))
-      : [...current, day].sort((a, b) => a - b));
+    const issues = {};
+    if (title.trim().length === 0) issues.title = t('titleRequired');
+    if (instruction.trim().length === 0) issues.instruction = t('instructionRequired');
+    const errorFor = field => (touched[field] === true ? issues[field] : undefined);
+    const touch = field => setTouched(current => (current[field] === true ? current : { ...current, [field]: true }));
 
     const create = async () => {
-      if (!title.trim()) { setError(t('titleRequired')); return; }
-      if (!instruction.trim()) { setError(t('instructionRequired')); return; }
+      if (Object.keys(issues).length > 0) { setTouched({ title: true, instruction: true }); return; }
       setBusy(true); setError('');
       try {
         const created = await postJson('/task/create', {
@@ -50,10 +91,15 @@
           description: description.trim(),
           instruction: instruction.trim(),
           category,
+          mode,
+          // An untouched prefill keeps the task on "follow the default workspace".
+          workspace: workspaceTouched.current ? workspace : '',
+          workspaceTitle: workspaceTouched.current ? workspaceTitle : '',
+          limits,
           trigger: {
             cadence: freq,
             time,
-            timeZone: 'Asia/Shanghai',
+            timeZone,
             ...(freq === 'weekly' ? { weekdays } : {}),
             ...(freq === 'monthly' ? { dayOfMonth } : {}),
           },
@@ -65,8 +111,44 @@
       } finally { setBusy(false); }
     };
 
-    const field = (label, node) => h('label', { className: 'ddi-field' },
-      h('span', { className: 'ddi-field-label' }, label), node);
+    const patchTrigger = partial => {
+      if (partial.freq !== undefined) setFreq(partial.freq);
+      if (partial.time !== undefined) setTime(partial.time);
+      if (partial.timeZone !== undefined) setTimeZone(partial.timeZone);
+      if (partial.weekdays !== undefined) setWeekdays(partial.weekdays);
+      if (partial.dayOfMonth !== undefined) setDayOfMonth(partial.dayOfMonth);
+    };
+
+    const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces)
+      ? workspacesState.data.workspaces : [];
+    const defaultWorkspaceId = workspacesState.data && typeof workspacesState.data.defaultWorkspace === 'string'
+      ? workspacesState.data.defaultWorkspace : '';
+    const modeRows = modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : [];
+    // Same fallback the config page uses: never render a blank select when the
+    // stored mode is missing from the roster.
+    const modeOptions = modeRows.slice();
+    if (mode && !modeOptions.some(row => String(row.id) === String(mode))) modeOptions.push({ id: mode, title: mode });
+    const workspaceOptionLabel = row => {
+      const text = row.title || row.path || String(row.id);
+      return String(row.id) === defaultWorkspaceId ? text + '（' + t('defaultTag') + '）' : text;
+    };
+
+    const field = (label, node, note) => h('label', { className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' }, label, note ? h('span', { className: 'ddi-count' }, note) : null),
+      node);
+
+    const limitFields = [
+      ['runTimeoutMinutes', t('runTimeout')], ['idleTimeoutMinutes', t('idleTimeout')],
+      ['maxSteps', t('maxSteps')], ['maxToolCalls', t('maxToolCalls')],
+    ].map(([key, label]) => h('label', { key, className: 'ddi-field' },
+      h('span', { className: 'ddi-field-label' }, label),
+      h('input', {
+        className: 'ddi-input', type: 'number', value: limits[key],
+        onChange: event => setLimits(current => ({ ...current, [key]: Number(event.target.value) })),
+      })));
+
+    const titleError = errorFor('title');
+    const instructionError = errorFor('instruction');
 
     return h('div', {
       className: 'ddi-modal-backdrop',
@@ -76,65 +158,67 @@
       h('div', { className: 'ddi-modal-head' },
         h('h2', { className: 'ddi-detail-title' }, t('newTaskTitle')),
         h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
-      h('div', { className: 'ddi-modal-headline' },
+      h('div', { className: 'ddi-modal-headline', 'data-invalid': titleError ? 'true' : undefined },
         h(KindIcon, { category, size: 'lg' }),
         h('input', {
           className: 'ddi-input ddi-modal-title', value: title, maxLength: 120,
           placeholder: t('titlePlaceholder'), 'aria-label': t('taskTitle'),
+          'aria-invalid': titleError ? 'true' : undefined,
           onChange: event => setTitle(event.target.value),
+          onBlur: () => touch('title'),
         })),
+      titleError ? h('span', { className: 'ddi-field-error', role: 'alert' }, titleError) : null,
       field(t('descriptionField'), h('input', {
-        className: 'ddi-input', value: description, maxLength: 100,
+        className: 'ddi-input', value: description, maxLength: 500,
         placeholder: t('descriptionPlaceholder'),
         onChange: event => setDescription(event.target.value),
-      })),
+      }), String(description.length) + '/500'),
       h('div', { className: 'ddi-modal-section' },
         h('span', { className: 'ddi-field-label' }, t('trigger')),
-        h('div', { className: 'ddi-form-row2' },
-          h('select', { className: 'ddi-select', value: freq, onChange: event => setFreq(event.target.value) },
-            h('option', { value: 'daily' }, t('freqDaily')),
-            h('option', { value: 'weekly' }, t('freqWeekly')),
-            h('option', { value: 'monthly' }, t('freqMonthly'))),
-          h('input', { className: 'ddi-input ddi-input-time', type: 'time', value: time, onChange: event => setTime(event.target.value) }),
-          h('span', { className: 'ddi-static ddi-static-control' }, 'Asia/Shanghai')),
-        freq === 'weekly'
-          ? h('div', { className: 'ddi-days' }, WEEKDAYS.map(day => h('button', {
-              key: day.value, type: 'button',
-              className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
-              onClick: () => toggleDay(day.value),
-            }, day.label)))
-          : null,
-        freq === 'monthly'
-          ? h('div', { className: 'ddi-field ddi-modal-inlinefield' },
-              h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
-              h('select', {
-                className: 'ddi-select', value: String(dayOfMonth),
-                onChange: event => setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)),
-              },
-              monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
-          : null),
+        h(TriggerEditor, { freq, time, timeZone, weekdays, dayOfMonth, patch: patchTrigger, disabled: busy })),
       h('div', { className: 'ddi-modal-section' },
         h('span', { className: 'ddi-field-label' }, t('instructionField')),
         h('textarea', {
-          className: 'ddi-textarea', rows: 7, value: instruction, maxLength: 1000,
+          className: 'ddi-textarea', rows: 8, value: instruction,
           placeholder: t('instructionPlaceholder'),
+          'aria-invalid': instructionError ? 'true' : undefined,
           onChange: event => setInstruction(event.target.value),
+          onBlur: () => touch('instruction'),
         }),
         h('div', { className: 'ddi-prompt-toolbar' },
-          h('span', null, t('workspace') + '：' + t('followDefault')),
-          h('span', null, t('categoryField') + '：'),
+          h('span', null, t('workspace')),
+          h('select', {
+            className: 'ddi-select', value: workspace,
+            onChange: event => {
+              const hit = workspaceRows.find(row => String(row.id) === event.target.value);
+              workspaceTouched.current = true;
+              setWorkspace(event.target.value);
+              setWorkspaceTitle(hit ? String(hit.title || hit.path || '') : '');
+            },
+          },
+          h('option', { value: '' }, t('followDefault')),
+          workspaceRows.map(row => h('option', { key: String(row.id), value: String(row.id) }, workspaceOptionLabel(row)))),
+          h('span', null, t('categoryField')),
           h('select', { className: 'ddi-select', value: category, onChange: event => setCategory(event.target.value) },
             Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
-          h('span', { className: 'ddi-pill' }, '✦ ' + t('autoMode')))),
+          h('span', null, t('mode')),
+          h('select', { className: 'ddi-select', value: mode, onChange: event => setMode(event.target.value) },
+            modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
+              modeTitle(row.id, row.title))))),
+        instructionError ? h('span', { className: 'ddi-field-error', role: 'alert' }, instructionError) : null),
       h('details', { className: 'ddi-advanced' },
         h('summary', { className: 'ddi-field-label' }, t('advanced')),
+        h('div', { className: 'ddi-limit-grid' }, limitFields),
         h('p', { className: 'ddi-empty-hint' }, t('tasksHint'))),
       h('div', { className: 'ddi-modal-section' },
         h('span', { className: 'ddi-field-label' }, t('notifySection')),
-        [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')], ['onSuccess', t('notifyOnSuccess')]].map(([key, label]) =>
+        [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
+          ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
           h('button', {
-            key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-            className: 'ddi-notify-row', onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
+            key, type: 'button', role: 'switch',
+            'aria-checked': notify[key] ? 'true' : 'false',
+            className: 'ddi-notify-row',
+            onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
           }, h('span', { className: 'ddi-notify-label' }, label),
              h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
                h('span', { className: 'ddi-switch-knob' })))),
@@ -146,273 +230,8 @@
           busy ? t('creating') : t('create')))));
   }
 
-  /** Read-only template detail; add is the single explicit action. */
-  function TemplateDetail({ template, onBack, onAdded }) {
-    const cats = COPY[locale()].categories || {};
-    const categoryOf = () => Object.keys(cats).includes(template.category)
-      ? template.category
-      : (template.cadence || 'daily');
-    const [title, setTitle] = React.useState(template.title || '');
-    const [description, setDescription] = React.useState(template.summary || template.description || '');
-    const [category, setCategory] = React.useState(categoryOf());
-    const [freq, setFreq] = React.useState(template.cadence || 'daily');
-    const [time, setTime] = React.useState(template.time || '08:00');
-    const [weekdays, setWeekdays] = React.useState(
-      Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
-    const [dayOfMonth, setDayOfMonth] = React.useState(
-      template.dayOfMonth === 'last' ? 'last' : (Number(template.dayOfMonth) >= 1 ? Number(template.dayOfMonth) : 1));
-    const [instruction, setInstruction] = React.useState(template.instruction || template.summary || '');
-    const [workspace, setWorkspace] = React.useState('');
-    const [workspaceTitle, setWorkspaceTitle] = React.useState('');
-    const [mode, setMode] = React.useState('dsh-dti-intel');
-    const workspacesState = useEndpoint('/workspaces', 0);
-    const modesState = useEndpoint('/modes', 0);
-    const [busy, setBusy] = React.useState(false);
-    const [error, setError] = React.useState('');
-    const [notify, setNotify] = React.useState({ inApp: true, onFailure: true, onSuccess: true });
-    const [pane, setPane] = React.useState('overview');
-
-    React.useEffect(() => {
-      setTitle(template.title || '');
-      setDescription(template.summary || template.description || '');
-      setCategory(categoryOf());
-      setFreq(template.cadence || 'daily');
-      setTime(template.time || '08:00');
-      setWeekdays(Array.isArray(template.weekdays) && template.weekdays.length > 0 ? template.weekdays : [1]);
-      setDayOfMonth(template.dayOfMonth === 'last' ? 'last' : (Number(template.dayOfMonth) >= 1 ? Number(template.dayOfMonth) : 1));
-      setInstruction(template.instruction || template.summary || '');
-      setWorkspace('');
-      setWorkspaceTitle('');
-      setMode('dsh-dti-intel');
-      setNotify({ inApp: true, onFailure: true, onSuccess: true });
-      setBusy(false);
-      setError('');
-    }, [template]);
-
-    const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces)
-      ? workspacesState.data.workspaces : [];
-    const modeRows = modesState.data && Array.isArray(modesState.data.modes)
-      ? modesState.data.modes : [];
-    const workspaceOptions = workspaceRows.slice();
-    if (workspace && !workspaceOptions.some(row => String(row.id) === String(workspace))) {
-      workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
-    }
-    const modeOptions = modeRows.slice();
-    const modeHit = modeRows.find(item => String(item.id) === String(mode));
-    const modeLabel = mode ? modeTitle(mode, modeHit && (modeHit.title || modeHit.id)) : t('autoMode');
-    const defaultWorkspaceId = workspacesState.data ? String(workspacesState.data.defaultWorkspace || '') : '';
-    const effectiveWorkspaceId = workspace || defaultWorkspaceId;
-    const effectiveWorkspaceRow = workspaceRows.find(row => String(row.id) === String(effectiveWorkspaceId));
-    const workspaceLabel = effectiveWorkspaceId
-      ? (workspaceTitle || (effectiveWorkspaceRow && (effectiveWorkspaceRow.title || effectiveWorkspaceRow.path)) || effectiveWorkspaceId)
-      : t('followDefault');
-    if (mode && !modeOptions.some(row => String(row.id) === String(mode))) {
-      modeOptions.push({ id: mode, title: mode });
-    }
-
-    // Default workspace comes from the plugin config; the default mode is the
-    // plugin's own agent preset (DTi 情报站).
-    React.useEffect(() => {
-      const data = workspacesState.data;
-      if (!data) return;
-      const fallback = String(data.defaultWorkspace || '');
-      if (!fallback || workspace) return;
-      const row = (Array.isArray(data.workspaces) ? data.workspaces : []).find(item => String(item.id) === fallback);
-      setWorkspace(fallback);
-      setWorkspaceTitle(row ? (row.title || row.path || fallback) : '');
-    }, [workspacesState.data, workspace]);
-    React.useEffect(() => {
-      const rows = modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : [];
-      if (rows.length === 0) return;
-      if (rows.some(item => String(item.id) === String(mode))) return;
-      const preset = rows.find(item => String(item.title || item.name || '') === 'DTi 情报站');
-      if (preset) setMode(String(preset.id));
-    }, [modesState.data, mode]);
-
-    const toggleDay = day => setWeekdays(current => current.includes(day)
-      ? (current.length === 1 ? current : current.filter(value => value !== day))
-      : [...current, day].sort((a, b) => a - b));
-
-    const add = async () => {
-      if (!title.trim()) { setError(t('titleRequired')); return; }
-      if (!instruction.trim()) { setError(t('instructionRequired')); return; }
-      setBusy(true); setError('');
-      try {
-        await postJson('/task/from-template', {
-          templateId: template.id,
-          title: title.trim(),
-          description: description.trim(),
-          instruction: instruction.trim(),
-          category,
-          workspace,
-          workspaceTitle,
-          mode,
-          notifications: notify,
-          trigger: {
-            cadence: freq,
-            time,
-            timeZone: template.timeZone || 'Asia/Shanghai',
-            ...(freq === 'weekly' ? { weekdays } : {}),
-            ...(freq === 'monthly' ? { dayOfMonth } : {}),
-          },
-        });
-        onAdded && onAdded();
-        onBack && onBack();
-      } catch (failure) { setError(failure.message || String(failure)); }
-      finally { setBusy(false); }
-    };
-
-    const field = (label, node) => h('label', { className: 'ddi-field' },
-      h('span', { className: 'ddi-field-label' }, label), node);
-
-    const workspaceSelect = h('select', {
-      className: 'ddi-select ddi-select-block', value: workspace,
-      onChange: event => {
-        const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
-        setWorkspace(event.target.value);
-        setWorkspaceTitle(selected?.title || '');
-      },
-    },
-      h('option', { value: '' }, t('followDefault')),
-      workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-        row.title || row.path || String(row.id))));
-
-    const modeSelect = h('select', {
-      className: 'ddi-select ddi-select-block', value: mode, onChange: event => setMode(event.target.value),
-    }, modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-      row.title || String(row.id))));
-
-    const catLabel = cats[template.category] || template.category || '—';
-    const overview = h(DetailOverview, {
-      stats: [
-        { label: t('status'), value: t('notAdded'), hint: template.builtin ? t('builtin') : t('manual'), size: 'sm' },
-        { label: t('nextRun'), value: t('noRunHint'), hint: t('noAutoRun'), size: 'sm' },
-        { label: t('lastResult'), value: t('notRunYet'), hint: t('resultAfterRun'), size: 'sm' },
-        { label: t('schedule'), value: scheduleHeadline({ kind: template.cadence || (template.timing ? template.timing.kind : 'daily'), weekdays: template.weekdays }), hint: [template.time, template.timeZone].filter(Boolean).join(' · '), size: 'sm' },
-      ],
-      runs: [],
-      runsLabel: t('recentRuns', { count: 3 }),
-      emptyRunsLabel: t('noRunRecord'),
-      onOpenRuns: null,
-      exec: [
-        { label: t('runMode'), value: modeLabel },
-        { label: t('workspace'), value: workspaceLabel },
-        { label: t('category'), value: catLabel },
-      ],
-      tech: [
-        { label: t('templateId'), value: template.id },
-        { label: t('origin'), value: template.builtin ? t('originBuiltin') : t('originCustom') },
-        { label: t('versionLabel'), value: template.version ? String(template.version) : '' },
-        { label: t('createdAtLabel'), value: '' },
-        { label: t('updatedAtLabel'), value: '' },
-      ],
-    });
-
-    const titleField = h('label', { className: 'ddi-field' },
-      h('span', { className: 'ddi-field-label' }, t('taskTitle')),
-      h('input', { className: 'ddi-input', value: title, maxLength: 120,
-        onChange: event => setTitle(event.target.value) }),
-      template.builtin ? h('span', { className: 'ddi-field-note' }, t('builtinNote')) : null);
-    const categoryField = field(t('categoryField'), h('select', {
-      className: 'ddi-select ddi-select-block', value: category,
-      onChange: event => setCategory(event.target.value),
-    }, Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))));
-    const descriptionField = field(t('descriptionField'), h('input', {
-      className: 'ddi-input', value: description, maxLength: 100,
-      placeholder: t('descriptionPlaceholder'),
-      onChange: event => setDescription(event.target.value),
-    }));
-    const promptField = h('label', { className: 'ddi-field ddi-field-grow' },
-      h('span', { className: 'ddi-field-label' }, t('instructionField')),
-      h('textarea', {
-        className: 'ddi-textarea', rows: 9, value: instruction, maxLength: 1000,
-        placeholder: t('instructionPlaceholder'),
-        onChange: event => setInstruction(event.target.value),
-      }));
-    const workspaceFields = h('div', { className: 'ddi-field-row' },
-      field(t('workspace'), workspaceSelect),
-      field(t('mode'), modeSelect));
-    const triggerCard = h('div', { className: 'ddi-form-card' },
-      h('div', { className: 'ddi-field' },
-        h('span', { className: 'ddi-field-label' }, t('trigger')),
-        h('div', { className: 'ddi-trigger-cols' },
-          field(t('freqLabel'), h('select', {
-            className: 'ddi-select', value: freq, onChange: event => setFreq(event.target.value),
-          },
-            h('option', { value: 'daily' }, t('freqDaily')),
-            h('option', { value: 'weekly' }, t('freqWeekly')),
-            h('option', { value: 'monthly' }, t('freqMonthly')))),
-          field(t('timeLabel'), h('input', {
-            className: 'ddi-input ddi-input-time', type: 'time', value: time,
-            onChange: event => setTime(event.target.value),
-          })),
-          field(t('timeZone'), h('span', { className: 'ddi-static ddi-static-control' }, template.timeZone || 'Asia/Shanghai')))),
-      freq === 'weekly'
-        ? h('div', { className: 'ddi-field' },
-            h('span', { className: 'ddi-field-label' }, t('weekdays')),
-            h('div', { className: 'ddi-days' }, WEEKDAYS.map(day => h('button', {
-              key: day.value, type: 'button',
-              className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
-              onClick: () => toggleDay(day.value),
-            }, day.label))))
-        : null,
-      freq === 'monthly'
-        ? h('div', { className: 'ddi-field' },
-            h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
-            h('select', {
-              className: 'ddi-select', value: String(dayOfMonth),
-              onChange: event => setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)),
-            },
-            monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
-        : null);
-    const configForm = h('div', { className: 'ddi-form' },
-      h('div', { className: 'ddi-form-grid' },
-        h('div', { className: 'ddi-form-headrow' }, titleField, categoryField),
-        h('div', { className: 'ddi-form-span' }, descriptionField),
-        h('div', { className: 'ddi-form-split' },
-          promptField,
-          h('div', { className: 'ddi-form-side' }, workspaceFields, triggerCard)),
-        h('div', { className: 'ddi-form-span' },
-          h('details', { className: 'ddi-advanced' },
-            h('summary', { className: 'ddi-field-label' }, t('advanced')),
-            h('p', { className: 'ddi-empty-hint' }, t('templateLimitsNote'))))),
-      h('div', { className: 'ddi-form-section' },
-        h('div', { className: 'ddi-section-label' }, t('notifySection')),
-        [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')], ['onSuccess', t('notifyOnSuccess')]].map(([key, label]) =>
-          h('button', {
-            key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-            className: 'ddi-notify-row', onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
-          }, h('span', { className: 'ddi-notify-label' }, label),
-             h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
-               h('span', { className: 'ddi-switch-knob' })))),
-        h('p', { className: 'ddi-empty-hint' }, t('notifyHint'))));
-
-    const head = h('div', { className: 'ddi-detail-head' },
-      h('div', { className: 'ddi-detail-titlerow' },
-        h('div', { className: 'ddi-detail-identity' },
-          h(KindIcon, { category: categoryOf(), size: 'lg' }),
-          h('div', { className: 'ddi-detail-heading' },
-            h('div', { className: 'ddi-detail-namerow' },
-              h('h2', { className: 'ddi-detail-title' }, template.title || template.id),
-              h('span', { className: 'ddi-pill' }, template.builtin ? t('builtin') : t('manual'))),
-            h('div', { className: 'ddi-detail-sub' }, template.summary || ''))),
-        h('div', { className: 'ddi-row-gap' },
-          h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', disabled: busy, onClick: add },
-            busy ? '…' : '+ ' + t('addTemplate')))));
-
-    const panes = [
-      { value: 'overview', label: t('overview') },
-      { value: 'config', label: t('config') },
-    ];
-
-    return h('div', { className: 'ddi-detail' },
-      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
-      head,
-      h(SegmentedControl, { id: 'ddi-template-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
-      pane === 'config' ? configForm : overview,
-      error ? h('div', { className: 'ddi-action-error', role: 'alert' }, error) : null);
-  }
-
+  // The catalog is the dormant slice of the task table, so a card is just a
+  // task row. Opening it goes to the shared detail view.
   function TemplatesSection({ version, onRefresh, onOpen }) {
     const state = useEndpoint('/templates', version);
     if (state.status === 'error' && !state.data) return null;
@@ -430,15 +249,14 @@
               'aria-label': tpl.title,
             },
               h('div', { className: 'ddi-tpl-head' },
-                h(KindIcon, { category: tpl.category || tpl.cadence || 'daily', size: 'sm' }),
+                h(KindIcon, { category: tpl.category || 'daily', size: 'sm' }),
                 h('span', { className: 'ddi-tpl-title' }, tpl.title),
                 tpl.category ? h('span', { className: 'ddi-pill' }, tpl.category) : null),
-              h('div', { className: 'ddi-tpl-summary' }, tpl.summary || '—')),
+              h('div', { className: 'ddi-tpl-summary' }, tpl.description || '—')),
             h('div', { className: 'ddi-tpl-foot' },
-              h('span', { className: 'ddi-card-meta' }, [tpl.builtin ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
+              h('span', { className: 'ddi-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
               h('button', {
                 className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
-                disabled: !tpl.timing,
                 onClick: () => onOpen && onOpen(tpl),
               }, '+ ' + t('addTemplate')))))));
   }

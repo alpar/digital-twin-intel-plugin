@@ -336,3 +336,19 @@ test('readRunHistory keeps the structured errors array for the expanded view', (
     assert.equal(rows[0].errors[0].code, 'UNKNOWN_TOOL')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('a standby scheduler is visible through the status endpoint', async () => {
+  // With a cross-process lease, a process that did not win fires nothing. If the
+  // snapshot hid that, a standby instance would look like a silent outage.
+  const dir = fixture()
+  try {
+    const h = handlerFor(dir, {
+      getSchedulerStatus: () => ({ mode: 'own', ticking: false, ownerId: 'owner-x', ownerActive: false }),
+    })
+    const r = res()
+    await h({ method: 'GET', url: '/ddi-page/scheduler/status', headers: {} }, r)
+    const data = JSON.parse(r.body)
+    assert.equal(data.ownerId, 'owner-x')
+    assert.equal(data.ownerActive, false, 'standby must be readable, not implied')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

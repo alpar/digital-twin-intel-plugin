@@ -84,3 +84,29 @@ test('a fresh store with no file starts empty', async () => {
   assert.equal(await store.get('missing'), undefined)
   await rm(dir, { recursive: true, force: true })
 })
+
+test('a row written before the version field is migrated and stamped', async () => {
+  // Repair-on-read fixes values; a migration fixes shape. A legacy row has no
+  // version at all, and every write has to leave a baseline behind.
+  const { dir, file } = await scratch()
+  try {
+    await writeFile(file, JSON.stringify({
+      schemaVersion: 1,
+      tasks: [{
+        id: 'legacy-1', origin: 'custom', state: 'active', category: 'daily',
+        title: '旧记录', keepMe: 'forward-compatible',
+      }],
+    }), 'utf8')
+
+    const store = createTaskStore({ file })
+    const rows = await store.list()
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].schemaVersion, 1, 'a legacy row is stamped on read')
+    assert.equal(rows[0].keepMe, 'forward-compatible', 'unknown fields survive')
+    assert.equal(rows[0].title, '旧记录')
+
+    // Stamping is idempotent: reading again must not double-apply.
+    const again = await store.list()
+    assert.equal(again[0].schemaVersion, 1)
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})

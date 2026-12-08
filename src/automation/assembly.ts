@@ -10,6 +10,8 @@ import { loadTemplates, renderTemplate, defaultVars } from './lib/template-engin
 import type { Template } from './lib/template-engine.js'
 import { createTaskStore } from './lib/task-store.js'
 import { createTaskService } from './lib/task-service.js'
+import { createOwnerLease } from './lib/owner-lease.js'
+import { writeRun } from './lib/run-record.js'
 import type { TaskService, TaskServiceOptions } from './lib/task-service.js'
 import { createScheduler } from './lib/scheduler.js'
 import type { Scheduler, SchedulerStateInput } from './lib/scheduler.js'
@@ -192,6 +194,9 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   const schedulerState = {
     lastFiredAt: {} as Record<string, unknown>,
     leases: {} as Record<string, { runId?: unknown; startedAt?: unknown }>,
+    // Occurrence keys already claimed. Persisted, or a restart would re-fire an
+    // instant that was already handled.
+    lastHandled: {} as Record<string, string>,
   }
   bindSchedulerState(schedulerState)
   const schedulerFile = join(resolved.pipelineRoot, 'runs', 'scheduler.json')
@@ -204,12 +209,13 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       const state = isObjectLike(parsed) ? parsed : {}
       if (isObjectLike(state.lastFiredAt)) Object.assign(schedulerState.lastFiredAt, state.lastFiredAt)
       if (isObjectLike(state.leases)) Object.assign(schedulerState.leases, state.leases)
+      if (isObjectLike(state.lastHandled)) Object.assign(schedulerState.lastHandled, state.lastHandled)
     } catch { /* first run: no state file yet */ }
   }
   async function persistSchedulerState(): Promise<void> {
     try {
       await mkdir(dirname(schedulerFile), { recursive: true })
-      await writeFile(schedulerFile, JSON.stringify({ lastFiredAt: schedulerState.lastFiredAt, leases: schedulerState.leases }, null, 2), 'utf8')
+      await writeFile(schedulerFile, JSON.stringify({ lastFiredAt: schedulerState.lastFiredAt, leases: schedulerState.leases, lastHandled: schedulerState.lastHandled }, null, 2), 'utf8')
     } catch (error) {
       log('warn', 'scheduler_state_persist_failed', { message: messageOf(error) })
     }
@@ -246,6 +252,14 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       }
     })
   }
+  // One process per profile owns the schedule; the rest stand by. The lease
+  // lives beside the scheduler state so both survive together.
+  const ownerLease = createOwnerLease({
+    directory: join(resolved.pipelineRoot, 'runs', 'owner'),
+    ownerId: `owner-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
+    leaseMs: Number(resolved.schedulerLeaseMs) > 0 ? Number(resolved.schedulerLeaseMs) : 30 * 60_000,
+    profileKey: 'desktop',
+  })
   const scheduler: Scheduler = createScheduler({
     mode: resolved.useOwnScheduler === true ? 'own' : 'dual-write',
     listTasks: schedulerTasks,
@@ -263,6 +277,40 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     isTaskBlocked: task => isTaskRunning(isObjectLike(task) ? task.id : undefined),
     intervalMs: resolved.schedulerIntervalMs,
     leaseMs: resolved.schedulerLeaseMs,
+    ownership: ownerLease,
+    keyPrefix: 'ddi',
+    // A skipped occurrence is recorded, so a gap on the board has an explanation
+    // instead of looking like nothing ever happened.
+    onSkipped: async (task, info) => {
+      try {
+        writeRun(join(resolved.pipelineRoot, 'runs'), {
+          runId: `skipped-${String(task.id)}-${Date.now().toString(36)}`,
+          taskId: String(task.id || ''),
+          title: String(task.title || task.id || ''),
+          status: 'skipped_overlap',
+          trigger: '定时触发',
+          startedAt: info.scheduledFor || new Date().toISOString(),
+          finishedAt: new Date().toISOString(),
+          durationMs: 0,
+          errorCount: 1,
+          sessionId: '',
+          workspace: String(task.workspace || ''),
+          workspaceTitle: String(task.workspaceTitle || ''),
+          workspacePath: '',
+          roles: [],
+          waves: [],
+          errors: [{
+            phase: 'schedule',
+            severity: 'warning',
+            code: 'SKIPPED_OVERLAP',
+            message: info.reason === 'already_handled'
+              ? '该调度点此前已处理，本次不重复触发。'
+              : '上一次运行尚未结束，本调度点跳过。',
+            at: new Date().toISOString(),
+          }],
+        })
+      } catch { /* recording a skip must never break the tick */ }
+    },
   })
   try { ctx.dtiScheduler = scheduler } catch { /* host ctx may be read-only */ }
   if (resolved.useOwnScheduler === true) scheduler.start({ intervalMs: resolved.schedulerIntervalMs })

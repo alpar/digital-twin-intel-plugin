@@ -5,4 +5,4 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   const React = require('react');
   const h = React.createElement;
-  const { IconClockOutlineRegular, SegmentedControl } = require('@deepseek-ai/dsh-client-ui-primitives');
+  const { IconClockOutlineRegular, SegmentedControl, Menu } = require('@deepseek-ai/dsh-client-ui-primitives');

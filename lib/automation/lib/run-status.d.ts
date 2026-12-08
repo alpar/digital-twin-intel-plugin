@@ -11,7 +11,7 @@
  * means one thing everywhere.
  */
 export declare const ACTIVE: readonly ["queued", "starting", "running"];
-export declare const TERMINAL: readonly ["succeeded", "failed", "canceled", "timed_out", "blocked_requires_user", "unknown_after_restart"];
+export declare const TERMINAL: readonly ["succeeded", "failed", "canceled", "timed_out", "blocked_requires_user", "unknown_after_restart", "skipped_overlap"];
 export type ActiveStatus = (typeof ACTIVE)[number];
 export type TerminalStatus = (typeof TERMINAL)[number];
 export type RunStatus = ActiveStatus | TerminalStatus | 'unknown';

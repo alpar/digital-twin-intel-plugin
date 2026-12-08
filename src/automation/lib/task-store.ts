@@ -21,6 +21,33 @@ import { invalidInput } from './errors.js'
 
 const SCHEMA_VERSION = 1
 
+/**
+ * Row migrations, applied in order on read. Repair-on-read fixes bad values;
+ * a migration changes *shape*, which repair cannot express — so the two stay
+ * separate and each has its own test.
+ */
+type RowMigration = (row: TaskRow) => TaskRow
+
+const MIGRATIONS: ReadonlyMap<number, RowMigration> = new Map([
+  // 0 → 1: rows written before the version field existed. Nothing to move; the
+  // stamp matters because a later shape change needs a known baseline.
+  [0, row => row],
+])
+
+/** Bring one row up to {@link SCHEMA_VERSION}; unknown versions stay untouched. */
+function migrateRow(row: TaskRow): TaskRow {
+  const raw = Number(row.schemaVersion)
+  let version = Number.isFinite(raw) && raw >= 0 ? raw : 0
+  let out = row
+  while (version < SCHEMA_VERSION) {
+    const step = MIGRATIONS.get(version)
+    if (step === undefined) break
+    out = { ...step(out), schemaVersion: version + 1 }
+    version += 1
+  }
+  return out
+}
+
 /** Stored row: known fields are repaired on read, unknown fields pass through. */
 export interface TaskRow {
   [key: string]: unknown
@@ -66,7 +93,7 @@ function clone<T>(value: T): T {
 
 /** CapGen parity: clamp stored ints on read instead of rejecting the record. */
 function repairTask(row: unknown): TaskRow {
-  const task: TaskRow = isRecord(row) ? clone(row) : {}
+  const task: TaskRow = migrateRow(isRecord(row) ? clone(row) : {})
   if (!ORIGINS.includes(String(task.origin))) task.origin = 'custom'
   if (!STATES.includes(String(task.state))) task.state = 'active'
   if (!CATEGORIES.includes(String(task.category)) && isRecord(task.custom)) {
@@ -84,6 +111,8 @@ function repairTask(row: unknown): TaskRow {
   if (isRecord(task.limits)) task.limits = repairLimits(task.limits)
   if (isRecord(task.custom) && isRecord(task.custom.limits)) task.custom.limits = repairLimits(task.custom.limits)
   if (isRecord(task.overrides) && isRecord(task.overrides.limits)) task.overrides.limits = repairLimits(task.overrides.limits)
+  // Every row is stamped, so a future migration knows its baseline.
+  task.schemaVersion = SCHEMA_VERSION
   return task
 }
 

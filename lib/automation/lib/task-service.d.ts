@@ -13,6 +13,8 @@ export interface TaskServiceOptions {
 /** The service surface returned to tools and page handlers. */
 export interface TaskService {
     list(): Promise<ResolvedTask[]>;
+    /** Dormant builtin rows resolved for the template catalog. Seeds them first. */
+    listTemplates(): Promise<ResolvedTask[]>;
     get(id: unknown): Promise<ResolvedTask | undefined>;
     create(wire: unknown): Promise<ResolvedTask>;
     enableTemplate(builtinId: unknown): Promise<ResolvedTask>;

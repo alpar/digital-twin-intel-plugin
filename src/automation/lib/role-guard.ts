@@ -19,6 +19,8 @@
  * DDI leaf role preset ids. Kept in sync with `src/index.ts#INTERNAL_ROLE_PRESET_IDS`
  * by test/role-guard.test.mjs (both must list the same six roles).
  */
+import { hasAutomationSession } from './automation-sessions.js'
+
 export const DDI_ROLE_PRESET_IDS = [
   'ddi-collector-cn',
   'ddi-collector-en',
@@ -35,6 +37,11 @@ export const SIBLING_DENIED_TOOLS = ['interrupt_agent', 'list_agents'] as const
 /** Filesystem write verbs a leaf report role must not call; it returns JSON via messages. */
 export const LEAF_WRITE_DENIED_TOOLS = ['write', 'edit'] as const
 
+/** Tools an unattended run may not call at all: nobody is there to answer. */
+export const UNATTENDED_BLOCKED_TOOLS = ['ask_user_question'] as const
+/** Shell-family tools whose escalation arguments are refused unattended. */
+export const UNATTENDED_SHELL_TOOLS = ['bash', 'pwsh', 'run_code'] as const
+
 const ROLE_SET: ReadonlySet<string> = new Set(DDI_ROLE_PRESET_IDS)
 const installedRoots = new WeakSet<object>()
 
@@ -49,6 +56,8 @@ interface AgentLike {
 export interface ToolExecutionLike {
   name?: unknown
   agent?: unknown
+  /** Tool arguments, used to spot a sandbox-escalation request. */
+  arguments?: unknown
 }
 
 type GuardReason = (execution: ToolExecutionLike) => string | undefined
@@ -131,11 +140,47 @@ function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): string 
   return undefined
 }
 
+/** Session id behind a tool call, when the host exposes one. */
+function sessionIdOf(agent: unknown): string | undefined {
+  const session = isRecord(agent) ? agent.session : undefined
+  const id = isRecord(session) ? session.id : undefined
+  return typeof id === 'string' && id.length > 0 ? id : undefined
+}
+
+/**
+ * Unattended policy, CapGen's `policy.js` trimmed to DTI's business.
+ *
+ * A scheduled run has no one to answer a question and no business escalating its
+ * own sandbox: both would stall or over-reach silently. Writing files is NOT
+ * blocked here — the lead writes the report — which is where this deliberately
+ * departs from CapGen, whose reports are assembled by the service instead.
+ */
+export function unattendedGuardReasonFor(execution: ToolExecutionLike): string | undefined {
+  const name = execution?.name
+  if (typeof name !== 'string') return undefined
+  if (!hasAutomationSession(sessionIdOf(execution?.agent))) return undefined
+  if ((UNATTENDED_BLOCKED_TOOLS as readonly string[]).includes(name)) {
+    return '无人值守运行不能向用户提问：请基于现有信息采用保守口径继续，'
+      + '并在最终答复开头写明「需要用户确认」的缺口。'
+  }
+  if ((UNATTENDED_SHELL_TOOLS as readonly string[]).includes(name)) {
+    const args = isRecord(execution?.arguments) ? execution.arguments : undefined
+    if (args?.sandbox_permissions !== undefined || args?.justification !== undefined) {
+      return '无人值守运行不能申请沙箱提权：请只读执行，缺文件或权限时如实说明。'
+    }
+  }
+  return undefined
+}
+
 /** Pure decision function, exported for tests. Returns a denial string or undefined. */
 export function roleGuardReasonFor(ctx: GuardContextLike | undefined): GuardReason {
   return (execution: ToolExecutionLike) => {
     const name = execution?.name
     if (typeof name !== 'string') return undefined
+    // Unattended rules come first: they apply to every session of a run,
+    // including the lead, which carries an ordinary preset.
+    const unattended = unattendedGuardReasonFor(execution)
+    if (unattended !== undefined) return unattended
     const claim = roleClaimOf(ctx, execution?.agent)
     if (claim === undefined) return undefined
     if ((SIBLING_DENIED_TOOLS as readonly string[]).includes(name)) {

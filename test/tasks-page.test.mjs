@@ -92,12 +92,14 @@ test('toTaskRowDetailed surfaces the host running flag', () => {
   assert.equal(idle.running, false)
 })
 
-test('the task page offers both template detail and the new-task modal', async () => {
+test('the task page offers templates and the new-task modal', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   assert.ok(page.includes('NewTaskModal'), 'the new-task modal must be mounted')
   assert.ok(page.includes("postJson('/task/create'"), 'the new-task modal must call the create route')
-  assert.ok(page.includes('TemplateDetail'), 'template cards must open a detail view')
-  assert.ok(page.includes("postJson('/task/from-template'"), 'template detail must call the add route')
+  assert.ok(page.includes('function TemplatesSection'), 'template cards must render')
+  // A template is a dormant task; adding it goes through the template route so
+  // the server renders the body into the run context.
+  assert.ok(page.includes("postJson('/task/from-template'"), 'adding a template must use the template route')
   for (const marker of ['ddi-running-bar', 'ddi-live-dot']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
@@ -262,7 +264,7 @@ test('the header action opens the new-task modal', async () => {
   assert.ok(page.includes("t('newTask')"), 'the header action should say new task')
   assert.equal(page.includes("'+ ' + t('newFromTemplate')"), false, 'the old template-create button must be gone')
   assert.ok(page.includes('h(NewTaskModal'), 'the new-task modal must be mounted')
-  assert.ok(page.includes('h(TemplateDetail'), 'the template detail view must be mounted')
+  assert.ok(page.includes('h(TaskDetail'), 'templates open the shared task detail')
 })
 
 test('a template leaves the list once a task exists for it', async () => {
@@ -649,7 +651,6 @@ test('category icons are shared across reports, tasks, templates and details', a
   assert.ok(page.includes('h(KindIcon, { category }'), 'report cards')
   assert.ok(page.includes('h(KindIcon, { category: task.category'), 'task rows and task detail')
   assert.ok(page.includes('h(KindIcon, { category: tpl.category'), 'template cards')
-  assert.ok(page.includes('h(KindIcon, { category: categoryOf()'), 'template detail')
   assert.ok(page.includes('h(KindIcon, { category, size: \'lg\' })'), 'new task dialog')
   assert.equal(page.includes('briefIcon'), false, 'emoji table gone')
   assert.equal((page.match(/'◷'/g) || []).length, 1, 'only the empty-state glyph remains')
@@ -826,6 +827,134 @@ test('built-in presets show localized names, not their ids', async () => {
   for (const label of ['标准模式', 'PTC 模式', '极简模式', '创造模式']) {
     assert.ok(page.includes(label), 'missing zh name: ' + label)
   }
-  // The select must resolve through modeTitle, not print row.title raw.
-  assert.ok(page.includes('modeTitle(row.id, row.title)'), 'the mode select must localize built-ins')
+  // Both the task config form and the template detail form must resolve through
+  // modeTitle; a raw `row.title` fallback would print the ids again.
+  assert.equal((page.match(/modeTitle\(row\.id, row\.title\)/g) || []).length, 2,
+    'both the config page and the create dialog must localize built-ins')
+})
+
+test('the instruction column keeps the split ratio widened by 20px', async () => {
+  // The right column holds workspace, mode and the trigger card, so it keeps the
+  // wider track; the left one is the same 42.55% plus exactly 20px.
+  const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
+  assert.ok(page.includes('calc((100% - 18px) * 0.4255 + 60px)'),
+    'the instruction column must be the old ratio plus 60px')
+  assert.equal(page.includes('grid-template-columns: minmax(280px,1fr) minmax(0,1.35fr)'), false,
+    'the plain fr split must be gone')
+})
+
+test('the instruction box is ten rows tall', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
+  assert.ok(page.includes("h('textarea', { className: 'ddi-textarea', rows: 10, value: prompt"),
+    'the instruction textarea must be ten rows')
+})
+
+test('the trigger card is inline rows on the host Menu primitive', async () => {
+  // The reference plugin builds these pickers on the host Menu primitive, which
+  // already owns submenus, multi-select and outside-click. We reuse it too.
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  assert.ok(page.includes('SegmentedControl, Menu }'), 'Menu must come from the primitives')
+  assert.ok(page.includes('h(Menu, {'), 'the trigger pickers render through Menu')
+  // Two rows: cadence(+weekday/day) and clock on top, time zone below.
+  assert.ok(page.includes('ddi-trig-pair'), 'the first two controls share one group')
+  assert.ok(page.includes('ddi-trig-row'), 'the card is split into rows')
+  assert.equal(page.includes('ddi-trigger-cols'), false, 'the old three-column grid is gone')
+})
+
+test('weekdays pick workdays, weekend or single days, never empty', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  assert.ok(page.includes("t('dayWorkdays')") && page.includes("t('dayWeekend')"))
+  assert.ok(page.includes('selectedIds'), 'the weekday picker is a multi-select')
+  assert.ok(page.includes('patch({ weekdays: [1, 2, 3, 4, 5] })'), 'workdays set the whole range')
+  assert.ok(page.includes('patch({ weekdays: [6, 7] })'), 'weekend sets the pair')
+  // A full week and an empty set get their own words instead of a long list.
+  assert.ok(page.includes("t('dayEvery')") && page.includes("t('dayNone')"))
+})
+
+test('the day picker offers 1st, mid-month, last and a custom submenu', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  assert.ok(page.includes("t('dayFirst')"), '1 号 option')
+  assert.ok(page.includes("t('dayMidMonth')"), '月中 option')
+  assert.ok(page.includes("t('dayOfMonthLast')"), '月末 option')
+  assert.ok(page.includes("t('dayCustom')"), '自定义 option')
+  assert.ok(page.includes('submenu:'), '自定义 opens a 1–31 submenu')
+})
+
+test('autosave surfaces failures, keeps one request in flight, and flushes on leave', async () => {
+  // Three failure modes the reference implementation guards against, and this
+  // form used to have all of them: a swallowed error, concurrent saves whose
+  // older response wins, and edits lost when the pane closes mid-debounce.
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  // Visible failure: the message plus an explicit retry, not a cleared state.
+  assert.ok(page.includes("t('autosaveFailed')"), 'a failed save must be reported')
+  assert.ok(page.includes("t('autosaveRetry')"), 'a failed save must offer a retry')
+  assert.equal(page.includes(".catch(() => setSaveState(''))"), false,
+    'a failed save must not silently clear the status')
+  // Single flight.
+  assert.ok(page.includes('inFlight'), 'one request at a time')
+  assert.ok(page.includes('queued'), 'a second flush queues behind the first')
+  // Flush on leave.
+  assert.ok(page.includes("addEventListener('visibilitychange'"), 'hiding the tab flushes')
+  assert.ok(page.includes('if (dirty.current) void flushRef.current()'), 'unmount flushes an unsaved edit')
+})
+
+test('the default workspace from the config card is named, not just "follow default"', async () => {
+  // A template has no workspace of its own; it runs in the default one the card
+  // sets. Both the select and the overview must say which workspace that is.
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  assert.ok(page.includes("defaultWorkspace"), 'the client must read the default workspace')
+  assert.ok(page.includes('workspaceOptionLabel'), 'the select marks the default row')
+  assert.ok(page.includes("t('defaultTag')"), 'the marker needs a label')
+  assert.ok(page.includes('workspaceLabel'), 'the overview resolves the default workspace name')
+})
+
+test('a template config page opens on the default workspace without pinning it', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  // Prefill: a dormant record has no workspace, so the select starts on the
+  // default one the card sets.
+  assert.ok(page.includes('workspacePrefilled'), 'a template prefills the default workspace')
+  assert.ok(page.includes("task.state !== 'dormant' || workspacePrefilled.current"), 'only templates prefill')
+  // But a prefill is display-only: saving another field must not pin it.
+  assert.ok(page.includes('workspaceTouched'), 'only a real pick counts as a choice')
+  assert.ok(page.includes('keepStoredWorkspace'), 'an untouched prefill still saves the empty value')
+})
+
+test('the new-task dialog reuses the trigger card and validates per field', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  // One trigger card for both surfaces, so the dialog cannot drift from the page.
+  assert.ok(page.includes('function TriggerEditor'), 'the trigger card is a shared component')
+  const dialog = page.slice(page.indexOf('function NewTaskModal'), page.indexOf('function TemplatesSection'))
+  assert.ok(dialog.includes('h(TriggerEditor'), 'the dialog uses the shared trigger card')
+  assert.equal(dialog.includes('ddi-form-row2'), false, 'the old native trigger row is gone')
+  // Field-level errors instead of one line at the bottom.
+  assert.ok(dialog.includes("errorFor('title')") || dialog.includes('errorFor = field'), 'title errors are tracked')
+  assert.ok(dialog.includes('ddi-field-error'), 'the dialog shows field errors inline')
+  // Workspace is selectable at creation, and limits are editable.
+  assert.ok(dialog.includes("useEndpoint('/workspaces'"), 'the dialog lists workspaces')
+  assert.ok(dialog.includes('limitFields'), 'limits are editable in the dialog')
+  // The dialog opens on the configured default workspace, like the config page,
+  // but an untouched prefill still creates a "follow default" task.
+  assert.ok(dialog.includes('workspacePrefilled'), 'the dialog prefills the default workspace')
+  assert.ok(dialog.includes('workspaceTouched'), 'only a real pick is written')
+  // DTI keeps the four switches independent, exactly as the config page does.
+  assert.ok(dialog.includes("['feishu', t('notifyFeishu')]"), 'feishu switch matches the config page')
+  assert.equal(dialog.includes('notify.inApp !== true'), false,
+    'DTI does not gate the outcome switches on the in-app one')
+  // Mode is a real choice here too, not a fixed chip.
+  assert.ok(dialog.includes('modeOptions.map'), 'the dialog lets the user pick a mode')
+  assert.equal(dialog.includes("'✦ ' + t('autoMode')"), false, 'the static mode chip is gone')
+})
+
+test('the new-task dialog keeps every hook above its open guard', async () => {
+  // Placing a hook after `if (!open) return null` makes the hook count differ
+  // between the open and closed states; React throws and the whole page blanks.
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  const start = page.indexOf('function NewTaskModal')
+  const end = page.indexOf('function TemplatesSection', start)
+  assert.ok(start >= 0 && end > start, 'the dialog source must be present')
+  const dialog = page.slice(start, end)
+  const guard = dialog.indexOf('if (!open) return null')
+  assert.ok(guard > 0, 'the dialog guards on open')
+  assert.equal(/React\.use(State|Effect|Ref|Memo|Callback)/.test(dialog.slice(guard)), false,
+    'no hook may follow the open guard')
 })

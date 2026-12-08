@@ -355,3 +355,83 @@ test('own mode skips a due task already owned by another execution surface', asy
   assert.equal(runCalls, 0, 'a task busy in the page runner must not be fired twice')
   assert.equal(entries.filter((e) => e.message === 'task_skipped_external').length, 1)
 })
+
+test('a standby process does not fire runs', async () => {
+  // Cross-process single writer: without the lease a tick must stand down
+  // instead of racing the real owner.
+  let held = false
+  const ownership = {
+    ownerId: 'owner-test',
+    acquire: async () => held,
+    renew: async () => held,
+    release: async () => { held = false },
+  }
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't1', title: 'x', trigger, createdAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    now: fixedNow,
+    ownership,
+  })
+
+  const standby = await scheduler.tick()
+  assert.equal(standby.skipped, true)
+  assert.equal(standby.reason, 'not_owner')
+  assert.equal(scheduler.status().ownerActive, false)
+  assert.equal(scheduler.status().ownerId, 'owner-test')
+
+  held = true
+  const owning = await scheduler.tick()
+  assert.equal(owning.skipped, false, 'the owner ticks normally')
+  assert.equal(scheduler.status().ownerActive, true)
+})
+
+test('one scheduled instant fires once, even if the fired timestamp is lost', async () => {
+  // Claim-first: the occurrence key is persisted before the run, so a crash
+  // between firing and recording cannot re-fire the same instant on the next
+  // tick. Here the lost `lastFiredAt` stands in for that crash.
+  let fired = 0
+  const state = { lastFiredAt: {}, leases: {}, lastHandled: {} }
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't1', title: 'x', trigger, createdAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    now: fixedNow,
+    mode: MODE_OWN,
+    state,
+    runTask: async () => { fired += 1; return { runId: 'r1' } },
+  })
+
+  await scheduler.tick()
+  assert.equal(fired, 1)
+  state.lastFiredAt = {}
+  await scheduler.tick()
+  assert.equal(fired, 1, 'the same occurrence must not fire twice')
+  assert.ok(
+    Object.values(state.lastHandled).some(key => String(key).includes('t1')),
+    'the occurrence key is recorded',
+  )
+})
+
+test('a blocked occurrence is reported so the gap can be explained', async () => {
+  const skipped = []
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't2', title: 'y', trigger, createdAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    now: fixedNow,
+    mode: MODE_OWN,
+    isTaskBlocked: () => true,
+    onSkipped: async (task, info) => { skipped.push(info) },
+    runTask: async () => { throw new Error('must not run while blocked') },
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.fired, 0)
+  assert.equal(skipped.length, 1, 'the skip is reported once')
+  assert.equal(skipped[0].reason, 'skipped_overlap')
+  assert.ok(String(skipped[0].occurrenceKey).includes('t2'))
+  assert.ok(skipped[0].scheduledFor, 'the skipped instant is named')
+})

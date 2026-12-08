@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
 import { normalizePipelinePaths } from '../../paths.js'
 import { outcomeOf } from './run-status.js'
+import { markAutomationSession, unmarkAutomationSession } from './automation-sessions.js'
 import { upstream } from './errors.js'
 import {
   appendError,
@@ -251,6 +252,8 @@ export async function runTaskInNewSession(
       sessionId = String(createdRecord.sessionId || '')
       if (!sessionId) throw upstream('sessionController.create returned no sessionId')
       trackedSessionIds.add(normalizeSessionId(sessionId))
+      // Make the unattended guard treat this session (and its children) as a run.
+      markAutomationSession(sessionId)
       // CapGen parity: collect failures from every session in this run's tree,
       // not just the main session. A subagent's search/tool failure reaches the
       // run record through `session/event` and the parentSession lineage.
@@ -265,6 +268,7 @@ export async function runTaskInNewSession(
           const id = normalizeSessionId(rawId)
           if (id === selfId || trackedSessionIds.has(id)) {
             trackedSessionIds.add(id)
+            markAutomationSession(id)
             return true
           }
           if (visited.has(id)) return false
@@ -417,6 +421,8 @@ export async function runTaskInNewSession(
         try { await (sessions as { flush?: (subject: unknown) => unknown } | undefined)?.flush?.(agent.session) } catch { /* optional persistence flush */ }
       } finally {
         if (typeof stopSessionEvents === 'function') stopSessionEvents()
+        // The run is over: its sessions are no longer unattended.
+        for (const id of trackedSessionIds) unmarkAutomationSession(id)
       }
     } catch (error) {
       failure = messageOf(error)

@@ -42,6 +42,8 @@ export interface TaskServiceOptions {
 /** The service surface returned to tools and page handlers. */
 export interface TaskService {
   list(): Promise<ResolvedTask[]>
+  /** Dormant builtin rows resolved for the template catalog. Seeds them first. */
+  listTemplates(): Promise<ResolvedTask[]>
   get(id: unknown): Promise<ResolvedTask | undefined>
   create(wire: unknown): Promise<ResolvedTask>
   enableTemplate(builtinId: unknown): Promise<ResolvedTask>
@@ -127,6 +129,55 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
     // it in the template catalog, never in the task list.
     return rows.filter(row => row.state !== 'dormant')
       .map(row => withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row))
+  }
+
+  /** Read the definition's shipped version, if the loader attached one. */
+  function definitionVersionOf(definition: unknown): number {
+    const value = isRecord(definition) ? definition.version : undefined
+    return Number.isFinite(Number(value)) ? Number(value) : 1
+  }
+
+  /**
+   * Materialise one dormant record per builtin definition. Idempotent: an
+   * existing row in any state is left alone, so activation and user edits
+   * survive. This is what lets the catalog be a slice of the task table
+   * instead of a second data source.
+   */
+  async function ensureDormant(): Promise<void> {
+    const rows = await store.list()
+    const have = new Set(rows
+      .filter(row => row.origin === 'builtin' && row.sourceBuiltinId !== undefined)
+      .map(row => String(row.sourceBuiltinId)))
+    const stamp = new Date(now()).toISOString()
+    for (const id of definitions.keys()) {
+      if (have.has(String(id))) continue
+      await store.put({
+        id: `ddi_builtin_${id}`,
+        origin: 'builtin',
+        sourceBuiltinId: id,
+        state: 'dormant',
+        overrides: {},
+        ownSchedule: true,
+        definitionVersion: definitionVersionOf(definitionFor(id)),
+        createdAt: stamp,
+        updatedAt: stamp,
+      })
+    }
+  }
+
+  /** Dormant builtin rows resolved against their definition, in catalog order. */
+  async function listTemplates(): Promise<ResolvedTask[]> {
+    await ensureDormant()
+    const rows = await store.list()
+    const order = [...definitions.keys()].map(String)
+    const rank = (value: unknown): number => {
+      const at = order.indexOf(String(value))
+      return at === -1 ? order.length : at
+    }
+    return rows
+      .filter(row => row.origin === 'builtin' && row.state === 'dormant' && row.sourceBuiltinId !== undefined)
+      .map(row => withRowExtras(store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings), row))
+      .sort((a, b) => rank(a.sourceBuiltinId) - rank(b.sourceBuiltinId))
   }
 
   async function get(id: unknown): Promise<ResolvedTask | undefined> {
@@ -270,7 +321,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
   }
 
   return {
-    list, get, create, enableTemplate, copy, patch, setState, syncTemplate, hibernate, remove, run,
+    list, listTemplates, get, create, enableTemplate, copy, patch, setState, syncTemplate, hibernate, remove, run,
     promptFor, carrierPrefix: TASK_PREFIX,
   }
 }

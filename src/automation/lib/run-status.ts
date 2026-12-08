@@ -19,6 +19,9 @@ export const TERMINAL = [
   'timed_out',
   'blocked_requires_user',
   'unknown_after_restart',
+  // A due occurrence that was not run because another run held the task. It is
+  // terminal and it is not a failure: it keeps the board's gap explainable.
+  'skipped_overlap',
 ] as const
 
 export type ActiveStatus = (typeof ACTIVE)[number]
@@ -88,6 +91,9 @@ const STATUS_ALIASES: Readonly<Record<string, RunStatus>> = {
   timeout: 'timed_out',
   blocked_requires_user: 'blocked_requires_user',
   unknown_after_restart: 'unknown_after_restart',
+  skipped_overlap: 'skipped_overlap',
+  skipped: 'skipped_overlap',
+  skipped_running: 'skipped_overlap',
   queued: 'queued',
   starting: 'starting',
   running: 'running',

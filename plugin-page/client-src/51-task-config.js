@@ -22,6 +22,26 @@
     const [mode, setMode] = React.useState(task.mode || 'dsh-dti-intel');
     const workspacesState = useEndpoint('/workspaces', 0);
     const modesState = useEndpoint('/modes', 0);
+    // A template has no workspace of its own, so its config page opens on the
+    // default one configured in the card instead of the empty "follow" option.
+    // Only templates are prefilled: an existing task keeps whatever it stores.
+    const workspacePrefilled = React.useRef(false);
+    // Only a deliberate pick should pin a workspace onto the record; the
+    // prefill above is display-only.
+    const workspaceTouched = React.useRef(false);
+    React.useEffect(() => {
+      if (task.state !== 'dormant' || workspacePrefilled.current) return;
+      const data = workspacesState.data;
+      if (!data) return;
+      workspacePrefilled.current = true;
+      if (workspace) return;
+      const defaultId = typeof data.defaultWorkspace === 'string' ? data.defaultWorkspace : '';
+      if (!defaultId) return;
+      const rows = Array.isArray(data.workspaces) ? data.workspaces : [];
+      const hit = rows.find(row => String(row.id) === defaultId);
+      setWorkspace(defaultId);
+      setWorkspaceTitle(hit ? String(hit.title || hit.path || defaultId) : defaultId);
+    }, [task.state, workspacesState.data, workspace]);
     const [weekdays, setWeekdays] = React.useState(
       Array.isArray(task.weekdays) && task.weekdays.length > 0 ? task.weekdays : [1]);
     // Monthly tasks fire on one day of the month; the cron expression is built
@@ -68,7 +88,19 @@
     const [maxSteps, setMaxSteps] = React.useState(limits.maxSteps ?? 300);
     const [maxToolCalls, setMaxToolCalls] = React.useState(limits.maxToolCalls ?? 1200);
     const [saveState, setSaveState] = React.useState('');
+    // Field errors surface after the field is blurred or a save is attempted,
+    // so an untouched form does not open covered in red.
+    const [touched, setTouched] = React.useState({});
+    const [saveError, setSaveError] = React.useState('');
     const timer = React.useRef(null);
+    // Autosave guards, mirroring the reference implementation:
+    //  - inFlight/queued keep exactly one request on the wire
+    //  - failedKey remembers the payload that failed so it is not retried in a loop
+    //  - dirty marks an unsaved edit so leaving the pane can flush it
+    const inFlight = React.useRef(false);
+    const queued = React.useRef(false);
+    const failedKey = React.useRef(null);
+    const dirty = React.useRef(false);
     // The debounce timer survives across renders, so its closure must not read
     // the state from the render that scheduled it. Keep the latest field values
     // in a ref and build every autosave payload from that snapshot.
@@ -76,12 +108,6 @@
     latest.current = {
       title, description, prompt, category, freq, time, timeZone, workspace, workspaceTitle, mode,
       weekdays, dayOfMonth, runTimeout, idleTimeout, maxSteps, maxToolCalls,
-    };
-
-    const toggleDay = day => {
-      setWeekdays(current => current.includes(day)
-        ? (current.length === 1 ? current : current.filter(d => d !== day))
-        : [...current, day].sort((a, b) => a - b));
     };
 
     const buildTiming = (state = latest.current) => {
@@ -116,6 +142,7 @@
       return { kind: 'daily', daily: { time: clock, time_zone: zone } };
     };
 
+    const keepStoredWorkspace = task.state === 'dormant' && workspaceTouched.current === false;
     const payload = () => {
       const state = latest.current;
       return {
@@ -127,8 +154,9 @@
         // The saved prompt carries the layered contract; the form sends the order.
         category: state.category,
         timeZone: state.timeZone,
-        workspace: state.workspace,
-        workspaceTitle: state.workspaceTitle,
+        // A prefilled template keeps "follow the default" unless the user picked.
+        workspace: keepStoredWorkspace ? String(task.workspace || '') : state.workspace,
+        workspaceTitle: keepStoredWorkspace ? String(task.workspaceTitle || '') : state.workspaceTitle,
         mode: state.mode,
         timing: buildTiming(state),
         // Cron cannot express "last day of month", and a numeric 28 in the
@@ -143,32 +171,79 @@
       };
     };
 
+    const issues = {};
+    if (title.trim().length === 0) issues.title = t('titleRequired');
+    if (prompt.trim().length === 0) issues.instruction = t('instructionRequired');
+    const errorFor = field => (touched[field] === true ? issues[field] : undefined);
+    const touch = field => setTouched(current => (current[field] === true ? current : { ...current, [field]: true }));
+
     const valid = () => latest.current.title.trim().length > 0 && latest.current.prompt.trim().length > 0;
 
-    const flush = () => {
-      if (!valid()) { setSaveState('invalid'); return; }
-      setSaveState('pending');
-      postJson('/task/save', payload()).then(() => {
+    const flush = async () => {
+      if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
+      if (!valid()) { setTouched({ title: true, instruction: true }); setSaveState('invalid'); return; }
+      const body = payload();
+      const key = JSON.stringify(body);
+      // A rejected payload is not retried on its own: the same save would fail
+      // again on every keystroke. The footer offers an explicit retry instead.
+      if (failedKey.current !== null && failedKey.current === key) { setSaveState('error'); return; }
+      // Single flight. A second flush queues behind the request in progress
+      // instead of racing it, which used to let an older response win.
+      if (inFlight.current) { queued.current = true; return; }
+      inFlight.current = true;
+      setSaveState('saving');
+      setSaveError('');
+      try {
+        await postJson('/task/save', body);
+        failedKey.current = null;
+        dirty.current = false;
         setSaveState('saved');
         onSaved && onSaved();
-      }).catch(() => setSaveState(''));
+      } catch (failure) {
+        failedKey.current = key;
+        setSaveState('error');
+        setSaveError(failure && failure.message ? String(failure.message) : String(failure || ''));
+      } finally {
+        inFlight.current = false;
+        if (queued.current) { queued.current = false; void flush(); }
+      }
     };
+    const flushRef = React.useRef(flush);
+    flushRef.current = flush;
+    const retry = () => { failedKey.current = null; void flush(); };
 
     const schedule = () => {
+      dirty.current = true;
+      setSaveState(current => (current === 'saving' ? current : 'pending'));
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(flush, 600);
+      timer.current = setTimeout(() => { void flushRef.current(); }, 600);
     };
 
+    // Leaving the pane, closing the page or hiding the tab must not drop an edit
+    // still sitting inside the debounce window.
+    React.useEffect(() => () => { if (dirty.current) void flushRef.current(); }, []);
+    React.useEffect(() => {
+      if (typeof document === 'undefined') return undefined;
+      const onHide = () => {
+        if (document.visibilityState === 'hidden' && dirty.current) void flushRef.current();
+      };
+      document.addEventListener('visibilitychange', onHide);
+      return () => document.removeEventListener('visibilitychange', onHide);
+    }, []);
+
     const renderLimits = () => {
+      // Bounds mirror LIMIT_BOUNDS in src/automation/lib/task-model.ts; the
+      // server clamps anyway, this just stops a value being entered blind.
       const fields = [
-        [t('runTimeout'), runTimeout, setRunTimeout],
-        [t('idleTimeout'), idleTimeout, setIdleTimeout],
-        [t('maxSteps'), maxSteps, setMaxSteps],
-        [t('maxToolCalls'), maxToolCalls, setMaxToolCalls],
+        [t('runTimeout'), runTimeout, setRunTimeout, 5, 120],
+        [t('idleTimeout'), idleTimeout, setIdleTimeout, 1, 30],
+        [t('maxSteps'), maxSteps, setMaxSteps, 100, 2000],
+        [t('maxToolCalls'), maxToolCalls, setMaxToolCalls, 100, 5000],
       ];
-      const inputs = fields.map(([label, value, setter]) => h('label', { className: 'ddi-field' },
-        h('span', { className: 'ddi-field-label' }, label),
-        h('input', { className: 'ddi-input', type: 'number', value,
+      const inputs = fields.map(([label, value, setter, min, max]) => h('label', { className: 'ddi-field' },
+        h('span', { className: 'ddi-field-label' }, label,
+          h('span', { className: 'ddi-count' }, min + '–' + max)),
+        h('input', { className: 'ddi-input', type: 'number', value, min, max,
           onChange: event => { setter(event.target.value); schedule(); } })));
       return h('details', { className: 'ddi-advanced' },
         h('summary', { className: 'ddi-field-label' }, t('advanced')),
@@ -183,7 +258,10 @@
         t('taskTitle'),
         h('span', { className: 'ddi-count' }, String(title.length) + '/120')),
       h('input', { className: 'ddi-input', value: title, maxLength: 120,
-        onChange: event => { setTitle(event.target.value); schedule(); } }),
+        'aria-invalid': errorFor('title') ? 'true' : undefined,
+        onChange: event => { setTitle(event.target.value); schedule(); },
+        onBlur: () => touch('title') }),
+      errorFor('title') ? h('span', { className: 'ddi-field-error', role: 'alert' }, errorFor('title')) : null,
       builtin ? h('span', { className: 'ddi-field-note' }, t('builtinNote')) : null);
 
     const categoryField = h('label', { className: 'ddi-field' },
@@ -205,12 +283,23 @@
 
     const promptField = h('label', { className: 'ddi-field ddi-field-grow' },
       h('span', { className: 'ddi-field-label' }, t('taskPrompt')),
-      h('textarea', { className: 'ddi-textarea', rows: 9, value: prompt,
-        onChange: event => { setPrompt(event.target.value); schedule(); } }));
+      h('textarea', { className: 'ddi-textarea', rows: 10, value: prompt,
+        'aria-invalid': errorFor('instruction') ? 'true' : undefined,
+        onChange: event => { setPrompt(event.target.value); schedule(); },
+        onBlur: () => touch('instruction') }),
+      errorFor('instruction') ? h('span', { className: 'ddi-field-error', role: 'alert' }, errorFor('instruction')) : null);
 
     // Workspace + mode card, then the trigger card: when and where it runs.
     const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces)
       ? workspacesState.data.workspaces : [];
+    // The card configures a default workspace. The empty option means "follow
+    // it", so the list has to say which one that is.
+    const defaultWorkspaceId = workspacesState.data && typeof workspacesState.data.defaultWorkspace === 'string'
+      ? workspacesState.data.defaultWorkspace : '';
+    const workspaceOptionLabel = row => {
+      const title = row.title || row.path || String(row.id);
+      return String(row.id) === defaultWorkspaceId ? title + '（' + t('defaultTag') + '）' : title;
+    };
     const workspaceOptions = workspaceRows.slice();
     if (workspace && !workspaceOptions.some(row => String(row.id) === String(workspace))) {
       workspaceOptions.push({ id: workspace, title: workspaceTitle || workspace, path: '' });
@@ -227,6 +316,7 @@
           className: 'ddi-select ddi-select-block', value: workspace,
           onChange: event => {
             const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
+            workspaceTouched.current = true;
             setWorkspace(event.target.value);
             setWorkspaceTitle(selected?.title || '');
             schedule();
@@ -234,7 +324,7 @@
         },
           h('option', { value: '' }, t('followDefault')),
           workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-            row.title || row.path || String(row.id))))),
+            workspaceOptionLabel(row))))),
       h('label', { className: 'ddi-field' },
         h('span', { className: 'ddi-field-label' }, t('mode')),
         h('select', { className: 'ddi-select ddi-select-block', value: mode,
@@ -242,45 +332,20 @@
           modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
             modeTitle(row.id, row.title))))));
 
+    // The trigger card is shared with the new-task dialog (see 48-trigger.js), so
+    // both surfaces read the same and only one place changes.
+    const patchTrigger = partial => {
+      if (partial.freq !== undefined) setFreq(partial.freq);
+      if (partial.time !== undefined) setTime(partial.time);
+      if (partial.timeZone !== undefined) setTimeZone(partial.timeZone);
+      if (partial.weekdays !== undefined) setWeekdays(partial.weekdays);
+      if (partial.dayOfMonth !== undefined) setDayOfMonth(partial.dayOfMonth);
+      schedule();
+    };
     const triggerCard = h('div', { className: 'ddi-form-card' },
       h('div', { className: 'ddi-field' },
         h('span', { className: 'ddi-field-label' }, t('trigger')),
-        h('div', { className: 'ddi-trigger-cols' },
-          h('label', { className: 'ddi-field' },
-            h('span', { className: 'ddi-field-label' }, t('freqLabel')),
-            h('select', { className: 'ddi-select', value: freq,
-              onChange: event => { setFreq(event.target.value); schedule(); } },
-              h('option', { value: 'daily' }, t('freqDaily')),
-              h('option', { value: 'weekly' }, t('freqWeekly')),
-              h('option', { value: 'monthly' }, t('freqMonthly')),
-              h('option', { value: 'once' }, t('freqOnce')))),
-          h('label', { className: 'ddi-field' },
-            h('span', { className: 'ddi-field-label' }, t('timeLabel')),
-            h('input', { className: 'ddi-input ddi-input-time', type: 'time', value: time,
-              onChange: event => { setTime(event.target.value); schedule(); } })),
-          h('label', { className: 'ddi-field' },
-            h('span', { className: 'ddi-field-label' }, t('timeZone')),
-            h('select', { className: 'ddi-select', value: timeZone,
-              onChange: event => { setTimeZone(event.target.value); schedule() } },
-              TIMEZONES.map(zone => h('option', { key: zone, value: zone }, zone))))),
-        freq === 'weekly'
-          ? h('div', { className: 'ddi-field' },
-              h('span', { className: 'ddi-field-label' }, t('weekdays')),
-              h('div', { className: 'ddi-days' }, WEEKDAYS.map(day => h('button', {
-                key: day.value, type: 'button',
-                className: 'ddi-day' + (weekdays.includes(day.value) ? ' ddi-day-on' : ''),
-                onClick: () => { toggleDay(day.value); schedule(); },
-              }, day.label))))
-          : null,
-        freq === 'monthly'
-          ? h('div', { className: 'ddi-field' },
-              h('span', { className: 'ddi-field-label' }, t('dayOfMonth')),
-              h('select', {
-                className: 'ddi-select', value: String(dayOfMonth),
-                onChange: event => { setDayOfMonth(event.target.value === 'last' ? 'last' : Number(event.target.value)); schedule(); },
-              },
-              monthDayOptions().map(opt => h('option', { key: opt.value, value: opt.value }, opt.label))))
-          : null));
+        h(TriggerEditor, { freq, time, timeZone, weekdays, dayOfMonth, patch: patchTrigger })));
 
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
@@ -314,7 +379,15 @@
       h('div', { className: 'ddi-form-foot' },
         h('span', { className: 'ddi-card-meta' }, t('autosaveHint')),
         saveState === 'pending' ? h('span', { className: 'ddi-card-meta' }, t('autosavePending')) : null,
+        saveState === 'saving' ? h('span', { className: 'ddi-card-meta' }, t('autosaving')) : null,
         saveState === 'saved' ? h('span', { className: 'ddi-form-ok' }, t('autosaveSaved')) : null,
-        saveState === 'invalid' ? h('span', { className: 'ddi-action-error' }, t('autosaveInvalid')) : null)
+        saveState === 'invalid' ? h('span', { className: 'ddi-action-error' }, t('autosaveInvalid')) : null,
+        saveState === 'error'
+          ? h('span', { className: 'ddi-action-error', role: 'alert', title: saveError },
+              saveError ? t('autosaveFailed') + '：' + saveError : t('autosaveFailed'))
+          : null,
+        saveState === 'error'
+          ? h('button', { type: 'button', className: 'ddi-btn ddi-btn-sm', onClick: retry }, t('autosaveRetry'))
+          : null)
     );
   }

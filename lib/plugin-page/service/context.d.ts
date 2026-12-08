@@ -88,6 +88,8 @@ export interface PageContext {
     readonly taskStore: TaskStore;
     getTaskService(): Promise<TaskService>;
     listPageTasks(): Promise<PageTaskRow[]>;
+    /** Dormant builtin rows for the template catalog, task-shaped. */
+    listPageTemplates(): Promise<PageTaskRow[]>;
     listAllTemplates(): TemplateRow[];
     buildTemplateVars(template: TemplateRow, now: number): Record<string, string>;
     triggerFromTiming(timing: unknown, fallbackZone?: string): TaskTrigger | undefined;

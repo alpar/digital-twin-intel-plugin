@@ -110,6 +110,8 @@ export interface PageContext {
   readonly taskStore: TaskStore
   getTaskService(): Promise<TaskService>
   listPageTasks(): Promise<PageTaskRow[]>
+  /** Dormant builtin rows for the template catalog, task-shaped. */
+  listPageTemplates(): Promise<PageTaskRow[]>
   listAllTemplates(): TemplateRow[]
   buildTemplateVars(template: TemplateRow, now: number): Record<string, string>
   triggerFromTiming(timing: unknown, fallbackZone?: string): TaskTrigger | undefined
@@ -285,7 +287,10 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
           category: row.category || row.cadence || 'daily',
           title: row.title,
           description: row.summary || '',
-          instruction: row.body ? renderTemplateBody(row.body, buildTemplateVars(row, Date.now())) : (row.prompt || row.summary || row.title),
+          // The instruction is the authored order, never the rendered body.
+          // The body carries {{date}}/{{runId}}; baking it here showed a template
+          // a run prompt with today's date and a run id.
+          instruction: row.instruction || row.prompt || row.summary || row.title,
           trigger: {
             cadence: row.cadence || 'daily',
             time: row.time || (row.cadence === 'weekly'
@@ -344,6 +349,21 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     return rows
   }
 
+  /**
+   * The template catalog is the dormant slice of the same task table. Rows are
+   * resolved exactly like live tasks, so the one detail view renders them too.
+   */
+  const listPageTemplates = async (): Promise<PageTaskRow[]> => {
+    const svc = await getTaskService()
+    const models = await svc.listTemplates()
+    return models.map(model => ({
+      ...toPageTask(svc, model, ''),
+      lastDelivery: null,
+      lastDeliveryStatus: '',
+      running: false,
+    }))
+  }
+
   return {
     pipelineRoot,
     reportRoot,
@@ -358,6 +378,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     taskStore,
     getTaskService,
     listPageTasks,
+    listPageTemplates,
     listAllTemplates,
     buildTemplateVars,
     triggerFromTiming: convertTriggerFromTiming,
