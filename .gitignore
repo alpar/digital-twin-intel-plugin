@@ -6,6 +6,12 @@ __pycache__/
 *.pyc
 *.tgz
 .DS_Store
+runs/
+
+# Local-only planning and scoring material
+dsh-team-dev-plan.md
+RUBRIC.md
+refactor-plan.md
 
 # Local-only credentials or state
 .env
