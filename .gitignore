@@ -8,9 +8,8 @@ __pycache__/
 .DS_Store
 runs/
 
-# Local-only planning and scoring material
+# Local-only planning material
 dsh-team-dev-plan.md
-RUBRIC.md
 refactor-plan.md
 
 # Local-only credentials or state
