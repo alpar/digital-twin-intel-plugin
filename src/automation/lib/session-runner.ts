@@ -12,6 +12,7 @@
  * state machine and its four public exports.
  */
 import { randomUUID } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
 import { normalizePipelinePaths } from '../../paths.js'
@@ -21,6 +22,7 @@ import {
   appendError,
   codeOf,
   dedupeErrors,
+  inferToolFailure,
   isObjectLike,
   lastTurnEnd,
   makeRunId,
@@ -42,6 +44,7 @@ import type {
   DshContext,
   RunErrorEntry,
   RunTaskOptions,
+  SessionControllerLike,
   SessionRunRecord,
   TaskRecord,
   TaskRunState,
@@ -110,6 +113,89 @@ function normalizeSessionId(value: unknown): string {
  * Create and drive one run. Returns the same record shape as the wave runner.
  * `trigger` is `scheduled` for scheduler runs and `manual` for page actions.
  */
+/** Read failures recorded by leaf roles under <workspace>/.dsh-run-errors and merge them. */
+async function reconcileRecordedErrors(
+  errors: RunErrorEntry[],
+  workspacePath: string,
+  mainSessionId: string,
+  sinceMs: number,
+  controller: SessionControllerLike | undefined,
+): Promise<void> {
+  if (!workspacePath) return
+  const dir = join(workspacePath, '.dsh-run-errors')
+  if (!existsSync(dir)) return
+  const norm = (value: unknown): string => String(value ?? '').replace(/^session-/, '')
+  let allowed: Set<string> | undefined
+  try {
+    if (controller && typeof controller.list === 'function') {
+      const res = await controller.list({})
+      const boxed = res && typeof res === 'object' && 'value' in (res as Record<string, unknown>)
+      const value = boxed ? (res as { value?: unknown }).value : res
+      const rows = Array.isArray(value) ? value : []
+      if (rows.length > 0) {
+        const parents = new Map<string, string>()
+        for (const row of rows) {
+          if (!isObjectLike(row)) continue
+          const r = row as Record<string, unknown>
+          const id = norm(r.sessionId ?? r.id)
+          if (id) parents.set(id, norm(r.parentSessionId))
+        }
+        if (parents.size > 0) {
+          allowed = new Set([norm(mainSessionId)])
+          let grew = true
+          while (grew) {
+            grew = false
+            for (const [id, parent] of parents) {
+              if (!allowed.has(id) && parent && allowed.has(parent)) { allowed.add(id); grew = true }
+            }
+          }
+        }
+      }
+    }
+  } catch { allowed = undefined }
+  let names: string[] = []
+  try { names = readdirSync(dir) } catch { return }
+  for (const name of names) {
+    if (!name.endsWith('.jsonl')) continue
+    const full = join(dir, name)
+    const fileId = norm(name.slice(0, -'.jsonl'.length))
+    try {
+      if (allowed) { if (!allowed.has(fileId)) continue }
+      else if (statSync(full).mtimeMs < sinceMs - 1000) continue
+    } catch { continue }
+    let text = ''
+    try { text = readFileSync(full, 'utf8') } catch { continue }
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue
+      let row: Record<string, unknown>
+      try { row = JSON.parse(line) as Record<string, unknown> } catch { continue }
+      pushRunError(errors, {
+        message: row.message,
+        code: row.code,
+        phase: typeof row.phase === 'string' ? row.phase : 'tool',
+        severity: row.severity === 'warn' ? 'warn' : 'error',
+        ...(typeof row.tool === 'string' ? { tool: row.tool } : {}),
+        ...(typeof row.callId === 'string' ? { callId: row.callId } : {}),
+      })
+    }
+    try { unlinkSync(full) } catch { /* keep going */ }
+  }
+}
+
+/** Warn when a report-producing run finished green but wrote no report. */
+function checkExpectedArtifact(errors: RunErrorEntry[], pipelineRoot: string, startedAtMs: number, category: string): void {
+  if (!['daily', 'weekly', 'monthly'].includes(String(category || ''))) return
+  const reportRoot = pipelineRoot ? join(pipelineRoot, 'reports') : ''
+  if (!reportRoot || !existsSync(reportRoot)) return
+  try {
+    const fresh = readdirSync(reportRoot).some(name => {
+      if (!name.endsWith('.md')) return false
+      try { return statSync(join(reportRoot, name)).mtimeMs >= startedAtMs - 1000 } catch { return false }
+    })
+    if (!fresh) pushRunError(errors, { phase: 'storage', severity: 'warn', code: 'NO_ARTIFACT', message: '本轮标记成功，但未产生任何报告文件。' })
+  } catch { /* ignore */ }
+}
+
 export async function runTaskInNewSession(
   ctx: DshContext,
   task: TaskRecord,
@@ -213,14 +299,19 @@ export async function runTaskInNewSession(
           }
           if (event.type !== 'tool/result' || data === undefined) return
           const message = isObjectLike(data.message) ? data.message : undefined
-          if (message?.isError !== true) return
-          const errorInfo = isObjectLike(data.error) ? data.error : undefined
           const callId = String(message?.toolCallId || '')
           const failureText = toolResultText(message?.content)
+          const errorInfo = isObjectLike(data.error) ? data.error : undefined
+          const flagged = message?.isError === true
+          // Bash/HTTP probes report success (isError:false) even on a non-zero
+          // exit or a 4xx/5xx page; infer those so they are not silently lost.
+          const inferred = flagged ? undefined : inferToolFailure(failureText)
+          if (!flagged && inferred === undefined) return
           const reason = String(errorInfo?.reason || errorInfo?.message || '').trim()
           pushRunError(errors, {
             phase: 'tool',
-            code: errorInfo?.code || errorInfo?.name || 'tool_error',
+            ...(inferred === undefined ? {} : { severity: inferred.severity }),
+            code: errorInfo?.code || errorInfo?.name || inferred?.code || 'tool_error',
             // Keep the tool's own message and the transport reason: either alone
             // can be uninformative.
             message: [failureText, reason && !failureText.includes(reason) ? reason : '']
@@ -352,6 +443,12 @@ export async function runTaskInNewSession(
       message = 'no turn boundary was recorded'
       addError(message, 'NO_TURN_BOUNDARY')
     }
+    // Reconcile failures recorded by leaf roles: their events may never reach
+    // the run-level listener, but the recorder wrote them next to the workspace.
+    try {
+      await reconcileRecordedErrors(errors, workspace.path, sessionId, startedAt.getTime(), sessionController)
+    } catch { /* diagnostics must never fail the run */ }
+    checkExpectedArtifact(errors, pipelineRoot, startedAt.getTime(), String(task.category || ''))
     const errorList = dedupeErrors(errors)
     const record: SessionRunRecord = {
       runId,

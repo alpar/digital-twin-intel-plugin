@@ -49,6 +49,8 @@ export interface SessionControllerLike {
     prompt: (request: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>;
     rename: (request: Record<string, unknown>) => Promise<unknown>;
     resolveAgent: (sessionId: string) => Promise<unknown>;
+    /** Optional: list visible Session summaries (id + parentSessionId + origin). */
+    list?: (request: Record<string, unknown>) => Promise<unknown>;
 }
 /** Minimal host context: service lookup plus the one event subscription we need. */
 export interface DshContext {
@@ -187,6 +189,16 @@ export declare function pushRunError(errors: RunErrorEntry[], input: RunErrorInp
 /** Back-compat helper used by turn-level error paths. */
 export declare function appendError(errors: RunErrorEntry[], message: unknown, code: unknown, severity?: 'error' | 'warn'): void;
 /** Flatten a tool result's model-facing content blocks into one readable line. */
+/**
+ * Infer a failure from a tool result that the host reported as successful.
+ * Bash and HTTP probes return `isError: false` even for a non-zero exit or a
+ * 4xx/5xx page, so relying on `isError` alone hides most real breakage.
+ * Returns a code + severity, or undefined when the text looks clean.
+ */
+export declare function inferToolFailure(text: string): {
+    code: string;
+    severity: 'error' | 'warn';
+} | undefined;
 export declare function toolResultText(content: unknown): string;
 /** Deduplicate by phase + code + message, keep insertion order, cap the panel length. */
 export declare function dedupeErrors(errors: readonly RunErrorEntry[]): RunErrorEntry[];

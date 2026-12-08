@@ -11,6 +11,7 @@ import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { notConfigured } from './errors.js'
+import { digestLongMessage, ERROR_DIGEST_TRIGGER } from './error-digest.js'
 
 const pad = (value: unknown): string => String(value).padStart(2, '0')
 
@@ -71,6 +72,8 @@ export interface SessionControllerLike {
   prompt: (request: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>
   rename: (request: Record<string, unknown>) => Promise<unknown>
   resolveAgent: (sessionId: string) => Promise<unknown>
+  /** Optional: list visible Session summaries (id + parentSessionId + origin). */
+  list?: (request: Record<string, unknown>) => Promise<unknown>
 }
 
 /** Minimal host context: service lookup plus the one event subscription we need. */
@@ -421,9 +424,21 @@ export function sanitizeRunMessage(value: unknown): string {
   for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, '[redacted]')
   text = text.replace(HOST_PATH_PATTERN, '[path]')
   const trimmed = text.trim()
-  return trimmed.length > MAX_ERROR_MESSAGE_CHARS
-    ? trimmed.slice(0, MAX_ERROR_MESSAGE_CHARS - 3) + '...'
-    : trimmed
+  // Compact long tool dumps before the length cap, so the cap never truncates
+  // the cause. Short messages (SSRF, one-line errors) pass through untouched.
+  let compact = trimmed
+  if (trimmed.length > ERROR_DIGEST_TRIGGER || /\[exit code: [1-9]\d*\]/.test(trimmed)) {
+    // Bound the scan first so a multi-megabyte dump does not cost a full pass;
+    // the head names the source, the tail holds the crash.
+    const scan = trimmed.length > 200000
+      ? trimmed.slice(0, 8000) + '\n…\n' + trimmed.slice(-8000)
+      : trimmed
+    const digest = digestLongMessage(scan)
+    if (digest.length < compact.length) compact = digest
+  }
+  return compact.length > MAX_ERROR_MESSAGE_CHARS
+    ? compact.slice(0, MAX_ERROR_MESSAGE_CHARS - 3) + '...'
+    : compact
 }
 
 /** Push one CapGen-shaped failure entry, deduplicated by phase + code + message. */
@@ -457,6 +472,26 @@ export function appendError(
 }
 
 /** Flatten a tool result's model-facing content blocks into one readable line. */
+/**
+ * Infer a failure from a tool result that the host reported as successful.
+ * Bash and HTTP probes return `isError: false` even for a non-zero exit or a
+ * 4xx/5xx page, so relying on `isError` alone hides most real breakage.
+ * Returns a code + severity, or undefined when the text looks clean.
+ */
+export function inferToolFailure(text: string): { code: string; severity: 'error' | 'warn' } | undefined {
+  const body = String(text || '')
+  if (body.trim().length === 0) return undefined
+  if (/\[exit code: [1-9]\d*\]/.test(body)) return { code: 'COMMAND_FAILED', severity: 'error' }
+  if (/SSRF blocked/i.test(body)) return { code: 'SSRF_BLOCKED', severity: 'error' }
+  if (/tool call timed out|timed out after \d+/i.test(body)) return { code: 'TOOL_TIMEOUT', severity: 'error' }
+  if (/fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN/i.test(body)) return { code: 'NETWORK_ERROR', severity: 'error' }
+  if (/(^|\n)\s*(Error|Traceback|Exception):/.test(body)) return { code: 'tool_error', severity: 'error' }
+  if (/No such file or directory|command not found/i.test(body)) return { code: 'PATH_NOT_FOUND', severity: 'warn' }
+  if (/Permission denied|not permitted/i.test(body)) return { code: 'PERMISSION_DENIED', severity: 'error' }
+  if (/HTTP:?\s*[45]\d\d/.test(body)) return { code: 'HTTP_ERROR', severity: 'warn' }
+  return undefined
+}
+
 export function toolResultText(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''

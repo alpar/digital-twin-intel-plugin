@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runTaskInNewSession } from '../automation/lib/session-runner.js'
@@ -331,6 +331,33 @@ test('tool errors are recorded but a completed report run stays succeeded', asyn
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test('a bash failure returned without isError is still captured', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ddi-session-bash-fail-'))
+  try {
+    const { ctx } = fakeContext()
+    const listeners = new Map()
+    ctx.on = (event, handler) => { listeners.set(event, handler); return () => {} }
+    const controller = ctx.get('sessionController')
+    controller.prompt = async (_request, signal) => {
+      signal.throwIfAborted()
+      const main = { id: 'session-1', header: { id: 'session-1' } }
+      listeners.get('session/event')(main, { type: 'tool/call', data: { callId: 'b1', name: 'bash' } })
+      listeners.get('session/event')(main, {
+        type: 'tool/result',
+        data: { message: { isError: false, toolCallId: 'b1', content: [{ type: 'text', text: 'cat: nope.md: No such file or directory\n[exit code: 1]' }] } },
+      })
+      return { accepted: true }
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-bash-fail', title: '日报', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.errorCount, 1, 'a non-isError bash failure must be recorded')
+    assert.equal(record.errors[0].tool, 'bash')
+    assert.equal(record.errors[0].code, 'COMMAND_FAILED')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('a subagent whose header is flattened still reports its tool failures', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ddi-subagent-flat-'))
   try {
@@ -361,7 +388,7 @@ test('a subagent whose header is flattened still reports its tool failures', asy
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('a failure keeps the call target, the reason and a long message', async () => {
+test('a failure keeps the call target, the reason and the cause, compacting the bulk', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ddi-rich-error-'))
   try {
     const { ctx } = fakeContext()
@@ -392,7 +419,8 @@ test('a failure keeps the call target, the reason and a long message', async () 
     const err = record.errors[0]
     assert.equal(err.tool, 'web_fetch')
     assert.equal(err.call, 'https://36kr.com/p/1', 'the call target must be recorded')
-    assert.ok(err.message.length > 500, 'a long failure message must not be cut to 500 chars')
+    assert.ok(err.message.length <= 600, 'a bulk failure body is compacted to a locating digest, not kept whole')
+    assert.ok(err.message.includes('SSRF blocked'), 'the failure cause is kept')
     assert.ok(err.message.includes('upstream refused'), 'the transport reason is kept')
     assert.ok(err.message.includes('198.18.6.237'), 'the cause survives')
   } finally { rmSync(root, { recursive: true, force: true }) }
@@ -439,3 +467,25 @@ test('matches a subagent whose parentSession omits the session- prefix', async (
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+
+test('leaf-role recorded failures are reconciled into the run record', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ddi-run-rec-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'ddi-ws-'))
+  const errDir = join(wsDir, '.dsh-run-errors')
+  mkdirSync(errDir, { recursive: true })
+  writeFileSync(join(errDir, 'kid-1.jsonl'), JSON.stringify({ phase: 'tool', severity: 'error', code: 'SSRF_BLOCKED', message: 'SSRF blocked: a.b', tool: 'web_fetch' }) + '\n')
+  try {
+    const { ctx } = fakeContext()
+    const controller = ctx.get('sessionController')
+    controller.list = async () => [{ sessionId: 'session-1' }, { sessionId: 'kid-1', parentSessionId: 'session-1' }]
+    const reg = ctx.get('workspaceRegistry')
+    reg.list = () => [{ id: 'ws-1', title: 'w', path: wsDir }]
+    reg.get = id => (id === 'ws-1' ? { id: 'ws-1', title: 'w', path: wsDir } : undefined)
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-rec', title: '周报', instruction: 'x', category: 'weekly',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.ok(record.errors && record.errors.some(e => e.code === 'SSRF_BLOCKED'), 'leaf failure must be merged')
+    assert.equal(existsSync(join(errDir, 'kid-1.jsonl')), false, 'merged error file is consumed')
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(wsDir, { recursive: true, force: true }) }
+})

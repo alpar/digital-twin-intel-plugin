@@ -38,12 +38,53 @@ export interface HealthTask {
   notifications?: unknown
 }
 
+export interface RunHealthIssueError {
+  /** The concrete failure text recorded for the run (already compacted). */
+  message: string
+  code: string
+  tool?: string
+  call?: string
+}
+
 export interface RunHealthIssue {
   taskId: string
   title: string
   status: string
   startedAt: string
   errorCount: number
+  /** The run's real failures, capped, so the rail can show detail not a count. */
+  errors: RunHealthIssueError[]
+}
+
+const ISSUE_ERROR_LIMIT = 5
+const ISSUE_ERROR_CHARS = 1000
+
+/** Pull the first few concrete failures off a run row for the rail's popover. */
+function healthIssueErrors(run: { errors?: unknown; message?: unknown }): RunHealthIssueError[] {
+  const raw = Array.isArray(run.errors) ? run.errors : []
+  const out: RunHealthIssueError[] = []
+  for (const item of raw) {
+    const error = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
+    const message = String(error.message || '').trim()
+    if (!message) continue
+    out.push({
+      message: message.length > ISSUE_ERROR_CHARS ? message.slice(0, ISSUE_ERROR_CHARS) + '…' : message,
+      code: String(error.code || ''),
+      ...(typeof error.tool === 'string' && error.tool ? { tool: error.tool } : {}),
+      ...(typeof error.call === 'string' && error.call ? { call: error.call } : {}),
+    })
+    if (out.length >= ISSUE_ERROR_LIMIT) break
+  }
+  if (out.length === 0) {
+    const fallback = String(run.message || '').trim()
+    if (fallback) {
+      out.push({
+        message: fallback.length > ISSUE_ERROR_CHARS ? fallback.slice(0, ISSUE_ERROR_CHARS) + '…' : fallback,
+        code: '',
+      })
+    }
+  }
+  return out
 }
 
 export interface RunHealthNextRun {
@@ -158,6 +199,7 @@ export function buildRunHealth(runs: unknown, tasks: unknown, options: Record<st
       status: runStateOf(run).status,
       startedAt: String(run.startedAt || ''),
       errorCount: Number(run.errorCount) || 0,
+      errors: healthIssueErrors(run),
     }))
   const nextRuns = taskRows
     .filter(task => task.status === 'active' && task.nextRunAt)

@@ -27,12 +27,21 @@ export interface HealthTask {
     nextRunAt?: unknown;
     notifications?: unknown;
 }
+export interface RunHealthIssueError {
+    /** The concrete failure text recorded for the run (already compacted). */
+    message: string;
+    code: string;
+    tool?: string;
+    call?: string;
+}
 export interface RunHealthIssue {
     taskId: string;
     title: string;
     status: string;
     startedAt: string;
     errorCount: number;
+    /** The run's real failures, capped, so the rail can show detail not a count. */
+    errors: RunHealthIssueError[];
 }
 export interface RunHealthNextRun {
     id: string;

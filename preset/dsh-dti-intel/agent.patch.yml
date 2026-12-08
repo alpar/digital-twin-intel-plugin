@@ -39,6 +39,8 @@
                 不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
           - id: ddi-tool-guard
             name: '@alpar/dsh-dti-intel/tool-guard'
+          - id: ddi-run-error-recorder
+            name: '@alpar/dsh-dti-intel/run-error-recorder'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -123,6 +125,8 @@
                 不做去重判定，不写日报，不发布，不猜造数据。工具失败时回传 failed 与错误码。
           - id: ddi-tool-guard
             name: '@alpar/dsh-dti-intel/tool-guard'
+          - id: ddi-run-error-recorder
+            name: '@alpar/dsh-dti-intel/run-error-recorder'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -199,6 +203,8 @@
                 统计不闭合时回传 failed 与缺口清单，不输出 keep 结论。
           - id: ddi-tool-guard
             name: '@alpar/dsh-dti-intel/tool-guard'
+          - id: ddi-run-error-recorder
+            name: '@alpar/dsh-dti-intel/run-error-recorder'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -268,6 +274,8 @@
                 不得取数，不得写最终报告，不得发布，不得凭记忆补事实。缺证据时写缺口。
           - id: ddi-tool-guard
             name: '@alpar/dsh-dti-intel/tool-guard'
+          - id: ddi-run-error-recorder
+            name: '@alpar/dsh-dti-intel/run-error-recorder'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -345,6 +353,8 @@
                 不得新增事实，不得改标题事实，不得调用检索，不得发布。模板禁止表格与 ---。不得使用 codebuddy_ask，不得创建子代理或团队。
           - id: ddi-tool-guard
             name: '@alpar/dsh-dti-intel/tool-guard'
+          - id: ddi-run-error-recorder
+            name: '@alpar/dsh-dti-intel/run-error-recorder'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -422,6 +432,8 @@
                 不得取数，不得写日报，不得发布，不得把推测写成事实。
           - id: ddi-tool-guard
             name: '@alpar/dsh-dti-intel/tool-guard'
+          - id: ddi-run-error-recorder
+            name: '@alpar/dsh-dti-intel/run-error-recorder'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

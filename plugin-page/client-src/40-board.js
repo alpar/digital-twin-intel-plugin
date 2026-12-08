@@ -276,12 +276,65 @@
 
   /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
   function RunHealthPanel({ health, inRail }) {
+    // Hooks run before the guard so the hook order stays stable across renders.
+    const rootRef = React.useRef(null);
+    const [pop, setPop] = React.useState(null);
+    // Clicking outside the pill or its card dismisses the card; so does Escape,
+    // so a keyboard user is never trapped inside it.
+    React.useEffect(() => {
+      if (!pop) return undefined;
+      const onDown = event => {
+        const target = event.target;
+        if (target && target.closest && (target.closest('.ddi-issue-pop') || target.closest('.ddi-issue-pill'))) return;
+        setPop(null);
+      };
+      const onKey = event => { if (event.key === 'Escape') setPop(null); };
+      // A fixed card would detach from its pill on scroll, so dismiss instead.
+      const onReflow = () => setPop(null);
+      document.addEventListener('mousedown', onDown);
+      document.addEventListener('keydown', onKey);
+      window.addEventListener('scroll', onReflow, true);
+      window.addEventListener('resize', onReflow, true);
+      return () => {
+        document.removeEventListener('mousedown', onDown);
+        document.removeEventListener('keydown', onKey);
+        window.removeEventListener('scroll', onReflow, true);
+        window.removeEventListener('resize', onReflow, true);
+      };
+    }, [pop]);
     if (!health || typeof health !== 'object') return null;
     const counts = health.counts && typeof health.counts === 'object' ? health.counts : {};
     const states = Object.keys(counts);
     const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
     const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
     const labels = COPY[locale()].state || {};
+    // Keep the card entirely OUTSIDE the rail: anchor its right edge to the
+    // rail's left border (minus a gap) rather than the pill, so neither the card
+    // nor its shadow can ever reach the failure pill. Inside the rail the pill
+    // sits a padding right of the border, which only adds to the clearance.
+    // The small pointer on the shell protrudes ~7px, so place the shell so its
+    // right edge sits ~9px left of the pill: the pointer tip lands ~2px from the
+    // pill edge, and the card body itself stays clear of the pill text. With no
+    // room on the left, drop under the pill so it never covers it.
+    const togglePop = (issue, index, event) => {
+      if (event && event.stopPropagation) event.stopPropagation();
+      if (pop && pop.index === index) { setPop(null); return; }
+      const pillRect = event.currentTarget.getBoundingClientRect();
+      const maxW = 380;
+      const minW = 240;
+      const tipGap = 9;      // shell right edge -> pill left
+      const arrowDrop = 10;  // shell top above pill top, so the pointer centres on the pill
+      const width = Math.min(maxW, Math.max(minW, window.innerWidth - 24));
+      let left = pillRect.left - tipGap - width;
+      let top;
+      if (left < 8) {
+        left = Math.max(8, Math.min(pillRect.left, window.innerWidth - width - 8));
+        top = pillRect.bottom + 12;
+      } else {
+        top = Math.max(8, pillRect.top - arrowDrop);
+      }
+      setPop({ issue, index, left, top, width });
+    };
     // Inside the right rail the section title lives in the rail head, so the
     // panel drops its own title and card chrome to avoid a nested box.
     const parts = inRail ? [] : [h('div', { className: 'ddi-section-label' }, t('runHealth'))];
@@ -293,7 +346,20 @@
       parts.push(h('div', { className: 'ddi-health-block' },
         h('div', { className: 'ddi-health-title' }, t('recentIssues')),
         issues.map((issue, index) => h('div', { key: String(index), className: 'ddi-health-row' },
-          h('span', { className: 'ddi-pill ddi-pill-err' }, labels[issue.status] || issue.status),
+          h('span', {
+            className: 'ddi-pill ddi-pill-err ddi-issue-pill',
+            role: 'button',
+            tabIndex: 0,
+            'aria-expanded': pop && pop.index === index ? 'true' : 'false',
+            title: t('recentIssues'),
+            onClick: event => togglePop(issue, index, event),
+            onKeyDown: event => {
+              if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                event.preventDefault();
+                togglePop(issue, index, event);
+              }
+            },
+          }, labels[issue.status] || issue.status),
           h('span', { className: 'ddi-health-name' }, issue.title || issue.taskId || '—'),
           h('span', { className: 'ddi-card-meta' }, formatTime(issue.startedAt))))));
     }
@@ -307,7 +373,34 @@
     if (states.length === 0 && issues.length === 0) {
       parts.push(h('div', { className: 'ddi-empty-hint' }, t('noRunRecord')));
     }
-    return h('div', { className: inRail ? 'ddi-health ddi-health-inrail' : 'ddi-health' }, parts);
+    if (pop) {
+      const issue = pop.issue || {};
+      const errs = Array.isArray(issue.errors) ? issue.errors : [];
+      parts.push(h('div', {
+        className: 'ddi-issue-pop',
+        role: 'dialog',
+        style: { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' },
+      },
+        h('div', { className: 'ddi-issue-pop-body' },
+          h('div', { className: 'ddi-issue-pop-head' },
+            h('span', { className: 'ddi-issue-pop-title' }, issue.title || issue.taskId || '—')),
+          h('div', { className: 'ddi-issue-pop-meta' },
+            (labels[issue.status] || issue.status || '—') + ' · '
+            + t('errors', { count: Number(issue.errorCount) || 0 }) + ' · '
+            + (issue.startedAt ? formatTime(issue.startedAt) : '—')),
+          errs.length === 0
+            ? h('div', { className: 'ddi-issue-pop-empty' }, t('noRunRecord'))
+            : h('div', { className: 'ddi-issue-pop-errors' }, errs.map((err, i) =>
+                h('div', { key: 'err' + i, className: 'ddi-issue-err' },
+                  (err.tool || err.call || err.code)
+                    ? h('div', { className: 'ddi-issue-errhead' },
+                        err.tool ? h('span', { className: 'ddi-issue-errtool' }, err.tool) : null,
+                        err.call ? h('span', { className: 'ddi-issue-errcall', title: String(err.call) }, String(err.call)) : null,
+                        err.code ? h('code', { className: 'ddi-issue-errcode' }, String(err.code)) : null)
+                    : null,
+                  h('div', { className: 'ddi-issue-errmsg' }, String(err.message || ''))))))));
+    }
+    return h('div', { ref: rootRef, className: inRail ? 'ddi-health ddi-health-inrail' : 'ddi-health' }, parts);
   }
 
   /** Full-width stat strip: six counters spanning the whole board page. */

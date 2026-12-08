@@ -709,7 +709,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       .ddi-skel-chip, .ddi-skel-filter, .ddi-skel-search, .ddi-skel-thead,
       .ddi-live-dot { animation: none !important; }
     }
-    .ddi-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+    .ddi-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; position: relative;
       border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
       background: var(--ddi-card); }
     .ddi-health-inrail { padding: 0; border: 0; background: transparent; }
@@ -722,6 +722,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-health-title { font-size: 12px; color: var(--ddi-text-mute); }
     .ddi-health-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 3px 0; }
     .ddi-health-name { color: var(--ddi-text); }
+    /* The trailing meta (a date) sits flush right so the three rail lists line
+       up on one column instead of trailing the title. */
+    .ddi-health-row .ddi-card-meta { margin-left: auto; text-align: right; }
     .ddi-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
     .ddi-reports-page { display: flex; flex-direction: column; gap: 12px; }
     .ddi-card-today { border-color: var(--ddi-brand); }
@@ -740,6 +743,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-rail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .ddi-rail-block { display: flex; flex-direction: column; gap: 4px; padding-top: 8px;
       border-top: 0.5px solid var(--ddi-border); }
+    /* Rail titles lead each block; the shared 26px gap read as a hole at the
+       very top of the rail, so the rail uses a tighter 6px. */
+    .ddi-rail .ddi-section-label { margin-top: 6px; }
     .ddi-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
     .ddi-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
       font-size: 12.5px; color: var(--ddi-brand); padding: 3px 0; }
@@ -1029,7 +1035,53 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       background: color-mix(in srgb, var(--ddi-err) 14%, transparent); }
     .ddi-notice-title { font-size: 13px; color: var(--ddi-text); white-space: nowrap;
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
-    .ddi-notice-row .ddi-card-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ddi-notice-row .ddi-card-meta { margin-left: auto; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Failure pill: click opens a detail card anchored beside the pill that
+       lists the run's real failures, so the one-line rail row stays intact but
+       the actual errors are one click away. Fixed so a wider card can open
+       toward the page centre instead of being trapped in the narrow rail. */
+    .ddi-issue-pill { cursor: pointer; }
+    .ddi-issue-pill:hover { filter: brightness(1.06); }
+    .ddi-issue-pill[aria-expanded="true"] { outline: 1.5px solid var(--ddi-err); outline-offset: 1px; }
+    /* The popover is a transparent fixed shell (.ddi-issue-pop) so its small
+       pointer (::after) can protrude past the card; the visible card is
+       .ddi-issue-pop-body, which owns the border, shadow, padding and scroll.
+       box-sizing keeps the rendered width equal to the inline width — without
+       it the content-box default adds padding+border and the card balloons over
+       the rail, which is what made it look like it covered the pill. */
+    .ddi-issue-pop { box-sizing: border-box; position: fixed; z-index: 60; }
+    .ddi-issue-pop::after {
+      content: ""; position: absolute; right: -6px; top: 12px;
+      width: 15px; height: 15px;
+      background: var(--ddi-card);
+      border-top: 0.5px solid var(--ddi-line);
+      border-right: 0.5px solid var(--ddi-line);
+      border-top-right-radius: 5px;
+      transform: rotate(45deg);
+      box-shadow: 4px -4px 6px color-mix(in srgb, var(--ddi-text) 14%, transparent);
+    }
+    .ddi-issue-pop-body { box-sizing: border-box; display: flex; flex-direction: column; gap: 7px;
+      padding: 10px 12px; border: 0.5px solid var(--ddi-line); border-radius: 10px; background: var(--ddi-card);
+      box-shadow: 0 3px 9px color-mix(in srgb, var(--ddi-text) 12%, transparent);
+      max-height: min(62vh, 460px); overflow: auto; overscroll-behavior: contain; }
+    .ddi-issue-pop-head { display: flex; align-items: center; gap: 8px; }
+    .ddi-issue-pop-title { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--ddi-text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ddi-issue-pop-meta { font-size: 11.5px; line-height: 16px; color: var(--ddi-text-mute);
+      font-variant-numeric: tabular-nums; }
+    .ddi-issue-pop-errors { display: flex; flex-direction: column; gap: 6px; }
+    .ddi-issue-err { display: flex; flex-direction: column; gap: 3px;
+      padding: 6px 8px; border-radius: 6px; background: var(--ddi-surface-sunken); }
+    .ddi-issue-errhead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--ddi-text-mute); }
+    .ddi-issue-errtool { font-weight: 600; color: var(--ddi-text-dim); }
+    .ddi-issue-errcall { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
+    .ddi-issue-errcode { padding: 0 4px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px; color: var(--ddi-err); background: color-mix(in srgb, var(--ddi-err) 12%, transparent); }
+    .ddi-issue-errmsg { font-size: 11.5px; line-height: 16px; color: var(--ddi-text-dim);
+      white-space: pre-wrap; word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto; }
+    .ddi-issue-pop-empty { font-size: 11.5px; color: var(--ddi-text-mute); }
     .ddi-pill-warn { color: var(--ddi-warn); border-color: var(--ddi-warn); }
     .ddi-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .ddi-heat-legendlabel { font-size: 11px; color: var(--ddi-caption); }
@@ -1999,12 +2051,65 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
   function RunHealthPanel({ health, inRail }) {
+    // Hooks run before the guard so the hook order stays stable across renders.
+    const rootRef = React.useRef(null);
+    const [pop, setPop] = React.useState(null);
+    // Clicking outside the pill or its card dismisses the card; so does Escape,
+    // so a keyboard user is never trapped inside it.
+    React.useEffect(() => {
+      if (!pop) return undefined;
+      const onDown = event => {
+        const target = event.target;
+        if (target && target.closest && (target.closest('.ddi-issue-pop') || target.closest('.ddi-issue-pill'))) return;
+        setPop(null);
+      };
+      const onKey = event => { if (event.key === 'Escape') setPop(null); };
+      // A fixed card would detach from its pill on scroll, so dismiss instead.
+      const onReflow = () => setPop(null);
+      document.addEventListener('mousedown', onDown);
+      document.addEventListener('keydown', onKey);
+      window.addEventListener('scroll', onReflow, true);
+      window.addEventListener('resize', onReflow, true);
+      return () => {
+        document.removeEventListener('mousedown', onDown);
+        document.removeEventListener('keydown', onKey);
+        window.removeEventListener('scroll', onReflow, true);
+        window.removeEventListener('resize', onReflow, true);
+      };
+    }, [pop]);
     if (!health || typeof health !== 'object') return null;
     const counts = health.counts && typeof health.counts === 'object' ? health.counts : {};
     const states = Object.keys(counts);
     const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
     const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
     const labels = COPY[locale()].state || {};
+    // Keep the card entirely OUTSIDE the rail: anchor its right edge to the
+    // rail's left border (minus a gap) rather than the pill, so neither the card
+    // nor its shadow can ever reach the failure pill. Inside the rail the pill
+    // sits a padding right of the border, which only adds to the clearance.
+    // The small pointer on the shell protrudes ~7px, so place the shell so its
+    // right edge sits ~9px left of the pill: the pointer tip lands ~2px from the
+    // pill edge, and the card body itself stays clear of the pill text. With no
+    // room on the left, drop under the pill so it never covers it.
+    const togglePop = (issue, index, event) => {
+      if (event && event.stopPropagation) event.stopPropagation();
+      if (pop && pop.index === index) { setPop(null); return; }
+      const pillRect = event.currentTarget.getBoundingClientRect();
+      const maxW = 380;
+      const minW = 240;
+      const tipGap = 9;      // shell right edge -> pill left
+      const arrowDrop = 10;  // shell top above pill top, so the pointer centres on the pill
+      const width = Math.min(maxW, Math.max(minW, window.innerWidth - 24));
+      let left = pillRect.left - tipGap - width;
+      let top;
+      if (left < 8) {
+        left = Math.max(8, Math.min(pillRect.left, window.innerWidth - width - 8));
+        top = pillRect.bottom + 12;
+      } else {
+        top = Math.max(8, pillRect.top - arrowDrop);
+      }
+      setPop({ issue, index, left, top, width });
+    };
     // Inside the right rail the section title lives in the rail head, so the
     // panel drops its own title and card chrome to avoid a nested box.
     const parts = inRail ? [] : [h('div', { className: 'ddi-section-label' }, t('runHealth'))];
@@ -2016,7 +2121,20 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       parts.push(h('div', { className: 'ddi-health-block' },
         h('div', { className: 'ddi-health-title' }, t('recentIssues')),
         issues.map((issue, index) => h('div', { key: String(index), className: 'ddi-health-row' },
-          h('span', { className: 'ddi-pill ddi-pill-err' }, labels[issue.status] || issue.status),
+          h('span', {
+            className: 'ddi-pill ddi-pill-err ddi-issue-pill',
+            role: 'button',
+            tabIndex: 0,
+            'aria-expanded': pop && pop.index === index ? 'true' : 'false',
+            title: t('recentIssues'),
+            onClick: event => togglePop(issue, index, event),
+            onKeyDown: event => {
+              if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                event.preventDefault();
+                togglePop(issue, index, event);
+              }
+            },
+          }, labels[issue.status] || issue.status),
           h('span', { className: 'ddi-health-name' }, issue.title || issue.taskId || '—'),
           h('span', { className: 'ddi-card-meta' }, formatTime(issue.startedAt))))));
     }
@@ -2030,7 +2148,34 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (states.length === 0 && issues.length === 0) {
       parts.push(h('div', { className: 'ddi-empty-hint' }, t('noRunRecord')));
     }
-    return h('div', { className: inRail ? 'ddi-health ddi-health-inrail' : 'ddi-health' }, parts);
+    if (pop) {
+      const issue = pop.issue || {};
+      const errs = Array.isArray(issue.errors) ? issue.errors : [];
+      parts.push(h('div', {
+        className: 'ddi-issue-pop',
+        role: 'dialog',
+        style: { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' },
+      },
+        h('div', { className: 'ddi-issue-pop-body' },
+          h('div', { className: 'ddi-issue-pop-head' },
+            h('span', { className: 'ddi-issue-pop-title' }, issue.title || issue.taskId || '—')),
+          h('div', { className: 'ddi-issue-pop-meta' },
+            (labels[issue.status] || issue.status || '—') + ' · '
+            + t('errors', { count: Number(issue.errorCount) || 0 }) + ' · '
+            + (issue.startedAt ? formatTime(issue.startedAt) : '—')),
+          errs.length === 0
+            ? h('div', { className: 'ddi-issue-pop-empty' }, t('noRunRecord'))
+            : h('div', { className: 'ddi-issue-pop-errors' }, errs.map((err, i) =>
+                h('div', { key: 'err' + i, className: 'ddi-issue-err' },
+                  (err.tool || err.call || err.code)
+                    ? h('div', { className: 'ddi-issue-errhead' },
+                        err.tool ? h('span', { className: 'ddi-issue-errtool' }, err.tool) : null,
+                        err.call ? h('span', { className: 'ddi-issue-errcall', title: String(err.call) }, String(err.call)) : null,
+                        err.code ? h('code', { className: 'ddi-issue-errcode' }, String(err.code)) : null)
+                    : null,
+                  h('div', { className: 'ddi-issue-errmsg' }, String(err.message || ''))))))));
+    }
+    return h('div', { ref: rootRef, className: inRail ? 'ddi-health ddi-health-inrail' : 'ddi-health' }, parts);
   }
 
   /** Full-width stat strip: six counters spanning the whole board page. */
