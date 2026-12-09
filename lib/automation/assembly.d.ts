@@ -9,6 +9,14 @@ export interface AutomationRuntime {
      * nothing to import into.
      */
     importLegacyTasks: () => Promise<number>;
+    /** Migrate retired scheduler watermarks on request; never runs on its own. */
+    importSchedulerState: (options?: {
+        dryRun?: boolean;
+    }) => Promise<{
+        imported: string[];
+        skipped: string[];
+        source: string;
+    }>;
     /** Whether this host serves the storage domain the import would write into. */
     servesDomain: () => boolean;
     /** Await the domain open so `servesDomain` reflects the real service. */

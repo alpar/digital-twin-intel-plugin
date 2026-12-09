@@ -48,11 +48,11 @@ const config = {
   timezone: 'Asia/Shanghai',
 }
 
-test('registers seven automation tools', async () => {
+test('registers the automation tools', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
   const names = ctx.registered.map(t => t.name).sort()
-  assert.deepEqual(names, ['ddi_secret_clear','ddi_secret_set','ddi_secret_status','ddi_task_create','ddi_task_list','ddi_template_list','ddi_template_preview'])
+  assert.deepEqual(names, ['ddi_scheduler_migrate','ddi_secret_clear','ddi_secret_set','ddi_secret_status','ddi_task_create','ddi_task_list','ddi_template_list','ddi_template_preview'])
 })
 
 test('lists and previews templates', async () => {

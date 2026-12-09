@@ -43,7 +43,8 @@
     "taskList": "List tasks in the local task table; hibernated templates do not appear.",
     "secretStatus": "Report whether the Feishu app secret is configured; returns only configured, writable and a mask.",
     "secretSet": "Write-only setter for the Feishu app secret. Never returns the plaintext; only a fixed mask.",
-    "secretClear": "Remove the stored Feishu app secret. Returns only configured=false."
+    "secretClear": "Remove the stored Feishu app secret. Returns only configured=false.",
+    "schedulerMigrate": "Migrate scheduler watermarks left by an older build into the storageDomain. Previews by default; writes only with apply=true. A missing watermark makes the scheduler treat a task as never fired and run it immediately."
   },
   "errors": {
     "unknownTemplate": "unknown template: {id}",
@@ -64,7 +65,8 @@
     "cwd": "Workspace directory for created sessions.",
     "active": "Only active tasks when true; only inactive when false.",
     "ref": "Credential reference name; defaults to FEISHU_APP_SECRET.",
-    "secretValue": "Plaintext secret; written once and never returned."
+    "secretValue": "Plaintext secret; written once and never returned.",
+    "apply": "Write when true; omitted or false only previews the plan and changes nothing."
   },
   "logs": {
     "taskCreated": "scheduled task created",

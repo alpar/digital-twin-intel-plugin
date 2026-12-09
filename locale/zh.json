@@ -43,7 +43,8 @@
     "taskList": "列出本地任务表中的定时任务；休眠的模板不会出现在列表里。",
     "secretStatus": "查询飞书 App Secret 是否已配置，只返回配置状态、可写性和掩码。",
     "secretSet": "只写方式写入飞书 App Secret，绝不返回明文。",
-    "secretClear": "删除已存储的飞书 App Secret。"
+    "secretClear": "删除已存储的飞书 App Secret。",
+    "schedulerMigrate": "迁移旧版本遗留的调度水位到 storageDomain。默认只预览；带 apply=true 才写入。缺少水位会让调度器把任务当成从未触发而立即补跑。"
   },
   "errors": {
     "unknownTemplate": "未知模板：{id}",
@@ -64,7 +65,8 @@
     "cwd": "创建会话使用的工作目录。",
     "active": "true 只看启用任务；false 只看停用任务。",
     "ref": "凭据引用名，默认 FEISHU_APP_SECRET。",
-    "secretValue": "明文密钥，写入一次且永不回显。"
+    "secretValue": "明文密钥，写入一次且永不回显。",
+    "apply": "true 时真正写入；省略或 false 只预览计划，不修改数据。"
   },
   "logs": {
     "taskCreated": "已创建定时任务",

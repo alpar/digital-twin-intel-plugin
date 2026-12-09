@@ -122,3 +122,19 @@ test('automation entry keeps name, inject, Config and apply exports', async () =
     assert.ok(source.includes(marker), 'missing automation export: ' + marker)
   }
 })
+
+test('the scheduler migration is manual, preview-first, and never automatic', async () => {
+  const source = await sourceOf('index.ts')
+  // The action is registered but nothing in the plugin boot path calls it.
+  assert.ok(source.includes('registerSchedulerTools'), 'the migration tool is registered')
+  const assembly = await readFile(join(ROOT, 'src/automation/assembly.ts'), 'utf8')
+  assert.equal(
+    /hydrateSchedulerState\(\)[\s\S]{0,200}importSchedulerState\(/.test(assembly),
+    false,
+    'hydration must not import watermarks on its own',
+  )
+  assert.ok(
+    assembly.includes('NOT automatic') || assembly.includes('deliberately NOT automatic'),
+    'the reason is documented where it matters',
+  )
+})

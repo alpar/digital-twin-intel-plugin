@@ -63,6 +63,20 @@ export interface ToolDeps {
     config: ToolConfig;
     captureAgent: (exec: unknown) => void;
     credentials: CredentialsLike;
+    /**
+     * Migrate retired scheduler watermarks on request.
+     *
+     * Exposed as an explicit action: a missing watermark makes the scheduler
+     * catch a task up, so the operator must be the one to decide that a migration
+     * is what they want.
+     */
+    importSchedulerState?: (options?: {
+        dryRun?: boolean;
+    }) => Promise<{
+        imported: string[];
+        skipped: string[];
+        source: string;
+    }>;
 }
 /** JSON tool output renderer shared by every automation tool. */
 export declare const renderJson: (_args: unknown, value: unknown) => Array<{

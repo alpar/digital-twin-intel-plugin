@@ -4,9 +4,11 @@
  * Kept out of `index.ts` so the plugin entry only owns config and the wiring of
  * the three tool families. Everything here is created lazily on `apply()`.
  */
+import { readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { legacyPipelineRoot } from '../paths.js'
 import { loadTemplates } from './lib/template-engine.js'
 import type { Template } from './lib/template-engine.js'
 import { createTaskStore } from './lib/task-store.js'
@@ -40,6 +42,8 @@ export interface AutomationRuntime {
    * nothing to import into.
    */
   importLegacyTasks: () => Promise<number>
+  /** Migrate retired scheduler watermarks on request; never runs on its own. */
+  importSchedulerState: (options?: { dryRun?: boolean }) => Promise<{ imported: string[]; skipped: string[]; source: string }>
   /** Whether this host serves the storage domain the import would write into. */
   servesDomain: () => boolean
   /** Await the domain open so `servesDomain` reflects the real service. */
@@ -361,11 +365,60 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     if (schedulerHydrated) return
     schedulerHydrated = true
     const state = await domainState()
-    if (state === undefined) return
-    if (isObjectLike(state.lastFiredAt)) Object.assign(schedulerState.lastFiredAt, state.lastFiredAt)
-    if (isObjectLike(state.leases)) Object.assign(schedulerState.leases, state.leases)
-    if (isObjectLike(state.lastHandled)) Object.assign(schedulerState.lastHandled, state.lastHandled)
+    if (state !== undefined) {
+      if (isObjectLike(state.lastFiredAt)) Object.assign(schedulerState.lastFiredAt, state.lastFiredAt)
+      if (isObjectLike(state.leases)) Object.assign(schedulerState.leases, state.leases)
+      if (isObjectLike(state.lastHandled)) Object.assign(schedulerState.lastHandled, state.lastHandled)
+    }
+    // Watermarks are NOT auto-imported from the retired file. A missing
+    // watermark makes `isDue` treat the task as never fired and catch it up,
+    // so a silent import would hide a real data gap; migrating is an explicit
+    // operator action (see `importSchedulerState` on the runtime).
   }
+  /**
+   * Carry scheduler watermarks over from the retired file — on request only.
+   *
+   * This is deliberately NOT automatic. A missing watermark makes `isDue` treat
+   * a task as never fired and catch it up, so an automatic import would quietly
+   * paper over a real data gap; worse, it would run before an operator could see
+   * that the gap existed. The caller decides when to migrate, and the report says
+   * exactly what changed.
+   * @returns the ids written, and the ids already current.
+   */
+  async function importSchedulerState(
+    options: { dryRun?: boolean } = {},
+  ): Promise<{ imported: string[]; skipped: string[]; source: string }> {
+    const source = join(legacyPipelineRoot(), 'runs', 'scheduler.json')
+    const empty = { imported: [] as string[], skipped: [] as string[], source }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(readFileSync(source, 'utf8'))
+    } catch {
+      return empty
+    }
+    const legacy = isObjectLike(parsed) && isObjectLike(parsed.lastFiredAt) ? parsed.lastFiredAt : undefined
+    if (legacy === undefined) return empty
+    const imported: string[] = []
+    const skipped: string[] = []
+    for (const [id, at] of Object.entries(legacy)) {
+      if (typeof at !== 'string' || at.length === 0) continue
+      const current = schedulerState.lastFiredAt[id]
+      // Only fill a gap or advance a watermark; never move one backwards.
+      if (typeof current !== 'string' || at > current) {
+        schedulerState.lastFiredAt[id] = at
+        imported.push(id)
+      } else {
+        skipped.push(id)
+      }
+    }
+    // A dry run computes the same plan and writes nothing, so the operator can
+    // see the change before it lands.
+    if (options.dryRun === true) return { imported, skipped, source }
+    if (imported.length > 0) await persistSchedulerState()
+    log('info', 'scheduler_state_imported', { imported: imported.length, skipped: skipped.length })
+    return { imported, skipped, source }
+  }
+
   async function persistSchedulerState(): Promise<void> {
     try {
       await writeDomainState({
@@ -483,6 +536,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
 
   return {
     importLegacyTasks: () => store.importLegacy(),
+    importSchedulerState,
     servesDomain: () => domain.served,
     readyDomain: () => domain.ready(),
     deps: {
@@ -496,6 +550,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       runRoots: () => knownRunRoots(),
       captureAgent,
       credentials: ctx.credentials,
+      importSchedulerState,
     },
   }
 }

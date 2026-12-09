@@ -16,6 +16,7 @@ import { readLastTurnEndFromLog, sessionsRootFor } from './lib/session-log.js'
 import { registerTemplateTools } from './tools/template.js'
 import { registerTaskTools } from './tools/task.js'
 import { registerSecretTools } from './tools/secret.js'
+import { registerSchedulerTools } from './tools/scheduler.js'
 import type { AutomationConfig, PluginContext } from './tools/types.js'
 
 export type {
@@ -74,6 +75,7 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
   registerTemplateTools(ctx, runtime.deps)
   registerTaskTools(ctx, runtime.deps)
   registerSecretTools(ctx, runtime.deps)
+  registerSchedulerTools(ctx, runtime.deps)
 
   // A run interrupted by a restart never reaches its finalize step, so its row
   // stays `running`. Close those rows here, once, without blocking plugin load.
