@@ -38,15 +38,6 @@ export interface SchedulerStateInput {
     ticking?: boolean;
     counters?: SchedulerCounters;
 }
-export interface SchedulerTask {
-    [key: string]: unknown;
-    id?: unknown;
-    trigger?: unknown;
-    carrierId?: unknown;
-    state?: unknown;
-    createdAt?: unknown;
-    lastFiredAt?: unknown;
-}
 export interface SchedulerCarrier {
     [key: string]: unknown;
     id?: unknown;
@@ -120,6 +111,12 @@ export interface SchedulerOptions {
     keyPrefix?: string;
     /** Called when a due occurrence is not run, so the caller can record it. */
     onSkipped?: (task: Record<string, unknown>, info: SkippedOccurrence) => unknown;
+    /**
+     * Whether the host is ready to start a run. Checked before an occurrence is
+     * claimed: claiming first and failing afterwards would consume the instant
+     * permanently, because a claimed occurrence is never retried.
+     */
+    isReady?: () => unknown;
 }
 export interface Scheduler {
     tick(): Promise<TickSummary>;

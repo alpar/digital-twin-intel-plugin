@@ -5,7 +5,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   const React = require('react');
   const h = React.createElement;
-  const { IconClockOutlineRegular, SegmentedControl, Menu } = require('@deepseek-ai/dsh-client-ui-primitives');
+  // Host primitives first: modal, switch and the common icons come from the
+  // same package the reference plugin uses, so the look and keyboard behaviour
+  // stay host-native instead of being rebuilt here.
+  const {
+    IconChevronDownOutlineRegular, IconClockOutlineRegular, IconSearchOutlineRegular,
+    Button, Menu, Modal, SegmentedControl, Switch, Tag,
+  } = require('@deepseek-ai/dsh-client-ui-primitives');
 
   /** Sidebar row id and main-panel id must agree, or clicking the icon opens nothing. */
   const PANEL_ID = 'ddi-daily';
@@ -35,64 +41,56 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   const COPY = {
     zh: {
-      panel: 'DTi 情报站',
-      title: 'DTi 情报站',
+      panel: 'DTi 新闻情报站',
+      title: 'DTi 新闻情报站',
       subtitle: '多领域情报 · 日报 · 周期研究',
-      tabList: '列表', tabTasks: '任务', tabLogs: '日志',
-      refresh: '刷新',
-      newTask: '新建任务',
+      
       loading: '加载中…',
       loadFailed: '读取失败：{message}',
       retry: '重试',
       listEmpty: '还没有生成过日报',
-      colDate: '日期', colTitle: '报告', colItems: '条数',
       listHint: '在「任务」标签里创建定时任务，或让主会话调用 ddi_task_create。',
       tasksEmpty: '还没有定时任务',
-      tasksHint: '使用 ddi_task_create 创建日报、周报或月度深挖任务。',
-      logsEmpty: '还没有运行日志',
+      
       logsHint: '流水线每次运行都会在这里留下记录。',
       items: '{count} 条',
       back: '返回列表',
-      noPreview: '这份日报读不到正文。',
-      logFiles: '日志文件',
       scheduleUnavailable: '任务服务未挂载，暂时读不到定时任务。',
       hostNotReady: '页面宿主端还没有加载新版本的路由。重启 DSH 后即可读取数据。',
-      updatedAt: '更新于 {time}',
       viewBoard: '看板', viewTasks: '任务', viewRuns: '运行',
-      reports: '日报', templates: '模板', addTemplate: '添加', reportPreview: '报告预览', openHtml: '↗ 浏览器打开', closePreview: '关闭',
-      overview: '概览', config: '配置', runs: '运行记录', notices: '通知',
-      status: '状态', nextRun: '下次运行', lastResult: '上次结果', schedule: '日程',
+      reports: '日报', addTemplate: '添加', openHtml: '↗ 浏览器打开',
+      overview: '概览', config: '配置', runs: '运行记录', 
+       nextRun: '下次运行', lastResult: '上次结果', schedule: '日程',
       enabled: '已启用', paused: '已暂停', ended: '已结束',
-      notAdded: '未添加', noRunYet: '尚未运行', noRunHint: '添加后开始调度',
-      heatmap: '运行历史', heatmapHint: '近 28 天每日运行次数', heatmapEmpty: '还没有运行记录',
-      heatmapRange: '最近 12 个月', heatmapYear: '{year} 全年', monthsShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
-      heatWeekdays: ['周一','','周三','','周五','',''], hasFailure: '有失败', less: '少', heatMore: '多',
-      weekdayShort: ['周日','周一','周二','周三','周四','周五','周六'], heatFuture: '未来', heatNoRuns: '无运行',
-      notices: '通知中心', noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
-      noticeStale: '长期未运行', noticeNever: '尚未运行',
+       noRunHint: '添加后开始调度',
+      heatmap: '运行历史', heatmapYear: '{year} 全年', monthsShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+      heatWeekdays: ['周一','','周三','','周五','',''], hasFailure: '有失败', less: '少', heatMore: '多', heatFuture: '未来', heatNoRuns: '无运行',
+      weekdayShort: ['周日','周一','周二','周三','周四','周五','周六'],
+      weekdayNames: ['周一','周二','周三','周四','周五','周六','周日'],
+      weekdayLetters: ['一','二','三','四','五','六','日'],
+      listSep: '、',
       
-      legend: '少 → 多', added: '已添加', addFailed: '添加失败', toggleFailed: '操作失败',
+      noticeTextEnded: '任务已结束，不再调度', noticeTextFailed: '最近一次运行失败，错误 {count} 条',
+      noticeTextSucceeded: '最近一次运行成功', noticeTextPaused: '任务已暂停，不会按计划触发',
+      noticeTextStale: '已 {hours} 小时未运行',
+      noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
+      noticeStale: '长期未运行', noticeNever: '尚未运行',
       notRunYet: '尚未运行', openSession: '打开 session',
-      execEnv: '执行环境', runMode: '运行模式', workspace: '工作区',
-      followDefault: '跟随默认工作区', category: '任务分类',
-      techInfo: '技术信息', taskId: '任务 ID', runId: '运行 ID', sessionId: '会话 ID', startedAt: '开始时间', finishedAt: '结束时间', errorCount: '错误数', roleCount: '角色数', waveCount: '波次数', delivery: '交付', deliverySent: '成功', deliveryFailed: '失败', message: '消息', taskPrompt: '任务指令',
+      execEnv: '执行环境', runMode: '运行模式', 
+       category: '任务分类',
+      techInfo: '技术信息', taskId: '任务 ID', 
       noAutoRun: '当前不会自动运行', resultAfterRun: '运行后可在这里查看结果',
       recentRuns: '最近 {count} 次运行', fullRecord: '完整记录',
-      templateId: '模板 ID', versionLabel: '模板版本', createdAtLabel: '创建时间', updatedAtLabel: '更新时间',
-      builtinNote: '内置模板的图标固定；复制为我的任务后可更换。',
-      templateLimitsNote: '模板不保留执行限制，添加任务后可在任务配置里调整。',
-      runHistory: '运行历史', noRunRecord: '还没有运行记录',
+      templateId: '模板 ID', createdAtLabel: '创建时间', updatedAtLabel: '更新时间',
+      builtinNote: '内置模板的图标固定；复制为我的任务后可更换。', noRunRecord: '还没有运行记录',
       totalRuns: '次运行', success: '成功', failed: '失败',
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
       enabledTasks: '启用中', totalErrors: '累计错误',
       duration: '耗时', steps: '步骤', toolCalls: '工具调用', errors: '{count} 条错误',
       runsTitle: '运行', runsHint: '每次运行都使用新的 session；终态后才能打开 session。',
-      runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录',
-      active: '进行中', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情', expandError: '展开全文', collapseError: '收起',
+      runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情', expandError: '展开全文', collapseError: '收起',
       triggerManual: '手动', triggerScheduled: '定时',
-      templateHint: '内置模板，添加后可改为我的任务',
-      builtin: '内置模板', manual: '手动',
-      noTemplates: '还没有模板', noTemplatesHint: '把常用指令存成模板后会出现在这里。',
+      builtin: '内置模板', manual: '手动', noTemplatesHint: '把常用指令存成模板后会出现在这里。',
       sectionTemplates: '模板',
       runNow: '立即运行', running: '运行中…', pause: '暂停', resume: '启用',
       trigger: '触发器', freqDaily: '每天', freqWeekly: '每周', freqMonthly: '每月', weekdays: '星期',
@@ -101,12 +99,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       dayWorkdays: '工作日', dayWeekend: '周末', dayEvery: '每天', dayNone: '未选择', defaultTag: '默认',
       monthDayLabel: '{day} 日', monthDayLabelStart: '{day} 日（月初）', monthDayLabelMid: '{day} 日（月中）',
       delete: '删除', deleting: '删除中…', deleteConfirm: '删除任务「{title}」？此操作不可恢复。',
-      save: '保存', saving: '保存中…', saved: '已保存',
-      taskTitle: '任务标题', taskPrompt: '任务指令',
+      taskTitle: '任务标题', 
       taskDescription: '任务说明', descriptionPlaceholder: '一句话说明任务目标（可选）',
-      categoryField: '任务分类', categoryFixed: '内置模板不可改分类',
-      copyMine: '复制为我的任务', copyFailed: '复制失败', copied: '已复制为我的任务',
-      hibernate: '恢复默认', hibernated: '已恢复默认', hibernateFailed: '恢复失败',
+      categoryField: '任务分类',
+      copyMine: '复制为我的任务',
+      hibernate: '恢复默认',
       syncTemplate: '同步模板', editTask: '编辑',
       origin: '来源', originBuiltin: '内置模板', originCustom: '我的任务',
       advanced: '高级设置', runTimeout: '最长运行（分钟）', idleTimeout: '空闲超时（分钟）',
@@ -114,91 +111,84 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       notifySection: '通知', freqLabel: '频率', timeLabel: '时间',
       testFeishu: '测试推送', testing: '测试中…', feishuOk: '已送达',
       dedupTotal: '去重库', dedupLast: '最近', dedupEmpty: '尚无记录',
-      timeZone: '时区', workspace: '工作区', mode: '模式', autoMode: '自动模式', notAdded: '未添加', followDefault: '跟随默认工作区',
-      presetStandardName: '标准模式', presetPtcName: 'PTC 模式', presetMinimalName: '极简模式', presetCordisName: '创造模式',
-      notifySectionOld: '推送通知', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
+      timeZone: '时区',  mode: '模式',   
+      presetStandardName: '标准模式', presetPtcName: 'PTC 模式', presetMinimalName: '极简模式', presetCordisName: '创造模式', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
       notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
       notifyFeishuHint: '飞书 webhook 在插件设置里配置；未配置时此处开关不生效。',
       autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存', autosaveFailed: '保存失败', autosaveRetry: '重试',
-      autosaving: '正在保存…',
-      autosaveInvalid: '填写完整后自动保存', invalidLimitRange: '请输入有效范围',
+      autosaving: '正在保存…', 
+      autosaveInvalid: '填写完整后自动保存',
       categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
-      briefKind: { daily: '日报', market: '行情', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
       scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
-      daysAgo: '{n} 天前', dateAgo: '{date}', notTimed: '手动',
-      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选',
-      runDetail: '详情', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败',
-      stateAll: '全部状态', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间', taskFilter: '按任务筛选',
-      tasksTitle: '任务', tasksHint: '点击任务行查看详情、运行记录和配置。', scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
-      relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relHours: '{n} 小时后', relDaysAgo: '{n} 天前',
+      daysAgo: '{n} 天前', dateAgo: '{date}',
+      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
+      relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relDaysAgo: '{n} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
-      newTask: '新建任务', newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', newTaskHint: '从零创建一个定时任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。', autoMode: '自动模式', notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
+       newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。',  notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       forceRefresh: '强制刷新',
       instructionField: '任务指令', descriptionField: '任务说明',
-      runningNow: '运行中', cancel: '取消', reset: '重置',
+      runningNow: '运行中', cancel: '取消',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
-      tasksEmptyOrTemplate: '或从下方模板一键添加', lastRun: '最近运行', status: '状态', today: '今日', expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', newFromTemplate: '从模板创建', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', deliveryStarted: '交付开始', deliveryFinished: '交付完成', actionFailed: '操作失败', 
+      runErrNoArtifact: '本轮标记成功，但未产生任何报告文件。', runErrNoTurnBoundary: '未记录到回合结束，结果未知。',
+      runErrUnknownRestart: '进程重启前无法确认本轮是否结束，结果未知；为避免重复执行，未自动重试。',
+      runErrRecovered: '进程重启前回合已结束（{status}），按该终态收口。', runErrSkippedOverlap: '上一轮尚未结束，本调度点跳过。',
+  expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', copySuffix: '（副本）', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', actionFailed: '操作失败', 
+      newTask: '新建任务', autoMode: '自动模式', status: '状态',
+      notices: '通知中心', taskPrompt: '任务指令', workspace: '工作区',
+      notAdded: '未添加', followDefault: '跟随默认工作区',
+      tasksHint: '点击任务行查看详情、运行记录和配置。',
     },
     en: {
       panel: 'DTi Intelligence',
       title: 'DTi Intelligence',
       subtitle: 'Multi-domain intelligence · daily · periodic',
-      tabList: 'Reports', tabTasks: 'Tasks', tabLogs: 'Logs',
-      refresh: 'Refresh',
-      newTask: 'New task',
+      
       loading: 'Loading…',
       loadFailed: 'Failed to load: {message}',
       retry: 'Retry',
       listEmpty: 'No report has been generated yet',
-      colDate: 'Date', colTitle: 'Report', colItems: 'Items',
       listHint: 'Create a scheduled task in Tasks, or call ddi_task_create from the main session.',
       tasksEmpty: 'No scheduled task yet',
-      tasksHint: 'Use ddi_task_create to schedule daily, weekly or monthly research.',
-      logsEmpty: 'No run log yet',
+      
       logsHint: 'Every pipeline run leaves a record here.',
       items: '{count} items',
       back: 'Back to reports',
-      noPreview: 'This report has no readable body.',
-      logFiles: 'Log files',
       scheduleUnavailable: 'The schedule service is not mounted, so tasks are unavailable.',
       hostNotReady: 'The page host has not loaded the new route yet. Restart DSH to read data.',
-      updatedAt: 'Updated {time}',
       viewBoard: 'Board', viewTasks: 'Tasks', viewRuns: 'Runs',
-      reports: 'Reports', templates: 'Templates', addTemplate: 'Add', reportPreview: 'Report preview', openHtml: '↗ Open in browser', closePreview: 'Close',
-      overview: 'Overview', config: 'Config', runs: 'Runs', notices: 'Notices',
-      status: 'Status', nextRun: 'Next run', lastResult: 'Last result', schedule: 'Schedule',
+      reports: 'Reports', addTemplate: 'Add', openHtml: '↗ Open in browser',
+      overview: 'Overview', config: 'Config', runs: 'Runs', 
+       nextRun: 'Next run', lastResult: 'Last result', schedule: 'Schedule',
       enabled: 'Enabled', paused: 'Paused', ended: 'Ended',
-      notAdded: 'Not added', noRunYet: 'Not run yet', noRunHint: 'Add it to start scheduling',
+       noRunHint: 'Add it to start scheduling',
       notRunYet: 'Not run yet', openSession: 'Open session',
-      execEnv: 'Execution', runMode: 'Mode', workspace: 'Workspace',
-      followDefault: 'Follow the default workspace', category: 'Category',
-      techInfo: 'Technical', taskId: 'Task ID', runId: 'Run ID', sessionId: 'Session ID', startedAt: 'Started at', finishedAt: 'Finished at', errorCount: 'Errors', roleCount: 'Roles', waveCount: 'Waves', delivery: 'Delivery', deliverySent: 'sent', deliveryFailed: 'failed', message: 'Message', taskPrompt: 'Task prompt',
+      execEnv: 'Execution', runMode: 'Mode', 
+       category: 'Category',
+      techInfo: 'Technical', taskId: 'Task ID', 
       noAutoRun: 'This task will not run on its own', resultAfterRun: 'Results appear here after a run',
       recentRuns: 'Recent {count} runs', fullRecord: 'Full history',
-      templateId: 'Template ID', versionLabel: 'Version', createdAtLabel: 'Created', updatedAtLabel: 'Updated',
-      builtinNote: 'The icon of a built-in template is fixed; copy it as your own task to change it.',
-      templateLimitsNote: 'Templates do not keep run limits; adjust them after adding the task.',
-      runHistory: 'Run history', noRunRecord: 'No run recorded yet',
+      templateId: 'Template ID', createdAtLabel: 'Created', updatedAtLabel: 'Updated',
+      builtinNote: 'The icon of a built-in template is fixed; copy it as your own task to change it.', noRunRecord: 'No run recorded yet',
       totalRuns: 'runs', success: 'Succeeded', failed: 'Failed',
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
       enabledTasks: 'Enabled', totalErrors: 'Total errors',
       duration: 'Duration', steps: 'Steps', toolCalls: 'Tool calls', errors: '{count} errors',
       runsTitle: 'Runs', runsHint: 'Each run uses a new session; open it only after it finishes.',
-      runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs',
-      active: 'Active', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details', expandError: 'Show full text', collapseError: 'Collapse',
+      runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details', expandError: 'Show full text', collapseError: 'Collapse',
       triggerManual: 'Manual', triggerScheduled: 'Scheduled',
-      templateHint: 'Built-in template; add it, then edit as your own task',
-      builtin: 'Built-in', manual: 'Manual',
-      noTemplates: 'No template yet', noTemplatesHint: 'Saved prompts show up here.',
+      builtin: 'Built-in', manual: 'Manual', noTemplatesHint: 'Saved prompts show up here.',
       sectionTemplates: 'Templates',
-      heatmap: 'Run history', heatmapHint: 'Runs per day, last 28 days', heatmapEmpty: 'No runs yet',
-      heatmapRange: 'Last 12 months', heatmapYear: '{year} full year', monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
-      heatWeekdays: ['Mon','','Wed','','Fri','',''], hasFailure: 'Has failure', less: 'Less', heatMore: 'More',
-      weekdayShort: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], heatFuture: 'Future', heatNoRuns: 'No runs',
+      heatmap: 'Run history', heatmapYear: '{year} full year', monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+      heatWeekdays: ['Mon','','Wed','','Fri','',''], hasFailure: 'Has failure', less: 'Less', heatMore: 'More', heatFuture: 'Future', heatNoRuns: 'No runs',
+      weekdayShort: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+      weekdayNames: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      weekdayLetters: ['M','T','W','T','F','S','S'],
+      listSep: ', ',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
+      noticeTextEnded: 'Task ended; no longer scheduled', noticeTextFailed: 'Last run failed with {count} error(s)',
+      noticeTextSucceeded: 'Last run succeeded', noticeTextPaused: 'Task paused; will not fire on schedule',
+      noticeTextStale: 'Not run for {hours} hour(s)',
       noticeStale: 'Stale', noticeNever: 'Never run',
-      
-      legend: 'Less → More', added: 'Added', addFailed: 'Add failed', toggleFailed: 'Action failed',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
       trigger: 'Trigger', freqDaily: 'Daily', freqWeekly: 'Weekly', freqMonthly: 'Monthly', weekdays: 'Weekdays',
       dayOfMonth: 'Day', dayOfMonthLast: 'Last day',
@@ -206,12 +196,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       dayWorkdays: 'Workdays', dayWeekend: 'Weekend', dayEvery: 'Every day', dayNone: 'None', defaultTag: 'default',
       monthDayLabel: '{day}', monthDayLabelStart: '{day} (month start)', monthDayLabelMid: '{day} (mid-month)',
       delete: 'Delete', deleting: 'Deleting…', deleteConfirm: 'Delete task "{title}"? This cannot be undone.',
-      save: 'Save', saving: 'Saving…', saved: 'Saved',
       taskTitle: 'Task title', taskPrompt: 'Task prompt',
       taskDescription: 'Description', descriptionPlaceholder: 'One line describing the goal (optional)',
-      categoryField: 'Category', categoryFixed: 'Fixed for built-ins',
-      copyMine: 'Copy as my task', copyFailed: 'Copy failed', copied: 'Copied as my task',
-      hibernate: 'Restore default', hibernated: 'Restored', hibernateFailed: 'Restore failed',
+      categoryField: 'Category',
+      copyMine: 'Copy as my task',
+      hibernate: 'Restore default',
       syncTemplate: 'Sync template', editTask: 'Edit',
       origin: 'Origin', originBuiltin: 'Built-in', originCustom: 'My task',
       advanced: 'Advanced', runTimeout: 'Max run (min)', idleTimeout: 'Idle timeout (min)',
@@ -219,30 +208,28 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       notifySection: 'Notifications', freqLabel: 'Frequency', timeLabel: 'Time',
       testFeishu: 'Send test', testing: 'Testing…', feishuOk: 'Delivered',
       dedupTotal: 'Dedup store', dedupLast: 'Latest', dedupEmpty: 'Empty',
-      timeZone: 'Time zone', workspace: 'Workspace', mode: 'Mode', autoMode: 'Auto mode', notAdded: 'Not added', followDefault: 'Follow the default workspace',
-      presetStandardName: 'Standard', presetPtcName: 'PTC', presetMinimalName: 'Minimal', presetCordisName: 'Creator',
-      notifySectionOld: 'Notifications', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
+      timeZone: 'Time zone', workspace: 'Workspace', mode: 'Mode',  notAdded: 'Not added', followDefault: 'Follow the default workspace',
+      presetStandardName: 'Standard', presetPtcName: 'PTC', presetMinimalName: 'Minimal', presetCordisName: 'Creator', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
       notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
       notifyFeishuHint: 'The Feishu webhook is set in the plugin settings; this switch does nothing until it is.',
       autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved', autosaveFailed: 'Save failed', autosaveRetry: 'Retry',
       autosaving: 'Saving…',
-      autosaveInvalid: 'Complete the fields to save', invalidLimitRange: 'Enter a valid range',
+      autosaveInvalid: 'Complete the fields to save',
       categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
-      briefKind: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
       scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
-      daysAgo: '{n}d ago', dateAgo: '{date}', notTimed: 'Manual',
-      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter',
-      runDetail: 'Details', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed',
-      stateAll: 'All states', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', taskFilter: 'Filter by task',
-      tasksTitle: 'Tasks', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
-      relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relHours: 'in {n}h', relDaysAgo: '{n} days ago',
+      daysAgo: '{n}d ago', dateAgo: '{date}',
+      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
+      relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relDaysAgo: '{n} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
-      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', newTaskHint: 'Create a scheduled task from scratch', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
+      newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       forceRefresh: 'Force refresh',
       instructionField: 'Task instruction', descriptionField: 'Description',
-      runningNow: 'Running', cancel: 'Cancel', reset: 'Reset',
+      runningNow: 'Running', cancel: 'Cancel',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
-      tasksEmptyOrTemplate: 'or add one from a template below', lastRun: 'Last run', status: 'Status', today: 'Today', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', newFromTemplate: 'From template', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', deliveryStarted: 'Delivery start', deliveryFinished: 'Delivery end', actionFailed: 'Action failed', 
+      runErrNoArtifact: 'The run was marked successful but wrote no report file.', runErrNoTurnBoundary: 'No turn end was recorded; the result is unknown.',
+      runErrUnknownRestart: 'A restart left this run unable to prove it finished; it was not retried automatically.',
+      runErrRecovered: 'The turn had already ended before the restart ({status}); settled to that status.', runErrSkippedOverlap: 'The previous run was still active, so this occurrence was skipped.',
+ status: 'Status', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', copySuffix: ' (Copy)', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', actionFailed: 'Action failed', 
     },
   };
 
@@ -435,24 +422,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        token so every surface reads the same category the same way. */
     .ddi-kind-icon { display: inline-grid; place-items: center; flex: none;
       width: 30px; height: 30px; border-radius: 9px; color: var(--ddi-surface);
-      background: linear-gradient(145deg, var(--kind-a, var(--ddi-business)), var(--kind-b, var(--ddi-business)));
+      background: linear-gradient(145deg, var(--cat, var(--ddi-business)), color-mix(in srgb, var(--cat, var(--ddi-business)) 68%, var(--ddi-text)));
       box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .08); }
     .ddi-kind-icon svg { width: 16px; height: 16px; display: block; }
     .ddi-kind-icon.sm { width: 22px; height: 22px; border-radius: 7px; }
     .ddi-kind-icon.sm svg { width: 13px; height: 13px; }
     .ddi-kind-icon.lg { width: 40px; height: 40px; border-radius: 12px; }
     .ddi-kind-icon.lg svg { width: 21px; height: 21px; }
-    /* Category hue comes from existing semantic tokens; a second stop mixes
-       in the surface to keep the tile soft without hard-coded colours. */
-    .ddi-kind-icon.daily    { --kind-a: var(--ddi-business); --kind-b: color-mix(in srgb, var(--ddi-business) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.weekly   { --kind-a: var(--ddi-ok); --kind-b: color-mix(in srgb, var(--ddi-ok) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.monthly  { --kind-a: var(--ddi-warn); --kind-b: color-mix(in srgb, var(--ddi-warn) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.research { --kind-a: var(--ddi-brand); --kind-b: color-mix(in srgb, var(--ddi-brand) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.monitor  { --kind-a: var(--ddi-warn); --kind-b: color-mix(in srgb, var(--ddi-warn) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.review   { --kind-a: var(--ddi-ok); --kind-b: color-mix(in srgb, var(--ddi-ok) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.market   { --kind-a: var(--ddi-err); --kind-b: color-mix(in srgb, var(--ddi-err) 68%, var(--ddi-text)); }
-    .ddi-title-with-icon { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .ddi-title-with-icon .ddi-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* One category colour drives both the icon tile and the category tag, so a
+       row's tag always matches its icon (CapGen's rule). The token is shared
+       via --cat; the tag tints it, the tile uses it as the gradient base. */
+    .ddi-kind-icon.daily,    .ddi-cat-daily    { --cat: var(--ddi-business); }
+    .ddi-kind-icon.weekly,   .ddi-cat-weekly   { --cat: var(--ddi-ok); }
+    .ddi-kind-icon.monthly,  .ddi-cat-monthly  { --cat: var(--ddi-warn); }
+    .ddi-kind-icon.research, .ddi-cat-research { --cat: var(--ddi-ok); }
+    .ddi-kind-icon.monitor,  .ddi-cat-monitor  { --cat: var(--ddi-warn); }
+    .ddi-kind-icon.review,   .ddi-cat-review   { --cat: var(--ddi-ok); }
+    .ddi-kind-icon.market,   .ddi-cat-market   { --cat: var(--ddi-err); }
     .ddi-brief-kind { font-size: 13px; font-weight: 600; color: var(--ddi-text); white-space: nowrap; }
     .ddi-brief-top .ddi-cat { font-size: 11.5px; height: 18px; }
     .ddi-brief-spacer { flex: 1 1 auto; min-width: 0; }
@@ -507,11 +493,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        from a monitor task when scanning the list. */
     .ddi-cat { display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
       border-radius: 999px; font-size: 10.5px; font-weight: 500;
-      background: color-mix(in srgb, var(--ddi-business) 10%, var(--ddi-card));
-      color: var(--ddi-business); }
-    .ddi-cat-market, .ddi-cat-monitor { background: color-mix(in srgb, var(--ddi-warn) 12%, var(--ddi-card)); color: var(--ddi-warn); }
-    .ddi-cat-weekly, .ddi-cat-review { background: color-mix(in srgb, var(--ddi-ok) 12%, var(--ddi-card)); color: var(--ddi-ok); }
-    .ddi-cat-monthly, .ddi-cat-research { background: color-mix(in srgb, var(--ddi-heat-4) 22%, var(--ddi-card)); color: var(--ddi-text); }
+      background: color-mix(in srgb, var(--cat, var(--ddi-business)) 12%, var(--ddi-card));
+      color: var(--cat, var(--ddi-business)); }
     .ddi-task-row { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
       position: relative;
@@ -544,7 +527,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ddi-task-sched-zone, .ddi-task-next-rel { font-size: 11px; color: var(--ddi-caption); }
     .ddi-task-statuscell { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .ddi-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
     .ddi-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
     .ddi-detail { display: flex; flex-direction: column; gap: 12px; }
     .ddi-detail-head { display: flex; flex-direction: column; gap: 4px; }
@@ -670,6 +652,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
     .ddi-modal-headline { display: flex; align-items: center; gap: 10px; }
     .ddi-modal-section { display: flex; flex-direction: column; gap: 6px; }
+    .ddi-modal-content, .ddi-modal-form { display: flex; flex-direction: column; gap: 12px; }
     .ddi-prompt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--ddi-text-dim); }
     .ddi-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
     .ddi-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
@@ -835,9 +818,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
       gap: 12px; align-items: start; }
     /* The four schedule controls read as one band: category, cadence, clock, zone. */
-    .ddi-schedule-row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.9fr) minmax(100px,.7fr) minmax(0,1fr);
-      gap: 12px; align-items: start; }
-    .ddi-schedule-row .ddi-input-time { width: 100%; }
     .ddi-form-span { display: block; }
     /* Left is the instruction box, right the workspace/mode/trigger column.
        The right side carries three selects in a row, so it gets the wider
@@ -859,26 +839,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
       background: var(--ddi-surface-alt); }
     .ddi-count { margin-left: auto; font-weight: 400; color: var(--ddi-caption); }
-    .ddi-static { font-size: 12.5px; color: var(--ddi-text-dim); }
-    .ddi-static-control { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
-      border-radius: 6px; background: var(--ddi-surface-alt);
-      box-shadow: inset 0 0 0 0.5px var(--ddi-line-soft); white-space: nowrap; }
-    .ddi-static-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
-      border-radius: 6px; background: var(--ddi-surface-alt); width: 100%; }
     .ddi-field-note { font-size: 11px; line-height: 16px; color: var(--ddi-caption); }
-    .ddi-trigger-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
-    .ddi-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .ddi-inline-label { font-size: 11px; color: var(--ddi-caption); }
     .ddi-row-between { justify-content: space-between; width: 100%; }
     /* One row per notification: label left, switch right, like a settings list. */
     .ddi-notify-row { display: flex; align-items: center; justify-content: space-between;
       gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 0.5px solid var(--ddi-line-soft);
-      background: transparent; font: inherit; cursor: pointer; text-align: left; }
+      background: transparent; font: inherit; text-align: left; }
     .ddi-notify-row:first-of-type { border-top: 0; }
     .ddi-notify-label { font-size: 12.5px; color: var(--ddi-text); }
-    .ddi-notify-row .ddi-switch-on { background: var(--ddi-business); box-shadow: none; }
     .ddi-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
-    @media (max-width: 900px) { .ddi-form-split, .ddi-form-row2, .ddi-schedule-row { grid-template-columns: minmax(0,1fr); }
+    @media (max-width: 900px) { .ddi-form-split, .ddi-form-row2 { grid-template-columns: minmax(0,1fr); }
       .ddi-run-summary { grid-template-columns: minmax(0,1fr); }
       .ddi-run-actions { grid-template-columns: minmax(0,1fr); } }
     .ddi-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
@@ -895,9 +865,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-textarea { padding: 7px 10px; resize: vertical; line-height: 19px; }
     .ddi-input:focus, .ddi-select:focus, .ddi-textarea:focus { outline: none; border-color: var(--ddi-brand); }
     .ddi-input:focus-visible, .ddi-select:focus-visible, .ddi-textarea:focus-visible { outline: 2px solid color-mix(in srgb, var(--ddi-brand) 22%, transparent); outline-offset: 0; border-color: var(--ddi-brand); }
+    /* Task instruction editor: CapGen's promptbox — a rounded bordered shell
+       around a borderless editor, with the focus ring on the shell. */
+    .ddi-promptbox { overflow: hidden; box-sizing: border-box; border: 0.5px solid var(--ddi-line);
+      border-radius: 16px; background: var(--ddi-surface-sunken); transition: border-color .15s; }
+    .ddi-promptbox:hover { border-color: var(--ddi-text-mute); }
+    .ddi-promptbox:focus-within { border-color: var(--ddi-brand);
+      outline: 2px solid color-mix(in srgb, var(--ddi-brand) 22%, transparent); outline-offset: 0; }
+    .ddi-promptbox[data-invalid="true"] { border-color: var(--ddi-err); }
+    .ddi-prompt-editor { box-sizing: border-box; width: 100%; min-height: 195px; padding: 13px 14px;
+      border: 0; border-radius: 0; background: transparent; color: var(--ddi-text);
+      font: inherit; font-size: 13px; line-height: 21px; white-space: pre-wrap;
+      overflow-wrap: anywhere; overflow-y: auto; outline: 0; }
+    .ddi-prompt-editor:empty:before { content: attr(data-placeholder); color: var(--ddi-caption); pointer-events: none; }
+    .ddi-prompt-editor[contenteditable="false"] { color: var(--ddi-text-mute); opacity: .8; cursor: not-allowed; }
     /* Keyboard focus was invisible on the card and button surfaces. */
     .ddi-card-click:focus-visible, .ddi-task-main:focus-visible, .ddi-stat-btn:focus-visible,
-    .ddi-btn:focus-visible, .ddi-filter:focus-visible, .ddi-day:focus-visible,
+    .ddi-filter:focus-visible,
     .ddi-rail-link:focus-visible, .ddi-rail-toggle:focus-visible, .ddi-menu-btn:focus-visible,
     .ddi-menu-item:focus-visible, .ddi-heat-cell:focus-visible {
       outline: 2px solid var(--ddi-focus); outline-offset: -2px; }
@@ -906,25 +890,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     /* Card selects read full-width: workspace and mode titles are long and the
        fixed 120px above clipped them inside the side card. */
     .ddi-select-block { width: 100%; min-width: 0; }
-    .ddi-days { display: flex; gap: 6px; }
-    .ddi-day { width: 30px; height: 30px; font-size: 12px; border-radius: 8px; cursor: pointer;
-      color: var(--ddi-text-dim); background: var(--ddi-surface);
-      border: 0.5px solid var(--ddi-border); }
-    .ddi-day-on { color: var(--ddi-brand); border-color: var(--ddi-brand); }
     /* A switch reads as state at a glance; a checkbox next to a label does not. */
     .ddi-notify { display: flex; flex-direction: column; gap: 6px; }
-    .ddi-switch { display: flex; align-items: center; gap: 10px; padding: 0; border: 0;
-      background: transparent; font: inherit; cursor: pointer; text-align: left; }
-    .ddi-switch-track { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
-      background: var(--ddi-surface-alt); box-shadow: inset 0 0 0 0.5px var(--ddi-border);
-      transition: background .15s; }
-    .ddi-switch-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
-      border-radius: 50%; background: var(--ddi-card); box-shadow: 0 1px 2px rgba(0,0,0,.2);
-      transition: transform .15s; }
-    .ddi-switch-on .ddi-switch-track { background: var(--ddi-business); box-shadow: none; }
-    .ddi-switch-on .ddi-switch-knob { transform: translateX(14px); }
-    .ddi-switch-label { font-size: 12.5px; color: var(--ddi-text); }
-    .ddi-switch:focus-visible { outline: 2px solid var(--ddi-focus); outline-offset: 2px; }
     .ddi-form-foot { display: flex; align-items: center; gap: 12px; }
     .ddi-form-ok { font-size: 11.5px; color: var(--ddi-ok); }
     .ddi-advanced { border: 0.5px solid var(--ddi-border); border-radius: 8px; padding: 8px 12px; }
@@ -950,20 +917,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-env-label { font-size: 11.5px; line-height: 17px; color: var(--ddi-caption); }
     .ddi-env-value { font-size: 13px; line-height: 19px; color: var(--ddi-text); word-break: break-word; }
     .ddi-tech-block { display: flex; flex-direction: column; }
-    .ddi-run-mini-list { display: flex; flex-direction: column; }
-    .ddi-run-mini { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center;
-      gap: 10px; padding: 9px 0; border-top: 0.5px solid var(--ddi-line-soft); }
-    .ddi-run-mini:first-child { border-top: 0; }
-    .ddi-run-mini-status { width: 6px; height: 6px; border-radius: 50%; background: var(--ddi-text-mute); }
-    .ddi-run-mini-status[data-status="succeeded"] { background: var(--ddi-ok); }
-    .ddi-run-mini-status[data-status="failed"], .ddi-run-mini-status[data-status="timed_out"],
-    .ddi-run-mini-status[data-status="canceled"], .ddi-run-mini-status[data-status="blocked_requires_user"] { background: var(--ddi-err); }
-    .ddi-run-mini-status[data-status="queued"], .ddi-run-mini-status[data-status="starting"],
-    .ddi-run-mini-status[data-status="running"] { background: var(--ddi-business); }
-    .ddi-run-mini-title { font-size: 12.5px; color: var(--ddi-text); min-width: 0;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ddi-run-mini-meta { font-size: 11.5px; color: var(--ddi-caption); white-space: nowrap;
-      font-variant-numeric: tabular-nums; }
     /* Recent-runs list reuses the runs-page RunRow; inside the panel its card
        chrome is flattened so it reads as a divided list, not a card in a card. */
     .ddi-recent-runs { margin: 0 -16px -8px; }
@@ -1076,9 +1029,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        because paused / never-run are not a success signal. */
     .ddi-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0;
       padding: 6px 10px 6px 12px; border-left: 2px solid var(--ddi-border); border-radius: 6px; }
-    .ddi-notice-row:has(.ddi-pill-warn) { border-left-color: var(--ddi-warn);
+    .ddi-notice-row:has([data-tone=warning]) { border-left-color: var(--ddi-warn);
       background: color-mix(in srgb, var(--ddi-warn) 14%, transparent); }
-    .ddi-notice-row:has(.ddi-pill-err) { border-left-color: var(--ddi-err);
+    .ddi-notice-row:has([data-tone=danger]) { border-left-color: var(--ddi-err);
       background: color-mix(in srgb, var(--ddi-err) 14%, transparent); }
     .ddi-notice-title { font-size: 13px; color: var(--ddi-text); white-space: nowrap;
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
@@ -1129,7 +1082,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       white-space: pre-wrap; word-break: break-word;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto; }
     .ddi-issue-pop-empty { font-size: 11.5px; color: var(--ddi-text-mute); }
-    .ddi-pill-warn { color: var(--ddi-warn); border-color: var(--ddi-warn); }
     .ddi-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .ddi-heat-legendlabel { font-size: 11px; color: var(--ddi-caption); }
     .ddi-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--ddi-caption); }
@@ -1154,17 +1106,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       gap: 10px; margin-top: auto; flex-wrap: wrap; }
     .ddi-tpl-foot .ddi-card-meta { min-width: 0; flex: 1 1 90px; white-space: normal; }
     .ddi-tpl-foot .ddi-row-gap { flex: none; flex-wrap: nowrap; }
-    .ddi-pre { font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; margin: 0;
-      color: var(--ddi-text); font-family: inherit; }
-    .ddi-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      color: var(--ddi-text); background: var(--ddi-surface);
-      border: 0.5px solid var(--ddi-border); white-space: nowrap;
-      transition: background .15s, border-color .15s, color .15s; }
-    .ddi-btn:hover:not(:disabled) { background: var(--ddi-hover); }
-    .ddi-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .ddi-btn-primary { background: var(--ddi-business); color: var(--ddi-surface); border-color: transparent; }
-    .ddi-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ddi-business) 88%, var(--ddi-text)); }
     .ddi-card { display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 12px 14px; border: 0.5px solid var(--ddi-line-soft);
       border-radius: var(--ddi-radius-card); background: var(--ddi-card);
@@ -1180,7 +1121,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       font-size: 11px; font-weight: 500; line-height: 17px; padding: 1px 6px;
       border-radius: var(--ddi-radius-pill); white-space: nowrap;
       color: var(--ddi-text-dim); background: var(--ddi-surface-sunken); }
-    .ddi-pill-ok { color: var(--ddi-ok); background: var(--ddi-ok-soft); }
     /* Text and fill used the same token, so the label vanished. Tint the fill
        from the error colour instead. */
     .ddi-pill-err { color: var(--ddi-err); background: color-mix(in srgb, var(--ddi-err) 14%, transparent); }
@@ -1208,13 +1148,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-error-text { font-size: 13px; line-height: 20px; color: var(--ddi-err); }
     .ddi-detail-body { padding: 16px 18px; border: 0.5px solid var(--ddi-line-soft);
       border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
-    .ddi-md { font-size: 13px; line-height: 1.7; color: var(--ddi-text); }
-    .ddi-md-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--ddi-surface-sunken); }
-    .ddi-md-link { color: var(--ddi-brand); text-decoration: none; }
-    .ddi-md-link:hover { text-decoration: underline; }
     .ddi-section-label { font-size: 12px; font-weight: 600; color: var(--ddi-text-mute); margin-top: 26px;
       padding-bottom: 6px; border-bottom: 0.5px solid var(--ddi-line-soft); }
-    .ddi-spinner { font-size: 13px; color: var(--ddi-text-mute); padding: 32px 0; text-align: center; }
   `;
 
 
@@ -1543,12 +1478,52 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     });
   }
 
+  /**
+   * A static status chip is the host Tag. The old class names still say which
+   * state it is, and this maps them to a tone. The interactive issue chip is not
+   * a Tag — it opens a popover — so it keeps its own element.
+   */
+  function Pill(props) {
+    const cls = String(props.className || '');
+    const tone = cls.includes('ddi-pill-ok') ? 'success'
+      : cls.includes('ddi-pill-warn') ? 'warning'
+        : cls.includes('ddi-pill-err') ? 'danger' : 'neutral';
+    const rest = { ...props };
+    delete rest.className;
+    return h(Tag, { tone, ...rest });
+  }
+
+  /**
+   * The page's buttons are the host Button now. A call site keeps saying what the
+   * button *is* (primary/danger/small) through the old class names, and this one
+   * wrapper turns that into a host variant — so the mapping lives in one place.
+   * `ddi-btn-danger` survives as a class because the host has no destructive
+   * variant; its color rule stays in the stylesheet.
+   */
+  function UiButton(props) {
+    const cls = String(props.className || '');
+    const variant = cls.includes('ddi-btn-primary') ? 'primary'
+      : cls.includes('ddi-btn-ghost') ? 'ghost' : 'outline';
+    const size = cls.includes('ddi-btn-sm') ? 'sm' : undefined;
+    const rest = { ...props };
+    delete rest.className;
+    const keep = cls.split(/\s+/).filter(name => name && !name.startsWith('ddi-btn') ).concat(
+      cls.includes('ddi-btn-danger') ? ['ddi-btn-danger'] : [],
+    ).join(' ');
+    return h(Button, {
+      variant,
+      ...(size === undefined ? {} : { size }),
+      ...rest,
+      ...(keep ? { className: keep } : {}),
+    });
+  }
+
   /** A task action button that reports its own progress and failure. */
   function ActionButton({ label, onClick, primary, busyLabel }) {
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     return h('span', { className: 'ddi-action' },
-      h('button', {
+      h(UiButton, {
         className: 'ddi-btn' + (primary ? ' ddi-btn-primary' : '') + ' ddi-btn-sm',
         type: 'button',
         disabled: busy,
@@ -1567,7 +1542,25 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const text = code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message });
     return h('div', { className: 'ddi-banner ddi-banner-err ddi-error-banner', role: 'alert' },
       h('span', { className: 'ddi-banner-text' }, text),
-      onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
+      onRetry ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
+  }
+
+  /** A notice's text is the client's job: the server only says what happened. */
+  function noticeText(notice) {
+    const kind = String((notice && notice.kind) || '');
+    if (kind === 'ended') return t('noticeTextEnded');
+    if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
+    if (kind === 'succeeded') return t('noticeTextSucceeded');
+    if (kind === 'paused') return t('noticeTextPaused');
+    if (kind === 'stale') return t('noticeTextStale', { hours: Number(notice.hours) || 0 });
+    return String((notice && notice.detail) || '');
+  }
+
+  /** One load-more footer for every paged list, so the pattern cannot drift. */
+  function Pager({ shown, total, hasMore, onMore }) {
+    return h('div', { className: 'ddi-pager' },
+      h('span', { className: 'ddi-card-meta' }, shown + ' / ' + total),
+      hasMore ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onMore }, t('loadMore')) : null);
   }
 
   function StateBlock({ state, onRetry, skeleton, children }) {
@@ -1583,7 +1576,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       const message = state.code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message: state.error });
       return h('div', { className: 'ddi-error' },
         h('div', { className: 'ddi-error-text' }, message),
-        h('button', { className: 'ddi-btn', type: 'button', onClick: onRetry }, t('retry')));
+        h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onRetry }, t('retry')));
     }
     return children(state.data);
   }
@@ -1631,7 +1624,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (loadError && !loadErrorDismissed) {
       banners.push(h('div', { key: 'load', className: 'ddi-banner ddi-banner-err' },
         h('span', { className: 'ddi-banner-text' }, loadError),
-        onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
+        onRetry ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
         h('button', {
           type: 'button', className: 'ddi-banner-close',
           'aria-label': t('dismissBanner'), title: t('dismissBanner'),
@@ -1820,6 +1813,69 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         h('div', { className: 'ddi-skel-article-body' }, lines)));
   }
 
+  /**
+   * Plain-text editor matching CapGen's PlainTextEditor: a contenteditable that
+   * syncs from `value` when not focused, enforces maxLength, pastes as plain
+   * text, and reports committed text via onChange. Placeholder renders through
+   * CSS `:empty:before` reading `data-placeholder`.
+   */
+  function PlainTextEditor(props) {
+    const { value, onChange, onBlur, placeholder, disabled, ariaLabel, invalid, className, maxLength } = props
+    const ref = React.useRef(null)
+    const limit = typeof maxLength === 'number' ? maxLength : undefined
+    React.useEffect(() => {
+      const node = ref.current
+      if (node === null || node === undefined) return
+      const next = value ?? ''
+      if (document.activeElement !== node && node.innerText !== next) node.innerText = next
+    }, [value])
+    const read = node => (node.innerText ?? '').replace(/\r\n?/g, '\n')
+    const commit = node => {
+      let text = read(node)
+      if (limit !== undefined && Array.from(text).length > limit) {
+        text = Array.from(text).slice(0, limit).join('')
+        node.innerText = text
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        range.collapse(false)
+        const selection = window.getSelection()
+        if (selection) { selection.removeAllRanges(); selection.addRange(range) }
+      }
+      if (text.length === 0 && node.innerHTML !== '') node.innerHTML = ''
+      onChange(text)
+    }
+    return h('div', {
+      ref,
+      className,
+      contentEditable: disabled === true ? 'false' : 'true',
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-label': ariaLabel,
+      'aria-invalid': invalid ? 'true' : undefined,
+      'data-placeholder': placeholder,
+      spellCheck: false,
+      suppressContentEditableWarning: true,
+      onInput: event => commit(event.currentTarget),
+      onBlur: event => { commit(event.currentTarget); if (typeof onBlur === 'function') onBlur() },
+      onPaste: event => {
+        const text = event.clipboardData ? event.clipboardData.getData('text/plain') : undefined
+        if (typeof text !== 'string') return
+        event.preventDefault()
+        const selection = window.getSelection()
+        if (selection === null || selection.rangeCount === 0) return
+        selection.deleteFromDocument()
+        const range = selection.getRangeAt(0)
+        const node = document.createTextNode(text)
+        range.insertNode(node)
+        range.setStartAfter(node)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        commit(event.currentTarget)
+      },
+    })
+  }
+
   /** Timed-brief style relative time; falls back to the report date. */
   function briefTime(report) {
     const stamp = Date.parse(report && report.createdAt) || Date.parse(String(report && report.date || '') + 'T08:00:00')
@@ -1852,14 +1908,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             h('div', { className: 'ddi-empty-title' }, t('listEmpty')),
             h('div', { className: 'ddi-empty-hint' }, t('listHint')),
             h('div', { className: 'ddi-empty-actions' },
-              h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
+              h(UiButton, { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
                 t('viewTasks') + ' →'))));
         }
       } else {
         // Timed-brief cards: icon + kind + schedule + relative time on top,
         // then the headline and a short digest from the report body. The whole
         // card is the click target, so mouse and keyboard share one affordance.
-        const kinds = (COPY[locale()] || COPY.zh).briefKind || {}
+        // The kind label shares the task-category lexicon: report.category uses
+        // the same keys (daily/weekly/monthly/research/…), and an unknown key
+        // still falls back to the raw value instead of an empty chip.
+        const kinds = (COPY[locale()] || COPY.zh).categories || {}
         const rows = state.items.map(report => {
           const category = report.category || 'daily'
           return h('button', {
@@ -1881,11 +1940,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               report.summary || t('items', { count: report.items })));
         });
         parts.push(h('div', { className: 'ddi-brief-list' }, ...rows));
-        parts.push(h('div', { className: 'ddi-pager' },
-          h('span', { className: 'ddi-card-meta' }, state.items.length + ' / ' + state.total),
-          state.hasMore
-            ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
-            : null));
+        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore }));
       }
     }
     return h('div', { className: 'ddi-reports-page' }, parts);
@@ -1921,10 +1976,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     };
     return h('div', { className: 'ddi-report-detail' },
       h('div', { className: 'ddi-report-detail-bar' },
-        h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
+        h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
         h('span', { className: 'ddi-detail-spacer', 'aria-hidden': 'true' }),
         openError ? h('span', { className: 'ddi-action-error' }, openError) : null,
-        h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
+        h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
         ? h('div', { className: 'ddi-error' }, h('div', { className: 'ddi-error-text' }, t('loadFailed', { message: error })))
         : state.status === 'loading'
@@ -1947,9 +2002,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             key: notice.kind + '-' + index,
             className: 'ddi-notice-row',
           },
-            h('span', { className: 'ddi-pill' + tone(notice.level) }, noticeLabel(notice)),
+            h(Pill, { className: 'ddi-pill' + tone(notice.level) }, noticeLabel(notice)),
             h('span', { className: 'ddi-notice-title' }, notice.title),
-            h('span', { className: 'ddi-card-meta' }, notice.detail)))),
+            h('span', { className: 'ddi-card-meta' }, noticeText(notice))))),
       rest > 0 ? h('div', { className: 'ddi-empty-hint' }, t('noticeMore', { count: rest })) : null);
   }
   /**
@@ -2001,7 +2056,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       const roomy = week - lastLabelWeek >= 3;
       const show = fresh && !leadingPartial && roomy;
       if (show) lastLabelWeek = week;
-      monthCells.push({ key: week, label: show ? (monthsShort[month] || (month + 1) + '月') : '' });
+      monthCells.push({ key: week, label: show ? (monthsShort[month] || String(month + 1)) : '' });
     }
     const weekdays = COPY[locale()].heatWeekdays || ['', '', '', '', '', '', ''];
     const rangeLabel = (() => {
@@ -2379,7 +2434,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         { value: '__weekend', label: t('dayWeekend'), checked: weekSet.join(',') === '6,7' },
         { value: '__sep', separator: true },
       ].concat(WEEKDAYS.map(day => ({
-        value: String(day.value), label: '周' + day.label, checked: weekSet.includes(day.value),
+        value: String(day.value),
+        label: (COPY[locale()].weekdayNames || [])[day.value - 1] || day.label,
+        checked: weekSet.includes(day.value),
       }))),
       onPick: value => {
         if (value === '__workdays') { patch({ weekdays: [1, 2, 3, 4, 5] }); return; }
@@ -2480,7 +2537,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           onRefresh && onRefresh();
           return;
         }
-        await postJson('/task/action', { id: task.id, action });
+        await postJson('/task/action', { id: task.id, action, copySuffix: action === 'duplicate' ? t('copySuffix') : undefined });
         onRefresh && onRefresh();
       } catch (e) {
         // A silent catch here would look like a dead button: the row must say
@@ -2526,6 +2583,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     return h('div', { className: 'ddi-menu-wrap' }, parts);
   }
 
+  /**
+   * A task's category, normalised to a known kind. The icon tile and the
+   * category tag share this one value, so they always draw in the same colour
+   * family (CapGen's rule). Unknown categories fall back to daily.
+   */
+  function taskCategory(task) {
+    const key = String((task && task.category) || '')
+    return Object.prototype.hasOwnProperty.call(KIND_GLYPHS, key) ? key : 'daily'
+  }
+
   /** One task row: the six columns the list needs, plus an inline action menu. */
   function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
@@ -2538,32 +2605,33 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         onChange: () => onPick && onPick(),
         onClick: event => event.stopPropagation(),
       }),
-      h('div', { className: 'ddi-task-iconcell' }, h(KindIcon, { category: task.category })),
+      h('div', { className: 'ddi-task-iconcell' }, h(KindIcon, { category: taskCategory(task) })),
       h('div', { className: 'ddi-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } },
         h('div', { className: 'ddi-task-namerow' },
           h('span', { className: 'ddi-card-title' }, task.title || task.id),
-          task.category ? h('span', { className: 'ddi-cat ddi-cat-' + String(task.category) },
-            (COPY[locale()].categories || {})[task.category] || task.category) : null,
+          h('span', { className: 'ddi-cat ddi-cat-' + taskCategory(task) },
+            (COPY[locale()].categories || {})[taskCategory(task)] || taskCategory(task)),
           task.origin === 'builtin' ? h('span', { className: 'ddi-tag' }, t('builtin')) : null),
         task.description ? h('div', { className: 'ddi-task-desc' }, task.description) : null),
       h('div', { className: 'ddi-task-sched' },
-        h('div', { className: 'ddi-task-sched-trigger' }, task.trigger || '—'),
+        h('div', { className: 'ddi-task-sched-trigger' }, scheduleLine(task) || '—'),
         task.timeZone ? h('div', { className: 'ddi-task-sched-zone' }, task.timeZone) : null),
       h('div', { className: 'ddi-task-next' },
         h('div', { className: 'ddi-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
         task.nextRunAt ? h('div', { className: 'ddi-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
       h('div', { className: 'ddi-task-statuscell' },
-        h('span', { className: 'ddi-pill' + pillClass }, statusLabel),
+        h(Pill, { className: 'ddi-pill' + pillClass }, statusLabel),
         h(TaskRowMenu, { task, onOpen, onRefresh })));
   }
 
 
-  const WEEKDAYS = [
-    { value: 1, label: '一' }, { value: 2, label: '二' }, { value: 3, label: '三' },
-    { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
-    { value: 7, label: '日' },
-  ];
+  // Letters only; the full name comes from the locale table so an English page
+  // never shows 周一. Values stay numeric because that is what the trigger stores.
+  const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map(value => ({
+    value,
+    get label() { return (COPY[locale()].weekdayLetters || [])[value - 1] || String(value) },
+  }));
   // CapGen's list: the handful of zones a scheduled task realistically lands
   // on. The scheduler itself accepts any IANA zone, so a task already saved on
   // another zone keeps working — only the picker is short.
@@ -2614,18 +2682,27 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       const days = Array.isArray(task.weekdays)
         ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
         : [];
-      const labels = days.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '')
-        .filter(Boolean).join('、');
-      return labels ? '每周' + labels : '每周';
+      const names = COPY[locale()].weekdayNames || [];
+      const labels = days.map(day => names[day - 1] || '')
+        .filter(Boolean).join(COPY[locale()].listSep || '、');
+      return labels ? t('freqWeekly') + labels : t('freqWeekly');
     }
     if (kind === 'monthly' || kind === 'cron') {
       const dom = task.dayOfMonth;
-      if (dom === 'last') return '每月月末';
+      if (dom === 'last') return t('freqMonthly') + t('dayOfMonthLast');
       const day = Number(dom);
-      return Number.isFinite(day) && day >= 1 && day <= 31 ? '每月 ' + day + ' 日' : '每月';
+      return Number.isFinite(day) && day >= 1 && day <= 31
+        ? t('freqMonthly') + ' ' + t('dayOfMonthItem', { day }) : t('freqMonthly');
     }
-    if (kind === 'once' || kind === 'at') return '单次';
-    return '每天';
+    if (kind === 'once' || kind === 'at') return t('freqOnce');
+    return t('freqDaily');
+  }
+
+  /** Schedule line for a row or card: the headline plus the clock. */
+  function scheduleLine(item) {
+    const head = scheduleHeadline(item);
+    const time = String((item && item.time) || '').slice(0, 5);
+    return time ? head + ' ' + time : head;
   }
 
   /** Last-run status word for the overview card, plus its run-status tone. */
@@ -2677,7 +2754,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
   function TaskDetail({ task, onBack, version, onChanged, onOpenSession }) {
     const [pane, setPane] = React.useState('overview');
-    const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
+    // The per-task run list pages too: same hook as the runs page, so a long
+    // history is never fetched whole just to show the first screen.
+    const runsPaged = usePagedList('/runs?taskId=' + encodeURIComponent(task.id), version, 'runs', 20);
     const noticesState = useEndpoint('/notices', version);
     const modesState = useEndpoint('/modes', 0);
     // A template carries no workspace of its own: it runs in the default one the
@@ -2703,22 +2782,33 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
         return h('div', { className: 'ddi-detail-pane' }, mine.map((item, index) =>
           h('div', { key: String(index), className: 'ddi-notice-row' },
-            h('span', { className: 'ddi-pill' + tone(item.level) }, item.level),
+            h(Pill, { className: 'ddi-pill' + tone(item.level) }, item.level),
             h('span', { className: 'ddi-notice-title' }, item.title),
             h('span', { className: 'ddi-card-meta' }, item.detail))));
       });
     } else if (pane === 'runs') {
-      body = h(StateBlock, { state: runsState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
-        const runs = Array.isArray(data.runs) ? data.runs : [];
-        if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
-        return h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
-          h(RunRow, {
-            key: String(run.runId || run.sessionId || index), run,
-            onCancel: onChanged, onOpenSession: onOpenSession,
-          })));
-      });
+      const paged = runsPaged.state;
+      const runs = paged.items;
+      if (paged.status === 'loading' && runs.length === 0) {
+        body = h(DetailSkeleton);
+      } else if (paged.status === 'error' && runs.length === 0) {
+        body = h('div', { className: 'ddi-error' },
+          h('div', { className: 'ddi-error-text' }, t('loadFailed', { message: paged.error })),
+          h(UiButton, { className: 'ddi-btn', type: 'button', onClick: () => runsPaged.reload() }, t('retry')));
+      } else if (runs.length === 0) {
+        body = h(Empty, { title: t('noRunRecord') });
+      } else {
+        body = h('div', null,
+          paged.status === 'error' ? h(ErrorBanner, { message: paged.error, code: paged.code, onRetry: () => runsPaged.reload() }) : null,
+          h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
+            h(RunRow, {
+              key: String(run.runId || run.sessionId || index), run,
+              onCancel: onChanged, onOpenSession: onOpenSession,
+            }))),
+          h(Pager, { shown: runs.length, total: paged.total, hasMore: paged.hasMore, onMore: runsPaged.loadMore }));
+      }
     } else {
-      const runs = runsState.data && Array.isArray(runsState.data.runs) ? runsState.data.runs : [];
+      const runs = runsPaged.state.items;
       const catLabel = (COPY[locale()].categories || {})[task.category] || task.category || '—';
       const originLabel = task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—');
       const modeHit = (modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : []).find(item => String(item.id) === String(task.mode));
@@ -2766,15 +2856,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       });
     }
     return h('div', { className: 'ddi-detail' },
-      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
+      h('div', null, h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
       h('div', { className: 'ddi-detail-head' },
         h('div', { className: 'ddi-detail-titlerow' },
           h('div', { className: 'ddi-detail-identity' },
-            h(KindIcon, { category: task.category, size: 'lg' }),
+            h(KindIcon, { category: taskCategory(task), size: 'lg' }),
             h('div', { className: 'ddi-detail-heading' },
               h('div', { className: 'ddi-detail-namerow' },
                 h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
-                h('span', { className: 'ddi-pill ' + (task.state === 'dormant' ? 'ddi-pill-warn' : task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
+                h(Pill, { className: 'ddi-pill ' + (task.state === 'dormant' ? 'ddi-pill-warn' : task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
                   task.state === 'dormant' ? t('notAdded') : task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
               task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
           h('div', { className: 'ddi-row-gap' },
@@ -2816,7 +2906,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
                 onBack && onBack();
                 onChanged && onChanged();
               } }))),
-        h('div', { className: 'ddi-card-meta' }, task.trigger || '')),
+        h('div', { className: 'ddi-card-meta' }, scheduleLine(task))),
       h(SegmentedControl, { id: 'ddi-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
       body);
   }
@@ -2834,7 +2924,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const limits = task.effectiveLimits || {};
     const [title, setTitle] = React.useState(task.title || '');
     const [description, setDescription] = React.useState(task.description || '');
-    const [prompt, setPrompt] = React.useState(extractInstruction(task.prompt || ''));
+    // The list carries the stored order directly; the assembled prompt is
+    // previewed through /tasks/prompt, so it is not shipped with every row.
+    const [prompt, setPrompt] = React.useState(String(task.instruction || ''));
     const [category, setCategory] = React.useState(task.category || 'daily');
     const [freq, setFreq] = React.useState(task.kind === 'weekly' || task.category === 'weekly' ? 'weekly'
       : (task.kind === 'monthly' || task.category === 'monthly' ? 'monthly' : 'daily'));
@@ -3104,12 +3196,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         placeholder: t('descriptionPlaceholder'), maxLength: 500,
         onChange: event => { setDescription(event.target.value); schedule(); } }));
 
-    const promptField = h('label', { className: 'ddi-field ddi-field-grow' },
+    const promptField = h('div', { className: 'ddi-field ddi-field-grow' },
       h('span', { className: 'ddi-field-label' }, t('taskPrompt')),
-      h('textarea', { className: 'ddi-textarea', rows: 10, value: prompt,
-        'aria-invalid': errorFor('instruction') ? 'true' : undefined,
-        onChange: event => { setPrompt(event.target.value); schedule(); },
-        onBlur: () => touch('instruction') }),
+      // CapGen parity: a promptbox shell around the PlainTextEditor component
+      // (contenteditable), not a bare styled textarea.
+      h('div', { className: 'ddi-promptbox', 'data-invalid': errorFor('instruction') ? 'true' : undefined },
+        h(PlainTextEditor, { className: 'ddi-prompt-editor', value: prompt,
+          placeholder: t('instructionPlaceholder'),
+          ariaLabel: t('taskPrompt'),
+          invalid: errorFor('instruction') ? true : undefined,
+          onChange: next => { setPrompt(next); schedule(); },
+          onBlur: () => touch('instruction') })),
       errorFor('instruction') ? h('span', { className: 'ddi-field-error', role: 'alert' }, errorFor('instruction')) : null);
 
     // Workspace + mode card, then the trigger card: when and where it runs.
@@ -3173,12 +3270,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
       ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-      h('button', {
-        key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-        className: 'ddi-notify-row', onClick: () => toggleNotify(key),
-      }, h('span', { className: 'ddi-notify-label' }, label),
-         h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
-           h('span', { className: 'ddi-switch-knob' }))));
+      h('div', { key, className: 'ddi-notify-row' },
+        h('span', { className: 'ddi-notify-label' }, label),
+        h(Switch, { checked: notify[key] === true, onChange: () => toggleNotify(key), label })));
 
     return h('div', { className: 'ddi-form' },
       h('div', { className: 'ddi-form-grid' },
@@ -3193,7 +3287,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         notifyRows,
         notify.feishu ? h('div', { className: 'ddi-form-note' }, t('notifyFeishuHint')) : null,
         h('div', { className: 'ddi-form-actions' },
-          h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
+          h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button',
             disabled: feishuState === 'testing',
             onClick: testFeishu }, feishuState === 'testing' ? t('testing') : t('testFeishu')),
           feishuState === 'ok' ? h('span', { className: 'ddi-form-ok' }, t('feishuOk')) : null,
@@ -3210,7 +3304,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               saveError ? t('autosaveFailed') + '：' + saveError : t('autosaveFailed'))
           : null,
         saveState === 'error'
-          ? h('button', { type: 'button', className: 'ddi-btn ddi-btn-sm', onClick: retry }, t('autosaveRetry'))
+          ? h(UiButton, { type: 'button', className: 'ddi-btn ddi-btn-sm', onClick: retry }, t('autosaveRetry'))
           : null)
     );
   }
@@ -3227,6 +3321,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // is selected, so the toolbar stays quiet in the normal case.
     const [picked, setPicked] = React.useState(() => new Set());
     const [bulkError, setBulkError] = React.useState('');
+    // The list is fetched whole because counts and filters need every row, but
+    // it is rendered a page at a time so a long table does not paint at once.
+    const pageSize = 20;
+    const [shown, setShown] = React.useState(pageSize);
     const togglePick = id => setPicked(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
@@ -3239,6 +3337,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       await postJson('/task/action', { id: task.id, action });
       onRefresh && onRefresh();
     };
+    // Any change to what is visible starts again from the first page.
+    React.useEffect(() => { setShown(pageSize); }, [filter, query, sortBy]);
     if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh, onOpenSession });
     const cats = COPY[locale()].categories || {};
     const pageParts = [
@@ -3305,9 +3405,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           };
           bodyParts.push(h('div', { className: 'ddi-bulk-bar' },
             h('span', { className: 'ddi-card-meta' }, t('pickedCount', { count: picked.size })),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
           if (bulkError) bodyParts.push(h('div', { className: 'ddi-banner ddi-banner-err' },
             h('span', { className: 'ddi-banner-text' }, bulkError)));
         }
@@ -3328,17 +3428,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               onChange: event => setFilter(event.target.value),
             }, filters.map(key => h('option', { key, value: key },
               (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
-            h('svg', { className: 'ddi-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
-              h('path', { d: 'm6 9 6 6 6-6' }))),
+            h(IconChevronDownOutlineRegular, { className: 'ddi-type-filter-chev', size: 12 })),
           h('label', { className: 'ddi-search' },
-            h('svg', { viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
-              h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' })),
+            h(IconSearchOutlineRegular, { size: 13 }),
             h('input', { type: 'search', value: query, placeholder: t('searchPlaceholder'),
               'aria-label': t('searchPlaceholder'), onChange: event => setQuery(event.target.value) }))));
         if (tasks.length === 0) {
           bodyParts.push(h('div', { className: 'ddi-empty-hint' },
             t('noMatch'),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button',
               onClick: () => { setFilter('all'); setQuery(''); } }, t('clearFilter'))));
         } else {
           // CapGen renders a column header above the rows so the four fields
@@ -3363,11 +3461,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             h('span', null, t('scheduleCol')),
             h('span', null, t('nextRunCol')),
             h('span', null, sortHead(t('status'), 'status')))];
-          for (const task of tasks) {
+          for (const task of tasks.slice(0, shown)) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
               picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
           }
           bodyParts.push(h('div', { className: 'ddi-table' }, tableParts));
+          if (tasks.length > shown) {
+            bodyParts.push(h(Pager, {
+              shown, total: tasks.length, hasMore: true,
+              onMore: () => setShown(current => current + pageSize),
+            }));
+          }
         }
         return h('div', { className: 'ddi-page-body' }, bodyParts);
       }),
@@ -3381,9 +3485,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
    * showing in full, but it must not push the list apart: it collapses to two
    * lines and expands on click. The call target names what the run tried to do.
    */
+  /**
+   * Lifecycle notes are ours, so we say them in the reader's language. A tool
+   * failure keeps its technical message: it names the command or path that broke.
+   */
+  function runErrorText(item) {
+    const code = String((item && item.code) || '');
+    if (code === 'NO_ARTIFACT') return t('runErrNoArtifact');
+    if (code === 'NO_TURN_BOUNDARY') return t('runErrNoTurnBoundary');
+    if (code === 'unknown_after_restart') return t('runErrUnknownRestart');
+    if (code === 'recovered_after_restart') return t('runErrRecovered', { status: String((item && item.status) || '') });
+    if (code === 'SKIPPED_OVERLAP') return t('runErrSkippedOverlap');
+    return String((item && item.message) || '');
+  }
+
   function ErrorRow({ item }) {
     const [open, setOpen] = React.useState(false)
-    const message = String(item.message || '')
+    const message = runErrorText(item)
     const long = message.length > 160 || message.includes('\n')
     return h('div', { className: 'ddi-run-error', 'data-severity': item.severity || 'error' },
       h('span', { className: 'ddi-run-errordot', 'aria-hidden': 'true' }),
@@ -3439,12 +3557,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       onClick: toggleErrors,
     }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'ddi-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
     const actionButton = isLive && run.sessionId
-      ? h('button', {
+      ? h(UiButton, {
           className: 'ddi-btn ddi-btn-sm ddi-btn-danger', type: 'button', disabled: busy,
           onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
         }, busy ? '…' : t('runCancel'))
       : (run.sessionId && onOpenSession
-        ? h('button', {
+        ? h(UiButton, {
             className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
             onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
           }, '↗ ' + t('openSession'))
@@ -3467,13 +3585,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       error ? h('div', { className: 'ddi-action-error' }, error) : null);
   }
 
-  /** Paged list state derived from one payload; keeps the page cache shape stable. */
+  /**
+   * One paged-list shape for every list. The page window is a cursor (`before`:
+   * the last row already held), so a row arriving at the top does not shift the
+   * next page — the same contract the server slices with (server/paging.ts).
+   */
   function pagedState(body, key) {
     return {
       status: 'ready',
       items: Array.isArray(body && body[key]) ? body[key] : [],
       total: Number(body && body.total) || 0,
       hasMore: !!(body && body.hasMore === true),
+      nextBefore: body && typeof body.nextBefore === 'string' ? body.nextBefore : null,
       error: '',
       code: '',
       counts: body && body.counts && typeof body.counts === 'object' ? body.counts : null,
@@ -3482,21 +3605,24 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   const EMPTY_PAGED_STATE = {
-    status: 'loading', items: [], total: 0, hasMore: false, error: '', code: '', counts: null, fromCache: false,
+    status: 'loading', items: [], total: 0, hasMore: false, nextBefore: null,
+    error: '', code: '', counts: null, fromCache: false,
   };
 
-  /** Generic paged list: first page eager, later pages append. `key` names the array field. */
+  /** Generic paged list: first page eager, later pages append by cursor. */
   function usePagedList(baseQuery, version, key, limit) {
     const size = Number(limit) || 40;
-    const firstPath = baseQuery + '&offset=0&limit=' + size;
+    const pathFor = before => baseQuery + '&limit=' + size
+      + (before ? '&before=' + encodeURIComponent(before) : '');
+    const firstPath = pathFor('');
     const [state, setState] = React.useState(() => {
       const cached = getPageCache(firstPath);
       if (!cached) return EMPTY_PAGED_STATE;
       return { ...pagedState(cached.data, key), status: 'revalidating', fromCache: true };
     });
-    const offsetRef = React.useRef(0);
-    const load = React.useCallback((offset, append) => {
-      const url = baseQuery + '&offset=' + offset + '&limit=' + size;
+    const cursorRef = React.useRef('');
+    const load = React.useCallback((before, append) => {
+      const url = pathFor(before);
       const cached = !append ? getPageCache(url) : null;
       if (!append && cached) {
         setState({ ...pagedState(cached.data, key), status: 'revalidating', fromCache: true });
@@ -3508,17 +3634,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       if (cached && !cached.fromSnapshot && version === 0 && Date.now() - cached.updatedAt < 1000) {
         const next = pagedState(cached.data, key);
         setState({ ...next, fromCache: true });
-        offsetRef.current = next.items.length;
+        cursorRef.current = next.nextBefore || '';
         return;
       }
-      fetchPage(url, offset === 0)
+      fetchPage(url, before === '')
         .then(body => {
           const next = pagedState(body, key);
-          setState(prev => ({
-            ...next,
-            items: append ? prev.items.concat(next.items) : next.items,
-          }));
-          offsetRef.current = offset + next.items.length;
+          setState(prev => ({ ...next, items: append ? prev.items.concat(next.items) : next.items }));
+          cursorRef.current = next.nextBefore || '';
         })
         .catch(error => {
           const message = error && error.message ? error.message : String(error);
@@ -3531,12 +3654,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           });
         });
     }, [baseQuery, key, size, version]);
-    React.useEffect(() => { offsetRef.current = 0; load(0, false); }, [load, version]);
-    const loadMore = () => load(offsetRef.current, true);
-    const reload = () => load(0, false);
+    React.useEffect(() => { cursorRef.current = ''; load('', false); }, [load, version]);
+    const loadMore = () => { if (cursorRef.current) load(cursorRef.current, true); };
+    const reload = () => load('', false);
     return { state, loadMore, reload };
   }
-
 
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
     const [status, setStatus] = React.useState('all');
@@ -3589,11 +3711,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           onCancel: reload, onOpenSession,
         }));
         parts.push(h('div', { className: 'ddi-run-flat' }, rows));
-        parts.push(h('div', { className: 'ddi-pager' },
-          h('span', { className: 'ddi-card-meta' }, state.items.length + ' / ' + state.total),
-          state.hasMore
-            ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
-            : null));
+        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore }));
       }
     }
     return h('div', { className: 'ddi-runs-page' }, parts);
@@ -3758,7 +3876,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     h('div', { className: 'ddi-modal ddi-modal-new', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('newTaskTitle') },
       h('div', { className: 'ddi-modal-head' },
         h('h2', { className: 'ddi-detail-title' }, t('newTaskTitle')),
-        h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
+        h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
       h('div', { className: 'ddi-modal-headline', 'data-invalid': titleError ? 'true' : undefined },
         h(KindIcon, { category, size: 'lg' }),
         h('input', {
@@ -3815,19 +3933,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         h('span', { className: 'ddi-field-label' }, t('notifySection')),
         [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
           ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-          h('button', {
-            key, type: 'button', role: 'switch',
-            'aria-checked': notify[key] ? 'true' : 'false',
-            className: 'ddi-notify-row',
-            onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
-          }, h('span', { className: 'ddi-notify-label' }, label),
-             h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
-               h('span', { className: 'ddi-switch-knob' })))),
+          h('div', { key, className: 'ddi-notify-row' },
+            h('span', { className: 'ddi-notify-label' }, label),
+            h(Switch, {
+              checked: notify[key] === true,
+              onChange: value => setNotify(current => ({ ...current, [key]: value })),
+              label,
+            }))),
         h('p', { className: 'ddi-empty-hint' }, t('notifyHint'))),
       error ? h('div', { className: 'ddi-action-error', role: 'alert' }, error) : null,
       h('div', { className: 'ddi-modal-actions' },
-        h('button', { className: 'ddi-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
-        h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: create, disabled: busy },
+        h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
+        h(UiButton, { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: create, disabled: busy },
           busy ? t('creating') : t('create')))));
   }
 
@@ -3850,13 +3967,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               'aria-label': tpl.title,
             },
               h('div', { className: 'ddi-tpl-head' },
-                h(KindIcon, { category: tpl.category || 'daily', size: 'sm' }),
+                h(KindIcon, { category: tpl.cadence || 'daily', size: 'sm' }),
                 h('span', { className: 'ddi-tpl-title' }, tpl.title),
-                tpl.category ? h('span', { className: 'ddi-pill' }, tpl.category) : null),
+                h(Pill, { className: 'ddi-pill' }, tpl.cadence === 'weekly' ? t('freqWeekly')
+                  : tpl.cadence === 'monthly' ? t('freqMonthly') : t('freqDaily'))),
               h('div', { className: 'ddi-tpl-summary' }, tpl.description || '—')),
             h('div', { className: 'ddi-tpl-foot' },
-              h('span', { className: 'ddi-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
-              h('button', {
+              h('span', { className: 'ddi-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), scheduleLine(tpl)].filter(Boolean).join(' · ')),
+              h(UiButton, {
                 className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
                 onClick: () => onOpen && onOpen(tpl),
               }, '+ ' + t('addTemplate')))))));
@@ -3955,7 +4073,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '7' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
           h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '30' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
           h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '0' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')),
-          h('button', { type: 'button', className: 'ddi-btn ddi-btn-sm ddi-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
+          h(UiButton, { type: 'button', className: 'ddi-btn ddi-btn-sm ddi-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
       : null;
     // Filter sits directly on top of the stats, tighter than the page rhythm.
     const boardHead = showRail
@@ -3996,7 +4114,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); },
           })),
         h('div', { className: 'ddi-page-actions' },
-          h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: openNewTask },
+          h(UiButton, { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h('div', { className: 'ddi-page-scroll' },
         h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),

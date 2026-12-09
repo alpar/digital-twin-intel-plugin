@@ -93,10 +93,6 @@ export declare function filterRuns(runs: unknown, options?: RunFilterOptions): C
 export declare function runCounts(runs: unknown, options?: RunFilterOptions): RunCounts;
 /** Detail projection for one run: every stored field, normalized once. */
 export declare function runDetail(runs: unknown, key: unknown): CanonRun | undefined;
-/**
- * Run history is append-only JSONL under the pipeline root: one line per
- * finished run. Malformed lines are skipped rather than failing the page.
- */
 export declare function readRunHistory(runRoot: string, limit?: number): RunRow[];
 /**
  * Wave-level history for one run. The engine records each wave as a line in

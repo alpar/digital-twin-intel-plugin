@@ -149,24 +149,23 @@
        token so every surface reads the same category the same way. */
     .ddi-kind-icon { display: inline-grid; place-items: center; flex: none;
       width: 30px; height: 30px; border-radius: 9px; color: var(--ddi-surface);
-      background: linear-gradient(145deg, var(--kind-a, var(--ddi-business)), var(--kind-b, var(--ddi-business)));
+      background: linear-gradient(145deg, var(--cat, var(--ddi-business)), color-mix(in srgb, var(--cat, var(--ddi-business)) 68%, var(--ddi-text)));
       box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .08); }
     .ddi-kind-icon svg { width: 16px; height: 16px; display: block; }
     .ddi-kind-icon.sm { width: 22px; height: 22px; border-radius: 7px; }
     .ddi-kind-icon.sm svg { width: 13px; height: 13px; }
     .ddi-kind-icon.lg { width: 40px; height: 40px; border-radius: 12px; }
     .ddi-kind-icon.lg svg { width: 21px; height: 21px; }
-    /* Category hue comes from existing semantic tokens; a second stop mixes
-       in the surface to keep the tile soft without hard-coded colours. */
-    .ddi-kind-icon.daily    { --kind-a: var(--ddi-business); --kind-b: color-mix(in srgb, var(--ddi-business) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.weekly   { --kind-a: var(--ddi-ok); --kind-b: color-mix(in srgb, var(--ddi-ok) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.monthly  { --kind-a: var(--ddi-warn); --kind-b: color-mix(in srgb, var(--ddi-warn) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.research { --kind-a: var(--ddi-brand); --kind-b: color-mix(in srgb, var(--ddi-brand) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.monitor  { --kind-a: var(--ddi-warn); --kind-b: color-mix(in srgb, var(--ddi-warn) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.review   { --kind-a: var(--ddi-ok); --kind-b: color-mix(in srgb, var(--ddi-ok) 68%, var(--ddi-text)); }
-    .ddi-kind-icon.market   { --kind-a: var(--ddi-err); --kind-b: color-mix(in srgb, var(--ddi-err) 68%, var(--ddi-text)); }
-    .ddi-title-with-icon { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .ddi-title-with-icon .ddi-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* One category colour drives both the icon tile and the category tag, so a
+       row's tag always matches its icon (CapGen's rule). The token is shared
+       via --cat; the tag tints it, the tile uses it as the gradient base. */
+    .ddi-kind-icon.daily,    .ddi-cat-daily    { --cat: var(--ddi-business); }
+    .ddi-kind-icon.weekly,   .ddi-cat-weekly   { --cat: var(--ddi-ok); }
+    .ddi-kind-icon.monthly,  .ddi-cat-monthly  { --cat: var(--ddi-warn); }
+    .ddi-kind-icon.research, .ddi-cat-research { --cat: var(--ddi-ok); }
+    .ddi-kind-icon.monitor,  .ddi-cat-monitor  { --cat: var(--ddi-warn); }
+    .ddi-kind-icon.review,   .ddi-cat-review   { --cat: var(--ddi-ok); }
+    .ddi-kind-icon.market,   .ddi-cat-market   { --cat: var(--ddi-err); }
     .ddi-brief-kind { font-size: 13px; font-weight: 600; color: var(--ddi-text); white-space: nowrap; }
     .ddi-brief-top .ddi-cat { font-size: 11.5px; height: 18px; }
     .ddi-brief-spacer { flex: 1 1 auto; min-width: 0; }
@@ -221,11 +220,8 @@
        from a monitor task when scanning the list. */
     .ddi-cat { display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
       border-radius: 999px; font-size: 10.5px; font-weight: 500;
-      background: color-mix(in srgb, var(--ddi-business) 10%, var(--ddi-card));
-      color: var(--ddi-business); }
-    .ddi-cat-market, .ddi-cat-monitor { background: color-mix(in srgb, var(--ddi-warn) 12%, var(--ddi-card)); color: var(--ddi-warn); }
-    .ddi-cat-weekly, .ddi-cat-review { background: color-mix(in srgb, var(--ddi-ok) 12%, var(--ddi-card)); color: var(--ddi-ok); }
-    .ddi-cat-monthly, .ddi-cat-research { background: color-mix(in srgb, var(--ddi-heat-4) 22%, var(--ddi-card)); color: var(--ddi-text); }
+      background: color-mix(in srgb, var(--cat, var(--ddi-business)) 12%, var(--ddi-card));
+      color: var(--cat, var(--ddi-business)); }
     .ddi-task-row { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
       position: relative;
@@ -258,7 +254,6 @@
       font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ddi-task-sched-zone, .ddi-task-next-rel { font-size: 11px; color: var(--ddi-caption); }
     .ddi-task-statuscell { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .ddi-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
     .ddi-row-gap { display: flex; align-items: center; gap: 8px; flex: none; }
     .ddi-detail { display: flex; flex-direction: column; gap: 12px; }
     .ddi-detail-head { display: flex; flex-direction: column; gap: 4px; }
@@ -384,6 +379,7 @@
     .ddi-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
     .ddi-modal-headline { display: flex; align-items: center; gap: 10px; }
     .ddi-modal-section { display: flex; flex-direction: column; gap: 6px; }
+    .ddi-modal-content, .ddi-modal-form { display: flex; flex-direction: column; gap: 12px; }
     .ddi-prompt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--ddi-text-dim); }
     .ddi-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
     .ddi-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;

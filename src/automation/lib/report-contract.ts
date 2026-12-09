@@ -77,6 +77,45 @@ export const SECONDARY_PREFIXES: Readonly<Record<string, string>> = {
   旁注: 'note',
 }
 
+/**
+ * The research section labels a topic may carry (事件链 / 影响判断 / …).
+ *
+ * Two render shapes depend on them: an h4 whose text is one of these labels is
+ * a quiet section marker, while any other h4 (趋势1、转折点2、上期 T1…) carries
+ * the item's own title weight. A body paragraph that opens with one of these
+ * labels plus a colon is promoted to that same section marker at render time,
+ * so a monthly writer that writes 「影响判断（置信度 medium）：…」 as prose still
+ * lands in the same ladder as one that wrote a real h4.
+ */
+export const SECTION_LABELS: readonly string[] = [
+  '事件链',
+  '影响判断',
+  '反例与不确定性',
+  '下周观察指标',
+  '观察指标',
+]
+
+/** Whether an h4 text is a section label rather than a content heading. */
+export function isSectionLabel(text: unknown): boolean {
+  const body = String(text ?? '').trim()
+  return SECTION_LABELS.some(label => body.startsWith(label))
+}
+
+/**
+ * Split a prefixed paragraph into its section label and body. The label may
+ * carry a short parenthetical note (「影响判断（推断，置信度 medium）」); the
+ * colon is consumed. Returns undefined when the paragraph is not prefixed.
+ */
+export function splitSectionPrefix(text: unknown): { label: string; rest: string } | undefined {
+  const body = String(text ?? '').trim()
+  for (const label of SECTION_LABELS) {
+    const re = new RegExp('^(' + label + '\\s*(?:（[^）]{0,60}）)?)\\s*[:：]\\s*(.*)$', 'u')
+    const m = re.exec(body)
+    if (m) return { label: m[1].trim(), rest: m[2].trim() }
+  }
+  return undefined
+}
+
 /** The emoji character class shared by every heading parser. */
 export const EMOJI_CLASS = '[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]'
 

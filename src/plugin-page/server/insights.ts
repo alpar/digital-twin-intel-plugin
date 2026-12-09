@@ -106,7 +106,12 @@ export interface Notice {
   kind: string
   taskId: string
   title: string
+  /** Chinese fallback; the page renders its own text from `kind` + the numbers. */
   detail: string
+  /** Failure count for `kind: 'failed'`, in the reader's language on the page. */
+  errorCount?: number
+  /** Hours since the last run for `kind: 'stale'`. */
+  hours?: number
 }
 
 /**
@@ -248,7 +253,7 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
       continue
     }
     if (last && last.status === 'failed' && notif.onFailure !== false) {
-      list.push({ level: 'error', kind: 'failed', taskId: key, title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条' })
+      list.push({ level: 'error', kind: 'failed', taskId: key, title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条', errorCount: Number(last.errorCount) || 0 })
     }
     if (last && isSuccessStatus(last.status) && notif.onSuccess === true) {
       list.push({ level: 'info', kind: 'succeeded', taskId: key, title, detail: '最近一次运行成功' })
@@ -262,7 +267,7 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
       const started = new Date(last.startedAt)
       const hours = (now.getTime() - started.getTime()) / 3600000
       if (Number.isFinite(hours) && hours >= staleHours) {
-        list.push({ level: 'warn', kind: 'stale', taskId: key, title, detail: '已 ' + Math.floor(hours) + ' 小时未运行' })
+        list.push({ level: 'warn', kind: 'stale', taskId: key, title, detail: '已 ' + Math.floor(hours) + ' 小时未运行', hours: Math.floor(hours) })
       }
     }
   }

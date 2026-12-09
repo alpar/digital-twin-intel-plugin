@@ -10,8 +10,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, normalize, resolve, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { isAbsolute, join, normalize, resolve, sep } from 'node:path'
 
 export const PIPELINE_DIRNAME = 'digital-twin-intel-pipeline'
 export const ROOT_ENV = 'DDI_PIPELINE_ROOT'
@@ -19,8 +18,6 @@ export const LEGACY_ROOT_ENV = 'HERMES_HOME'
 
 /** Marker used in shipped docs and templates; never a real filesystem path. */
 export const ROOT_PLACEHOLDER = '<PIPELINE_ROOT>'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
 
 export type EnvLike = Record<string, string | undefined>
 export type ExistsFn = (path: string) => boolean
@@ -56,15 +53,10 @@ interface TestHooks {
   firstExisting(candidates: readonly string[], exists: ExistsFn): string
 }
 
-export function pluginRoot(): string {
-  return resolve(HERE, '..')
-}
-
 function defaultHome(home: string | undefined): string {
   return home === undefined ? homedir() : home
 }
 
-/** Canonical default: overridable by env, otherwise under the user's home. */
 export function defaultPipelineRoot(env: EnvLike = process.env, home?: string): string {
   const resolvedHome = defaultHome(home)
   const explicit = String(env[ROOT_ENV] || '').trim()
@@ -148,10 +140,6 @@ function pathTail(value: unknown): string {
   const parts = cleaned.split('/').filter(Boolean)
   const at = parts.lastIndexOf(PIPELINE_DIRNAME)
   return at >= 0 ? parts.slice(at).join('/') : ''
-}
-
-export function isPipelinePath(value: unknown): boolean {
-  return pathTail(value).length > 0
 }
 
 /**

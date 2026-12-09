@@ -435,3 +435,30 @@ test('a blocked occurrence is reported so the gap can be explained', async () =>
   assert.ok(String(skipped[0].occurrenceKey).includes('t2'))
   assert.ok(skipped[0].scheduledFor, 'the skipped instant is named')
 })
+
+test('an occurrence is not claimed while the host is not ready', async () => {
+  // Claim-first means a failed start would consume the instant forever, so the
+  // readiness gate has to run before the claim, not after.
+  let ready = false
+  let fired = 0
+  const state = { lastFiredAt: {}, leases: {}, lastHandled: {} }
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't3', title: 'z', trigger, createdAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    now: fixedNow,
+    mode: MODE_OWN,
+    state,
+    isReady: () => ready,
+    runTask: async () => { fired += 1; return { runId: 'r3' } },
+  })
+
+  await scheduler.tick()
+  assert.equal(fired, 0, 'nothing runs before the host is ready')
+  assert.equal(Object.keys(state.lastHandled).length, 0, 'the instant stays unclaimed, so it can retry')
+
+  ready = true
+  await scheduler.tick()
+  assert.equal(fired, 1, 'the same occurrence fires once the host is up')
+})

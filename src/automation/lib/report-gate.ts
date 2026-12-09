@@ -21,9 +21,9 @@ import type { ReportCategory } from './report-contract.js'
  * The gate reads the shared contract; these aliases keep the historical export
  * names so callers and tests do not have to change.
  */
-export type DailyCategory = ReportCategory
-export const DAILY_CATEGORIES: readonly ReportCategory[] = REPORT_CATEGORIES
 export { DAILY_MIN_ITEMS, DAILY_MAX_ITEMS }
+
+export const DAILY_CATEGORIES: readonly ReportCategory[] = REPORT_CATEGORIES
 
 interface MarkupRule {
   name: string

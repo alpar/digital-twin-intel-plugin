@@ -5,7 +5,7 @@
  * Everything derives from records on disk; missing or torn files read as an
  * empty result so the status endpoint is always answerable.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { normalizeRunStatus, type RunStatus } from '../../automation/lib/run-status.js'
 import { canonRuns, type CanonRun, type RunLike } from './run-model.js'
@@ -179,9 +179,32 @@ export function runDetail(runs: unknown, key: unknown): CanonRun | undefined {
  * Run history is append-only JSONL under the pipeline root: one line per
  * finished run. Malformed lines are skipped rather than failing the page.
  */
+/**
+ * Parsed run history, cached against the file's mtime and size.
+ *
+ * One board request reads this log more than once (window, task rows, health),
+ * and each read used to split and parse the whole file. The log is append-only,
+ * so mtime+size is an exact change signal.
+ */
+interface RunHistoryCache {
+  mtimeMs: number
+  size: number
+  rows: RunRow[]
+}
+const RUN_HISTORY_CACHE = new Map<string, RunHistoryCache>()
+
 export function readRunHistory(runRoot: string, limit = 40): RunRow[] {
   const full = join(runRoot, 'runs.jsonl')
-  if (!existsSync(full)) return []
+  let info
+  try {
+    info = statSync(full)
+  } catch {
+    return []
+  }
+  const cached = RUN_HISTORY_CACHE.get(full)
+  if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+    return cached.rows.slice(0, Math.max(1, Number(limit) || 40))
+  }
   let text = ''
   try {
     text = readFileSync(full, 'utf8')
@@ -214,6 +237,9 @@ export function readRunHistory(runRoot: string, limit = 40): RunRow[] {
   // Sort on the timestamp, not on file order: the writer is append-only today,
   // but a backfill or a manual edit would silently invert the list.
   rows.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0))
+  // Bound the cache; a profile keeps one pipeline in practice.
+  if (RUN_HISTORY_CACHE.size > 8) RUN_HISTORY_CACHE.clear()
+  RUN_HISTORY_CACHE.set(full, { mtimeMs: info.mtimeMs, size: info.size, rows })
   return rows.slice(0, Math.max(1, Number(limit) || 40))
 }
 

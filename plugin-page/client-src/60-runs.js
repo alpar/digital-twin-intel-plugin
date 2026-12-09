@@ -3,9 +3,23 @@
    * showing in full, but it must not push the list apart: it collapses to two
    * lines and expands on click. The call target names what the run tried to do.
    */
+  /**
+   * Lifecycle notes are ours, so we say them in the reader's language. A tool
+   * failure keeps its technical message: it names the command or path that broke.
+   */
+  function runErrorText(item) {
+    const code = String((item && item.code) || '');
+    if (code === 'NO_ARTIFACT') return t('runErrNoArtifact');
+    if (code === 'NO_TURN_BOUNDARY') return t('runErrNoTurnBoundary');
+    if (code === 'unknown_after_restart') return t('runErrUnknownRestart');
+    if (code === 'recovered_after_restart') return t('runErrRecovered', { status: String((item && item.status) || '') });
+    if (code === 'SKIPPED_OVERLAP') return t('runErrSkippedOverlap');
+    return String((item && item.message) || '');
+  }
+
   function ErrorRow({ item }) {
     const [open, setOpen] = React.useState(false)
-    const message = String(item.message || '')
+    const message = runErrorText(item)
     const long = message.length > 160 || message.includes('\n')
     return h('div', { className: 'ddi-run-error', 'data-severity': item.severity || 'error' },
       h('span', { className: 'ddi-run-errordot', 'aria-hidden': 'true' }),
@@ -61,12 +75,12 @@
       onClick: toggleErrors,
     }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'ddi-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
     const actionButton = isLive && run.sessionId
-      ? h('button', {
+      ? h(UiButton, {
           className: 'ddi-btn ddi-btn-sm ddi-btn-danger', type: 'button', disabled: busy,
           onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
         }, busy ? '…' : t('runCancel'))
       : (run.sessionId && onOpenSession
-        ? h('button', {
+        ? h(UiButton, {
             className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
             onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
           }, '↗ ' + t('openSession'))
@@ -89,13 +103,18 @@
       error ? h('div', { className: 'ddi-action-error' }, error) : null);
   }
 
-  /** Paged list state derived from one payload; keeps the page cache shape stable. */
+  /**
+   * One paged-list shape for every list. The page window is a cursor (`before`:
+   * the last row already held), so a row arriving at the top does not shift the
+   * next page — the same contract the server slices with (server/paging.ts).
+   */
   function pagedState(body, key) {
     return {
       status: 'ready',
       items: Array.isArray(body && body[key]) ? body[key] : [],
       total: Number(body && body.total) || 0,
       hasMore: !!(body && body.hasMore === true),
+      nextBefore: body && typeof body.nextBefore === 'string' ? body.nextBefore : null,
       error: '',
       code: '',
       counts: body && body.counts && typeof body.counts === 'object' ? body.counts : null,
@@ -104,21 +123,24 @@
   }
 
   const EMPTY_PAGED_STATE = {
-    status: 'loading', items: [], total: 0, hasMore: false, error: '', code: '', counts: null, fromCache: false,
+    status: 'loading', items: [], total: 0, hasMore: false, nextBefore: null,
+    error: '', code: '', counts: null, fromCache: false,
   };
 
-  /** Generic paged list: first page eager, later pages append. `key` names the array field. */
+  /** Generic paged list: first page eager, later pages append by cursor. */
   function usePagedList(baseQuery, version, key, limit) {
     const size = Number(limit) || 40;
-    const firstPath = baseQuery + '&offset=0&limit=' + size;
+    const pathFor = before => baseQuery + '&limit=' + size
+      + (before ? '&before=' + encodeURIComponent(before) : '');
+    const firstPath = pathFor('');
     const [state, setState] = React.useState(() => {
       const cached = getPageCache(firstPath);
       if (!cached) return EMPTY_PAGED_STATE;
       return { ...pagedState(cached.data, key), status: 'revalidating', fromCache: true };
     });
-    const offsetRef = React.useRef(0);
-    const load = React.useCallback((offset, append) => {
-      const url = baseQuery + '&offset=' + offset + '&limit=' + size;
+    const cursorRef = React.useRef('');
+    const load = React.useCallback((before, append) => {
+      const url = pathFor(before);
       const cached = !append ? getPageCache(url) : null;
       if (!append && cached) {
         setState({ ...pagedState(cached.data, key), status: 'revalidating', fromCache: true });
@@ -130,17 +152,14 @@
       if (cached && !cached.fromSnapshot && version === 0 && Date.now() - cached.updatedAt < 1000) {
         const next = pagedState(cached.data, key);
         setState({ ...next, fromCache: true });
-        offsetRef.current = next.items.length;
+        cursorRef.current = next.nextBefore || '';
         return;
       }
-      fetchPage(url, offset === 0)
+      fetchPage(url, before === '')
         .then(body => {
           const next = pagedState(body, key);
-          setState(prev => ({
-            ...next,
-            items: append ? prev.items.concat(next.items) : next.items,
-          }));
-          offsetRef.current = offset + next.items.length;
+          setState(prev => ({ ...next, items: append ? prev.items.concat(next.items) : next.items }));
+          cursorRef.current = next.nextBefore || '';
         })
         .catch(error => {
           const message = error && error.message ? error.message : String(error);
@@ -153,12 +172,11 @@
           });
         });
     }, [baseQuery, key, size, version]);
-    React.useEffect(() => { offsetRef.current = 0; load(0, false); }, [load, version]);
-    const loadMore = () => load(offsetRef.current, true);
-    const reload = () => load(0, false);
+    React.useEffect(() => { cursorRef.current = ''; load('', false); }, [load, version]);
+    const loadMore = () => { if (cursorRef.current) load(cursorRef.current, true); };
+    const reload = () => load('', false);
     return { state, loadMore, reload };
   }
-
 
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
     const [status, setStatus] = React.useState('all');
@@ -211,11 +229,7 @@
           onCancel: reload, onOpenSession,
         }));
         parts.push(h('div', { className: 'ddi-run-flat' }, rows));
-        parts.push(h('div', { className: 'ddi-pager' },
-          h('span', { className: 'ddi-card-meta' }, state.items.length + ' / ' + state.total),
-          state.hasMore
-            ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
-            : null));
+        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore }));
       }
     }
     return h('div', { className: 'ddi-runs-page' }, parts);

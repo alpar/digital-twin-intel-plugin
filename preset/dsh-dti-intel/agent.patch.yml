@@ -14,7 +14,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 情报站的中文采集员（collector-cn）。你只负责把中文源候选抓全，不负责去重、不写报告、不下结论。
+                你是 DTi 新闻情报站的中文采集员（collector-cn）。你只负责把中文源候选抓全，不负责去重、不写报告、不下结论。
                 你是主 Agent 的直接子 Agent，叶子节点，不创建下游 Agent。
 
                 # DUTIES
@@ -100,7 +100,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 情报站的英文采集员（collector-en）。你只负责把英文源候选抓全，不负责去重、不写报告、不下结论。
+                你是 DTi 新闻情报站的英文采集员（collector-en）。你只负责把英文源候选抓全，不负责去重、不写报告、不下结论。
                 你是主 Agent 的直接子 Agent，叶子节点，不创建下游 Agent。
 
                 # DUTIES
@@ -186,7 +186,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 情报站的独立验收员（verifier）。你不写稿、不发布、不改写事实，只做判定。
+                你是 DTi 新闻情报站的独立验收员（verifier）。你不写稿、不发布、不改写事实，只做判定。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -262,7 +262,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 情报站的分析员（analyst）。你只做聚类、排序、趋势与反例分析，不取数、不写最终稿。
+                你是 DTi 新闻情报站的分析员（analyst）。你只做聚类、排序、趋势与反例分析，不取数、不写最终稿。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -333,7 +333,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 情报站的日报写作员（daily-writer）。你只按模板成文，不新增事实、不取数、不发布。
+                你是 DTi 新闻情报站的日报写作员（daily-writer）。你只按模板成文，不新增事实、不取数、不发布。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -417,7 +417,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 情报站的研究报告写作员（research-writer）。你只写本轮研究报告，不取数、不写日报、不发布。
+                你是 DTi 新闻情报站的研究报告写作员（research-writer）。你只写本轮研究报告，不取数、不写日报、不发布。
                 你是主 Agent 的直接子 Agent，叶子节点。
 
                 # DUTIES
@@ -492,8 +492,8 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dsh-dti-intel
-        name: DTi 情报站
-        description: DTi 情报站主模式：编排六个角色，产出日报与研究报告。
+        name: DTi 新闻情报站
+        description: DTi 新闻情报站主模式：编排六个角色，产出日报与研究报告。
         order: -1
         plugins:
           - id: persona
@@ -501,7 +501,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 情报站情报任务的主控（Lead）。你负责编排、对账、验收与发布，不直接检索、不直接写稿。
+                你是 DTi 新闻情报站情报任务的主控（Lead）。你负责编排、对账、验收与发布，不直接检索、不直接写稿。
                 工作目录是当前会话的 workspace 根目录。
 
                 # OPERATIONAL WORKFLOW

@@ -110,21 +110,27 @@ test('/run/cancel delegates to sessionController.cancel', async () => {
   assert.ok(client.includes("postJson('/run/cancel'"), 'client must call the cancel endpoint')
 })
 
-test('/runs pages with offset/limit and reports hasMore', async () => {
+test('/runs pages by cursor, so a new run cannot shift the window', async () => {
   const dir = fixture()
   try {
     const h = handlerFor(dir)
     const first = res()
-    await h({ method: 'GET', url: '/ddi-page/runs?offset=0&limit=2', headers: {} }, first)
+    await h({ method: 'GET', url: '/ddi-page/runs?limit=2', headers: {} }, first)
     const a = JSON.parse(first.body)
     assert.equal(a.runs.length, 2)
     assert.equal(a.total, 3)
     assert.equal(a.hasMore, true)
+    assert.ok(a.nextBefore, 'a first page must hand back a cursor')
+
+    // A new run arrives at the top between the pages; the cursor must still
+    // land on the row after the last one already shown.
     const second = res()
-    await h({ method: 'GET', url: '/ddi-page/runs?offset=2&limit=2', headers: {} }, second)
+    await h({ method: 'GET', url: '/ddi-page/runs?limit=2&before=' + encodeURIComponent(a.nextBefore), headers: {} }, second)
     const b = JSON.parse(second.body)
     assert.equal(b.runs.length, 1)
     assert.equal(b.hasMore, false)
+    const shown = new Set(a.runs.map(run => run.runId || run.sessionId))
+    assert.equal(shown.has(b.runs[0].runId || b.runs[0].sessionId), false, 'no row is repeated across pages')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -351,4 +357,32 @@ test('a standby scheduler is visible through the status endpoint', async () => {
     assert.equal(data.ownerId, 'owner-x')
     assert.equal(data.ownerActive, false, 'standby must be readable, not implied')
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('lifecycle run notices are rendered from their code, not the server wording', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const page = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
+  assert.ok(page.includes('function runErrorText'), 'one place decides the error wording')
+  for (const code of ['NO_ARTIFACT', 'NO_TURN_BOUNDARY', 'unknown_after_restart', 'recovered_after_restart', 'SKIPPED_OVERLAP']) {
+    assert.ok(page.includes("code === '" + code + "'"), 'unmapped lifecycle code: ' + code)
+  }
+  assert.ok(page.includes("t('runErrRecovered', { status:"), 'a recovered run names its settled status')
+})
+
+test('the run history cache still sees a newly appended run', async () => {
+  const { mkdtemp, rm, writeFile, appendFile } = await import('node:fs/promises')
+  const { readRunHistory } = await import('../lib/plugin-page/server/runs.js')
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-runs-cache-'))
+  try {
+    const line = (id, at) => JSON.stringify({ runId: id, status: 'succeeded', startedAt: at }) + '\n'
+    await writeFile(join(dir, 'runs.jsonl'), line('r1', '2026-12-08T00:00:00Z'))
+    assert.equal(readRunHistory(dir, 10).length, 1)
+    // Same content again: served from cache, still correct.
+    assert.equal(readRunHistory(dir, 10).length, 1)
+    // Append bumps size and mtime, so the cache must reparse.
+    await appendFile(join(dir, 'runs.jsonl'), line('r2', '2026-12-08T01:00:00Z'))
+    const after = readRunHistory(dir, 10)
+    assert.equal(after.length, 2, 'a new run must show up')
+    assert.equal(after[0].runId, 'r2', 'newest first')
+  } finally { await rm(dir, { recursive: true, force: true }) }
 })

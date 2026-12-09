@@ -1,6 +1,6 @@
-# DTi 情报站（DTi Intelligence）
+# DTi 新闻情报站（DTi Intelligence）
 
-DTi 情报站（DTi Intelligence）：通用情报站插件，主会话编排六个子智能体，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
+DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编排六个子智能体，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
 
 ## 界面
 
@@ -67,7 +67,7 @@ dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 
 安装目标必须是含 dsh-web-app / agentPresets 服务的 profile（如 web、desktop）。只有 dsh-base 的空 profile 会让七颗 preset 停在 pending。
 
-重启 DSH 后，在预设选择器中选择「DTi 情报站」。
+重启 DSH 后，在预设选择器中选择「DTi 新闻情报站」。
 
 ## 使用
 
@@ -111,6 +111,7 @@ dsh-dti-intel/
   plugin-page/              页面宿主 shim、客户端分片与产物
   scripts/                  构建与运维脚本
   docs/                     设计与规范文档
+  docs/archive/              历史方案与旧复盘（已被现行设计取代，只作参考）
   docs/images/              README 界面截图
   test/
 ~~~
@@ -173,7 +174,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v0.32.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v0.33.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

@@ -13,9 +13,14 @@ import {
   SECONDARY_PREFIXES,
   TITLE_EMOJI,
   hasLeadPrefix,
+  isSectionLabel,
   reportKindOf,
+  splitSectionPrefix,
   stripLeadPrefix,
 } from '../../automation/lib/report-contract.js'
+import { reportTitle, reportItemCount, reportSummary, reportCategory, derivedFor } from './report-derived.js'
+// Re-exported so the server barrel keeps its existing surface.
+export { reportTitle, reportItemCount, reportSummary, reportCategory } from './report-derived.js'
 
 // Daily (YYYY-MM-DD-*), weekly (YYYY-Www-*) and monthly (YYYY-MM-*) reports.
 // The capture is the display key; each kind keeps its own date grammar.
@@ -87,104 +92,6 @@ export function reportSortKey(key: unknown): number {
   return -Infinity
 }
 
-/**
- * Title from the first markdown heading, falling back to the file name.
- *
- * The emoji that opens a document title ("📰 行业情报 …") is decoration, not
- * part of the title: strip it so a page <title>, a card header and a list row all
- * show the same words whether the writer put it first or last.
- */
-export function reportTitle(text: unknown, fallback: string): string {
-  const line = String(text || '').split('\n').find(row => row.startsWith('#'))
-  if (!line) return fallback
-  const cleaned = line.replace(/^#+\s*/, '')
-  const trimmed = TITLE_EMOJI.reduce((acc, emoji) => acc.split(emoji).join(''), cleaned)
-  return trimmed.replace(/\s+/g, ' ').trim() || fallback
-}
-
-/** Item count from the "共 N 条" summary line; 0 when the line is absent. */
-export function reportItemCount(text: unknown): number {
-  const match = /共\s*(\d+)\s*条/.exec(String(text || ''))
-  return match ? Number(match[1]) : 0
-}
-
-/**
- * Category id for the card icon/chip. Inferred from the file name so a renamed
- * or hand-added report still lands in a sane bucket; unknown stays generic.
- */
-export function reportCategory(file: unknown): string {
-  const name = String(file || '').toLowerCase()
-  // The contract owns the four report kinds; monitor/review/market stay here as
-  // page-only display categories that no pipeline produces today.
-  if (/monitor|监控|核验/.test(name)) return 'monitor'
-  if (/review|复盘/.test(name)) return 'review'
-  if (/market|行情|港股|a股/.test(name)) return 'market'
-  return reportKindOf(file)
-}
-
-/**
- * Card digest, 150–200 characters: enough to read as a summary instead of a
- * teaser. Prefers the report's 当日要点 bullets, joined at sentence boundary;
- * falls back to the first body paragraphs. Skips headings, quotes, tables and
- * metadata lines such as "来源 / 链接 / 共 N 条". No raw markdown survives.
- */
-export function reportSummary(text: unknown, limit = 190): string {
-  const lines = String(text || '').split('\n')
-  const tidy = (line: unknown): string => String(line)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`>#]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  const eligible = (line: unknown): boolean => {
-    const raw = String(line || '').trim()
-    if (!raw || raw.startsWith('#') || raw.startsWith('>') || raw.startsWith('|')) return false
-    const clean = tidy(raw).replace(/^[-*•]\s*/, '')
-    if (/^(共\s*\d+\s*条|生成时间|数据来源|日期[:：]|今日五条主线)/.test(clean)) return false
-    if (/^(来源|链接|共)\s*[:：]/.test(clean)) return false
-    if (/^[-*]{2,}$/.test(clean)) return false
-    return clean.length >= 12
-  }
-  const proseOf = (line: unknown): string => tidy(line).replace(/^[-*•]\s*/, '')
-  const cut = (parts: string[]): string => {
-    const joined = parts.join(' ')
-    if (joined.length <= limit) return joined
-    const head = joined.slice(0, limit)
-    const stop = Math.max(head.lastIndexOf('。'), head.lastIndexOf('；'), head.lastIndexOf('，'))
-    return (stop >= limit * 0.6 ? head.slice(0, stop + 1) : head) + '…'
-  }
-  // The report's own conclusion opens the document, before the first item
-  // heading. Prefer it: the first item's prose is not a summary of the report.
-  const firstItemAt = lines.findIndex(line => /^###\s/.test(String(line).trim()))
-  const leadEnd = firstItemAt < 0 ? lines.length : firstItemAt
-  for (const line of lines.slice(0, leadEnd)) {
-    const raw = String(line).trim()
-    if (!raw.startsWith('>')) continue
-    const body = raw.replace(/^>\s*/, '')
-    // Skip the data/coverage line; the lead is the prose one.
-    if (/^(共\s*\d+|数据源|\d{4}-\d{2})/.test(body) || /共\s*\d+\s*(条|个主题)/.test(body)) continue
-    const clean = tidy(body)
-    if (clean.length >= 12) return cut([clean])
-  }
-  const highlightsAt = lines.findIndex(line => /^#{2,3}\s*当日要点/.test(String(line).trim()))
-  if (highlightsAt >= 0) {
-    const parts: string[] = []
-    for (const line of lines.slice(highlightsAt + 1)) {
-      if (/^#{2,3}\s/.test(String(line).trim())) break
-      if (!eligible(line)) continue
-      parts.push(proseOf(line))
-      if (parts.join(' ').length >= 150) break
-    }
-    if (parts.length > 0) return cut(parts)
-  }
-  const parts: string[] = []
-  for (const line of lines) {
-    if (!eligible(line)) continue
-    parts.push(proseOf(line))
-    if (parts.join(' ').length >= 150) break
-  }
-  return cut(parts)
-}
-
 /** Newest first. Only files that look like a dated report are listed. */
 export function listReports(reportRoot: string): ReportRow[] {
   if (!existsSync(reportRoot)) return []
@@ -193,29 +100,26 @@ export function listReports(reportRoot: string): ReportRow[] {
     const match = REPORT_PATTERN.exec(name)
     if (!match) continue
     const full = join(reportRoot, name)
-    let text = ''
-    let bytes = 0
-    let createdAt = ''
+    let info
     try {
-      text = readFileSync(full, 'utf8')
-      const stat = statSync(full)
-      bytes = stat.size
-      createdAt = stat.mtime.toISOString()
+      info = statSync(full)
     } catch {
       continue
     }
+    const derived = derivedFor(full, name, match[1], info.mtimeMs, info.size)
+    if (derived === undefined) continue
     rows.push({
       date: match[1],
       // Full stem is the stable detail key: `2026-W02-research-brief` and
       // `2026-12-deepdive` cannot be opened by their period prefix alone.
       key: name.replace(/\.md$/, ''),
       file: name,
-      title: reportTitle(text, match[1]),
-      items: reportItemCount(text),
-      bytes,
-      createdAt,
+      title: derived.title,
+      items: derived.items,
+      bytes: info.size,
+      createdAt: info.mtime.toISOString(),
       category: reportCategory(name),
-      summary: reportSummary(text),
+      summary: derived.summary,
     })
   }
   return rows.sort((a, b) => {
@@ -296,7 +200,7 @@ function stripLeadLabel(text: string): string {
   return stripLeadPrefix(text)
 }
 
-function quoteKind(text: string, beforeFirstItem: boolean): string {
+function quoteKind(text: string, beforeFirstItem: boolean, inTopicLead = false): string {
   const body = text.trim()
   // Only the report-level lead earns the card. A per-topic "结论先行" is the
   // topic's own first paragraph, so it renders as ordinary prose instead of a
@@ -312,6 +216,10 @@ function quoteKind(text: string, beforeFirstItem: boolean): string {
   // A leading date/count line ("2026-W49 · 共 5 个主题 · 覆盖 …") is meta too,
   // even without the word 数据源.
   if (/^\d{4}-\d{2}(?:-\d{2})?\b/.test(body) && /[·|]/.test(body)) return 'meta'
+  // A bare quote directly under a topic heading is that topic's main line: the
+  // contract wants it as plain prose, so the renderer repairs the shape instead
+  // of demoting the report's core statement to a grey quote.
+  if (inTopicLead) return 'topic-lead'
   // The md no longer carries a prefix, so position decides: a quote that opens
   // the report, before any item heading, is that report's own conclusion.
   if (beforeFirstItem) return 'lead'
@@ -369,10 +277,17 @@ export function markdownToHtml(markdown: unknown): string {
     if (m) {
       closeList()
       const lvl = m[1].length
-      // Any heading closes the previous section; an h4 opens a new one.
+      // Any heading closes the previous section; a label h4 opens a new one.
       closeSection()
       if (lvl === 3) { inItemLead = true; seenItemHeading = true }
-      else if (lvl === 4) { inItemLead = false; openSection() }
+      else if (lvl === 4) {
+        // A label h4 (事件链 / 影响判断 / …) is a section marker. Any other h4
+        // (趋势1、转折点2、上期 T1…) carries the item's own title weight, so the
+        // prose under it reads as main content instead of sinking into a
+        // small-type section block.
+        if (isSectionLabel(m[2])) { inItemLead = false; openSection() }
+        else { inItemLead = true }
+      }
       else { inItemLead = false }
       const headingText = lvl <= 2 ? normaliseTitleEmoji(m[2]) : normaliseHeading(m[2])
       out.push('<h' + lvl + '>' + inlineMd(headingText) + '</h' + lvl + '>')
@@ -381,7 +296,7 @@ export function markdownToHtml(markdown: unknown): string {
     if (/^>\s?/.test(line)) {
       closeList()
       const body = line.replace(/^>\s?/, '')
-      const kind = quoteKind(body, !seenItemHeading)
+      const kind = quoteKind(body, !seenItemHeading, inItemLead && seenItemHeading)
       const shown = kind === 'lead' || kind === 'topic-lead' ? stripLeadLabel(body) : body
       // A topic's own conclusion is prose, not a callout: same element as an
       // item paragraph so it inherits the item-body size.
@@ -408,6 +323,19 @@ export function markdownToHtml(markdown: unknown): string {
     }
     if (/^-{3,}$/.test(line)) { closeList(); out.push('<hr>'); continue }
     closeList()
+    // A paragraph that opens with a section label plus a colon (「影响判断
+    // （推断，置信度 medium）：…」) earns the section ladder even though the
+    // writer never emitted a real h4: the prefix becomes the quiet label, the
+    // rest becomes the section's first paragraph.
+    const section = splitSectionPrefix(line)
+    if (section) {
+      inItemLead = false
+      closeSection()
+      openSection()
+      out.push('<h4>' + inlineMd(section.label) + '</h4>')
+      if (section.rest) out.push('<p>' + inlineMd(section.rest) + '</p>')
+      continue
+    }
     // Every paragraph that belongs to the item (not to an h4 section) is the
     // item's own prose: same indent and size, however many paragraphs it has.
     out.push('<p' + (inItemLead ? ' class="item-body"' : '') + '>' + inlineMd(line) + '</p>')
@@ -438,27 +366,31 @@ const REPORT_HTML_STYLE = [
   '*{box-sizing:border-box}',
   'body{margin:0;background:var(--r-fill);color:var(--r-ink-1);font:var(--r-fs-body)/1.75 var(--r-font-sans)}',
   /* Embedded in the board panel: keep the chrome tight so text uses the width. */
-  'article.report{width:100%;max-width:none;margin:0;padding:14px 12px 32px;background:var(--r-paper);min-height:100vh}',
+  /* A 60rem cap keeps a full-width line to roughly 60 Chinese characters. */
+  'article.report{width:100%;max-width:60rem;margin:0 auto;padding:14px 12px 32px;background:var(--r-paper);min-height:100vh}',
   /* Title block: the document title carries the hierarchy, nothing above it. */
   'h2{font-size:var(--r-fs-title);font-weight:700;margin:0 0 18px;letter-spacing:.1px;line-height:1.35}',
   /* No marker: the emoji already opens each item, so any extra glyph is noise. */
   'h3{font-size:var(--r-fs-item-title);font-weight:650;margin:36px 0 10px;line-height:1.5}',
-  /* Section marker inside a topic: readable, not a footnote. am uses fs-text here. */
-  /* Section label: a quiet rule above the block, not a second title bar. */
-  'h4{font-size:var(--r-fs-small);font-weight:600;margin:20px 0 8px;color:var(--r-ink-3);letter-spacing:.08em;padding:0}',
-  /* Inside a nested section the label is one step larger so it stays readable. */
-  '.item-section h4{font-size:var(--r-fs-text);color:var(--r-ink-2)}',
+  /* A content h4 (趋势1、转折点2、上期 T1…) is a real subheading, one step
+     under the h3: title-size ink so long monthly sections get an anchor. */
+  'h4{font-size:var(--r-fs-heading);font-weight:650;margin:22px 0 8px;color:var(--r-ink-1);letter-spacing:.01em;padding:0}',
+  /* A label h4 (事件链 / 影响判断 / …) stays a quiet section marker. */
+  '.item-section h4{font-size:var(--r-fs-text);font-weight:600;margin:18px 0 6px;color:var(--r-ink-3);letter-spacing:.08em}',
   /* Section body sits one level in from the item title and lead. */
   /* Secondary content uses the same indent level as a daily item's note (16px),
      so a weekly topic and a daily entry read at the same depth. */
   '.item-section{margin-left:16px;padding-left:14px;border-left:1px solid var(--r-line-2)}',
   '.item-section h4:first-child{margin-top:14px}',
-  /* Inside a nested block the text is secondary: tighter leading than the item prose. */
-  '.item-section p{line-height:1.6;margin:6px 0}',
+  /* Inside a nested block the text is secondary: calmer leading and a wider
+     gap between long paragraphs so stacked prose stays scannable. */
+  '.item-section p{line-height:1.7;margin:8px 0}',
   '.item-section blockquote.q-note{margin-left:0}',
   '.item-section li{line-height:1.6;margin:4px 0}',
   '.item-section ul{margin:6px 0}',
-  'p{margin:9px 0}',
+  /* Chinese report convention: body paragraphs open with a two-character
+     indent. Quotes, list items and headings are exempt by construction. */
+  'p{margin:9px 0;text-indent:2em}',
   /* The prose that belongs to one item: a step above body, still plain text. */
   /* Item prose sits one level in from its heading, so the heading stays the anchor. */
   'p.item-body{font-size:var(--r-fs-item-body);line-height:1.8;margin:10px 0 10px 16px}',
@@ -477,7 +409,9 @@ const REPORT_HTML_STYLE = [
   'ul{margin:8px 0;padding-left:20px}',
   'li{margin:5px 0}',
   'a{color:var(--r-accent);text-decoration:none}a:hover{text-decoration:underline}',
-  'strong{color:var(--r-ink-1)}',
+  /* Key facts the writer bolded (counts, percentages, risk words) read as the
+     report's highlighted layer: accent colour instead of same-ink bold. */
+  'strong{color:var(--r-accent);font-weight:700}',
   'code{background:var(--r-fill);padding:1px 5px;border-radius:4px;font-size:.9em;font-family:var(--r-font-mono)}',
   'hr{border:0;border-top:1px solid var(--r-line-2);margin:22px 0}',
   '@media (prefers-color-scheme:dark){',

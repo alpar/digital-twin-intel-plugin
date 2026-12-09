@@ -51,11 +51,6 @@ export interface TemplateDefaults {
   reportRoot: string
 }
 
-export interface NextStart {
-  date: string
-  time: string
-}
-
 interface ParsedFrontmatter {
   meta: Record<string, unknown>
   body: string
@@ -206,25 +201,6 @@ export function unresolvedVars(text: string): string[] {
 }
 
 function pad(n: number): string { return String(n).padStart(2, '0') }
-
-export function nextStart(template: Template, now: Date = new Date()): NextStart {
-  const parts = String(template.time).split(':')
-  const hour = Number(parts[0])
-  const minute = Number(parts[1])
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0, 0)
-  if (template.cadence === 'daily') {
-    if (date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1)
-  } else if (template.cadence === 'weekly') {
-    const target = Array.isArray(template.weekdays) && template.weekdays.length > 0 ? Number(template.weekdays[0]) : 1
-    while (date.getDay() !== target || date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1)
-  } else if (template.cadence === 'monthly') {
-    date.setDate(1)
-    date.setMonth(date.getMonth() + 1)
-  } else {
-    throw invalidInput('unsupported cadence: ' + template.cadence, { cadence: template.cadence })
-  }
-  return { date: date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()), time: pad(hour) + ':' + pad(minute) + ':00' }
-}
 
 export function defaultVars(template: Template, args: TemplateArgs, config: TemplateConfig): TemplateDefaults {
   const now = new Date()

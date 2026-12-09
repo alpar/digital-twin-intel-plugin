@@ -33,7 +33,7 @@
           onRefresh && onRefresh();
           return;
         }
-        await postJson('/task/action', { id: task.id, action });
+        await postJson('/task/action', { id: task.id, action, copySuffix: action === 'duplicate' ? t('copySuffix') : undefined });
         onRefresh && onRefresh();
       } catch (e) {
         // A silent catch here would look like a dead button: the row must say
@@ -79,6 +79,16 @@
     return h('div', { className: 'ddi-menu-wrap' }, parts);
   }
 
+  /**
+   * A task's category, normalised to a known kind. The icon tile and the
+   * category tag share this one value, so they always draw in the same colour
+   * family (CapGen's rule). Unknown categories fall back to daily.
+   */
+  function taskCategory(task) {
+    const key = String((task && task.category) || '')
+    return Object.prototype.hasOwnProperty.call(KIND_GLYPHS, key) ? key : 'daily'
+  }
+
   /** One task row: the six columns the list needs, plus an inline action menu. */
   function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
@@ -91,32 +101,33 @@
         onChange: () => onPick && onPick(),
         onClick: event => event.stopPropagation(),
       }),
-      h('div', { className: 'ddi-task-iconcell' }, h(KindIcon, { category: task.category })),
+      h('div', { className: 'ddi-task-iconcell' }, h(KindIcon, { category: taskCategory(task) })),
       h('div', { className: 'ddi-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } },
         h('div', { className: 'ddi-task-namerow' },
           h('span', { className: 'ddi-card-title' }, task.title || task.id),
-          task.category ? h('span', { className: 'ddi-cat ddi-cat-' + String(task.category) },
-            (COPY[locale()].categories || {})[task.category] || task.category) : null,
+          h('span', { className: 'ddi-cat ddi-cat-' + taskCategory(task) },
+            (COPY[locale()].categories || {})[taskCategory(task)] || taskCategory(task)),
           task.origin === 'builtin' ? h('span', { className: 'ddi-tag' }, t('builtin')) : null),
         task.description ? h('div', { className: 'ddi-task-desc' }, task.description) : null),
       h('div', { className: 'ddi-task-sched' },
-        h('div', { className: 'ddi-task-sched-trigger' }, task.trigger || '—'),
+        h('div', { className: 'ddi-task-sched-trigger' }, scheduleLine(task) || '—'),
         task.timeZone ? h('div', { className: 'ddi-task-sched-zone' }, task.timeZone) : null),
       h('div', { className: 'ddi-task-next' },
         h('div', { className: 'ddi-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
         task.nextRunAt ? h('div', { className: 'ddi-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
       h('div', { className: 'ddi-task-statuscell' },
-        h('span', { className: 'ddi-pill' + pillClass }, statusLabel),
+        h(Pill, { className: 'ddi-pill' + pillClass }, statusLabel),
         h(TaskRowMenu, { task, onOpen, onRefresh })));
   }
 
 
-  const WEEKDAYS = [
-    { value: 1, label: '一' }, { value: 2, label: '二' }, { value: 3, label: '三' },
-    { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
-    { value: 7, label: '日' },
-  ];
+  // Letters only; the full name comes from the locale table so an English page
+  // never shows 周一. Values stay numeric because that is what the trigger stores.
+  const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map(value => ({
+    value,
+    get label() { return (COPY[locale()].weekdayLetters || [])[value - 1] || String(value) },
+  }));
   // CapGen's list: the handful of zones a scheduled task realistically lands
   // on. The scheduler itself accepts any IANA zone, so a task already saved on
   // another zone keeps working — only the picker is short.
@@ -167,18 +178,27 @@
       const days = Array.isArray(task.weekdays)
         ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
         : [];
-      const labels = days.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '')
-        .filter(Boolean).join('、');
-      return labels ? '每周' + labels : '每周';
+      const names = COPY[locale()].weekdayNames || [];
+      const labels = days.map(day => names[day - 1] || '')
+        .filter(Boolean).join(COPY[locale()].listSep || '、');
+      return labels ? t('freqWeekly') + labels : t('freqWeekly');
     }
     if (kind === 'monthly' || kind === 'cron') {
       const dom = task.dayOfMonth;
-      if (dom === 'last') return '每月月末';
+      if (dom === 'last') return t('freqMonthly') + t('dayOfMonthLast');
       const day = Number(dom);
-      return Number.isFinite(day) && day >= 1 && day <= 31 ? '每月 ' + day + ' 日' : '每月';
+      return Number.isFinite(day) && day >= 1 && day <= 31
+        ? t('freqMonthly') + ' ' + t('dayOfMonthItem', { day }) : t('freqMonthly');
     }
-    if (kind === 'once' || kind === 'at') return '单次';
-    return '每天';
+    if (kind === 'once' || kind === 'at') return t('freqOnce');
+    return t('freqDaily');
+  }
+
+  /** Schedule line for a row or card: the headline plus the clock. */
+  function scheduleLine(item) {
+    const head = scheduleHeadline(item);
+    const time = String((item && item.time) || '').slice(0, 5);
+    return time ? head + ' ' + time : head;
   }
 
   /** Last-run status word for the overview card, plus its run-status tone. */
@@ -230,7 +250,9 @@
   }
   function TaskDetail({ task, onBack, version, onChanged, onOpenSession }) {
     const [pane, setPane] = React.useState('overview');
-    const runsState = useEndpoint('/runs?taskId=' + encodeURIComponent(task.id), version);
+    // The per-task run list pages too: same hook as the runs page, so a long
+    // history is never fetched whole just to show the first screen.
+    const runsPaged = usePagedList('/runs?taskId=' + encodeURIComponent(task.id), version, 'runs', 20);
     const noticesState = useEndpoint('/notices', version);
     const modesState = useEndpoint('/modes', 0);
     // A template carries no workspace of its own: it runs in the default one the
@@ -256,22 +278,33 @@
         const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
         return h('div', { className: 'ddi-detail-pane' }, mine.map((item, index) =>
           h('div', { key: String(index), className: 'ddi-notice-row' },
-            h('span', { className: 'ddi-pill' + tone(item.level) }, item.level),
+            h(Pill, { className: 'ddi-pill' + tone(item.level) }, item.level),
             h('span', { className: 'ddi-notice-title' }, item.title),
             h('span', { className: 'ddi-card-meta' }, item.detail))));
       });
     } else if (pane === 'runs') {
-      body = h(StateBlock, { state: runsState, onRetry: () => location.reload(), skeleton: h(DetailSkeleton) }, data => {
-        const runs = Array.isArray(data.runs) ? data.runs : [];
-        if (runs.length === 0) return h(Empty, { title: t('noRunRecord') });
-        return h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
-          h(RunRow, {
-            key: String(run.runId || run.sessionId || index), run,
-            onCancel: onChanged, onOpenSession: onOpenSession,
-          })));
-      });
+      const paged = runsPaged.state;
+      const runs = paged.items;
+      if (paged.status === 'loading' && runs.length === 0) {
+        body = h(DetailSkeleton);
+      } else if (paged.status === 'error' && runs.length === 0) {
+        body = h('div', { className: 'ddi-error' },
+          h('div', { className: 'ddi-error-text' }, t('loadFailed', { message: paged.error })),
+          h(UiButton, { className: 'ddi-btn', type: 'button', onClick: () => runsPaged.reload() }, t('retry')));
+      } else if (runs.length === 0) {
+        body = h(Empty, { title: t('noRunRecord') });
+      } else {
+        body = h('div', null,
+          paged.status === 'error' ? h(ErrorBanner, { message: paged.error, code: paged.code, onRetry: () => runsPaged.reload() }) : null,
+          h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
+            h(RunRow, {
+              key: String(run.runId || run.sessionId || index), run,
+              onCancel: onChanged, onOpenSession: onOpenSession,
+            }))),
+          h(Pager, { shown: runs.length, total: paged.total, hasMore: paged.hasMore, onMore: runsPaged.loadMore }));
+      }
     } else {
-      const runs = runsState.data && Array.isArray(runsState.data.runs) ? runsState.data.runs : [];
+      const runs = runsPaged.state.items;
       const catLabel = (COPY[locale()].categories || {})[task.category] || task.category || '—';
       const originLabel = task.origin === 'builtin' ? t('originBuiltin') : (task.origin === 'custom' ? t('originCustom') : '—');
       const modeHit = (modesState.data && Array.isArray(modesState.data.modes) ? modesState.data.modes : []).find(item => String(item.id) === String(task.mode));
@@ -319,15 +352,15 @@
       });
     }
     return h('div', { className: 'ddi-detail' },
-      h('div', null, h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
+      h('div', null, h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
       h('div', { className: 'ddi-detail-head' },
         h('div', { className: 'ddi-detail-titlerow' },
           h('div', { className: 'ddi-detail-identity' },
-            h(KindIcon, { category: task.category, size: 'lg' }),
+            h(KindIcon, { category: taskCategory(task), size: 'lg' }),
             h('div', { className: 'ddi-detail-heading' },
               h('div', { className: 'ddi-detail-namerow' },
                 h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
-                h('span', { className: 'ddi-pill ' + (task.state === 'dormant' ? 'ddi-pill-warn' : task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
+                h(Pill, { className: 'ddi-pill ' + (task.state === 'dormant' ? 'ddi-pill-warn' : task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
                   task.state === 'dormant' ? t('notAdded') : task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
               task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
           h('div', { className: 'ddi-row-gap' },
@@ -369,7 +402,7 @@
                 onBack && onBack();
                 onChanged && onChanged();
               } }))),
-        h('div', { className: 'ddi-card-meta' }, task.trigger || '')),
+        h('div', { className: 'ddi-card-meta' }, scheduleLine(task))),
       h(SegmentedControl, { id: 'ddi-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
       body);
   }

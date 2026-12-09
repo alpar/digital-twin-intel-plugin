@@ -60,7 +60,12 @@ export interface Notice {
     kind: string;
     taskId: string;
     title: string;
+    /** Chinese fallback; the page renders its own text from `kind` + the numbers. */
     detail: string;
+    /** Failure count for `kind: 'failed'`, in the reader's language on the page. */
+    errorCount?: number;
+    /** Hours since the last run for `kind: 'stale'`. */
+    hours?: number;
 }
 /**
  * Runs per calendar day for the trailing window. Every cell is counted from a

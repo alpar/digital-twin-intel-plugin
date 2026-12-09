@@ -3,6 +3,7 @@
  * scheduler snapshot. The engine's runs.jsonl is the only source of truth.
  */
 import { ERROR_CODES } from '../contract.js'
+import { pageByCursor, parsePaging } from '../server/paging.js'
 import { badRequest } from '../errors.js'
 import {
   buildHeatmap,
@@ -16,6 +17,11 @@ import {
 } from '../server/index.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
+/** Stable row id used as the paging cursor: a run's own id, else its session. */
+function runKeyOf(run: Record<string, unknown>): string {
+  return String(run.runId || run.sessionId || '')
+}
+
 export function createRunsService(ctx: PageContext): PageHandlers {
   return {
     'runs.list'(request: PageRequest): void {
@@ -24,16 +30,15 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       const state = request.url.searchParams.get('state') || 'all'
       const days = Number(request.url.searchParams.get('days')) || 0
       const filtered = filterRuns(all, { taskId, state, days })
-      // Cursor paging over an already-ordered list: offset is a position, not a
-      // timestamp, so a new run arriving mid-scroll cannot shift the window.
-      const offset = Math.max(0, Number(request.url.searchParams.get('offset')) || 0)
-      const limit = Math.max(1, Math.min(200, Number(request.url.searchParams.get('limit')) || 40))
-      const runs = filtered.slice(offset, offset + limit)
+      // Cursor paging, shared with every other list (see server/paging.ts).
+      const paging = parsePaging(request.url)
+      const page = pageByCursor(filtered, paging, runKeyOf)
       // Counts ignore the state filter so every chip shows its own total.
       const counts = runCounts(all, { taskId, days })
       request.json(200, {
-        runs, total: filtered.length, offset, limit, counts,
-        hasMore: offset + runs.length < filtered.length,
+        runs: page.items, total: page.total, limit: paging.limit, counts,
+        nextBefore: page.nextBefore,
+        hasMore: page.hasMore,
       })
     },
 

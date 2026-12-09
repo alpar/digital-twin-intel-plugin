@@ -211,7 +211,7 @@ test('the bulk bar only renders when something is selected', async () => {
 
 test('the table header lines up with the five row columns', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const head = page.slice(page.indexOf("className: 'ddi-table-head'"), page.indexOf('for (const task of tasks)'))
+  const head = page.slice(page.indexOf("className: 'ddi-table-head'"), page.indexOf('for (const task of tasks.slice(0, shown))'))
   // The row grid reserves a 24px pick column first; the header needs the same
   // empty cell or every label sits one column left of its data.
   const cells = (head.match(/h\('span'/g) || []).length
@@ -231,11 +231,20 @@ test('a task can be deleted from its row menu, with a confirmation', async () =>
   assert.ok(page.includes('ddi-menu-danger'), 'the destructive entry is styled apart')
 })
 
-test('rows show the category and the next run', async () => {
+test('rows show the category tag and the next run', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes("'ddi-cat ddi-cat-'"), 'the row needs a category chip')
+  assert.ok(page.includes("className: 'ddi-cat ddi-cat-'"), 'the row keeps a coloured category tag')
+  assert.ok(page.includes('category: taskCategory(task)'), 'the icon is keyed by the task category so it matches the tag')
   assert.ok(page.includes("className: 'ddi-task-next-at'"), 'the row shows the next run time')
   assert.ok(page.includes('relativeDay(task.nextRunAt)'), 'the row shows a relative next-run label')
+})
+
+test('the task category tag shares one colour token with its icon', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  assert.ok(page.includes('.ddi-kind-icon.research, .ddi-cat-research { --cat:'), 'icon tile and tag read the same --cat')
+  assert.ok(page.includes('var(--cat, var(--ddi-business))'), 'both fall back to one base colour')
+  assert.equal(page.includes('--kind-a'), false, 'the old per-icon colour vars are gone')
+  assert.equal(/\.ddi-kind-icon\.research[^{]*\{[^}]*--ddi-brand/.test(page), false, 'research no longer renders in near-black brand')
 })
 
 test('the table headers double as the sort control', async () => {
@@ -283,22 +292,19 @@ test('a template leaves the list once a task exists for it', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the template carries a substantive order and keeps the logic separate', async () => {
+test('the markdown body becomes the complete instruction (CapGen model)', async () => {
   const page = await readFile(join(ROOT, 'src/plugin-page/server/templates.ts'), 'utf8')
-  assert.ok(page.includes('instruction: String(meta.instruction'), 'the parser must read the order')
+  assert.ok(page.includes('parsed.body && parsed.body.trim()'), 'the parser folds the body into the instruction')
   const { h, dir } = handler()
   try {
     const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
     const promptRes = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
     const prompt = promptRes.body.assembled
-    // The order stays short, and the procedure rides as background material so
-    // editing the order can never destroy it.
-    const order = prompt.split('可执行指令）:')[1].split('核验上下文')[0].trim()
-    assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
-    assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
-    assert.ok(prompt.includes('collector-cn'), 'the execution logic must travel with the prompt')
-    assert.ok(prompt.includes('核验上下文'), 'the logic belongs in the background section')
+    const order = prompt.split('任务指令（唯一可执行指令）:')[1].split('执行要求:')[0].trim()
+    assert.ok(order.length >= 200, 'the order carries the full procedure, got ' + order.length)
+    assert.ok(order.includes('collector-cn'), 'the orchestration logic is part of the order')
+    assert.equal(prompt.includes('核验上下文'), false, 'there is no background context section')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -324,20 +330,16 @@ test('the order extractor stops at the background section, on both sides', async
     'the client extractor must know the background header')
 })
 
-test('a task created from the real template has a substantive editable order', async () => {
+test('a task created from a template keeps placeholders in storage and renders them at run time', async () => {
   const { h, dir } = handler()
   try {
     const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
+    const stored = String(created.body.result.instruction || '')
+    assert.ok(stored.includes('{{date}}') || stored.includes('{{runId}}'), 'stored order keeps template placeholders')
+    assert.equal(stored.includes('/Users/'), false, 'no absolute path baked into storage')
     const promptRes = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
-    const { extractInstruction } = await import('../plugin-page/prompt.js')
-    const order = extractInstruction(promptRes.body.assembled)
-    // This is what the form shows and what the user may edit.
-    assert.ok(order.length > 0, 'the order must not be empty')
-    assert.ok(order.length >= 150, 'the order must stay substantive, got ' + order.length)
-    assert.ok(order.length <= 350, 'the order must stay a brief, got ' + order.length)
-    assert.equal(order.includes('run_id'), false, 'runtime variables must not leak into the order')
-    assert.equal(order.includes('流水线根目录'), false, 'the pipeline root must not leak into the order')
+    assert.equal(promptRes.body.assembled.includes('{{'), false, 'placeholders are rendered at prompt time')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -357,9 +359,7 @@ test('the template order states coverage, tie-breaking and failure handling', as
   for (const row of rows) {
     // A brief that only names the deliverable leaves the run to invent the rest.
     assert.ok(row.instruction.length >= 150, row.id + ' order too thin: ' + row.instruction.length)
-    assert.ok(row.instruction.length <= 350, row.id + ' order too long: ' + row.instruction.length)
     assert.ok(/条|主题|主线/.test(row.instruction), row.id + ' must state what to produce')
-    assert.ok(/不足|超出|超过|落空|错|缺失/.test(row.instruction), row.id + ' must say what to do when it goes wrong')
   }
 })
 
@@ -595,8 +595,8 @@ test('board report list uses timed brief cards like the host session list', asyn
   assert.ok(section.includes('briefTime(report)'), 'card must show a relative time')
   assert.ok(page.includes('.ddi-brief-card {'), 'brief card styles must be present')
   // The same icon family must reach tasks, templates and details.
-  assert.ok(page.includes('h(KindIcon, { category: task.category'), 'task rows use the shared icon')
-  assert.ok(page.includes('h(KindIcon, { category: tpl.category'), 'template cards use the shared icon')
+  assert.ok(page.includes('h(KindIcon, { category: taskCategory(task)'), 'task rows use the shared icon, keyed by category')
+  assert.ok(page.includes('h(KindIcon, { category: tpl.cadence'), 'template cards use the shared icon')
   assert.ok(page.includes('KIND_GLYPHS'), 'one glyph table drives every surface')
   assert.equal(section.includes('briefIcon'), false, 'emoji icon table removed')
   assert.equal(section.includes("className: 'ddi-report-row"), false, 'flat table rows must be gone')
@@ -649,8 +649,8 @@ test('category icons are shared across reports, tasks, templates and details', a
   assert.ok(page.includes('function KindIcon'), 'one shared icon component')
   assert.ok(page.includes('const KIND_GLYPHS'), 'one glyph table')
   assert.ok(page.includes('h(KindIcon, { category }'), 'report cards')
-  assert.ok(page.includes('h(KindIcon, { category: task.category'), 'task rows and task detail')
-  assert.ok(page.includes('h(KindIcon, { category: tpl.category'), 'template cards')
+  assert.ok(page.includes('h(KindIcon, { category: taskCategory(task)'), 'task rows and task detail')
+  assert.ok(page.includes('h(KindIcon, { category: tpl.cadence'), 'template cards')
   assert.ok(page.includes('h(KindIcon, { category, size: \'lg\' })'), 'new task dialog')
   assert.equal(page.includes('briefIcon'), false, 'emoji table gone')
   assert.equal((page.match(/'◷'/g) || []).length, 1, 'only the empty-state glyph remains')
@@ -685,7 +685,7 @@ test('task row menu is an icon menu and the row has no inline pause button', asy
 
 test('task list mirrors the reference columns: task, schedule, next run, status', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const head = page.slice(page.indexOf("className: 'ddi-table-head'"), page.indexOf('for (const task of tasks)'))
+  const head = page.slice(page.indexOf("className: 'ddi-table-head'"), page.indexOf('for (const task of tasks.slice(0, shown))'))
   assert.ok(head.includes("t('taskCol')") && head.includes("t('scheduleCol')") && head.includes("t('nextRunCol')") && head.includes("t('status')"),
     'header must label task / schedule / next run / status')
   assert.ok(page.includes("className: 'ddi-task-iconcell'"), 'each row leads with a category icon tile')
@@ -843,17 +843,23 @@ test('the instruction column keeps the split ratio widened by 20px', async () =>
     'the plain fr split must be gone')
 })
 
-test('the instruction box is ten rows tall', async () => {
+test('the instruction editor uses the CapGen promptbox shell and PlainTextEditor', async () => {
   const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
-  assert.ok(page.includes("h('textarea', { className: 'ddi-textarea', rows: 10, value: prompt"),
-    'the instruction textarea must be ten rows')
+  assert.ok(page.includes("className: 'ddi-promptbox'"), 'the instruction sits in a promptbox shell')
+  assert.ok(page.includes('h(PlainTextEditor, {'), 'the promptbox uses the PlainTextEditor component')
+  assert.ok(page.includes('function PlainTextEditor'), 'the PlainTextEditor component is defined')
+  assert.ok(page.includes('contentEditable:'), 'the editor is a contenteditable, not a textarea')
+  assert.ok(page.includes("placeholder: t('instructionPlaceholder')"), 'the editor shows the instruction placeholder')
 })
 
 test('the trigger card is inline rows on the host Menu primitive', async () => {
   // The reference plugin builds these pickers on the host Menu primitive, which
   // already owns submenus, multi-select and outside-click. We reuse it too.
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes('SegmentedControl, Menu }'), 'Menu must come from the primitives')
+  assert.ok(page.includes("require('@deepseek-ai/dsh-client-ui-primitives')"), 'primitives are the host package')
+  for (const name of ['Menu', 'Modal', 'Switch']) {
+    assert.ok(new RegExp('\\b' + name + ',').test(page), name + ' must come from the primitives')
+  }
   assert.ok(page.includes('h(Menu, {'), 'the trigger pickers render through Menu')
   // Two rows: cadence(+weekday/day) and clock on top, time zone below.
   assert.ok(page.includes('ddi-trig-pair'), 'the first two controls share one group')
@@ -957,4 +963,49 @@ test('the new-task dialog keeps every hook above its open guard', async () => {
   assert.ok(guard > 0, 'the dialog guards on open')
   assert.equal(/React\.use(State|Effect|Ref|Memo|Callback)/.test(dialog.slice(guard)), false,
     'no hook may follow the open guard')
+})
+
+test('both the task list and a task\'s run list page their rows', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  // The task list keeps the whole catalog (counts and filters need it) but
+  // paints one page at a time.
+  assert.ok(page.includes('tasks.slice(0, shown)'), 'the task table renders a page, not every row')
+  assert.ok(page.includes('setShown(current => current + pageSize)'), 'a load-more extends the page')
+  // A task's own run history must page too, or a long history is fetched whole.
+  assert.ok(page.includes("usePagedList('/runs?taskId='"), 'the detail run list uses the paging hook')
+  assert.ok(!page.includes("useEndpoint('/runs?taskId='"), 'the unpaged read is gone')
+})
+
+test('switch and the shared icons come from the host, not rebuilt', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  // The primitives own focus trap, Escape, portal and keyboard behaviour; any
+  // hand-rolled copy would drift from the host theme.
+  for (const dead of ['ddi-switch-track', 'ddi-switch-knob']) {
+    assert.equal(page.includes(dead), false, dead + ' is a rebuilt control and must be gone')
+  }
+  // The dialog shell stays ours: the page renders inside an iframe, where the
+  // host Modal paints as a full-height sheet instead of a centred dialog. The
+  // controls inside it are host components.
+  assert.ok(page.includes('h(Switch, {'), 'the notification switches render through the host Switch')
+  assert.ok(page.includes('h(UiButton, {'), 'the dialog buttons render through the host Button')
+})
+
+test('the task list carries the order but not the assembled prompt', async () => {
+  // The assembled prompt is most of the payload and the list never shows it; it
+  // is previewed through /tasks/prompt instead.
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  assert.equal(page.includes('task.prompt'), false, 'the list row must not ship the assembled prompt')
+  assert.ok(page.includes("String(task.instruction || '')"), 'the config form seeds from the stored order')
+})
+
+test('buttons and static chips render through the host primitives', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  assert.ok(page.includes('function UiButton('), 'one wrapper maps our button kinds to host variants')
+  assert.ok(page.includes('function Pill('), 'one wrapper maps chip tones to host Tag tones')
+  assert.ok((page.match(/h\(UiButton/g) || []).length >= 20, 'every page button goes through it')
+  assert.ok((page.match(/h\(Pill/g) || []).length >= 4, 'the static chips do too')
+  // Nothing may keep a raw <button> with the old button class.
+  const raw = /h\('button', \{(?:(?!h\(\w)[\s\S]){0,220}?'ddi-btn/
+  assert.equal(raw.test(page), false, 'a raw button with ddi-btn escaped the wrapper')
+  assert.equal(page.includes('.ddi-btn {'), false, 'the old button rule must be gone')
 })

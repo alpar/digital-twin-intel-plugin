@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { checkDailyReport } from '../../automation/lib/report-gate.js'
 import { ERROR_CODES } from '../contract.js'
+import { pageByCursor, parsePaging } from '../server/paging.js'
 import { badRequest } from '../errors.js'
 import {
   listReports,
@@ -38,8 +39,7 @@ export function createReportsService(ctx: PageContext): PageHandlers {
     'reports.list'(request: PageRequest): void {
       const all = listReports(ctx.reportRoot)
       const days = Number(request.url.searchParams.get('days')) || 0
-      const offset = Math.max(0, Number(request.url.searchParams.get('offset')) || 0)
-      const limit = Math.max(1, Math.min(120, Number(request.url.searchParams.get('limit')) || 20))
+      const paging = parsePaging(request.url, 20)
       let filtered = all
       if (days > 0) {
         // Weekly/monthly keys are not calendar dates; filter by real mtime so
@@ -52,10 +52,11 @@ export function createReportsService(ctx: PageContext): PageHandlers {
         })
       }
       const capped = filtered.slice(0, ctx.maxReports)
-      const reports = capped.slice(offset, offset + limit)
+      const page = pageByCursor(capped, paging, report => String(report.key || report.file || ''))
       request.json(200, {
-        reports, reportRoot: ctx.reportRoot, total: capped.length, offset, limit,
-        hasMore: offset + reports.length < capped.length,
+        reports: page.items, reportRoot: ctx.reportRoot, total: page.total, limit: paging.limit,
+        nextBefore: page.nextBefore,
+        hasMore: page.hasMore,
       })
     },
 
@@ -63,7 +64,7 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       const date = request.url.searchParams.get('date') || ''
       const file = resolveReportPath(ctx.reportRoot, date)
       if (!file) {
-        request.html(404, '<!doctype html><meta charset="utf-8"><h1>报告不存在</h1>')
+        request.html(404, '<!doctype html><meta charset="utf-8"><h1>报告不存在 / Report not found</h1>')
         return
       }
       // The plugin owns the reading view: one renderer means one look. A writer

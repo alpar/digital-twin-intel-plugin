@@ -152,9 +152,6 @@
     .ddi-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
       gap: 12px; align-items: start; }
     /* The four schedule controls read as one band: category, cadence, clock, zone. */
-    .ddi-schedule-row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.9fr) minmax(100px,.7fr) minmax(0,1fr);
-      gap: 12px; align-items: start; }
-    .ddi-schedule-row .ddi-input-time { width: 100%; }
     .ddi-form-span { display: block; }
     /* Left is the instruction box, right the workspace/mode/trigger column.
        The right side carries three selects in a row, so it gets the wider
@@ -176,26 +173,16 @@
       border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-panel);
       background: var(--ddi-surface-alt); }
     .ddi-count { margin-left: auto; font-weight: 400; color: var(--ddi-caption); }
-    .ddi-static { font-size: 12.5px; color: var(--ddi-text-dim); }
-    .ddi-static-control { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
-      border-radius: 6px; background: var(--ddi-surface-alt);
-      box-shadow: inset 0 0 0 0.5px var(--ddi-line-soft); white-space: nowrap; }
-    .ddi-static-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
-      border-radius: 6px; background: var(--ddi-surface-alt); width: 100%; }
     .ddi-field-note { font-size: 11px; line-height: 16px; color: var(--ddi-caption); }
-    .ddi-trigger-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
-    .ddi-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .ddi-inline-label { font-size: 11px; color: var(--ddi-caption); }
     .ddi-row-between { justify-content: space-between; width: 100%; }
     /* One row per notification: label left, switch right, like a settings list. */
     .ddi-notify-row { display: flex; align-items: center; justify-content: space-between;
       gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 0.5px solid var(--ddi-line-soft);
-      background: transparent; font: inherit; cursor: pointer; text-align: left; }
+      background: transparent; font: inherit; text-align: left; }
     .ddi-notify-row:first-of-type { border-top: 0; }
     .ddi-notify-label { font-size: 12.5px; color: var(--ddi-text); }
-    .ddi-notify-row .ddi-switch-on { background: var(--ddi-business); box-shadow: none; }
     .ddi-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
-    @media (max-width: 900px) { .ddi-form-split, .ddi-form-row2, .ddi-schedule-row { grid-template-columns: minmax(0,1fr); }
+    @media (max-width: 900px) { .ddi-form-split, .ddi-form-row2 { grid-template-columns: minmax(0,1fr); }
       .ddi-run-summary { grid-template-columns: minmax(0,1fr); }
       .ddi-run-actions { grid-template-columns: minmax(0,1fr); } }
     .ddi-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
@@ -212,9 +199,23 @@
     .ddi-textarea { padding: 7px 10px; resize: vertical; line-height: 19px; }
     .ddi-input:focus, .ddi-select:focus, .ddi-textarea:focus { outline: none; border-color: var(--ddi-brand); }
     .ddi-input:focus-visible, .ddi-select:focus-visible, .ddi-textarea:focus-visible { outline: 2px solid color-mix(in srgb, var(--ddi-brand) 22%, transparent); outline-offset: 0; border-color: var(--ddi-brand); }
+    /* Task instruction editor: CapGen's promptbox — a rounded bordered shell
+       around a borderless editor, with the focus ring on the shell. */
+    .ddi-promptbox { overflow: hidden; box-sizing: border-box; border: 0.5px solid var(--ddi-line);
+      border-radius: 16px; background: var(--ddi-surface-sunken); transition: border-color .15s; }
+    .ddi-promptbox:hover { border-color: var(--ddi-text-mute); }
+    .ddi-promptbox:focus-within { border-color: var(--ddi-brand);
+      outline: 2px solid color-mix(in srgb, var(--ddi-brand) 22%, transparent); outline-offset: 0; }
+    .ddi-promptbox[data-invalid="true"] { border-color: var(--ddi-err); }
+    .ddi-prompt-editor { box-sizing: border-box; width: 100%; min-height: 195px; padding: 13px 14px;
+      border: 0; border-radius: 0; background: transparent; color: var(--ddi-text);
+      font: inherit; font-size: 13px; line-height: 21px; white-space: pre-wrap;
+      overflow-wrap: anywhere; overflow-y: auto; outline: 0; }
+    .ddi-prompt-editor:empty:before { content: attr(data-placeholder); color: var(--ddi-caption); pointer-events: none; }
+    .ddi-prompt-editor[contenteditable="false"] { color: var(--ddi-text-mute); opacity: .8; cursor: not-allowed; }
     /* Keyboard focus was invisible on the card and button surfaces. */
     .ddi-card-click:focus-visible, .ddi-task-main:focus-visible, .ddi-stat-btn:focus-visible,
-    .ddi-btn:focus-visible, .ddi-filter:focus-visible, .ddi-day:focus-visible,
+    .ddi-filter:focus-visible,
     .ddi-rail-link:focus-visible, .ddi-rail-toggle:focus-visible, .ddi-menu-btn:focus-visible,
     .ddi-menu-item:focus-visible, .ddi-heat-cell:focus-visible {
       outline: 2px solid var(--ddi-focus); outline-offset: -2px; }
@@ -223,25 +224,8 @@
     /* Card selects read full-width: workspace and mode titles are long and the
        fixed 120px above clipped them inside the side card. */
     .ddi-select-block { width: 100%; min-width: 0; }
-    .ddi-days { display: flex; gap: 6px; }
-    .ddi-day { width: 30px; height: 30px; font-size: 12px; border-radius: 8px; cursor: pointer;
-      color: var(--ddi-text-dim); background: var(--ddi-surface);
-      border: 0.5px solid var(--ddi-border); }
-    .ddi-day-on { color: var(--ddi-brand); border-color: var(--ddi-brand); }
     /* A switch reads as state at a glance; a checkbox next to a label does not. */
     .ddi-notify { display: flex; flex-direction: column; gap: 6px; }
-    .ddi-switch { display: flex; align-items: center; gap: 10px; padding: 0; border: 0;
-      background: transparent; font: inherit; cursor: pointer; text-align: left; }
-    .ddi-switch-track { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
-      background: var(--ddi-surface-alt); box-shadow: inset 0 0 0 0.5px var(--ddi-border);
-      transition: background .15s; }
-    .ddi-switch-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
-      border-radius: 50%; background: var(--ddi-card); box-shadow: 0 1px 2px rgba(0,0,0,.2);
-      transition: transform .15s; }
-    .ddi-switch-on .ddi-switch-track { background: var(--ddi-business); box-shadow: none; }
-    .ddi-switch-on .ddi-switch-knob { transform: translateX(14px); }
-    .ddi-switch-label { font-size: 12.5px; color: var(--ddi-text); }
-    .ddi-switch:focus-visible { outline: 2px solid var(--ddi-focus); outline-offset: 2px; }
     .ddi-form-foot { display: flex; align-items: center; gap: 12px; }
     .ddi-form-ok { font-size: 11.5px; color: var(--ddi-ok); }
     .ddi-advanced { border: 0.5px solid var(--ddi-border); border-radius: 8px; padding: 8px 12px; }
@@ -267,20 +251,6 @@
     .ddi-env-label { font-size: 11.5px; line-height: 17px; color: var(--ddi-caption); }
     .ddi-env-value { font-size: 13px; line-height: 19px; color: var(--ddi-text); word-break: break-word; }
     .ddi-tech-block { display: flex; flex-direction: column; }
-    .ddi-run-mini-list { display: flex; flex-direction: column; }
-    .ddi-run-mini { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center;
-      gap: 10px; padding: 9px 0; border-top: 0.5px solid var(--ddi-line-soft); }
-    .ddi-run-mini:first-child { border-top: 0; }
-    .ddi-run-mini-status { width: 6px; height: 6px; border-radius: 50%; background: var(--ddi-text-mute); }
-    .ddi-run-mini-status[data-status="succeeded"] { background: var(--ddi-ok); }
-    .ddi-run-mini-status[data-status="failed"], .ddi-run-mini-status[data-status="timed_out"],
-    .ddi-run-mini-status[data-status="canceled"], .ddi-run-mini-status[data-status="blocked_requires_user"] { background: var(--ddi-err); }
-    .ddi-run-mini-status[data-status="queued"], .ddi-run-mini-status[data-status="starting"],
-    .ddi-run-mini-status[data-status="running"] { background: var(--ddi-business); }
-    .ddi-run-mini-title { font-size: 12.5px; color: var(--ddi-text); min-width: 0;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ddi-run-mini-meta { font-size: 11.5px; color: var(--ddi-caption); white-space: nowrap;
-      font-variant-numeric: tabular-nums; }
     /* Recent-runs list reuses the runs-page RunRow; inside the panel its card
        chrome is flattened so it reads as a divided list, not a card in a card. */
     .ddi-recent-runs { margin: 0 -16px -8px; }
@@ -393,9 +363,9 @@
        because paused / never-run are not a success signal. */
     .ddi-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0;
       padding: 6px 10px 6px 12px; border-left: 2px solid var(--ddi-border); border-radius: 6px; }
-    .ddi-notice-row:has(.ddi-pill-warn) { border-left-color: var(--ddi-warn);
+    .ddi-notice-row:has([data-tone=warning]) { border-left-color: var(--ddi-warn);
       background: color-mix(in srgb, var(--ddi-warn) 14%, transparent); }
-    .ddi-notice-row:has(.ddi-pill-err) { border-left-color: var(--ddi-err);
+    .ddi-notice-row:has([data-tone=danger]) { border-left-color: var(--ddi-err);
       background: color-mix(in srgb, var(--ddi-err) 14%, transparent); }
     .ddi-notice-title { font-size: 13px; color: var(--ddi-text); white-space: nowrap;
       overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
@@ -446,7 +416,6 @@
       white-space: pre-wrap; word-break: break-word;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto; }
     .ddi-issue-pop-empty { font-size: 11.5px; color: var(--ddi-text-mute); }
-    .ddi-pill-warn { color: var(--ddi-warn); border-color: var(--ddi-warn); }
     .ddi-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .ddi-heat-legendlabel { font-size: 11px; color: var(--ddi-caption); }
     .ddi-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--ddi-caption); }
@@ -471,17 +440,6 @@
       gap: 10px; margin-top: auto; flex-wrap: wrap; }
     .ddi-tpl-foot .ddi-card-meta { min-width: 0; flex: 1 1 90px; white-space: normal; }
     .ddi-tpl-foot .ddi-row-gap { flex: none; flex-wrap: nowrap; }
-    .ddi-pre { font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; margin: 0;
-      color: var(--ddi-text); font-family: inherit; }
-    .ddi-btn { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      color: var(--ddi-text); background: var(--ddi-surface);
-      border: 0.5px solid var(--ddi-border); white-space: nowrap;
-      transition: background .15s, border-color .15s, color .15s; }
-    .ddi-btn:hover:not(:disabled) { background: var(--ddi-hover); }
-    .ddi-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .ddi-btn-primary { background: var(--ddi-business); color: var(--ddi-surface); border-color: transparent; }
-    .ddi-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ddi-business) 88%, var(--ddi-text)); }
     .ddi-card { display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 12px 14px; border: 0.5px solid var(--ddi-line-soft);
       border-radius: var(--ddi-radius-card); background: var(--ddi-card);
@@ -497,7 +455,6 @@
       font-size: 11px; font-weight: 500; line-height: 17px; padding: 1px 6px;
       border-radius: var(--ddi-radius-pill); white-space: nowrap;
       color: var(--ddi-text-dim); background: var(--ddi-surface-sunken); }
-    .ddi-pill-ok { color: var(--ddi-ok); background: var(--ddi-ok-soft); }
     /* Text and fill used the same token, so the label vanished. Tint the fill
        from the error colour instead. */
     .ddi-pill-err { color: var(--ddi-err); background: color-mix(in srgb, var(--ddi-err) 14%, transparent); }
@@ -525,11 +482,6 @@
     .ddi-error-text { font-size: 13px; line-height: 20px; color: var(--ddi-err); }
     .ddi-detail-body { padding: 16px 18px; border: 0.5px solid var(--ddi-line-soft);
       border-radius: var(--ddi-radius-card); background: var(--ddi-card); }
-    .ddi-md { font-size: 13px; line-height: 1.7; color: var(--ddi-text); }
-    .ddi-md-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--ddi-surface-sunken); }
-    .ddi-md-link { color: var(--ddi-brand); text-decoration: none; }
-    .ddi-md-link:hover { text-decoration: underline; }
     .ddi-section-label { font-size: 12px; font-weight: 600; color: var(--ddi-text-mute); margin-top: 26px;
       padding-bottom: 6px; border-bottom: 0.5px solid var(--ddi-line-soft); }
-    .ddi-spinner { font-size: 13px; color: var(--ddi-text-mute); padding: 32px 0; text-align: center; }
   `;

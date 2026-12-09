@@ -30,14 +30,17 @@
             h('div', { className: 'ddi-empty-title' }, t('listEmpty')),
             h('div', { className: 'ddi-empty-hint' }, t('listHint')),
             h('div', { className: 'ddi-empty-actions' },
-              h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
+              h(UiButton, { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: () => onGotoTasks && onGotoTasks() },
                 t('viewTasks') + ' →'))));
         }
       } else {
         // Timed-brief cards: icon + kind + schedule + relative time on top,
         // then the headline and a short digest from the report body. The whole
         // card is the click target, so mouse and keyboard share one affordance.
-        const kinds = (COPY[locale()] || COPY.zh).briefKind || {}
+        // The kind label shares the task-category lexicon: report.category uses
+        // the same keys (daily/weekly/monthly/research/…), and an unknown key
+        // still falls back to the raw value instead of an empty chip.
+        const kinds = (COPY[locale()] || COPY.zh).categories || {}
         const rows = state.items.map(report => {
           const category = report.category || 'daily'
           return h('button', {
@@ -59,11 +62,7 @@
               report.summary || t('items', { count: report.items })));
         });
         parts.push(h('div', { className: 'ddi-brief-list' }, ...rows));
-        parts.push(h('div', { className: 'ddi-pager' },
-          h('span', { className: 'ddi-card-meta' }, state.items.length + ' / ' + state.total),
-          state.hasMore
-            ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: loadMore }, t('loadMore'))
-            : null));
+        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore }));
       }
     }
     return h('div', { className: 'ddi-reports-page' }, parts);
@@ -99,10 +98,10 @@
     };
     return h('div', { className: 'ddi-report-detail' },
       h('div', { className: 'ddi-report-detail-bar' },
-        h('button', { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
+        h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back')),
         h('span', { className: 'ddi-detail-spacer', 'aria-hidden': 'true' }),
         openError ? h('span', { className: 'ddi-action-error' }, openError) : null,
-        h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
+        h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: openTab, title: t('openHtml') }, t('openHtml'))),
       error
         ? h('div', { className: 'ddi-error' }, h('div', { className: 'ddi-error-text' }, t('loadFailed', { message: error })))
         : state.status === 'loading'
@@ -125,9 +124,9 @@
             key: notice.kind + '-' + index,
             className: 'ddi-notice-row',
           },
-            h('span', { className: 'ddi-pill' + tone(notice.level) }, noticeLabel(notice)),
+            h(Pill, { className: 'ddi-pill' + tone(notice.level) }, noticeLabel(notice)),
             h('span', { className: 'ddi-notice-title' }, notice.title),
-            h('span', { className: 'ddi-card-meta' }, notice.detail)))),
+            h('span', { className: 'ddi-card-meta' }, noticeText(notice))))),
       rest > 0 ? h('div', { className: 'ddi-empty-hint' }, t('noticeMore', { count: rest })) : null);
   }
   /**
@@ -179,7 +178,7 @@
       const roomy = week - lastLabelWeek >= 3;
       const show = fresh && !leadingPartial && roomy;
       if (show) lastLabelWeek = week;
-      monthCells.push({ key: week, label: show ? (monthsShort[month] || (month + 1) + '月') : '' });
+      monthCells.push({ key: week, label: show ? (monthsShort[month] || String(month + 1)) : '' });
     }
     const weekdays = COPY[locale()].heatWeekdays || ['', '', '', '', '', '', ''];
     const rangeLabel = (() => {

@@ -157,7 +157,7 @@
     h('div', { className: 'ddi-modal ddi-modal-new', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('newTaskTitle') },
       h('div', { className: 'ddi-modal-head' },
         h('h2', { className: 'ddi-detail-title' }, t('newTaskTitle')),
-        h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
+        h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
       h('div', { className: 'ddi-modal-headline', 'data-invalid': titleError ? 'true' : undefined },
         h(KindIcon, { category, size: 'lg' }),
         h('input', {
@@ -214,19 +214,18 @@
         h('span', { className: 'ddi-field-label' }, t('notifySection')),
         [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
           ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-          h('button', {
-            key, type: 'button', role: 'switch',
-            'aria-checked': notify[key] ? 'true' : 'false',
-            className: 'ddi-notify-row',
-            onClick: () => setNotify(current => ({ ...current, [key]: !current[key] })),
-          }, h('span', { className: 'ddi-notify-label' }, label),
-             h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
-               h('span', { className: 'ddi-switch-knob' })))),
+          h('div', { key, className: 'ddi-notify-row' },
+            h('span', { className: 'ddi-notify-label' }, label),
+            h(Switch, {
+              checked: notify[key] === true,
+              onChange: value => setNotify(current => ({ ...current, [key]: value })),
+              label,
+            }))),
         h('p', { className: 'ddi-empty-hint' }, t('notifyHint'))),
       error ? h('div', { className: 'ddi-action-error', role: 'alert' }, error) : null,
       h('div', { className: 'ddi-modal-actions' },
-        h('button', { className: 'ddi-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
-        h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: create, disabled: busy },
+        h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),
+        h(UiButton, { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: create, disabled: busy },
           busy ? t('creating') : t('create')))));
   }
 
@@ -249,13 +248,14 @@
               'aria-label': tpl.title,
             },
               h('div', { className: 'ddi-tpl-head' },
-                h(KindIcon, { category: tpl.category || 'daily', size: 'sm' }),
+                h(KindIcon, { category: tpl.cadence || 'daily', size: 'sm' }),
                 h('span', { className: 'ddi-tpl-title' }, tpl.title),
-                tpl.category ? h('span', { className: 'ddi-pill' }, tpl.category) : null),
+                h(Pill, { className: 'ddi-pill' }, tpl.cadence === 'weekly' ? t('freqWeekly')
+                  : tpl.cadence === 'monthly' ? t('freqMonthly') : t('freqDaily'))),
               h('div', { className: 'ddi-tpl-summary' }, tpl.description || '—')),
             h('div', { className: 'ddi-tpl-foot' },
-              h('span', { className: 'ddi-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), tpl.trigger].filter(Boolean).join(' · ')),
-              h('button', {
+              h('span', { className: 'ddi-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), scheduleLine(tpl)].filter(Boolean).join(' · ')),
+              h(UiButton, {
                 className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
                 onClick: () => onOpen && onOpen(tpl),
               }, '+ ' + t('addTemplate')))))));

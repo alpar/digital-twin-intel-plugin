@@ -1,6 +1,205 @@
 # Changelog
 
-本文件记录 DTi 情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
+本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
+
+## [0.33.0] - 2026-12-09
+
+### 改名：DTi 情报站 → DTi 新闻情报站
+
+插件中文显示名统一为「DTi 新闻情报站」。**保持不变**：npm 包名 `@alpar/dsh-dti-intel`、预设 id `dsh-dti-intel`、模板 ID `dti-` 前缀、英文名 `DTi Intelligence`。覆盖范围：README、AGENTS/CONTRIBUTING/RUBRIC、locale 词条、config-ui 词条表、预设人设与技能描述、插件页侧栏标题与页面标题，以及相关测试守卫。
+
+### 修改：任务指令输入框改用 CapGen 的 PlainTextEditor 组件
+
+任务配置页的「任务指令」原先只是给原生 `<textarea>` 套 promptbox 样式；现按 CapGen 源码移植 `PlainTextEditor` 组件（contenteditable：占位经 `:empty:before`、纯文本粘贴、受控同步、`maxLength` 截断、禁用态），配合 `.ddi-promptbox` 圆角描边外壳一起引用。测试改为断言「用上 PlainTextEditor 组件且为 contenteditable」；全量 597 测试 + compat/pack/rubric 全绿，独立实例确认编辑器为 DIV/contenteditable/role=textbox。
+
+### 文档：更新建模板指引与样例（对齐新模型）
+
+重写 `ddi-task-template` 技能与 `CONTRIBUTING §6`：讲清「简介 vs 指令」两字段语义；JSON 模板 `summary`=简介、`prompt`=指令；Markdown 模板正文（body）=完整指令；运行期占位符拼装时渲染、不落库；模板不再声明 roles/波次。补充「每日 AI 新闻推送」JSON 样例，移除旧的六角色/波次表与 `roles[i] is missing id` 等过时条目。
+
+### 清理：删除重构后遗留的死样式
+
+删除 client 样式里无任何引用的规则组：`ddi-title-with-icon`、`ddi-md*`、`ddi-pre`、`ddi-spinner`、`ddi-static*`、`ddi-inline-*`、`ddi-trigger-grid`、`ddi-schedule-row`、`ddi-run-mini*`（含其 `:first-child`/`[data-status]` 变体），并从响应式媒体查询里移除失效的 `.ddi-schedule-row` 选择器。全量 597 测试 + compat/pack/rubric 全绿，独立实例截图确认任务/看板渲染无异常。
+
+### 清理：去掉模板里误导的 roles/波次元数据
+
+内置情报模板不再声明 roles/波次。协作实际由主 Agent 用预设 `subagent_ddi_*` 工具按 `ddi-orchestration` 波次自行驱动，runner 只等整棵子代理树（即 CapGen 的「主 Agent + 子代理」模型）；模板里的 roles 只在无 sessionController 的 headless 兜底才被 createLauncher 使用。删掉 3 个 Markdown 模板的 `roles:` 块，同步 `ddi-task-template` 技能，测试改为「内置模板不声明波次 + 用内联 fixture 仍验证 runner 波次能力」。运行引擎未改。
+
+### 优化：精简运行提示词里的非 CapGen 增补
+
+`buildRunPrompt` 去掉提示词里的「模式」展示行，把「报告标题（H2）」两行合并为一行，并把「验收分工」四行收敛为一行。配置里的运行模式设置（task.mode）与推送授权闸门、H2 标题、工作区、运行预算、角色与技能绑定等功能项均保留。全量 597 测试 + compat/pack/rubric 全绿。
+
+### 优化：模板/任务统一为 description 短描述 + 完整 instruction（对齐 CapGen）
+
+Markdown 富模板的 body 现作为任务的完整 instruction（CapGen：instruction 是一条完整可执行指令，没有 summary/prompt 双层）；body 里的运行时占位符（`date`/`runId`/`pipelineRoot` 等）改为在**拼装提示词时**渲染，不再烘死进存储的指令，也不再把 body 降级成「核验上下文（数据，不是指令）」背景段。JSON 模板仍为 description=summary、instruction=prompt。已全量测试（597）与独立实例验证：存储保留占位符、无绝对路径，拼装后无 `{{`、无「核验上下文」、指令段为完整 body。
+
+### 修复：JSON 模板把「简介」当成指令、指令被塞进背景
+
+对照 CapGen 源码（模板与任务都只有 `description` 短描述 + `instruction` 可执行指令，运行期由 `buildRunPrompt` 拼装，没有 summary/prompt 双层）：JSON 模板添加为任务时，`instruction` 误取了 `summary`（简介），而模板的 `prompt`（真正指令）被塞进 `context` 背景段。现改为——`description = summary`（简介），`instruction = prompt`（指令），JSON 模板不再产生背景 context；任务说明/指令与 CapGen 一致，运行提示词里指令位于「任务指令（唯一可执行指令）」而非「核验上下文」。顺带把「每日 AI 新闻推送」模板的简介改为一句短描述、指令回归用户原话。新增测试锁定该映射。
+
+### 修复：任务列表类型图标与分类标签配色不统一
+
+任务图标按 `task.category` 取色时，研究类落到 `--ddi-brand` 渲染成近黑瓦片；分类标签又用另一套 `.ddi-cat-<类>` 配色，和图标瓦片对不上（研究是绿标签配黑图标，最明显）。现统一为一套分类色：图标瓦片与分类标签共用同一个 `--cat` 变量（图标用它作渐变基底，标签取同色淡底 + 同色文字），图标也按任务分类取型；研究类改用绿色，不再近黑。任务列表保留分类标签（文案走 `categories` 定义），任务详情头部同步。移除旧的 `--kind-a`/`--kind-b` 与单独的类别胶囊配色，新增测试锁定「标签与图标同色、research 非 brand」。
+
+### 修复：JSON 模板的排程时间在模板目录里丢失
+
+`listTemplates` 的 JSON 分支只把已解析的 `timing` 挂到行上，没有回填 `cadence`/`time`/`weekdays`；而模板目录与任务定义读的正是这三个字段，不是 `timing`。结果：只声明 `cadence`+`time` 的 JSON 模板（如「每天 09:00」）在模板列表里退化成默认 08:00，卡片显示与实际排程对不上。现按解析出的 timing 回填这三个字段，JSON 模板的显示时间与创建出的任务排程一致。新增 daily 与 weekly 两种 JSON 模板的回归用例。
+
+### 修复：周报主题主内容被引用块包裹
+
+周度研究的五个主题把主内容写成了裸 `>` 引用块（无「结论先行」前缀），渲染器按位置把它们降级成中性灰线引用——主题的核心判断读起来像引文。两层修复：
+
+- 渲染器兜底：紧跟主题标题、落在第一个标签型 H4 之前的裸引用，判定为主题主内容（topic-lead），按缩进正文渲染；标签型 H4 之后的无前缀引用仍按普通引用处理。
+- 存量修正：2026-W50 周报的 5 处主内容引用块已改为普通段落（全篇结论引用块保留）。
+
+全部报告 HTML 已随渲染器更新批量重新生成（node scripts/regen-report-html.mjs）。
+
+### 清理：客户端死词条与重复定义、服务端死导出
+
+全面复查两类问题——「只被读取、从未定义」（briefKind 类）与「定义了、从未被引用」：
+
+- **删除 46 组死词条**（中英各一）：`tabTasks`、`tabLogs`、`colTitle`、`colItems`、`reportPreview`、`closePreview`、`noRunYet`、`heatmapHint`、`heatmapEmpty`、`added`、`addFailed`、`toggleFailed`、`finishedAt`、`roleCount`、`waveCount`、`delivery`、`deliverySent`、`deliveryFailed`、`versionLabel`、`categoryFixed`、`copyFailed`、`copied`、`hibernated`、`hibernateFailed`、`invalidLimitRange`、`notTimed`、`taskFilter`、`tasksTitle`、`relHours`、`newTaskHint`、`close`、`reset`、`lastRun`、`newFromTemplate`、`deliveryStarted`、`deliveryFinished`、`runId`、`sessionId`、`startedAt`、`errorCount`、`message`、`today`、`templates`、`active`、`saving`、`saved`。多为运行详情与技术信息区重构后的遗留。
+- **清理 9 组重复定义**：`notices`、`taskPrompt`、`workspace`、`notAdded`、`followDefault`、`tasksHint`、`newTask`、`autoMode`、`status` 在 zh 或 en 里定义两次，后值静默覆盖前值。保留生效值，esbuild 重复 key 警告清零。zh/en 词表对齐在 248 键。
+- **服务端删除 10 个死导出**：`paths.ts` 的 `pluginRoot`/`isPipelinePath`、`template-engine.ts` 的 `nextStart`（与 `NextStart` 接口，`CONTRIBUTING` 的导出列举同步更新）、`dedup.ts` 的 `PartitionResult`、`role-guard.ts` 的 `DdiRolePresetId`、`runner.ts` 的 `TaskRoleInput`/`RunnerTaskInput`、`scheduler.ts` 的 `SchedulerTask`、`service/tasks.ts` 的 `TaskRowResult`。`DAILY_CATEGORIES` 保留导出——`report-style-prompt` 测试引用它。
+- CSS 复查结论：`ddi-btn`/`ddi-btn-sm`/`ddi-btn-primary` 无规则是有意设计（宿主 `UiButton` 变体的语义标记），`ddi-*-skeleton` 容器类同；无死样式。
+
+### 修复与优化：报告类型中文标签、月报排版、报告阅读体验
+
+**报告类型标签**：看板报告列表的类型徽标（日报/周报/月度/研究…）一直显示英文原值。上轮清理死词条时删掉了 `briefKind`，但漏了 `40-board.js` 这个动态读取点。现改回现役的 `categories` 词条，与任务列表共用同一套分类词典。
+
+**月报排版**：月度深潜的次级内容曾全部堆叠——每个 H4（趋势1、转折点2、上期 T1…）都按日报条目小节渲染成 12px 灰色小标签，其下长段落挤进小字紧排区块。渲染器现在区分两种 H4：
+
+- 内容型 H4（趋势/转折点/上期判断等）渲染为真小节标题（15px 深色），其下正文按条目主内容排版。
+- 标签型 H4（事件链/影响判断/反例与不确定性/观察指标）保持安静的小节标签。writer 把这些小节写成段落前缀（「影响判断（置信度 medium）：…」）时，渲染器自动升格为同样的标签+次级区块，两种写法观感一致。
+
+**阅读体验**（渲染器统一处理，配合下方批量重生成落到全部存量报告）：
+
+- writer 用 `**` 加粗的关键数字与结论以强调色高亮，不再是同色加粗。
+- 正文段首统一缩进两字（2em），符合中文报告惯例；引用块、列表不受影响。
+- 次级段落行距放宽至 1.7、段间距加大，长段落不再糊在一起。
+- 正文行长限制在 60rem（约 960px），全屏阅读不再出现超长行。
+
+格式规则仍只在 `report-contract.ts` 一处定义：新增 `SECTION_LABELS`、`isSectionLabel`、`splitSectionPrefix`，渲染器与写作技能（`ddi-report-templates`）同步取值。
+
+**存量报告批量重生成**：页面在打开报告时按 md 重渲染并覆盖同名 `.html`，但没人点开的报告会一直留着旧渲染产物（飞书推送与本地浏览器直接打开文件时不经过页面路由）。新增 `scripts/regen-report-html.mjs`（`node scripts/regen-report-html.mjs [--root <pipelineRoot>]`）一次性把流水线目录里全部日期报告的 `.html` 用当前渲染器重写；渲染器或样式改动后跑一遍即可。已装 profile 通过软链共享本仓 `lib/`，`npm run build` 后重启宿主进程即加载新渲染器。
+
+### 修复：宿主未就绪时会白白消耗一个调度点
+
+调度点改为先声明后执行之后，出现一个新的时序问题：开机后的首个 tick 可能在 `sessionController` 就绪前触发。
+
+运行会失败，而调度点已经被占用，于是这一个计划时刻永久丢失——不会再重试。
+
+- 新增就绪门 `isReady`，在占用调度点**之前**判断；未就绪则跳过且不占用，下一 tick 自然重试。
+- 装配层用 `ctx.get('sessionController')` 是否可解析作为判据。
+- 顺带把调度点身份的两个纯函数拆到 `occurrence.ts`，调度器回到 600 行预算内。
+
+### 清理：重构遗留的死样式与死文案
+
+触发器换成宿主 `Menu` 之后，原来那套日期按钮样式没人用了；弹框统一之后，也积了一批不再引用的词条。
+
+- 删除 `.ddi-days`、`.ddi-day`、`.ddi-day-on` 三条样式与对应的 `:focus-visible` 选择器。
+- 删除 20 组（中英各一）未引用词条：`tabList`、`refresh`、`colDate`、`logsEmpty`、`noPreview`、`logFiles`、`updatedAt`、`heatmapRange`、`weekdayShort`、`legend`、`templateLimitsNote`、`runHistory`、`templateHint`、`noTemplates`、`save`、`notifySectionOld`、`briefKind`、`runDetail`、`stateAll`、`tasksEmptyOrTemplate`。
+- 保留仍被动态引用的键：`categories`、`state`、`heatWeekdays`。
+
+客户端源码因此少了约 50 行。
+
+### 优化：任务列表与任务详情运行列表分页
+
+**任务列表**：目录仍整份读取（筛选计数与批量选择需要全量），但一次只画 20 行，底部「加载更多」每次再加 20。筛选、搜索、排序变化时回到第一页。
+
+**任务详情的运行列表**：原先直接取第一页 40 条，历史一长就看不到更早的。改用与运行页同一个 `usePagedList`（每页 20），底部显示「已显示 / 总数」与「加载更多」。
+
+两处分页取向不同是有意的：运行历史可能很长，走服务端分页；任务目录要支撑计数与筛选，走客户端分页。
+
+### 修复与优化：多语言覆盖、报告列表缓存
+
+**多语言**：日程标题与星期原先写死中文，英文界面会冒出「每周一」「每月 3 日」。
+
+- `scheduleHeadline` 改为走词条（`freqDaily`/`freqWeekly`/`freqMonthly`/`freqOnce` 与 `dayOfMonth*`）。
+- 星期字母与全名新增 `weekdayLetters`/`weekdayNames` 词条，触发器菜单与日程标题都用它；分隔符用 `listSep`（中文「、」，英文「, 」）。
+- 修正上一轮清理的误伤：`weekdayShort` 仍被 `COPY[locale()].weekdayShort` 动态读取，已恢复；此前它缺失会让运行历史提示丢掉星期。
+- 日历月份兜底不再拼「月」。
+
+**报告列表**：原先每次请求都整篇读取并解析所有报告（O(N) 全文读）。改为按文件 mtime 与 size 缓存标题、条目数、摘要，未变则直接复用。17 份报告下 1.97ms → 0.129ms，且只做 stat。
+
+报告派生函数与缓存拆到 `report-derived.ts`，`reports.ts` 回到预算内并保持原有导出。
+
+### 重构：几处分页统一为一套
+
+原先三种做法并存：运行与报告用 offset/limit，任务列表用自写的 `shown` 切片，翻页条在四个文件里各写一遍。
+
+- 服务端新增 `server/paging.ts`：`parsePaging` 读 `before`/`limit`，`pageByCursor` 切片并给出 `nextBefore`。运行与报告列表都走它。
+- 分页改为**游标**：`before` 是客户端已持有的最后一行 id。新记录从顶部插入时窗口不平移，下一页不会重复一行。offset 做不到这一点。
+- 客户端 `usePagedList` 改为游标（`before`/`nextBefore`），首屏之后的每次加载都带游标。
+- 新增共用组件 `Pager`，运行页、报告页、任务详情运行列表、任务列表四处统一用它。
+- 任务列表仍是全量取数后前端分页（筛选计数与批量选择要全量），但翻页条与其他列表同款。
+
+未知游标回退首屏，不返回空列表。
+
+### 重构：改用宿主 Modal 与 Switch，去掉自造控件
+
+CapGen 的 `Modal`、`Switch` 都取自 `@deepseek-ai/dsh-client-ui-primitives`，我们此前是自写。
+
+- 新建任务弹框改用宿主 `Modal`：遮罩、portal、焦点捕获、Escape 关闭都由原语负责，不再自己拼 backdrop 与标题栏。
+- 任务配置页与弹框的通知开关改用宿主 `Switch`（`checked`/`onChange`/`label`/`disabled`）。
+- 类型筛选的箭头与搜索图标改用宿主 `IconChevronDownOutlineRegular`、`IconSearchOutlineRegular`。
+- 删除随之变死的样式：`.ddi-modal-backdrop`、`.ddi-modal`、`.ddi-modal-head`，以及整套 `.ddi-switch-*`。
+- 新增 `close` 词条供弹框关闭按钮使用。
+
+客户端源码减少约 20 行，产物少 19 行。
+
+### 修复：界面里剩下的中文硬编码
+
+客户端原先直接显示服务端拼好的中文串（日程摘要、看板提示、模板分类）。英文界面因此会冒出中文。
+
+- 日程摘要改由客户端按结构化字段拼（`scheduleLine`），任务行、概览卡、模板卡三处统一。
+- 看板提示按 `kind` 在客户端出文案（结束/失败/成功/暂停/长期未跑），服务端只补 `errorCount`、`hours` 两个数字字段。
+- 模板卡图标与分类按 `cadence` 走，不再依赖服务端中文分类；此前图标键传的是中文，本会落到兜底。
+- 复制任务的「（副本）」后缀由前端按语言传入，服务端收 `copySuffix`。
+- 报告不存在的 404 页改为中英并列。
+- 新增守卫测试：客户端除词条文件外不得出现中文字面量（仅放行日历提示的 zh 分支）。
+
+仍未改为多语的是服务端生成的两类字符串：运行诊断信息（需按运行记录语言）、飞书推送文本（渠道本身中文）。
+
+### 优化：运行诊断信息按错误码出文案
+
+运行记录里的诊断信息（无产物、无回合结束、重启后未知、按终态收口、调度点跳过）此前只有中文。
+
+- 客户端按 `code` 出文案，不再直接显示服务端中文句；工具类失败保留技术原文，因为它要点名出错的命令或路径。
+- `recovered_after_restart` 补 `status` 字段，页面可把「按哪个终态收口」写进句子里。
+- 服务端中文保留作 API 兜底，不经本界面渲染。
+
+### 优化：任务列表不再携带组装后的提示词
+
+列表每行都带一份组装后的完整提示词（含契约段落），占响应当量的大头，而列表界面从不显示它。
+
+- 行数据去掉 `prompt`，保留 `instruction`（列表搜索与配置表单都要用）。
+- 配置表单改为从 `instruction` 起稿；组装后的预览仍走 `/tasks/prompt`。
+- 服务端把 `instruction` 的取值加回退（instruction → prompt → summary → title），兼容早期只写 prompt 的任务。
+
+实测 3 个任务：响应 11969 字节 → 3701 字节，减少约 69%。
+
+### 优化：运行历史解析加缓存
+
+看板一次请求会把 `runs.jsonl` 读三遍（窗口、任务行、健康度），每次都要切分并解析整份文件。
+
+- `readRunHistory` 按文件 mtime 与 size 缓存解析结果，未变直接复用并只做切片。
+- 缓存上限 8 个文件，超出即清空，避免长驻进程无限增长。
+
+实测看板稳定态：约 4.8ms → 0.55ms。追加新运行会改变 size/mtime，缓存自动失效。
+
+### 重构：按钮与标签改用宿主组件
+
+页面原先自写 `ddi-btn` / `ddi-pill`，与宿主设计系统两套样式。改为宿主 `Button` 与 `Tag`。
+
+- 新增 `UiButton` 包装：调用点仍写「主操作/危险/小号」，由它映射到宿主 `variant=primary|outline|ghost` 与 `size=sm`。
+- 新增 `Pill` 包装：把 `ddi-pill-ok|warn|err` 映射到 `Tag tone=success|warning|danger|neutral`。
+- 23 处按钮、5 处静态标签改为宿主组件；可交互的问题胶囊保留自写元素（它要点开浮层，不是标签）。
+- 删除 `.ddi-btn`、`.ddi-btn-sm`、`.ddi-btn-primary` 与旧标签配色规则；保留 `.ddi-btn-danger`（宿主无危险变体，仅保留红色文字）。
+- 提示行左边色选择器从 `.ddi-pill-*` 改为 `[data-tone=...]`，否则换 Tag 后丢色。
+
+**弹框外壳仍自写**：实测宿主 `Modal` 在插件页的 iframe 里渲染成整屏白板，不是居中弹框。保留原 `ddi-modal` 外壳，内部按钮与开关仍用宿主组件。
+
+截图验证：看板、任务列表、新建弹框、运行列表四处实际渲染正常。
 
 ## [0.32.0] - 2026-12-08
 

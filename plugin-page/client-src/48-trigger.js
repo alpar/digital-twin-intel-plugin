@@ -75,7 +75,9 @@
         { value: '__weekend', label: t('dayWeekend'), checked: weekSet.join(',') === '6,7' },
         { value: '__sep', separator: true },
       ].concat(WEEKDAYS.map(day => ({
-        value: String(day.value), label: '周' + day.label, checked: weekSet.includes(day.value),
+        value: String(day.value),
+        label: (COPY[locale()].weekdayNames || [])[day.value - 1] || day.label,
+        checked: weekSet.includes(day.value),
       }))),
       onPick: value => {
         if (value === '__workdays') { patch({ weekdays: [1, 2, 3, 4, 5] }); return; }

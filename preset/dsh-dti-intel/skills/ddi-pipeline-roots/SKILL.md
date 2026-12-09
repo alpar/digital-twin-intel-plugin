@@ -1,6 +1,6 @@
 ---
 name: ddi-pipeline-roots
-description: DTi 情报站流水线的项目根发现与路径约定：在任何机器、任何 profile、任何工作区下定位根目录与 DSH 工具，禁止硬编码用户目录。
+description: DTi 新闻情报站流水线的项目根发现与路径约定：在任何机器、任何 profile、任何工作区下定位根目录与 DSH 工具，禁止硬编码用户目录。
 ---
 
 # 流水线根与工具定位

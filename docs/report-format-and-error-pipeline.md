@@ -23,6 +23,7 @@
 | `RESEARCH_SECTIONS` | 事件链 / 影响判断 / 反例与不确定性 / 观察指标 | 研究主题四层结构 |
 | `LEAD_PREFIXES` | 今日判断 / 核心判断 / 结论先行 / 一句话结论 | 兼容旧写法，渲染前剥离 |
 | `SECONDARY_PREFIXES` | 影响 → impact，旁注 → note | 引用块语义分档 |
+| `SECTION_LABELS` | 事件链 / 影响判断 / 反例与不确定性 / 下周观察指标 / 观察指标 | 标签型 H4 与段落前缀升格共用 |
 | `EMOJI_CLASS` | emoji 字符类 | 所有标题解析共用 |
 
 ### 1.2 函数
@@ -143,7 +144,7 @@ emoji 在最前。写成末尾也能渲染，渲染器会把它移到最前（`n
 | 类型 | 判定 | 呈现 |
 | :-- | :-- | :-- |
 | `lead` | 首个条目之前的引用，或带「今日判断/核心判断」前缀 | 唯一带底色卡片，字号 17px |
-| `topic-lead` | 带「结论先行」前缀 | 普通段落（兼容旧写法） |
+| `topic-lead` | 带「结论先行」前缀，或紧跟主题标题的无前缀裸引用（第一个标签型 H4 之前） | 普通段落（兼容旧写法，渲染器按位置修复） |
 | `impact` | 带「影响：」前缀 | 普通段落，剥离前缀 |
 | `note` | 带「旁注：」前缀 | 点线引用，最小字号 |
 | `meta` | 含「数据源」或「共 N 条」 | 11px 等宽小字 |
@@ -154,13 +155,27 @@ emoji 在最前。写成末尾也能渲染，渲染器会把它移到最前（`n
 | 层级 | 缩进 | 说明 |
 | :-- | :-- | :-- |
 | 条目标题 | 0 | 定位基准 |
-| 主内容段落 | 16px | `p.item-body`，字号 15px |
-| 次级内容 | 16px + 左细线 | `.item-section`，仅由 H4 触发 |
+| 主内容段落 | 16px | `p.item-body`，字号 15px，段首缩进 2em |
+| 次级内容 | 16px + 左细线 | `.item-section`，由标签型 H4 或前缀段落触发 |
 | 旁注 | 16px | 与主内容同起点，点线区分 |
+
+H4 分两种形态，由 `isSectionLabel()` 区分：
+
+- **内容型 H4**（趋势1、转折点2、上期 T1…）：渲染为真小节标题（15px 深色），其下正文按主内容排版。月度深潜靠它撑起层级。
+- **标签型 H4**（`SECTION_LABELS` 中的名字）：安静的小节标签（13px 灰色），打开 `.item-section` 次级区块。
+
+writer 把小节写成段落前缀（「影响判断（置信度 medium）：正文…」）时，`splitSectionPrefix()` 在渲染时把前缀升格为标签型 H4，两种写法观感一致。
 
 三种报告共用同一套缩进，日报、周报、月报的阅读深度一致。
 
-### 3.3 单一渲染器
+### 3.3 阅读体验约定
+
+- `**` 加粗以强调色高亮（`--r-accent`），writer 只给关键数字、关键结论与风险词加粗。
+- 正文段落段首缩进 2em；引用块、列表、标题不受影响。
+- 次级段落行距 1.7、段间距 8px；正文行长上限 60rem。
+- 报告 HTML 在每次打开时按 md 重新渲染覆盖，改渲染器后旧报告自动生效。
+
+### 3.4 单一渲染器
 
 `/report/html` 只由插件渲染：读取 md、渲染、覆盖同名 `.html`。writer 不再自己出 HTML，避免同一份报告出现两套观感。
 
@@ -173,11 +188,13 @@ emoji 在最前。写成末尾也能渲染，渲染器会把它移到最前（`n
 `automation/lib/session-runner.ts` 在运行期间监听 `session/event`：
 
 1. `tool/call` / `tool/ptc-dispatch` — 记录 callId → 工具名、callId → 调用目标（url / query / path）
-2. `tool/result` — `message.isError === true` 时生成一条错误
+2. `tool/result` — 两条通道识别失败：`message.isError === true`，**或** `inferToolFailure()` 按文本特征命中（exit code、SSRF_BLOCKED、TOOL_TIMEOUT、NETWORK_ERROR、HTTP 4xx/5xx）。具体模式优先于通用 `Error:` / `Traceback`
 
 **关键**：`session/event` 的 session 把 header 扁平暴露，`parentSession` 在顶层字段而非 `.header` 内。血缘判断两种形态都要读，否则子代理的失败全部丢失。
 
 **订阅必须 `{ global: true }`**：定时运行在 scheduler 上下文里执行，与页面手动运行的上下文不同。不带 `global` 的监听会被上下文过滤掉该会话（及其子代理）的事件，运行列表就会把「有失败」误报成「无错误」。另外 `parentSession` 与 sessionId 的 `session-` 前缀在比较前统一归一化（主会话带前缀、子代理 id 可能不带）。
+
+> 为什么不能只看 `isError`：bash 与 HTTP 的真实失败常以 `isError: false` 返回，只按标志位过滤会漏掉大部分工具失败（此为已验收的规则）。
 
 ### 4.2 错误条目
 
@@ -208,9 +225,16 @@ interface RunErrorEntry {
 
 运行状态只由 `turn/end` 与实际执行异常决定。工具失败、投递失败只写入 `errors[]`，成功运行可以带错误——这能解释某天报告覆盖为何偏薄。
 
+两类例外由专门机制处理，见 `docs/engineering-lessons-2026-12-09.md`：
+
+- **产物核验**：报告类运行标记成功前，检查 `reports/` 是否有本轮之后的新文件，缺失记 `NO_ARTIFACT`（storage/warn）。
+- **重启恢复**：进程重启落在收尾前的运行，按会话日志能否证明 `turn/end` 收口为终态或 `unknown_after_restart`；被占用而跳过的调度点写 `skipped_overlap`（终态，不计失败）。
+
 ### 4.5 展示
 
 运行页每条错误显示：工具名、调用目标、多行消息、错误码。超过两行折叠，点击展开。
+
+**文案归属在客户端**：生命周期类错误（`NO_ARTIFACT`、`NO_TURN_BOUNDARY`、`unknown_after_restart`、`recovered_after_restart`、`SKIPPED_OVERLAP`）由页面按 `code` 出本地化文案；工具类失败保留技术原文——它要点名出错的命令或路径。服务端中文句只是 API 兜底，不经本界面渲染。
 
 ---
 

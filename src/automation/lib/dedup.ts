@@ -39,12 +39,6 @@ export interface DedupIndex {
   byUrl: Map<string, DedupEntry>
 }
 
-export interface PartitionResult<T extends DedupCandidate> {
-  fresh: T[]
-  seen: Array<T & { firstSeen: string; firstRunId: string }>
-  total: number
-}
-
 export interface DedupStats {
   total: number
   lastTitle: string

@@ -1,0 +1,57 @@
+# AGENTS.md — 新会话先读这里
+
+本仓是 DSH 插件 `@alpar/dsh-dti-intel`（DTi 新闻情报站）：把 CapGen 的投研自动化搬成 DSH 插件，包含任务表、调度、运行记录、报告看板与飞书推送。
+
+## 读什么，按这个顺序
+
+1. `README.md` — 产品是什么、有哪些页面。
+2. `CONTRIBUTING.md` — 分层、命令、硬性约束、已知的坑。**动手前必读第 4、8、9 节。**
+3. `docs/engineering-lessons-2026-12-09.md` — 最近一轮的踩坑与设计约定（截图验证、宿主组件、多语言、分页、缓存、重启恢复）。
+
+## 五条先记住的约定
+
+- **改完必须看渲染产物。** 用 `dsh --profile ddi-web` 起独立实例，`playwright-core` + 系统 Chrome 截图；测试全绿不代表页面能看。
+- **hook 不能写在提前 `return null` 之后。** 会让整页黑屏，有测试守。
+- **界面文案一律走词条。** 客户端除 `10-constants.js` 外不得有中文字面量（有测试守）；服务端只返回结构化字段，不返回整句。
+- **分页只有一套：游标。** 服务端 `server/paging.ts`，客户端 `usePagedList` + `Pager`。任务列表例外（全量后前端分页）。
+- **文件派生数据按 `mtime + size` 缓存。** 报告列表、运行历史都这么做的，不要加按时间的缓存。
+
+## 常用命令
+
+~~~bash
+npm run build          # tsc -> lib/ + 打包 client
+npm test               # 588 项；含架构约束与 i18n/分页/缓存的守卫
+npm run check:compat   # 宿主兼容
+npm run check:pack     # 打包清单
+npm run rubric         # 质量评分
+~~~
+
+发布前四件套：`build && test && check:compat && check:pack && rubric`。
+
+## 目录速查
+
+| 路径 | 放什么 |
+| :-- | :-- |
+| `src/automation/` | 任务表、调度器、运行器、模板引擎、守卫 |
+| `src/plugin-page/server/` | 纯函数：报告、运行、分页、缓存 |
+| `src/plugin-page/service/` | 页面接口的业务逻辑 |
+| `plugin-page/client-src/*.js` | 前端分片，按文件名顺序拼接；每个 ≤600 行 |
+| `config-ui/` | 插件设置卡（另一套界面） |
+| `preset/` | agent 预设与人设 |
+| `docs/` | 计划、复盘、评审 |
+
+## 改前端时
+
+- 分片按文件名排序拼接，共享同一个闭包；新增文件注意加载顺序（如 `48-trigger.js` 在 `50-*` 之前）。
+- 宿主组件优先：`Button`、`Switch`、`Tag`、`Menu`、图标都用 `@deepseek-ai/dsh-client-ui-primitives`。`Modal` 除外——它在插件页 iframe 里会变成整屏白板，保留自写外壳。
+- 映射集中在 `30-atoms.js` 的 `UiButton` / `Pill`，不要在调用点散着写 variant。
+
+## 改后端时
+
+- 单文件 ≤600 行；超了按职责拆（参考 `occurrence.ts`、`report-derived.ts`、`paging.ts`）。
+- 运行状态语义：先证明回合终态，再核验产物；`NO_ARTIFACT` 必须告警。
+- 调度：`owner-lease` 单写者、调度点 claim-first、占点前过就绪门。
+
+## 提交与发布
+
+见 `CONTRIBUTING.md` 第 11 节。改版本走 `package.json` + `package-lock.json` + `README` 当前版本 + `CHANGELOG` 定版，四处一起改。

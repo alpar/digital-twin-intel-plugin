@@ -91,7 +91,7 @@
           h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '7' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
           h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '30' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
           h('button', { type: 'button', className: 'ddi-filter' + (reportDays === '0' ? ' ddi-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')),
-          h('button', { type: 'button', className: 'ddi-btn ddi-btn-sm ddi-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
+          h(UiButton, { type: 'button', className: 'ddi-btn ddi-btn-sm ddi-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
       : null;
     // Filter sits directly on top of the stats, tighter than the page rhythm.
     const boardHead = showRail
@@ -132,7 +132,7 @@
             onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); },
           })),
         h('div', { className: 'ddi-page-actions' },
-          h('button', { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: openNewTask },
+          h(UiButton, { className: 'ddi-btn ddi-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h('div', { className: 'ddi-page-scroll' },
         h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),

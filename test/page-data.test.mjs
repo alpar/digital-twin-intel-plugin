@@ -123,6 +123,30 @@ test('listTemplates requires a title and a prompt', () => {
   } finally { done() }
 })
 
+test('listTemplates carries cadence/time from a JSON template schedule', () => {
+  const { root, done } = workspace()
+  try {
+    const dir = join(root, 'templates')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'ai-news-push.json'), JSON.stringify({
+      title: '每日 AI 新闻推送', prompt: '生成', cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai',
+    }))
+    writeFileSync(join(dir, 'weekly-watch.json'), JSON.stringify({
+      title: '周观察', prompt: '生成', cadence: 'weekly', time: '10:30', weekdays: [1, 3],
+    }))
+    const byId = new Map(listTemplates(dir).map(r => [r.id, r]))
+    const daily = byId.get('ai-news-push')
+    assert.equal(daily.cadence, 'daily')
+    assert.equal(daily.time, '09:00')
+    assert.deepEqual(daily.timing, { kind: 'daily', daily: { time: '09:00:00', time_zone: 'Asia/Shanghai' } })
+    const weekly = byId.get('weekly-watch')
+    assert.equal(weekly.cadence, 'weekly')
+    assert.equal(weekly.time, '10:30')
+    assert.deepEqual(weekly.weekdays, [1, 3])
+    assert.deepEqual(weekly.timing, { kind: 'weekly', weekly: { time: '10:30:00', time_zone: 'Asia/Shanghai', weekdays: [1, 3] } })
+  } finally { done() }
+})
+
 test('summarize derives every counter from the rows it is given', () => {
   const out = summarize(
     [{ date: '2026-12-03', items: 16 }],
@@ -550,7 +574,7 @@ test('reportDigest pulls a summary and item titles from a daily report', () => {
 test('renderReportHtml wraps markdown into a readable html document', () => {
   const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n### 条目\n- **来源：** 媒体 A', date: '2026-12-05' })
   assert.match(html, /<article class="report">/)
-  assert.match(html, /max-width:none/, 'report page must be full width')
+  assert.match(html, /article\.report\{[^}]*max-width:60rem/, 'long lines stay within a readable measure')
   // The page is embedded in the board panel, so its own chrome must stay tight.
   assert.match(html, /article\.report\{[^}]*padding:14px 12px/, 'report padding must stay small')
   assert.match(html, /<h2>标题<\/h2>/)
@@ -595,7 +619,7 @@ test('report html drops empty bullets and keeps section headings readable', () =
   assert.ok(html.includes('<li>真实条目</li>'))
   // Section labels sit below body text and carry no rule: they must not read as
   // a second title bar under the item heading.
-  assert.match(html, /h4\{[^}]*var\(--r-fs-small\)/, 'h4 must use the small section size')
+  assert.match(html, /\.item-section h4\{font-size:var\(--r-fs-text\)/, 'a label h4 must keep the small section size')
   assert.equal(/h4\{[^}]*border-bottom/.test(html), false, 'h4 must not draw a rule')
   assert.equal(html.includes('h3::before'), false, 'h3 must carry no marker glyph')
   assert.equal(/h3\{[^}]*border-left/.test(html), false, 'the coloured rail must be gone')
@@ -635,7 +659,7 @@ test('report typography: item title and prose are larger, sections are indented'
   assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
   assert.match(html, /\.item-section\{margin-left:16px/, 'sections share the secondary indent level')
   assert.match(html, /\.item-section h4\{font-size:var\(--r-fs-text\)/, 'section labels are one step larger')
-  assert.match(html, /\.item-section p\{line-height:1\.6/, 'section prose uses tighter leading')
+  assert.match(html, /\.item-section p\{line-height:1\.7/, 'section prose uses calmer leading')
   // Item title and prose are one step larger than the section body.
   assert.match(html, /--r-fs-item-title:17px/)
   assert.match(html, /--r-fs-item-body:15px/)
@@ -719,6 +743,70 @@ test('section content indents deeper than the item prose', () => {
   // Secondary content sits at the same depth as a daily item's note (16px).
   assert.match(html, /\.item-section\{margin-left:16px/, 'sections use the shared secondary indent')
   assert.match(html, /\.item-section blockquote\.q-note\{margin-left:0/, 'a note inside a section does not double-indent')
+})
+
+test('a bare quote under a topic heading renders as the topic main line, not a quote', () => {
+  // Regression: the W50 weekly wrote every topic's main line as a bare `>`
+  // quote; the contract wants it as plain prose, so the renderer repairs the
+  // shape by position instead of demoting it to a grey quote.
+  const md = [
+    '### 1. 🏭 主题标题',
+    '> 主题主内容一句话，被 writer 误写成引用块。',
+    '#### 事件链',
+    '- 条目',
+    '> 旁注：口径说明。',
+  ].join('\n')
+  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-W50' })
+  assert.ok(html.includes('<p class="item-body">主题主内容一句话，被 writer 误写成引用块。</p>'),
+    'the bare main-line quote renders as indented prose')
+  assert.ok(html.includes('blockquote class="q-note"'), 'the labelled note stays a note')
+  assert.equal(/blockquote[^>]*>主题主内容/.test(html), false, 'the main line must not stay a quote')
+})
+
+test('a quote between topic sections stays a neutral quote', () => {
+  // Inside an h4 section the topic-lead window is closed: an unlabelled quote
+  // there is an ordinary quotation, not the topic main line.
+  const md = [
+    '### 1. 🏭 主题标题',
+    '主内容段落。',
+    '#### 影响判断',
+    '> 无前缀的普通引用文字。',
+  ].join('\n')
+  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-W50' })
+  assert.ok(html.includes('blockquote class="q-quote"'), 'section quotes stay neutral quotes')
+})
+
+test('a monthly content h4 anchors its prose instead of sinking into a small section', () => {
+  // Regression: in the 2026-12 deepdive every h4 (趋势1、转折点2、上期 T1…)
+  // opened a small-type section block, so ten-page sections rendered as
+  // 12px grey labels over stacked paragraphs.
+  const md = [
+    '### 🧭 本月结论与跨月趋势',
+    '章节导语段落。',
+    '#### 趋势1 · 物理AI条目数第一（推断，置信度 medium）',
+    '趋势主内容段落，带 **27** 条关键数字。',
+    '影响判断（推断，置信度 medium）：短期看发布会数量还会涨。',
+    '反例与不确定性：429 台是单公司单月销量。',
+    '观察指标：物理AI verified 占比是否到 20%。',
+  ].join('\n')
+  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12' })
+  assert.ok(html.includes('<h4>趋势1 · 物理AI条目数第一（推断，置信度 medium）</h4>'),
+    'a content h4 keeps its own title text')
+  assert.ok(html.includes('<p class="item-body">趋势主内容段落，带 <strong>27</strong> 条关键数字。</p>'),
+    'prose under a content h4 reads as main content, not a buried section')
+  assert.ok(html.includes('<h4>影响判断（推断，置信度 medium）</h4>'),
+    'a prefixed paragraph is promoted to a section label')
+  assert.ok(html.includes('<p>短期看发布会数量还会涨。</p>'), 'the prefixed body becomes the section paragraph')
+  assert.equal((html.match(/<div class="item-section">/g) || []).length, 3,
+    'each labelled block opens its own section')
+})
+
+test('report reading experience: bold facts highlight, paragraphs indent, lines stay bounded', () => {
+  const html = renderReportHtml({ title: 't', markdown: '正文 **84** 条。', date: '2026-12' })
+  assert.match(html, /strong\{color:var\(--r-accent\)/, 'bold facts read as the highlighted layer')
+  assert.match(html, /p\{margin:9px 0;text-indent:2em\}/, 'body paragraphs open with a two-character indent')
+  assert.match(html, /article\.report\{[^}]*max-width:60rem/, 'long lines stay within a readable measure')
+  assert.match(html, /h4\{font-size:var\(--r-fs-heading\)/, 'a content h4 is a real subheading')
 })
 
 test('the list summary comes from the report lead, not the first item', () => {

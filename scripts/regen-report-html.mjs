@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+/**
+ * Regenerate every report's sibling .html through the single page renderer.
+ *
+ * The page re-renders on open, but a report nobody opens keeps a stale .html
+ * from an older renderer (or from the writer era). This script walks the
+ * reports folder and rewrites every dated report's .html in one pass, so the
+ * files on disk match what the page would serve.
+ *
+ * Usage:
+ *   node scripts/regen-report-html.mjs [--root <pipelineRoot>]
+ *
+ * The renderer comes from lib/, the same module the page serves — a rebuild
+ * (npm run build) must happen before running this, or the output is stale.
+ */
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { renderReportHtml, reportDigest, reportPeriod } from '../lib/plugin-page/server/reports.js'
+
+const argRoot = (() => {
+  const i = process.argv.indexOf('--root')
+  return i >= 0 ? process.argv[i + 1] : undefined
+})()
+const root = resolve(argRoot || process.env.DTI_PIPELINE_ROOT || join(process.env.HOME, '.dsh/automation/digital-twin-intel-pipeline'))
+const reportsDir = join(root, 'reports')
+
+// Same filename families the page lists: daily, weekly, monthly. Backup files
+// (.bak-*) never match and are left alone.
+const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})-.+\.md$/
+
+let written = 0
+let skipped = 0
+const failures = []
+for (const name of readdirSync(reportsDir)) {
+  if (!REPORT_PATTERN.test(name)) { skipped += 1; continue }
+  const mdPath = join(reportsDir, name)
+  let md
+  try {
+    md = readFileSync(mdPath, 'utf8')
+  } catch {
+    skipped += 1; continue
+  }
+  const digest = reportDigest(md)
+  const date = name.match(REPORT_PATTERN)[1]
+  const html = renderReportHtml({ title: digest.title, markdown: md, date: reportPeriod(date) || date })
+  const htmlPath = mdPath.replace(/\.md$/, '.html')
+  try {
+    writeFileSync(htmlPath, html, 'utf8')
+    written += 1
+  } catch (err) {
+    failures.push(name + ': ' + (err && err.message))
+  }
+}
+
+console.log('reports dir:', reportsDir)
+console.log('html written:', written, '| non-report files skipped:', skipped)
+if (failures.length > 0) {
+  console.log('failures:')
+  for (const line of failures) console.log('  ' + line)
+  process.exitCode = 1
+}

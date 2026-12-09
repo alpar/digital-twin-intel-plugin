@@ -38,9 +38,9 @@ test('every preset has persona and skill rows', async () => {
   }
 })
 
-test('the main preset is named DTi 情报站 without the 自动模式 suffix', async () => {
+test('the main preset is named DTi 新闻情报站 without the 自动模式 suffix', async () => {
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
-  assert.match(patch, /id: dsh-dti-intel\n\s+name: DTi 情报站\n/)
+  assert.match(patch, /id: dsh-dti-intel\n\s+name: DTi 新闻情报站\n/)
   assert.equal(patch.includes('数字孪生情报·自动模式'), false, 'old suffix still present')
 })
 
@@ -74,14 +74,14 @@ test('every internal role is still reachable through an agentPreset pointer', as
 
 test('the plugin list shows a Chinese alias', async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
-  assert.ok(pkg.description.startsWith('DTi 情报站（DTi）'), 'description must lead with the alias')
-  assert.equal(pkg.displayName, 'DTi 情报站')
+  assert.ok(pkg.description.startsWith('DTi 新闻情报站（DTi）'), 'description must lead with the alias')
+  assert.equal(pkg.displayName, 'DTi 新闻情报站')
 })
 
-test('the sidebar entry is named DTi 情报站', async () => {
+test('the sidebar entry is named DTi 新闻情报站', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes("panel: 'DTi 情报站'"), 'sidebar label not renamed')
-  assert.ok(page.includes("title: 'DTi 情报站'"), 'page title not renamed')
+  assert.ok(page.includes("panel: 'DTi 新闻情报站'"), 'sidebar label not renamed')
+  assert.ok(page.includes("title: 'DTi 新闻情报站'"), 'page title not renamed')
   assert.equal(page.includes("'数字孪生日报'"), false, 'old sidebar label still present')
 })
 

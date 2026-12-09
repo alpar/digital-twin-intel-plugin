@@ -43,7 +43,6 @@ export interface PageTaskRow {
   lastDelivery: { deliveredAt: string; status: string } | null
   createdAt: string
   updatedAt: string
-  prompt: string
   description: string
   instruction: string
   origin: string
@@ -207,9 +206,13 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
     timeZone: model.trigger?.timeZone || '',
     createdAt: model.createdAt,
     updatedAt: model.updatedAt,
-    prompt: svc.promptFor(model),
     description: model.description,
-    instruction: model.instruction,
+    // The stored order may sit on any of these fields depending on how the
+    // task was created; the assembled prompt is no longer shipped with the row.
+    instruction: (model.instruction
+      || String((model as unknown as Record<string, unknown>).prompt || '')
+      || String((model as unknown as Record<string, unknown>).summary || '')
+      || model.title || ''),
     origin: model.origin,
     state: model.state,
     category: model.category,

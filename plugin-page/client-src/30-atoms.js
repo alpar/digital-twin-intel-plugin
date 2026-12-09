@@ -1,9 +1,49 @@
+  /**
+   * A static status chip is the host Tag. The old class names still say which
+   * state it is, and this maps them to a tone. The interactive issue chip is not
+   * a Tag — it opens a popover — so it keeps its own element.
+   */
+  function Pill(props) {
+    const cls = String(props.className || '');
+    const tone = cls.includes('ddi-pill-ok') ? 'success'
+      : cls.includes('ddi-pill-warn') ? 'warning'
+        : cls.includes('ddi-pill-err') ? 'danger' : 'neutral';
+    const rest = { ...props };
+    delete rest.className;
+    return h(Tag, { tone, ...rest });
+  }
+
+  /**
+   * The page's buttons are the host Button now. A call site keeps saying what the
+   * button *is* (primary/danger/small) through the old class names, and this one
+   * wrapper turns that into a host variant — so the mapping lives in one place.
+   * `ddi-btn-danger` survives as a class because the host has no destructive
+   * variant; its color rule stays in the stylesheet.
+   */
+  function UiButton(props) {
+    const cls = String(props.className || '');
+    const variant = cls.includes('ddi-btn-primary') ? 'primary'
+      : cls.includes('ddi-btn-ghost') ? 'ghost' : 'outline';
+    const size = cls.includes('ddi-btn-sm') ? 'sm' : undefined;
+    const rest = { ...props };
+    delete rest.className;
+    const keep = cls.split(/\s+/).filter(name => name && !name.startsWith('ddi-btn') ).concat(
+      cls.includes('ddi-btn-danger') ? ['ddi-btn-danger'] : [],
+    ).join(' ');
+    return h(Button, {
+      variant,
+      ...(size === undefined ? {} : { size }),
+      ...rest,
+      ...(keep ? { className: keep } : {}),
+    });
+  }
+
   /** A task action button that reports its own progress and failure. */
   function ActionButton({ label, onClick, primary, busyLabel }) {
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     return h('span', { className: 'ddi-action' },
-      h('button', {
+      h(UiButton, {
         className: 'ddi-btn' + (primary ? ' ddi-btn-primary' : '') + ' ddi-btn-sm',
         type: 'button',
         disabled: busy,
@@ -22,7 +62,25 @@
     const text = code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message });
     return h('div', { className: 'ddi-banner ddi-banner-err ddi-error-banner', role: 'alert' },
       h('span', { className: 'ddi-banner-text' }, text),
-      onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
+      onRetry ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null);
+  }
+
+  /** A notice's text is the client's job: the server only says what happened. */
+  function noticeText(notice) {
+    const kind = String((notice && notice.kind) || '');
+    if (kind === 'ended') return t('noticeTextEnded');
+    if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
+    if (kind === 'succeeded') return t('noticeTextSucceeded');
+    if (kind === 'paused') return t('noticeTextPaused');
+    if (kind === 'stale') return t('noticeTextStale', { hours: Number(notice.hours) || 0 });
+    return String((notice && notice.detail) || '');
+  }
+
+  /** One load-more footer for every paged list, so the pattern cannot drift. */
+  function Pager({ shown, total, hasMore, onMore }) {
+    return h('div', { className: 'ddi-pager' },
+      h('span', { className: 'ddi-card-meta' }, shown + ' / ' + total),
+      hasMore ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onMore }, t('loadMore')) : null);
   }
 
   function StateBlock({ state, onRetry, skeleton, children }) {
@@ -38,7 +96,7 @@
       const message = state.code === 'host_not_ready' ? t('hostNotReady') : t('loadFailed', { message: state.error });
       return h('div', { className: 'ddi-error' },
         h('div', { className: 'ddi-error-text' }, message),
-        h('button', { className: 'ddi-btn', type: 'button', onClick: onRetry }, t('retry')));
+        h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onRetry }, t('retry')));
     }
     return children(state.data);
   }
@@ -86,7 +144,7 @@
     if (loadError && !loadErrorDismissed) {
       banners.push(h('div', { key: 'load', className: 'ddi-banner ddi-banner-err' },
         h('span', { className: 'ddi-banner-text' }, loadError),
-        onRetry ? h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
+        onRetry ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onRetry }, t('retry')) : null,
         h('button', {
           type: 'button', className: 'ddi-banner-close',
           'aria-label': t('dismissBanner'), title: t('dismissBanner'),
@@ -273,4 +331,67 @@
         h(SkeletonBar, { width: '58%', height: 18 }),
         h(SkeletonBar, { width: '28%', height: 8 }),
         h('div', { className: 'ddi-skel-article-body' }, lines)));
+  }
+
+  /**
+   * Plain-text editor matching CapGen's PlainTextEditor: a contenteditable that
+   * syncs from `value` when not focused, enforces maxLength, pastes as plain
+   * text, and reports committed text via onChange. Placeholder renders through
+   * CSS `:empty:before` reading `data-placeholder`.
+   */
+  function PlainTextEditor(props) {
+    const { value, onChange, onBlur, placeholder, disabled, ariaLabel, invalid, className, maxLength } = props
+    const ref = React.useRef(null)
+    const limit = typeof maxLength === 'number' ? maxLength : undefined
+    React.useEffect(() => {
+      const node = ref.current
+      if (node === null || node === undefined) return
+      const next = value ?? ''
+      if (document.activeElement !== node && node.innerText !== next) node.innerText = next
+    }, [value])
+    const read = node => (node.innerText ?? '').replace(/\r\n?/g, '\n')
+    const commit = node => {
+      let text = read(node)
+      if (limit !== undefined && Array.from(text).length > limit) {
+        text = Array.from(text).slice(0, limit).join('')
+        node.innerText = text
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        range.collapse(false)
+        const selection = window.getSelection()
+        if (selection) { selection.removeAllRanges(); selection.addRange(range) }
+      }
+      if (text.length === 0 && node.innerHTML !== '') node.innerHTML = ''
+      onChange(text)
+    }
+    return h('div', {
+      ref,
+      className,
+      contentEditable: disabled === true ? 'false' : 'true',
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-label': ariaLabel,
+      'aria-invalid': invalid ? 'true' : undefined,
+      'data-placeholder': placeholder,
+      spellCheck: false,
+      suppressContentEditableWarning: true,
+      onInput: event => commit(event.currentTarget),
+      onBlur: event => { commit(event.currentTarget); if (typeof onBlur === 'function') onBlur() },
+      onPaste: event => {
+        const text = event.clipboardData ? event.clipboardData.getData('text/plain') : undefined
+        if (typeof text !== 'string') return
+        event.preventDefault()
+        const selection = window.getSelection()
+        if (selection === null || selection.rangeCount === 0) return
+        selection.deleteFromDocument()
+        const range = selection.getRangeAt(0)
+        const node = document.createTextNode(text)
+        range.insertNode(node)
+        range.setStartAfter(node)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        commit(event.currentTarget)
+      },
+    })
   }

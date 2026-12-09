@@ -40,6 +40,28 @@ export declare function buildReportTitle(name: unknown, period: string, emoji?: 
 export declare const LEAD_PREFIXES: readonly string[];
 /** The quote prefixes that select a secondary block. */
 export declare const SECONDARY_PREFIXES: Readonly<Record<string, string>>;
+/**
+ * The research section labels a topic may carry (事件链 / 影响判断 / …).
+ *
+ * Two render shapes depend on them: an h4 whose text is one of these labels is
+ * a quiet section marker, while any other h4 (趋势1、转折点2、上期 T1…) carries
+ * the item's own title weight. A body paragraph that opens with one of these
+ * labels plus a colon is promoted to that same section marker at render time,
+ * so a monthly writer that writes 「影响判断（置信度 medium）：…」 as prose still
+ * lands in the same ladder as one that wrote a real h4.
+ */
+export declare const SECTION_LABELS: readonly string[];
+/** Whether an h4 text is a section label rather than a content heading. */
+export declare function isSectionLabel(text: unknown): boolean;
+/**
+ * Split a prefixed paragraph into its section label and body. The label may
+ * carry a short parenthetical note (「影响判断（推断，置信度 medium）」); the
+ * colon is consumed. Returns undefined when the paragraph is not prefixed.
+ */
+export declare function splitSectionPrefix(text: unknown): {
+    label: string;
+    rest: string;
+} | undefined;
 /** The emoji character class shared by every heading parser. */
 export declare const EMOJI_CLASS = "[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\u{200D}]";
 /**

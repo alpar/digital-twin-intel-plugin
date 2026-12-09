@@ -157,10 +157,11 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         ? renderTemplateBody(template.body, vars)
         : (template.prompt || '')
       const instruction = template.instruction
+        || (template.body ? '' : String(template.prompt || '').trim())
         || String(template.summary || template.title || '').trim()
       try {
         const created = await svc.create({
-          title: String(template.title || '').slice(0, 40) + '（副本）',
+          title: String(template.title || '').slice(0, 40) + String(body.copySuffix || '（副本）').slice(0, 20),
           description: template.summary || '',
           instruction,
           category: template.category || template.cadence || 'daily',
@@ -257,8 +258,12 @@ export function createTasksService(ctx: PageContext): PageHandlers {
             request.json(404, { error: ERROR_CODES.taskNotFound, id })
             return
           }
+          // The suffix is display text, so the page supplies it in its own
+          // language; the zh default keeps the API usable without one.
+          const copySuffix = String(body.copySuffix || '（副本）').slice(0, 20)
+          const baseTitle = String(source.title || '').replace(/（副本）$/, '').replace(/\s*\(Copy\)$/i, '')
           const result = await svc.create({
-            title: String(source.title || '').replace(/（副本）$/, '') + '（副本）',
+            title: baseTitle + copySuffix,
             description: source.description,
             instruction: source.instruction,
             category: source.category,
@@ -314,17 +319,12 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       // keep the template body as the immutable execution context.
       const rawTitle = String(body.title ?? '').trim() || template.title
 
-      // A markdown template carries a body with {{placeholders}}; render it
-      // with the run's real values instead of shipping the raw placeholders.
-      const now = Date.now()
-      const vars = ctx.buildTemplateVars(template, now)
-      // Two layers: the short order the user may edit, and the execution logic
-      // the template owns. The logic rides as the background section.
-      const executionLogic = template.body
-        ? renderTemplateBody(template.body, vars)
-        : (template.prompt || '')
+      // CapGen model: the instruction is the one complete order. For a Markdown
+      // template that order is its body (runtime placeholders are rendered at
+      // prompt-build time); a JSON template's order is `prompt`. No context.
       const instruction = String(body.instruction ?? '').trim()
         || template.instruction
+        || String(template.prompt || '').trim()
         || String(template.summary || template.title || '').trim()
       // The class follows the rule actually derived: a JSON weekly template
       // must not fall back to the daily guidance just because it has no
@@ -358,15 +358,15 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           ...(trigger ? { trigger } : {}),
           ...(notifications ? { notifications } : {}),
         })
-        // Template body and revision are prompt context, not editable order:
-        // they live outside the 500-char description and outside the order.
-        await ctx.taskStore.patch(patched.id, row => ({
-          ...row,
-          context: executionLogic || undefined,
-          templateVersion: Number(template.version) || 1,
-        }))
+        // No template-level background context: the order is the whole story.
+        await ctx.taskStore.patch(patched.id, row => {
+          const next: Record<string, unknown> = { ...row, templateVersion: Number(template.version) || 1 }
+          delete next.context
+          return next
+        })
         const result = await svc.get(patched.id)
-        request.json(200, { result, templateId, unresolved: unresolvedPlaceholders(executionLogic || '') })
+        const RUN_VARS = ['date', 'week', 'month', 'runId', 'pipelineRoot', 'reportRoot']
+        request.json(200, { result, templateId, unresolved: unresolvedPlaceholders(instruction).filter(k => !RUN_VARS.includes(k)) })
       } catch (error) {
         const code = errorCode(error)
         request.json(code === 'NOT_FOUND' ? 404 : 422, {
@@ -378,5 +378,3 @@ export function createTasksService(ctx: PageContext): PageHandlers {
   }
 }
 
-/** Re-exported for callers that need the resolved shape without importing automation. */
-export type TaskRowResult = ResolvedTask

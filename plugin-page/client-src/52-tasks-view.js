@@ -10,6 +10,10 @@
     // is selected, so the toolbar stays quiet in the normal case.
     const [picked, setPicked] = React.useState(() => new Set());
     const [bulkError, setBulkError] = React.useState('');
+    // The list is fetched whole because counts and filters need every row, but
+    // it is rendered a page at a time so a long table does not paint at once.
+    const pageSize = 20;
+    const [shown, setShown] = React.useState(pageSize);
     const togglePick = id => setPicked(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
@@ -22,6 +26,8 @@
       await postJson('/task/action', { id: task.id, action });
       onRefresh && onRefresh();
     };
+    // Any change to what is visible starts again from the first page.
+    React.useEffect(() => { setShown(pageSize); }, [filter, query, sortBy]);
     if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh, onOpenSession });
     const cats = COPY[locale()].categories || {};
     const pageParts = [
@@ -88,9 +94,9 @@
           };
           bodyParts.push(h('div', { className: 'ddi-bulk-bar' },
             h('span', { className: 'ddi-card-meta' }, t('pickedCount', { count: picked.size })),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('pause') }, t('pause')),
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => bulk('resume') }, t('resume')),
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: () => { setPicked(new Set()); setBulkError(''); } }, t('clearPicked'))));
           if (bulkError) bodyParts.push(h('div', { className: 'ddi-banner ddi-banner-err' },
             h('span', { className: 'ddi-banner-text' }, bulkError)));
         }
@@ -111,17 +117,15 @@
               onChange: event => setFilter(event.target.value),
             }, filters.map(key => h('option', { key, value: key },
               (key === 'all' ? t('filterAll') : (cats[key] || key)) + ' ' + (counts[key] || 0)))),
-            h('svg', { className: 'ddi-type-filter-chev', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
-              h('path', { d: 'm6 9 6 6 6-6' }))),
+            h(IconChevronDownOutlineRegular, { className: 'ddi-type-filter-chev', size: 12 })),
           h('label', { className: 'ddi-search' },
-            h('svg', { viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'aria-hidden': 'true' },
-              h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' })),
+            h(IconSearchOutlineRegular, { size: 13 }),
             h('input', { type: 'search', value: query, placeholder: t('searchPlaceholder'),
               'aria-label': t('searchPlaceholder'), onChange: event => setQuery(event.target.value) }))));
         if (tasks.length === 0) {
           bodyParts.push(h('div', { className: 'ddi-empty-hint' },
             t('noMatch'),
-            h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
+            h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button',
               onClick: () => { setFilter('all'); setQuery(''); } }, t('clearFilter'))));
         } else {
           // CapGen renders a column header above the rows so the four fields
@@ -146,11 +150,17 @@
             h('span', null, t('scheduleCol')),
             h('span', null, t('nextRunCol')),
             h('span', null, sortHead(t('status'), 'status')))];
-          for (const task of tasks) {
+          for (const task of tasks.slice(0, shown)) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
               picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
           }
           bodyParts.push(h('div', { className: 'ddi-table' }, tableParts));
+          if (tasks.length > shown) {
+            bodyParts.push(h(Pager, {
+              shown, total: tasks.length, hasMore: true,
+              onMore: () => setShown(current => current + pageSize),
+            }));
+          }
         }
         return h('div', { className: 'ddi-page-body' }, bodyParts);
       }),

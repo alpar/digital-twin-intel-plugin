@@ -43,25 +43,20 @@ test('template copy stays in the digital-twin domain', async () => {
   assert.ok(copy.includes('数字孪生'), 'template copy must keep the DDI domain')
 })
 
-test('every template declares a structured, multi-wave roles plan', async () => {
+test('builtin templates are agent-driven and declare no runner wave plan', async () => {
   const list = await loadTemplates(TEMPLATES)
   for (const t of list) {
-    assert.ok(Array.isArray(t.roles), t.id + ' must parse a roles array')
-    assert.ok(t.roles.length >= 2, t.id + ' must declare at least two roles')
-    for (const role of t.roles) {
-      assert.ok(typeof role.id === 'string' && role.id.length > 0, t.id + ' role needs an id')
-      assert.ok(Number.isInteger(role.wave) && role.wave >= 1, t.id + '/' + role.id + ' needs a positive integer wave')
-    }
-    const waves = [...new Set(t.roles.map((role) => role.wave))].sort((a, b) => a - b)
-    assert.ok(waves.length >= 2, t.id + ' must span at least two waves')
+    // Collaboration is driven by the main agent through the preset subagent
+    // tools, so a template must not carry a runner wave plan.
+    assert.deepEqual(t.roles, [], t.id + ' must not declare a runner wave plan')
   }
 })
 
-test('a template roles plan drives runner waves serially, parallel within a wave', async () => {
-  const list = await loadTemplates(TEMPLATES)
-  const daily = list.find((t) => t.id === 'dti-daily-news')
-  // Drop output paths so this test isolates wave orchestration from artifacts.
-  const roles = daily.roles.map((role) => ({ id: role.id, wave: role.wave }))
+test('the runner can still execute a supplied wave plan (headless fallback)', async () => {
+  const roles = [
+    { id: 'ddi-collector-cn', wave: 1 }, { id: 'ddi-collector-en', wave: 1 },
+    { id: 'ddi-verifier', wave: 2 }, { id: 'ddi-analyst', wave: 3 }, { id: 'ddi-research-writer', wave: 4 },
+  ]
   const root = join(process.cwd(), '.tmp', 'templates-wave-test')
   rmSync(root, { force: true, recursive: true })
   mkdirSync(root, { recursive: true })
@@ -75,8 +70,7 @@ test('a template roles plan drives runner waves serially, parallel within a wave
   assert.equal(record.status, 'succeeded')
   const waveNumbers = record.waves.map((w) => w.wave)
   assert.deepEqual(waveNumbers, [...waveNumbers].sort((a, b) => a - b), 'waves must run in ascending order')
-  assert.ok(record.waves.length >= 2, 'daily template must produce at least two waves')
-  // The two wave-1 collectors both start before the wave-2 verifier (serial waves).
+  assert.ok(record.waves.length >= 2, 'a multi-wave plan must produce at least two waves')
   const verifierAt = seen.indexOf('ddi-verifier')
   assert.ok(verifierAt > seen.indexOf('ddi-collector-cn'))
   assert.ok(verifierAt > seen.indexOf('ddi-collector-en'))

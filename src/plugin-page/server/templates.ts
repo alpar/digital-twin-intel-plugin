@@ -108,6 +108,21 @@ export function listTemplates(templateRoot: string): TemplateRow[] {
       const source = parsed as TemplateMeta
       if (!source.title || !source.prompt) continue
       const timeZone = String(source.timeZone ?? 'Asia/Shanghai')
+      // Resolve the timing once and mirror its clock/weekdays onto the row. The
+      // template catalog and the task definitions read `row.cadence`/`row.time`,
+      // not `row.timing`; a JSON template that only declares cadence+time would
+      // otherwise lose its clock and fall back to the default schedule.
+      const timing = templateTiming(parsed, timeZone)
+      const windows = timing as { kind: string; daily?: { time?: unknown }; weekly?: { time?: unknown; weekdays?: unknown } }
+      const window = timing.kind === 'weekly' ? windows.weekly : windows.daily
+      const cadence = String(source.cadence ?? timing.kind ?? 'daily')
+      const time = String(source.time ?? window?.time ?? '08:00').slice(0, 5)
+      const sourceWeekdays = Array.isArray(source.weekdays)
+        ? (source.weekdays as unknown[]).map(Number).filter(d => d >= 1 && d <= 7)
+        : []
+      const timingWeekdays = Array.isArray(windows.weekly?.weekdays)
+        ? (windows.weekly!.weekdays as unknown[]).map(Number).filter(d => d >= 1 && d <= 7)
+        : []
       rows.push({
         id: name.replace(/\.json$/, ''),
         title: String(source.title),
@@ -115,6 +130,9 @@ export function listTemplates(templateRoot: string): TemplateRow[] {
         category: String(source.category ?? ''),
         trigger: String(source.trigger ?? ''),
         timeZone,
+        cadence,
+        time,
+        weekdays: sourceWeekdays.length > 0 ? sourceWeekdays : timingWeekdays,
         // The row is only listed when a prompt exists; dropping it here would
         // force the caller to fall back to the one-line summary as the task
         // instruction, which is a different (much weaker) prompt.
@@ -123,7 +141,7 @@ export function listTemplates(templateRoot: string): TemplateRow[] {
         // A template is only addable when it resolves to a timing the host
         // accepts. Deriving it here (not in the browser) keeps one source of
         // truth and lets the rule be unit-tested without a host.
-        timing: templateTiming(parsed, timeZone),
+        timing,
       })
     } catch {
       continue
@@ -289,7 +307,7 @@ export function listMarkdownTemplates(dir: string): TemplateRow[] {
       // The user-facing order: a short description of what the task does. The
       // body below stays plugin-owned execution logic and is not shown as an
       // editable instruction.
-      instruction: String(meta.instruction || '').trim(),
+      instruction: (parsed.body && parsed.body.trim()) ? parsed.body.trim() : String(meta.instruction || '').trim(),
       body: parsed.body,
       source: 'markdown',
       // The add button is disabled without a usable timing, so the row has to

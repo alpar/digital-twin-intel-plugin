@@ -38,10 +38,6 @@ export interface TemplateDefaults {
     pipelineRoot: string;
     reportRoot: string;
 }
-export interface NextStart {
-    date: string;
-    time: string;
-}
 interface ParsedFrontmatter {
     meta: Record<string, unknown>;
     body: string;
@@ -51,6 +47,5 @@ export declare function parseFrontmatter(text: string): ParsedFrontmatter;
 export declare function loadTemplates(dir: string): Promise<Template[]>;
 export declare function renderTemplate(template: Template, vars: Record<string, string>): string;
 export declare function unresolvedVars(text: string): string[];
-export declare function nextStart(template: Template, now?: Date): NextStart;
 export declare function defaultVars(template: Template, args: TemplateArgs, config: TemplateConfig): TemplateDefaults;
 export {};

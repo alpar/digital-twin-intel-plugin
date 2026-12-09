@@ -40,6 +40,7 @@
  *   intervalMs / leaseMs                    timer cadence / stale-lease TTL
  */
 import { invalidInput } from './errors.js'
+import { occurrenceKeyOf, scheduleVersionOf } from './occurrence.js'
 
 export const MODE_DUAL_WRITE = 'dual-write'
 export const MODE_OWN = 'own'
@@ -89,16 +90,6 @@ export interface SchedulerStateInput {
   leases?: Record<string, SchedulerLease>
   ticking?: boolean
   counters?: SchedulerCounters
-}
-
-export interface SchedulerTask {
-  [key: string]: unknown
-  id?: unknown
-  trigger?: unknown
-  carrierId?: unknown
-  state?: unknown
-  createdAt?: unknown
-  lastFiredAt?: unknown
 }
 
 export interface SchedulerCarrier {
@@ -199,6 +190,12 @@ export interface SchedulerOptions {
   keyPrefix?: string
   /** Called when a due occurrence is not run, so the caller can record it. */
   onSkipped?: (task: Record<string, unknown>, info: SkippedOccurrence) => unknown
+  /**
+   * Whether the host is ready to start a run. Checked before an occurrence is
+   * claimed: claiming first and failing afterwards would consume the instant
+   * permanently, because a claimed occurrence is never retried.
+   */
+  isReady?: () => unknown
 }
 
 export interface Scheduler {
@@ -234,25 +231,6 @@ function firstDefined(...values: unknown[]): unknown {
 }
 
 /** Repair the caller-owned state object in place, as the JS module always did. */
-/**
- * Stable fingerprint of a schedule. Changing the trigger changes the version, so
- * an occurrence key from the old schedule can never suppress a new one.
- */
-function scheduleVersionOf(trigger: unknown): string {
-  const text = JSON.stringify(trigger ?? null)
-  let hash = 0x811c9dc5
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return hash.toString(36)
-}
-
-/** Occurrence identity: one scheduled instant of one task, CapGen's shape. */
-function occurrenceKeyOf(prefix: string, taskId: string, version: string, scheduledFor: string): string {
-  return `${prefix}:${taskId}:${version}:${scheduledFor}`
-}
-
 function normalizeState(input: SchedulerStateInput): SchedulerState {
   const state = input
   if (!state.lastFiredAt || typeof state.lastFiredAt !== 'object') state.lastFiredAt = {}
@@ -287,6 +265,7 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     ownership,
     keyPrefix = 'ddi',
     onSkipped,
+    isReady,
   } = options
 
   if (typeof listTasks !== 'function') throw invalidInput('scheduler: listTasks() is required')
@@ -477,6 +456,18 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
           summary.errors += 1
           log('warn', 'run_task_missing', { taskId: key })
           continue
+        }
+
+        // Readiness first: a run started before the host is up would fail and,
+        // because the occurrence was already claimed, never be retried.
+        if (typeof isReady === 'function') {
+          let ready = false
+          try { ready = Boolean(await isReady()) } catch { ready = false }
+          if (!ready) {
+            state.counters.skipped += 1
+            log('info', 'task_skipped_not_ready', { taskId: key, occurrenceKey })
+            continue
+          }
         }
 
         // Already handled: the same instant was claimed before a crash, so it

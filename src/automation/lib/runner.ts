@@ -45,25 +45,6 @@ const ROLE_STATUSES: readonly RoleStatus[] = ['succeeded', 'failed', 'blocked_re
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000
 const DEFAULT_RUNS_ROOT = join(homedir(), '.dsh', 'automation', 'digital-twin-intel-pipeline', 'runs')
 
-/** One role as declared by a task; every field is normalized in `normalizeTask`. */
-export interface TaskRoleInput {
-  [key: string]: unknown
-  id?: unknown
-  wave?: unknown
-  output?: unknown
-  prompt?: unknown
-}
-
-/** Dynamic task input accepted by `runOnce`. */
-export interface RunnerTaskInput {
-  [key: string]: unknown
-  taskId?: unknown
-  instruction?: unknown
-  title?: unknown
-  trigger?: unknown
-  roles?: unknown
-}
-
 export interface NormalizedRole {
   id: string
   wave: number

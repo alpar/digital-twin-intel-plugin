@@ -1,21 +1,4 @@
 export type RoleStatus = 'succeeded' | 'failed' | 'blocked_requires_user' | 'timed_out';
-/** One role as declared by a task; every field is normalized in `normalizeTask`. */
-export interface TaskRoleInput {
-    [key: string]: unknown;
-    id?: unknown;
-    wave?: unknown;
-    output?: unknown;
-    prompt?: unknown;
-}
-/** Dynamic task input accepted by `runOnce`. */
-export interface RunnerTaskInput {
-    [key: string]: unknown;
-    taskId?: unknown;
-    instruction?: unknown;
-    title?: unknown;
-    trigger?: unknown;
-    roles?: unknown;
-}
 export interface NormalizedRole {
     id: string;
     wave: number;

@@ -25,7 +25,6 @@ export interface PageTaskRow {
     } | null;
     createdAt: string;
     updatedAt: string;
-    prompt: string;
     description: string;
     instruction: string;
     origin: string;

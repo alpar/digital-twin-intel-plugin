@@ -11,7 +11,9 @@
     const limits = task.effectiveLimits || {};
     const [title, setTitle] = React.useState(task.title || '');
     const [description, setDescription] = React.useState(task.description || '');
-    const [prompt, setPrompt] = React.useState(extractInstruction(task.prompt || ''));
+    // The list carries the stored order directly; the assembled prompt is
+    // previewed through /tasks/prompt, so it is not shipped with every row.
+    const [prompt, setPrompt] = React.useState(String(task.instruction || ''));
     const [category, setCategory] = React.useState(task.category || 'daily');
     const [freq, setFreq] = React.useState(task.kind === 'weekly' || task.category === 'weekly' ? 'weekly'
       : (task.kind === 'monthly' || task.category === 'monthly' ? 'monthly' : 'daily'));
@@ -281,12 +283,17 @@
         placeholder: t('descriptionPlaceholder'), maxLength: 500,
         onChange: event => { setDescription(event.target.value); schedule(); } }));
 
-    const promptField = h('label', { className: 'ddi-field ddi-field-grow' },
+    const promptField = h('div', { className: 'ddi-field ddi-field-grow' },
       h('span', { className: 'ddi-field-label' }, t('taskPrompt')),
-      h('textarea', { className: 'ddi-textarea', rows: 10, value: prompt,
-        'aria-invalid': errorFor('instruction') ? 'true' : undefined,
-        onChange: event => { setPrompt(event.target.value); schedule(); },
-        onBlur: () => touch('instruction') }),
+      // CapGen parity: a promptbox shell around the PlainTextEditor component
+      // (contenteditable), not a bare styled textarea.
+      h('div', { className: 'ddi-promptbox', 'data-invalid': errorFor('instruction') ? 'true' : undefined },
+        h(PlainTextEditor, { className: 'ddi-prompt-editor', value: prompt,
+          placeholder: t('instructionPlaceholder'),
+          ariaLabel: t('taskPrompt'),
+          invalid: errorFor('instruction') ? true : undefined,
+          onChange: next => { setPrompt(next); schedule(); },
+          onBlur: () => touch('instruction') })),
       errorFor('instruction') ? h('span', { className: 'ddi-field-error', role: 'alert' }, errorFor('instruction')) : null);
 
     // Workspace + mode card, then the trigger card: when and where it runs.
@@ -350,12 +357,9 @@
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
       ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-      h('button', {
-        key, type: 'button', role: 'switch', 'aria-checked': notify[key] ? 'true' : 'false',
-        className: 'ddi-notify-row', onClick: () => toggleNotify(key),
-      }, h('span', { className: 'ddi-notify-label' }, label),
-         h('span', { className: 'ddi-switch-track' + (notify[key] ? ' ddi-switch-on' : '') },
-           h('span', { className: 'ddi-switch-knob' }))));
+      h('div', { key, className: 'ddi-notify-row' },
+        h('span', { className: 'ddi-notify-label' }, label),
+        h(Switch, { checked: notify[key] === true, onChange: () => toggleNotify(key), label })));
 
     return h('div', { className: 'ddi-form' },
       h('div', { className: 'ddi-form-grid' },
@@ -370,7 +374,7 @@
         notifyRows,
         notify.feishu ? h('div', { className: 'ddi-form-note' }, t('notifyFeishuHint')) : null,
         h('div', { className: 'ddi-form-actions' },
-          h('button', { className: 'ddi-btn ddi-btn-sm', type: 'button',
+          h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button',
             disabled: feishuState === 'testing',
             onClick: testFeishu }, feishuState === 'testing' ? t('testing') : t('testFeishu')),
           feishuState === 'ok' ? h('span', { className: 'ddi-form-ok' }, t('feishuOk')) : null,
@@ -387,7 +391,7 @@
               saveError ? t('autosaveFailed') + '：' + saveError : t('autosaveFailed'))
           : null,
         saveState === 'error'
-          ? h('button', { type: 'button', className: 'ddi-btn ddi-btn-sm', onClick: retry }, t('autosaveRetry'))
+          ? h(UiButton, { type: 'button', className: 'ddi-btn ddi-btn-sm', onClick: retry }, t('autosaveRetry'))
           : null)
     );
   }

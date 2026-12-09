@@ -31,8 +31,6 @@ interface TestHooks {
     pathTail(value: unknown): string;
     firstExisting(candidates: readonly string[], exists: ExistsFn): string;
 }
-export declare function pluginRoot(): string;
-/** Canonical default: overridable by env, otherwise under the user's home. */
 export declare function defaultPipelineRoot(env?: EnvLike, home?: string): string;
 export declare function expandHome(value: unknown, home?: string): string;
 /** Distinct profile roots: the active one plus every installed profile. */
@@ -41,7 +39,6 @@ export declare function profileDirs(env?: EnvLike, home?: string, listing?: read
 export declare function resolveProfileBin(name: string, options?: ResolveOptions): string;
 /** Find an installed package directory across profiles. */
 export declare function resolveProfilePackage(packageName: string, options?: ResolveOptions): string;
-export declare function isPipelinePath(value: unknown): boolean;
 /**
  * Rewrite any machine-specific pipeline root found inside text to `target`.
  *

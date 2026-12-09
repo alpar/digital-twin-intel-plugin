@@ -1,3 +1,4 @@
+export { reportTitle, reportItemCount, reportSummary, reportCategory } from './report-derived.js';
 export interface ReportRow {
     date: string;
     key: string;
@@ -44,28 +45,6 @@ export interface ReportHtmlInput {
  * monthly the first of the month. Invalid keys sort to the bottom.
  */
 export declare function reportSortKey(key: unknown): number;
-/**
- * Title from the first markdown heading, falling back to the file name.
- *
- * The emoji that opens a document title ("📰 行业情报 …") is decoration, not
- * part of the title: strip it so a page <title>, a card header and a list row all
- * show the same words whether the writer put it first or last.
- */
-export declare function reportTitle(text: unknown, fallback: string): string;
-/** Item count from the "共 N 条" summary line; 0 when the line is absent. */
-export declare function reportItemCount(text: unknown): number;
-/**
- * Category id for the card icon/chip. Inferred from the file name so a renamed
- * or hand-added report still lands in a sane bucket; unknown stays generic.
- */
-export declare function reportCategory(file: unknown): string;
-/**
- * Card digest, 150–200 characters: enough to read as a summary instead of a
- * teaser. Prefers the report's 当日要点 bullets, joined at sentence boundary;
- * falls back to the first body paragraphs. Skips headings, quotes, tables and
- * metadata lines such as "来源 / 链接 / 共 N 条". No raw markdown survives.
- */
-export declare function reportSummary(text: unknown, limit?: number): string;
 /** Newest first. Only files that look like a dated report are listed. */
 export declare function listReports(reportRoot: string): ReportRow[];
 /** The period token of a report key: a date, an ISO week, or a month. */

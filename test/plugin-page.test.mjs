@@ -417,6 +417,26 @@ test('a template is turned into a local task with derived timing', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('a JSON template keeps summary as the description and prompt as the order', async () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'templates'), { recursive: true })
+    writeFileSync(join(dir, 'templates/weekly.json'), JSON.stringify({
+      title: '周度研究', summary: '每周一汇总要点', prompt: '生成周度深度研究报告', trigger: '每周一 09:00', builtin: true,
+    }))
+    const handler = host.createPageHandler({ pipelineRoot: dir })
+    const res = await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: 'weekly' })
+    assert.equal(res.statusCode, 200)
+    const tasks = await callRoute(handler, 'GET', '/ddi-page/tasks')
+    const row = tasks.body.tasks[0]
+    assert.equal(row.description, '每周一汇总要点', 'summary is the short description')
+    assert.equal(row.instruction, '生成周度深度研究报告', 'prompt is the executable order')
+    const prompt = await callRoute(handler, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(row.id))
+    assert.ok(prompt.body.assembled.includes('生成周度深度研究报告'), 'the order reaches the prompt')
+    assert.equal(prompt.body.assembled.includes('核验上下文'), false, 'a JSON prompt must not be dumped into background context')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('creating from an unknown template is a 404, not a silent success', async () => {
   const dir = fixture()
   try {

@@ -2,7 +2,7 @@
 
 面向参与本插件开发的同事。读完后你应该能本地跑起来、知道改哪一层、避开已知的坑，并让改动通过全部门禁。
 
-配套阅读：[README.md](README.md)（项目概览）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。
+配套阅读：[README.md](README.md)（项目概览）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md)（最近复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史方案与旧复盘在 `docs/archive/`，不再维护。
 
 ---
 
@@ -125,80 +125,50 @@ test/                    node:test 用例
 
 ### 两种模板怎么选
 
-| 类型 | 路径 | 能力 | 是否要改代码/测试 |
+| 类型 | 路径 | 用途 | 是否要改代码/测试 |
 | :-- | :-- | :-- | :-- |
-| 用户 JSON 模板 | `<pipelineRoot>/templates/<id>.json` | 单波单 agent，字段少 | 否 |
-| 打包 Markdown 富模板 | `automation/templates/<id>.md` | 多波 roles/waves、完整正文 | 是，需更新测试期望的内置 id |
+| 用户 JSON 模板 | `<pipelineRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
+| 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，body 即完整指令 | 是，需更新测试期望的内置 id |
 
-自定义快捷任务用 JSON；只有需要像日报、周报那样分波编排，才加打包 Markdown。
+自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_ddi_*` 工具按 `ddi-orchestration` 的波次自行编排，模板不再声明 roles/波次。
+
+### 字段语义：简介 vs 指令
+
+对齐 CapGen，模板与任务都只有两个文本字段：**简介**（`description` / JSON 的 `summary`，一句短描述）与 **指令**（`instruction`，完整可执行指令）。JSON 用 `prompt` 作指令，Markdown 用正文（`---` 以下）作指令；身份、时间、预算、分类输出要求等由运行期 `buildRunPrompt` 拼装，模板不写。
 
 ### JSON 模板
 
-必填 `title`、`prompt`；可选 `summary`、`category`、`timeZone` 与计时字段。计时二选一：人读串（`"trigger": "每天 09:00"`），或结构化（`cadence` + `time` + `weekdays` / `dayOfMonth`）。
-
-运行期按单波 `[{ id: 'main', wave: 1 }]` 执行，不解析 `roles`。
+必填 `title`、`prompt`；可选 `summary`（简介）、`category`、`timeZone` 与计时字段。计时二选一：人读串（`"trigger": "每天 09:00"`），或结构化（`cadence` + `time` + `weekdays` / `dayOfMonth`）。运行期按单 agent，不解析 `roles`。占位符（`{{date}}`/`{{runId}}`/`{{pipelineRoot}}` 等）在拼装提示词时渲染，不烘死进存储。
 
 ### 打包 Markdown 模板
 
-路径 `automation/templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`。
+路径 `automation/templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`。**`---` 以下的正文就是完整指令**，不再声明 `roles`。
 
 ~~~markdown
 ---
 id: my-research
 version: 1
 title: 情报站 · 我的研究
-description: 一句话说明频率与产出
+description: 一句话简介（卡片与说明栏显示）
 category: weekly
 cadence: weekly            # daily | weekly | monthly
 time: "09:00"
 timezone: Asia/Shanghai
 weekdays: [1]              # weekly 必填 1..7；其余用 []
 output: reports/{{week}}-my-research.md
-roles:
-  - id: ddi-collector-cn
-    wave: 1
-    output: candidates_zh.json
-  - id: ddi-verifier
-    wave: 2
-    output: verified_items.json
-  - id: ddi-analyst
-    wave: 3
-    output: analysis.json
-  - id: ddi-research-writer
-    wave: 4
-    output: reports/{{week}}-my-research.md
-instruction: 页面「改为我的任务」时展示的一句话说明
 variables: [week, runId, pipelineRoot]
 ---
 
-【DTi 情报站 · 我的研究 · 自动任务】
-
-周：{{week}}
-run_id：{{runId}}
-流水线根目录：{{pipelineRoot}}
-
-（正文写执行步骤、验收标准、报告格式与边界。）
+（正文就是指令全文：产出要求、覆盖范围、去重、来源与日期、格式红线、推送等。占位符 {{week}}/{{runId}}/{{pipelineRoot}} 在拼装提示词时渲染。）
 ~~~
 
 ### 校验要点
 
 | 规则 | 说明 |
 | :-- | :-- |
-| `roles[].id` | 只能取六个内置角色，缺失会抛错 |
-| `wave` | 从 1 起，波间串行、波内并行 |
-| 占位符 | 只能用在 `variables` 声明过的，且运行时会被替换 |
+| 内置模板不声明 roles/波次 | 协作由主 Agent 编排，模板不再带角色计划 |
+| 占位符 | 只能用在 `variables` 声明过的，拼装提示词时渲染；存储保留占位符 |
 | 新增打包模板 | 必须同步 `test/templates.test.mjs` 的内置 id 列表，否则数量断言失败 |
-
-### 六个角色
-
-| 角色 | 波次 | 产出 |
-| :-- | :-- | :-- |
-| `ddi-collector-cn` | 1 | 中文候选 |
-| `ddi-collector-en` | 1 | 英文候选 |
-| `ddi-verifier` | 2 | `verified_items.json` |
-| `ddi-analyst` | 3 | `analysis.json` |
-| `ddi-daily-writer` | 4 | 日报 |
-| `ddi-research-writer` | 4 | 研究 / 周报 / 月报 |
 
 ### 可用占位符
 
@@ -241,7 +211,18 @@ DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile ddi-web --host 127.0.0.1 --port 5
 
 拿到带 token 的地址后，用 curl 带 cookie 访问 `/ddi-page/*`；页面交互用 playwright-core 走真实浏览器更可靠（`plugin-page` 的 iframe、懒加载都不是纯 DOM 能覆盖的）。
 
-**改完必须看渲染产物，不能只看测试通过。** 历史上出现过链接被正则误删、样式没生效（因为没重建 lib）这类只有看产物才发现的问题。
+截图的最小脚本（`playwright-core` 在 desktop profile 的 `node_modules` 下，浏览器用系统 Chrome）：
+
+~~~js
+const { chromium } = require(process.env.HOME + '/.dsh/profiles/desktop/node_modules/playwright-core');
+const b = await chromium.launch({ channel: 'chrome', headless: true });
+const p = await b.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+await p.goto(url, { waitUntil: 'networkidle' });
+await p.getByText('DTi 新闻情报站', { exact: true }).first().click();
+await p.screenshot({ path: '.tmp/shots/page.png' });
+~~~
+
+**改完必须看渲染产物，不能只看测试通过。** 历史上出现过链接被正则误删、样式没生效（因为没重建 lib）这类只有看产物才发现的问题。最近的坑与约定见 `docs/engineering-lessons-2026-12-09.md`。
 
 ---
 
@@ -256,6 +237,12 @@ DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile ddi-web --host 127.0.0.1 --port 5
 | 正则改写自然语言越界 | 限定行首/句末作用域，改完回查原文与链接数 |
 | 会话日志被直接改写 | 日志追加式且被宿主持有，写入会丢事件 |
 | 需要审批的命令失败 | 无审批通道时不要反复重试，改为告知用户 |
+| hook 写在提前 `return null` 之后 | 两态 hook 数不同，React 抛错、整页黑屏；hook 上移，有测试守 |
+| 用宿主 `Modal` 做弹框 | 在插件页 iframe 里渲染成整屏白板；保留自写 `ddi-modal` 外壳 |
+| 换 `Tag` 后提示行丢色 | `:has(.ddi-pill-warn)` 改成 `:has([data-tone=warning])` |
+| 删「未使用」词条 | 先查 `COPY[locale()].x` 这类动态取值，曾误删 `weekdayShort` |
+| offset 分页翻页重复一行 | 新记录从顶部插入会平移窗口；用 `before` 游标 |
+| claim-first 前没过就绪门 | 宿主未就绪时想跑会浪费一个调度点且不重试 |
 
 ---
 
