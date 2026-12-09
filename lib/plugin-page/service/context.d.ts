@@ -22,6 +22,7 @@ export interface PageTaskRow {
     lastDelivery: {
         deliveredAt: string;
         status: string;
+        targetSessionId?: string;
     } | null;
     createdAt: string;
     updatedAt: string;

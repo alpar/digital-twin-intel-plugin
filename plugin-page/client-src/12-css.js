@@ -405,11 +405,26 @@
     .ddi-run-errorcode { max-width: 200px; overflow: hidden; color: var(--ddi-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     .ddi-btn-danger { color: var(--ddi-err); border-color: color-mix(in srgb, var(--ddi-err) 40%, var(--ddi-line-soft)); }
     .ddi-btn-danger:hover { background: color-mix(in srgb, var(--ddi-err) 10%, var(--ddi-card)); }
-    .ddi-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-      border: 0.5px solid var(--ddi-warn); border-radius: 8px;
-      font-size: 12.5px; color: var(--ddi-text); }
-    .ddi-live-dot { width: 8px; height: 8px; border-radius: 50%; flex: none;
-      background: var(--ddi-warn); animation: ddi-pulse 1.4s ease-in-out infinite; }
+    /* The live strip: one soft panel, one row per running task. The tint is a
+       wash of the accent rather than a warning border — a run in progress is a
+       normal state, not a problem to flag. */
+    .ddi-running-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;
+      padding: 12px 14px; border: 0.5px solid color-mix(in srgb, var(--ddi-business) 30%, var(--ddi-line-soft));
+      border-radius: 14px; background: color-mix(in srgb, var(--ddi-business) 7%, var(--ddi-card)); }
+    .ddi-running-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      width: 100%; min-width: 0; }
+    .ddi-running-live { display: inline-flex; align-items: center; gap: 6px; flex: none;
+      color: var(--ddi-business); font-size: 12px; line-height: 16px; }
+    .ddi-live-dot { width: 7px; height: 7px; border-radius: 50%; flex: none;
+      background: currentColor; animation: ddi-pulse 1.6s ease-in-out infinite; }
+    .ddi-running-title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--ddi-text);
+      font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
+    .ddi-running-title:hover { color: var(--ddi-business); }
+    .ddi-running-title:focus-visible { outline: 2px solid var(--ddi-business); outline-offset: 2px; border-radius: 4px; }
+    .ddi-running-meta { color: var(--ddi-caption); font-size: 12px; white-space: nowrap; }
+    .ddi-running-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+    @media (prefers-reduced-motion: reduce) { .ddi-live-dot { animation: none; } }
     @keyframes ddi-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
     .ddi-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35);
       display: flex; align-items: center; justify-content: center; z-index: 60; padding: 24px; }

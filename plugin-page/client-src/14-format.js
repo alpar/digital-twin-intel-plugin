@@ -19,6 +19,23 @@
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  /**
+   * Elapsed time since a run started, in the same shape CapGen uses: 刚刚 /
+   * N 分钟前 / N 小时前 / N 天前. A live row needs "how long has this been
+   * going", not the wall-clock start.
+   */
+  function formatElapsed(value) {
+    if (!value) return '';
+    const started = Date.parse(String(value));
+    if (!Number.isFinite(started)) return '';
+    const minutes = Math.max(0, Math.floor((Date.now() - started) / 60000));
+    if (minutes < 1) return t('elapsedNow');
+    if (minutes < 60) return t('elapsedMinutes', { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t('elapsedHours', { count: hours });
+    return t('elapsedDays', { count: Math.floor(hours / 24) });
+  }
+
   /** Relative day label for "next run": today / tomorrow / in N days / in Nh. */
   function relativeDay(value) {
     if (!value) return '';

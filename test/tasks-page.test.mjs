@@ -103,7 +103,7 @@ test('the task page offers templates and the new-task modal', async () => {
   // A template is a dormant task; adding it goes through the template route so
   // the server renders the body into the run context.
   assert.ok(page.includes("postJson('/task/from-template'"), 'adding a template must use the template route')
-  for (const marker of ['ddi-running-bar', 'ddi-live-dot']) {
+  for (const marker of ['ddi-running-list', 'ddi-running-row', 'ddi-running-actions', 'ddi-live-dot']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })

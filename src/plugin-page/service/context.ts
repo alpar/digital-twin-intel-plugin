@@ -42,7 +42,7 @@ export interface PageTaskRow {
   weekdays: number[]
   dayOfMonth: number | 'last' | undefined
   timeZone: string
-  lastDelivery: { deliveredAt: string; status: string } | null
+  lastDelivery: { deliveredAt: string; status: string; targetSessionId?: string } | null
   createdAt: string
   updatedAt: string
   description: string
@@ -436,7 +436,16 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
         const workspaceTitle = getWorkspaceTitleOption !== undefined ? String(getWorkspaceTitleOption(model.workspace) || '') : ''
         rows.push({
           ...toPageTask(svc, model, workspaceTitle),
-          lastDelivery: lastRun ? { deliveredAt: lastRun.startedAt, status: String(lastRun.status) } : null,
+          // Carry the session id: cancelling a live run needs it, and the host's
+          // delivery record does not supply one. Without it the task list can
+          // show a run but offers no way to stop it.
+          lastDelivery: lastRun
+            ? {
+                deliveredAt: lastRun.startedAt,
+                status: String(lastRun.status),
+                targetSessionId: String((lastRun as { sessionId?: unknown }).sessionId ?? ''),
+              }
+            : null,
           lastDeliveryStatus: lastRun ? String(lastRun.status) : '',
           running: activeTaskIds.has(String(model.id)),
         })

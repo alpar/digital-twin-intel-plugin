@@ -8,6 +8,8 @@
 2. `CONTRIBUTING.md` — 分层、命令、硬性约束、已知的坑。**动手前必读第 4、8、9 节。**
 3. `docs/engineering-lessons-2026-12-09.md` — 最近一轮的踩坑与设计约定（截图验证、宿主组件、多语言、分页、缓存、重启恢复）。
 
+对照 CapGen 实现时看它的源码仓库 **https://github.com/v587d/capital-generation**。本机 `~/.dsh/CapGen-automation-workspace/desktop/.tmp/capgen-src/repo` 里的 `automation/client.js` 是压缩产物，同目录的 `client.src.cjs` 才是可读源码——UI 结构、类名、样式都在里面。
+
 ## 七条先记住的约定
 
 - **改完必须看渲染产物。** 用 `dsh --profile ddi-web` 起独立实例，`playwright-core` + 系统 Chrome 截图；测试全绿不代表页面能看。

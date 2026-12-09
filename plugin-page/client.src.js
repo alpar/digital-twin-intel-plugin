@@ -121,7 +121,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
       scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前', dateAgo: '{date}',
-      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
+      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', detail: '详情', runningSince: '开始于', elapsedNow: '刚刚', elapsedMinutes: '{count} 分钟前', elapsedHours: '{count} 小时前', elapsedDays: '{count} 天前', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
       relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relDaysAgo: '{n} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
        newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。',  notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
@@ -218,7 +218,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
       scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
       daysAgo: '{n}d ago', dateAgo: '{date}',
-      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
+      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', detail: 'Details', runningSince: 'Started', elapsedNow: 'just now', elapsedMinutes: '{count} min ago', elapsedHours: '{count} h ago', elapsedDays: '{count} d ago', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
       relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relDaysAgo: '{n} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
       newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
@@ -678,11 +678,26 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-run-errorcode { max-width: 200px; overflow: hidden; color: var(--ddi-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     .ddi-btn-danger { color: var(--ddi-err); border-color: color-mix(in srgb, var(--ddi-err) 40%, var(--ddi-line-soft)); }
     .ddi-btn-danger:hover { background: color-mix(in srgb, var(--ddi-err) 10%, var(--ddi-card)); }
-    .ddi-running-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-      border: 0.5px solid var(--ddi-warn); border-radius: 8px;
-      font-size: 12.5px; color: var(--ddi-text); }
-    .ddi-live-dot { width: 8px; height: 8px; border-radius: 50%; flex: none;
-      background: var(--ddi-warn); animation: ddi-pulse 1.4s ease-in-out infinite; }
+    /* The live strip: one soft panel, one row per running task. The tint is a
+       wash of the accent rather than a warning border — a run in progress is a
+       normal state, not a problem to flag. */
+    .ddi-running-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;
+      padding: 12px 14px; border: 0.5px solid color-mix(in srgb, var(--ddi-business) 30%, var(--ddi-line-soft));
+      border-radius: 14px; background: color-mix(in srgb, var(--ddi-business) 7%, var(--ddi-card)); }
+    .ddi-running-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      width: 100%; min-width: 0; }
+    .ddi-running-live { display: inline-flex; align-items: center; gap: 6px; flex: none;
+      color: var(--ddi-business); font-size: 12px; line-height: 16px; }
+    .ddi-live-dot { width: 7px; height: 7px; border-radius: 50%; flex: none;
+      background: currentColor; animation: ddi-pulse 1.6s ease-in-out infinite; }
+    .ddi-running-title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--ddi-text);
+      font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
+    .ddi-running-title:hover { color: var(--ddi-business); }
+    .ddi-running-title:focus-visible { outline: 2px solid var(--ddi-business); outline-offset: 2px; border-radius: 4px; }
+    .ddi-running-meta { color: var(--ddi-caption); font-size: 12px; white-space: nowrap; }
+    .ddi-running-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+    @media (prefers-reduced-motion: reduce) { .ddi-live-dot { animation: none; } }
     @keyframes ddi-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
     .ddi-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35);
       display: flex; align-items: center; justify-content: center; z-index: 60; padding: 24px; }
@@ -1218,6 +1233,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const pad = n => String(n).padStart(2, '0');
     return pad(date.getMonth() + 1) + '/' + pad(date.getDate()) +
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  /**
+   * Elapsed time since a run started, in the same shape CapGen uses: 刚刚 /
+   * N 分钟前 / N 小时前 / N 天前. A live row needs "how long has this been
+   * going", not the wall-clock start.
+   */
+  function formatElapsed(value) {
+    if (!value) return '';
+    const started = Date.parse(String(value));
+    if (!Number.isFinite(started)) return '';
+    const minutes = Math.max(0, Math.floor((Date.now() - started) / 60000));
+    if (minutes < 1) return t('elapsedNow');
+    if (minutes < 60) return t('elapsedMinutes', { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t('elapsedHours', { count: hours });
+    return t('elapsedDays', { count: Math.floor(hours / 24) });
   }
 
   /** Relative day label for "next run": today / tomorrow / in N days / in Nh. */
@@ -3359,6 +3391,63 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     );
   }
 
+  /**
+   * One live task, with the two actions a user needs while it runs.
+   *
+   * Cancel posts the same endpoint the run page uses, so there is one cancel
+   * contract and one failure message. Details opens the task's own detail view
+   * instead of the run list: the user is looking at a task, not a run.
+   */
+  /**
+   * One live task, laid out the way CapGen's running row is: a live badge, the
+   * task name, the run meta, then the actions pinned to the trailing edge.
+   *
+   * The badge leads because it is the answer to "why is this row here"; the
+   * name is the thing the user came for, so it is the click target for details.
+   * Cancel posts the same endpoint the run page uses, so one contract, one
+   * failure message.
+   */
+  function RunningTaskRow({ task, onCancel, onOpen }) {
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const sessionId = String((task.lastDelivery && task.lastDelivery.targetSessionId) || '');
+    const startedAt = String((task.lastDelivery && task.lastDelivery.deliveredAt) || '');
+    const meta = [
+      startedAt ? t('runningSince') + ' ' + formatElapsed(startedAt) : '',
+      error ? error : '',
+    ].filter(Boolean).join(' · ');
+    const cancel = async event => {
+      if (event) event.stopPropagation();
+      if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return;
+      setBusy(true); setError('');
+      try {
+        await postJson('/run/cancel', { sessionId });
+        onCancel && onCancel();
+      } catch (e) {
+        setError(e && e.message ? e.message : t('cancelFailed'));
+      } finally { setBusy(false); }
+    };
+    return h('div', { className: 'ddi-running-row' },
+      h('span', { className: 'ddi-running-live' },
+        h('span', { className: 'ddi-live-dot', 'aria-hidden': 'true' }),
+        t('runningNow')),
+      h('button', {
+        type: 'button', className: 'ddi-running-title',
+        onClick: () => { onOpen && onOpen(); },
+      }, task.title || task.id),
+      meta ? h('span', { className: 'ddi-running-meta' }, meta) : null,
+      h('div', { className: 'ddi-running-actions' },
+        h(UiButton, {
+          className: 'ddi-btn ddi-btn-sm ddi-btn-danger', type: 'button',
+          disabled: busy || sessionId.length === 0,
+          onClick: cancel,
+        }, busy ? '…' : t('runCancel')),
+        h(UiButton, {
+          className: 'ddi-btn ddi-btn-sm', type: 'button',
+          onClick: event => { if (event) event.stopPropagation(); onOpen && onOpen(); },
+        }, t('detail'))));
+  }
+
   function TasksView({ version, onRefresh, onOpenSession }) {
     const state = useEndpoint('/tasks', version);
     // The open detail keeps only the id it was opened from, plus the row as it
@@ -3418,9 +3507,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         const running = all.filter(task => task.running);
         const bodyParts = [];
         if (running.length > 0) {
-          bodyParts.push(h('div', { className: 'ddi-running-bar' },
-            h('span', { className: 'ddi-live-dot' }),
-            t('runningNow') + ' ' + running.length + ' · ' + running.map(x => x.title || x.id).join('、')));
+          // One row per live task, each carrying its own actions. A single
+          // joined sentence told the user a run was happening but left no way
+          // to act on it; the run page had cancel, this list did not.
+          bodyParts.push(h('div', { className: 'ddi-running-list' },
+            running.map(task => h(RunningTaskRow, {
+              key: task.id,
+              task,
+              onCancel: () => { onRefresh && onRefresh(); },
+              onOpen: () => setOpen(task),
+            }))));
         }
         if (all.length === 0) {
           // Graded empty state: a first-time user needs a next step, not a

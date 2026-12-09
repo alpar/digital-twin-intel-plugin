@@ -1,3 +1,60 @@
+  /**
+   * One live task, with the two actions a user needs while it runs.
+   *
+   * Cancel posts the same endpoint the run page uses, so there is one cancel
+   * contract and one failure message. Details opens the task's own detail view
+   * instead of the run list: the user is looking at a task, not a run.
+   */
+  /**
+   * One live task, laid out the way CapGen's running row is: a live badge, the
+   * task name, the run meta, then the actions pinned to the trailing edge.
+   *
+   * The badge leads because it is the answer to "why is this row here"; the
+   * name is the thing the user came for, so it is the click target for details.
+   * Cancel posts the same endpoint the run page uses, so one contract, one
+   * failure message.
+   */
+  function RunningTaskRow({ task, onCancel, onOpen }) {
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const sessionId = String((task.lastDelivery && task.lastDelivery.targetSessionId) || '');
+    const startedAt = String((task.lastDelivery && task.lastDelivery.deliveredAt) || '');
+    const meta = [
+      startedAt ? t('runningSince') + ' ' + formatElapsed(startedAt) : '',
+      error ? error : '',
+    ].filter(Boolean).join(' · ');
+    const cancel = async event => {
+      if (event) event.stopPropagation();
+      if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return;
+      setBusy(true); setError('');
+      try {
+        await postJson('/run/cancel', { sessionId });
+        onCancel && onCancel();
+      } catch (e) {
+        setError(e && e.message ? e.message : t('cancelFailed'));
+      } finally { setBusy(false); }
+    };
+    return h('div', { className: 'ddi-running-row' },
+      h('span', { className: 'ddi-running-live' },
+        h('span', { className: 'ddi-live-dot', 'aria-hidden': 'true' }),
+        t('runningNow')),
+      h('button', {
+        type: 'button', className: 'ddi-running-title',
+        onClick: () => { onOpen && onOpen(); },
+      }, task.title || task.id),
+      meta ? h('span', { className: 'ddi-running-meta' }, meta) : null,
+      h('div', { className: 'ddi-running-actions' },
+        h(UiButton, {
+          className: 'ddi-btn ddi-btn-sm ddi-btn-danger', type: 'button',
+          disabled: busy || sessionId.length === 0,
+          onClick: cancel,
+        }, busy ? '…' : t('runCancel')),
+        h(UiButton, {
+          className: 'ddi-btn ddi-btn-sm', type: 'button',
+          onClick: event => { if (event) event.stopPropagation(); onOpen && onOpen(); },
+        }, t('detail'))));
+  }
+
   function TasksView({ version, onRefresh, onOpenSession }) {
     const state = useEndpoint('/tasks', version);
     // The open detail keeps only the id it was opened from, plus the row as it
@@ -57,9 +114,16 @@
         const running = all.filter(task => task.running);
         const bodyParts = [];
         if (running.length > 0) {
-          bodyParts.push(h('div', { className: 'ddi-running-bar' },
-            h('span', { className: 'ddi-live-dot' }),
-            t('runningNow') + ' ' + running.length + ' · ' + running.map(x => x.title || x.id).join('、')));
+          // One row per live task, each carrying its own actions. A single
+          // joined sentence told the user a run was happening but left no way
+          // to act on it; the run page had cancel, this list did not.
+          bodyParts.push(h('div', { className: 'ddi-running-list' },
+            running.map(task => h(RunningTaskRow, {
+              key: task.id,
+              task,
+              onCancel: () => { onRefresh && onRefresh(); },
+              onOpen: () => setOpen(task),
+            }))));
         }
         if (all.length === 0) {
           // Graded empty state: a first-time user needs a next step, not a
