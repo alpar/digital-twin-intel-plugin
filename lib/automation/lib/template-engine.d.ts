@@ -8,16 +8,30 @@ export interface TemplateRole {
 /** A loaded template, as consumed by the automation tools. */
 export interface Template {
     id: string;
+    /** Shipped revision. A bump lets existing tasks tell a stale definition from a current one. */
+    version: number;
     title: string;
     description: string;
     cadence: string;
     time: string;
     timezone: string;
     weekdays: number[];
+    /** Monthly templates only: which day to fire on. Absent means the 1st. */
+    dayOfMonth: number | 'last' | undefined;
     category: string;
+    /** Domain this template belongs to (digital-twin / policy / tech / health). */
+    domain: string;
     output: string;
     roles: TemplateRole[];
     variables: string[];
+    /**
+     * The authored order: what this task must produce, in the author's words.
+     * Kept apart from `body`, which is plugin-owned execution scaffolding the
+     * runner emits itself (run header, run_id, wave plan). Folding the body into
+     * the order duplicated the whole prompt and put a run transcript where the
+     * user's own instruction belongs.
+     */
+    instruction: string;
     body: string;
 }
 export interface TemplateArgs {

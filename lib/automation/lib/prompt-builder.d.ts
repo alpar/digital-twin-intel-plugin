@@ -33,6 +33,7 @@ export interface RunPromptInput {
     timeoutMinutes?: unknown;
     idleMinutes?: unknown;
     context?: unknown;
+    output?: unknown;
     pipelineRoot?: unknown;
     templateVersion?: unknown;
     workspace?: unknown;

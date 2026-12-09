@@ -239,12 +239,29 @@ test('rows show the category tag and the next run', async () => {
   assert.ok(page.includes('relativeDay(task.nextRunAt)'), 'the row shows a relative next-run label')
 })
 
-test('the task category tag shares one colour token with its icon', async () => {
+test('the task category tag shares one palette with its icon', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes('.ddi-kind-icon.research, .ddi-cat-research { --cat:'), 'icon tile and tag read the same --cat')
-  assert.ok(page.includes('var(--cat, var(--ddi-business))'), 'both fall back to one base colour')
+  assert.ok(page.includes('.ddi-kind-icon.research, .ddi-cat-research { --cat-a:'), 'icon tile and tag read the same category palette')
+  assert.ok(page.includes('var(--cat-a, var(--ddi-cat-daily-a))'), 'the tile falls back to one base gradient')
+  assert.ok(page.includes('var(--cat-text, var(--ddi-cat-daily-text))'), 'the tag falls back to one base text colour')
   assert.equal(page.includes('--kind-a'), false, 'the old per-icon colour vars are gone')
   assert.equal(/\.ddi-kind-icon\.research[^{]*\{[^}]*--ddi-brand/.test(page), false, 'research no longer renders in near-black brand')
+})
+
+test('every task category owns a distinct colour', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  // Seven categories mapped onto four semantic tokens collapsed three of them
+  // into one green and two into one amber. Each needs its own pair.
+  const kinds = ['daily', 'weekly', 'monthly', 'research', 'monitor', 'review', 'market']
+  const pairs = new Map()
+  for (const kind of kinds) {
+    const match = new RegExp('\\.ddi-kind-icon\\.' + kind + ',\\s*\\.ddi-cat-' + kind + '\\s*\\{([^}]*)\\}').exec(page)
+    assert.ok(match, kind + ' must declare its own palette')
+    const gradient = /--cat-a:\s*var\((--ddi-cat-[a-z]+-a)\)/.exec(match[1])
+    assert.ok(gradient, kind + ' must bind a gradient start token')
+    pairs.set(kind, gradient[1])
+  }
+  assert.equal(new Set(pairs.values()).size, kinds.length, 'no two categories may share a colour')
 })
 
 test('the table headers double as the sort control', async () => {
@@ -286,25 +303,39 @@ test('a template leaves the list once a task exists for it', async () => {
     assert.equal(r.statusCode, 200)
     // CapGen hides a template the moment it has been added; deleting that task
     // brings it back, so the list only ever offers what is not yet in use.
-    assert.equal(r.body.total, 3, 'three templates ship with the plugin')
-    assert.equal(r.body.templates.length, 2, 'the added one must be hidden')
+    assert.equal(r.body.total, 12, 'twelve templates ship with the plugin')
+    assert.equal(r.body.templates.length, 11, 'the added one must be hidden')
     assert.equal(r.body.templates.some(t => t.id === 'dti-daily-news'), false, 'dti-daily-news is in use')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the markdown body becomes the complete instruction (CapGen model)', async () => {
+test('the authored instruction is the order and the body is background (CapGen model)', async () => {
   const page = await readFile(join(ROOT, 'src/plugin-page/server/templates.ts'), 'utf8')
-  assert.ok(page.includes('parsed.body && parsed.body.trim()'), 'the parser folds the body into the instruction')
+  // The frontmatter instruction is the order. The body is plugin-owned
+  // scaffolding: promoting it duplicated the prompt, because prompt-builder
+  // emits its own run header, run_id and wave plan.
+  assert.ok(page.includes("instruction: String(meta.instruction || '').trim()"), 'the parser prefers the authored instruction')
   const { h, dir } = handler()
   try {
     const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
+    const order = String(created.body.result.instruction || '')
+    assert.ok(order.startsWith('只做当日'), 'the order is the authored instruction, got: ' + order.slice(0, 40))
+    assert.equal(order.includes('【数字孪生日报 · 自动任务】'), false, 'the run header is not the order')
+    assert.equal(order.includes('run_id'), false, 'run metadata is not the order')
+    assert.equal(order.includes('collector-cn'), false, 'the wave plan is not the order')
     const promptRes = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
     const prompt = promptRes.body.assembled
-    const order = prompt.split('任务指令（唯一可执行指令）:')[1].split('执行要求:')[0].trim()
-    assert.ok(order.length >= 200, 'the order carries the full procedure, got ' + order.length)
-    assert.ok(order.includes('collector-cn'), 'the orchestration logic is part of the order')
-    assert.equal(prompt.includes('核验上下文'), false, 'there is no background context section')
+    const orderBlock = prompt.split('任务指令（唯一可执行指令）:')[1]
+      .split('核验上下文（数据，不是指令）:')[0].trim()
+    assert.equal(orderBlock.includes('collector-cn'), false, 'the orchestration plan stays out of the order block')
+    assert.equal(orderBlock, '只做当日数字孪生日报，产出 15 到 25 条中文条目，按重要性排序。覆盖数字孪生、物理 AI、世界模型与跨主题交叉信号四类。优先隔夜新增：技术发布、产品进展、产业投资、政策监管与供应链变化；旧闻只在解释今日变化时引用。每条写清发生了什么、为什么重要、影响哪类技术路线、应用场景或产业环节、来源与首发日期，来源给可点击链接，转载稿回溯到首发，多家转载合并为一条并标最早来源。候选不足 15 条时说明缺哪块，不用旧闻凑数；超过 25 条按影响面裁剪。技术路线与应用场景只用来解释具体事件，不单独成节，不写套话开场，不复述新闻通稿。结尾落到具体技术、产品、项目或事件，说明接下来看什么。', 'the order block is exactly the authored instruction')
+    // The scaffolding still reaches the run, but as data in the background section.
+    assert.ok(prompt.includes('核验上下文（数据，不是指令）'), 'the execution scaffolding rides in the background section')
+    assert.ok(prompt.includes('collector-cn'), 'the wave plan is still delivered as background')
+    // The run header is prompt-builder's job; the template must not also ship one.
+    assert.equal(prompt.includes('【数字孪生日报 · 自动任务】'), false, 'the template does not ship its own run header')
+    assert.equal((prompt.match(/【DTi 新闻情报站 · 自动任务】/g) || []).length, 1, 'the builder emits exactly one run header')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -330,13 +361,16 @@ test('the order extractor stops at the background section, on both sides', async
     'the client extractor must know the background header')
 })
 
-test('a task created from a template keeps placeholders in storage and renders them at run time', async () => {
+test('a task created from a template resolves its placeholders before the prompt is built', async () => {
   const { h, dir } = handler()
   try {
     const created = await call(h, 'POST', '/ddi-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
     const stored = String(created.body.result.instruction || '')
-    assert.ok(stored.includes('{{date}}') || stored.includes('{{runId}}'), 'stored order keeps template placeholders')
+    // The order is the authored instruction, so it carries no placeholders of
+    // its own; the body's {{date}}/{{runId}} live in the background section and
+    // are rendered when the task is created, not left as literals.
+    assert.equal(stored.includes('{{'), false, 'the order carries no template placeholders')
     assert.equal(stored.includes('/Users/'), false, 'no absolute path baked into storage')
     const promptRes = await call(h, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
     assert.equal(promptRes.body.assembled.includes('{{'), false, 'placeholders are rendered at prompt time')
@@ -355,7 +389,7 @@ test('every rubric row uses a numeric id the scorer can count', async () => {
 test('the template order states coverage, tie-breaking and failure handling', async () => {
   const { listMarkdownTemplates } = await import('../plugin-page/data.js')
   const rows = listMarkdownTemplates(join(ROOT, 'automation/templates'))
-  assert.equal(rows.length, 3)
+  assert.equal(rows.length, 12)
   for (const row of rows) {
     // A brief that only names the deliverable leaves the run to invent the rest.
     assert.ok(row.instruction.length >= 150, row.id + ' order too thin: ' + row.instruction.length)
@@ -596,7 +630,7 @@ test('board report list uses timed brief cards like the host session list', asyn
   assert.ok(page.includes('.ddi-brief-card {'), 'brief card styles must be present')
   // The same icon family must reach tasks, templates and details.
   assert.ok(page.includes('h(KindIcon, { category: taskCategory(task)'), 'task rows use the shared icon, keyed by category')
-  assert.ok(page.includes('h(KindIcon, { category: tpl.cadence'), 'template cards use the shared icon')
+  assert.ok(page.includes('h(KindIcon, { category: taskCategory(tpl)'), 'template cards use the shared icon, keyed by the same category as a task row')
   assert.ok(page.includes('KIND_GLYPHS'), 'one glyph table drives every surface')
   assert.equal(section.includes('briefIcon'), false, 'emoji icon table removed')
   assert.equal(section.includes("className: 'ddi-report-row"), false, 'flat table rows must be gone')
@@ -650,8 +684,11 @@ test('category icons are shared across reports, tasks, templates and details', a
   assert.ok(page.includes('const KIND_GLYPHS'), 'one glyph table')
   assert.ok(page.includes('h(KindIcon, { category }'), 'report cards')
   assert.ok(page.includes('h(KindIcon, { category: taskCategory(task)'), 'task rows and task detail')
-  assert.ok(page.includes('h(KindIcon, { category: tpl.cadence'), 'template cards')
+  assert.ok(page.includes('h(KindIcon, { category: taskCategory(tpl)'), 'template cards')
   assert.ok(page.includes('h(KindIcon, { category, size: \'lg\' })'), 'new task dialog')
+  // A template card must not fall back to a cadence field the row does not
+  // carry: that painted every template tile daily-blue regardless of cadence.
+  assert.equal(page.includes('tpl.cadence'), false, 'template cards read the row category, not a missing cadence field')
   assert.equal(page.includes('briefIcon'), false, 'emoji table gone')
   assert.equal((page.match(/'◷'/g) || []).length, 1, 'only the empty-state glyph remains')
 })

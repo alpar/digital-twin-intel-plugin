@@ -25,6 +25,13 @@ export { DAILY_MIN_ITEMS, DAILY_MAX_ITEMS }
 
 export const DAILY_CATEGORIES: readonly ReportCategory[] = REPORT_CATEGORIES
 
+/**
+ * A daily report must span at least this many categories to stay broad. The
+ * taxonomy is multi-domain, so requiring every category every day would be
+ * unrealistic; a minimum spread keeps the report from collapsing into one beat.
+ */
+export const MIN_DAILY_CATEGORIES = 3
+
 interface MarkupRule {
   name: string
   test: (text: string) => boolean
@@ -73,6 +80,8 @@ export interface ReportGateOptions {
   max?: unknown
   /** Report kind: `daily` enforces the news-list bounds; others do not. */
   kind?: unknown
+  /** Category set to check against; defaults to the digital-twin taxonomy. */
+  categories?: readonly ReportCategory[]
 }
 
 export interface NumberedEntryBlock {
@@ -131,10 +140,10 @@ export function entriesMissingSource(markdown: unknown): string[] {
   return missing
 }
 
-/** Which of the four categories actually appear, by emoji or by label. */
-export function categoriesPresent(markdown: unknown): string[] {
+/** Which of the given categories actually appear, by emoji or by label. */
+export function categoriesPresent(markdown: unknown, categories: readonly ReportCategory[] = DAILY_CATEGORIES): string[] {
   const text = String(markdown || '')
-  return DAILY_CATEGORIES.filter(cat => text.includes(cat.emoji) || text.includes(cat.label)).map(cat => cat.key)
+  return categories.filter(cat => text.includes(cat.emoji) || text.includes(cat.label)).map(cat => cat.key)
 }
 
 /**
@@ -163,10 +172,12 @@ export function checkDailyReport(markdown: unknown, options: ReportGateOptions =
   const missing = entriesMissingSource(text)
   if (missing.length > 0) failures.push({ code: 'missing_source', detail: `${missing.length} 条缺来源链接`, samples: missing.slice(0, 3) })
 
-  const present = categoriesPresent(text)
-  if (!isTopicReport) {
-    const absent = DAILY_CATEGORIES.filter(cat => !present.includes(cat.key)).map(cat => cat.label)
-    if (absent.length > 0) failures.push({ code: 'missing_category', detail: `缺分类：${absent.join('、')}` })
+  const present = categoriesPresent(text, options.categories && options.categories.length ? options.categories : DAILY_CATEGORIES)
+  if (!isTopicReport && present.length < MIN_DAILY_CATEGORIES) {
+    failures.push({
+      code: 'missing_category',
+      detail: `分类覆盖不足：仅 ${present.length} 类，至少 ${MIN_DAILY_CATEGORIES} 类`,
+    })
   }
 
   for (const rule of FORBIDDEN_MARKUP) {

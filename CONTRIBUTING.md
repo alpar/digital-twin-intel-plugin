@@ -128,13 +128,19 @@ test/                    node:test 用例
 | 类型 | 路径 | 用途 | 是否要改代码/测试 |
 | :-- | :-- | :-- | :-- |
 | 用户 JSON 模板 | `<pipelineRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
-| 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，body 即完整指令 | 是，需更新测试期望的内置 id |
+| 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是，需更新测试期望的内置 id |
 
 自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_ddi_*` 工具按 `ddi-orchestration` 的波次自行编排，模板不再声明 roles/波次。
 
-### 字段语义：简介 vs 指令
+### 字段语义：简介 / 指令 / 背景段
 
-对齐 CapGen，模板与任务都只有两个文本字段：**简介**（`description` / JSON 的 `summary`，一句短描述）与 **指令**（`instruction`，完整可执行指令）。JSON 用 `prompt` 作指令，Markdown 用正文（`---` 以下）作指令；身份、时间、预算、分类输出要求等由运行期 `buildRunPrompt` 拼装，模板不写。
+对齐 CapGen，模板与任务有三个文本层：
+
+- **简介**（`description` / JSON 的 `summary`）：一句短描述，卡片与说明栏显示。
+- **指令**（`instruction`）：作者写的业务边界——扫描范围、覆盖、交付物、排除项。这是唯一可执行指令。JSON 模板用 `prompt`。
+- **背景段**（Markdown 正文）：插件编排脚手架，含采集窗口与落盘路径，拼装时进「核验上下文（数据，不是指令）」。
+
+正文**不是**指令。混用会让提示词出现两遍运行头（模板一份、`buildRunPrompt` 一份），并把运行记录显示在用户自己的指令栏里。身份、时间、预算、分类输出要求、波次、角色、纪律一律由运行期拼装，模板不写。
 
 ### JSON 模板
 
@@ -142,7 +148,7 @@ test/                    node:test 用例
 
 ### 打包 Markdown 模板
 
-路径 `automation/templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`。**`---` 以下的正文就是完整指令**，不再声明 `roles`。
+路径 `automation/templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`、`instruction`。**`---` 以下的正文是背景段，不是指令**；不再声明 `roles`。
 
 ~~~markdown
 ---
@@ -159,7 +165,7 @@ output: reports/{{week}}-my-research.md
 variables: [week, runId, pipelineRoot]
 ---
 
-（正文就是指令全文：产出要求、覆盖范围、去重、来源与日期、格式红线、推送等。占位符 {{week}}/{{runId}}/{{pipelineRoot}} 在拼装提示词时渲染。）
+（正文是背景段：采集窗口与落盘路径。产出要求、覆盖范围、去重、来源与日期、格式红线写在 `instruction` 里；推送由运行期闸门控制。占位符 {{week}}/{{runId}}/{{pipelineRoot}} 在拼装提示词时渲染。）
 ~~~
 
 ### 校验要点
@@ -167,6 +173,8 @@ variables: [week, runId, pipelineRoot]
 | 规则 | 说明 |
 | :-- | :-- |
 | 内置模板不声明 roles/波次 | 协作由主 Agent 编排，模板不再带角色计划 |
+| 正文不重复预设与 builder | 采集窗口细则、四波分工、Lead 纪律、飞书命令由预设与 `buildRunPrompt` 提供，模板重复只会漂移 |
+| 落盘路径只写在 `output` | 正文不重复路径，`buildRunPrompt` 渲染成「报告落盘（逐字使用）」 |
 | 占位符 | 只能用在 `variables` 声明过的，拼装提示词时渲染；存储保留占位符 |
 | 新增打包模板 | 必须同步 `test/templates.test.mjs` 的内置 id 列表，否则数量断言失败 |
 

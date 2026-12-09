@@ -431,6 +431,9 @@
       border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card); transition: border-color .15s, background .15s; }
     .ddi-tpl-card:hover { border-color: var(--ddi-line); }
     .ddi-tpl-head { display: flex; align-items: center; gap: 8px; }
+    /* The template card carries the same category chip as a task row, so the
+       tile colour and the label always agree; only the type scale is smaller. */
+    .ddi-tpl-head .ddi-cat { font-size: 10.5px; height: 17px; }
     .ddi-tpl-title { font-size: 13px; font-weight: 600; color: var(--ddi-text); }
     .ddi-tpl-summary { font-size: 12px; line-height: 18px; color: var(--ddi-text-dim);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

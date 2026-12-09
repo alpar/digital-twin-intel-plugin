@@ -248,10 +248,13 @@
               'aria-label': tpl.title,
             },
               h('div', { className: 'ddi-tpl-head' },
-                h(KindIcon, { category: tpl.cadence || 'daily', size: 'sm' }),
+                h(KindIcon, { category: taskCategory(tpl), size: 'sm' }),
                 h('span', { className: 'ddi-tpl-title' }, tpl.title),
-                h(Pill, { className: 'ddi-pill' }, tpl.cadence === 'weekly' ? t('freqWeekly')
-                  : tpl.cadence === 'monthly' ? t('freqMonthly') : t('freqDaily'))),
+                // Same category chip the task row draws: one value drives both
+                // the tile colour and the label, so a template never reads as
+                // "daily" just because the row carries no cadence field.
+                h('span', { className: 'ddi-cat ddi-cat-' + taskCategory(tpl) },
+                  (COPY[locale()].categories || {})[taskCategory(tpl)] || taskCategory(tpl))),
               h('div', { className: 'ddi-tpl-summary' }, tpl.description || '—')),
             h('div', { className: 'ddi-tpl-foot' },
               h('span', { className: 'ddi-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), scheduleLine(tpl)].filter(Boolean).join(' · ')),

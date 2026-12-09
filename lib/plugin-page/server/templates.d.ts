@@ -39,6 +39,7 @@ export interface TemplateRow {
     cadence?: string;
     time?: string;
     weekdays?: number[];
+    dayOfMonth?: number | 'last';
     output?: string;
     variables?: string[];
     instruction?: string;
@@ -67,6 +68,8 @@ export declare function listTemplates(templateRoot: string): TemplateRow[];
  * when nothing usable can be derived: the caller then hides the add button
  * rather than sending a rule the host will reject.
  */
+/** Read the day-of-month back out of a resolved timing, so a row can carry it. */
+export declare function timingDayOfMonth(timing: unknown): number | 'last' | undefined;
 export declare function templateTiming(parsed: unknown, fallbackZone?: string): TemplateTiming;
 /**
  * "每月1日 09:00" and "每月 15 号" both name a day of month. Returns null when
@@ -85,8 +88,19 @@ export declare function normalizeClock(value: unknown): string;
  * a JSON template with the same id.
  */
 export declare function listMarkdownTemplates(dir: string): TemplateRow[];
-/** "daily" -> 日报, "weekly" -> 周报, "monthly" -> 月度. */
+/**
+ * "daily" -> 日报, "weekly" -> 周报, "monthly" -> 月度.
+ * A display label only: never feed it back into a row's `category`.
+ */
 export declare function cadenceLabel(cadence: unknown): string;
+/**
+ * The task-category key a template row carries.
+ *
+ * Frontmatter may state a category outright; otherwise the cadence is the key.
+ * Anything outside the task model's whitelist resolves to 'daily', so the row
+ * and the resolved task agree instead of the task silently becoming 'research'.
+ */
+export declare function taskCategoryKey(category: unknown, cadence: unknown): string;
 /** Human trigger line rebuilt from cadence fields, never hand-written. */
 export declare function describeCadence(meta: TemplateMeta | null | undefined): string;
 /** Minimal frontmatter reader: key: value, and [a, b] lists. */

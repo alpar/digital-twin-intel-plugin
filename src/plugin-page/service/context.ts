@@ -12,6 +12,7 @@ import { createTaskService, type TaskService } from '../../automation/lib/task-s
 import { normalizeRunStatus } from '../../automation/lib/run-status.js'
 import { nextFireAt } from '../../automation/lib/schedule-calc.js'
 import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js'
+import { isoWeekToken } from '../../automation/lib/report-contract.js'
 import { openInDefaultBrowser } from '../open-path.js'
 import {
   compareTemplates,
@@ -256,7 +257,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     const date = new Date(now)
     const pad = (value: number): string => String(value).padStart(2, '0')
     const ymd = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-    const week = ymd.slice(0, 4) + '-W' + String(Math.ceil((date.getDate() + 3) / 7)).padStart(2, '0')
+    const week = isoWeekToken(date.getFullYear(), date.getMonth() + 1, date.getDate())
     return {
       date: ymd,
       week,
@@ -287,6 +288,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
       for (const row of listAllTemplates()) {
         const meta = row as TemplateRow & { roles?: unknown }
         definitions.set(row.id, {
+          // The shipped revision, so a task can tell its definition is stale.
+          version: Number.isFinite(Number(row.version)) ? Number(row.version) : 1,
           category: row.category || row.cadence || 'daily',
           title: row.title,
           description: row.summary || '',
@@ -294,6 +297,11 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
           // The body carries {{date}}/{{runId}}; baking it here showed a template
           // a run prompt with today's date and a run id.
           instruction: row.instruction || row.prompt || row.summary || row.title,
+          // The plugin-owned scaffolding lives on the definition, not copied
+          // into every task: prompt-builder renders its placeholders per run,
+          // and a template fix reaches every task that never edited it.
+          ...(row.body && String(row.body).trim() ? { context: String(row.body).trim() } : {}),
+          ...(row.output && String(row.output).trim() ? { output: String(row.output).trim() } : {}),
           trigger: {
             cadence: row.cadence || 'daily',
             time: row.time || (row.cadence === 'weekly'
@@ -301,6 +309,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
               : defaultSchedule.daily),
             timeZone: row.timeZone || 'Asia/Shanghai',
             weekdays: row.weekdays || [],
+            // A monthly definition without its day silently fires on the 1st.
+            ...(row.cadence === 'monthly' && row.dayOfMonth !== undefined ? { dayOfMonth: row.dayOfMonth } : {}),
           },
           roles: meta.roles,
           limits: undefined,

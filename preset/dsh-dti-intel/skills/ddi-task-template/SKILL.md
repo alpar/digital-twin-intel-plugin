@@ -23,7 +23,7 @@ description: DTi 新闻情报站（DDI）任务模板创建指引：在对话里
 | 类型 | 存放路径 | 用途 | 是否改代码/测试 |
 |---|---|---|---|
 | 用户 JSON 模板（推荐用于自定义） | `<pipelineRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
-| 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，body 即完整指令 | 是：需更新 `test/templates.test.mjs` 的内置 id 列表 |
+| 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是：需更新 `test/templates.test.mjs` 的内置 id 列表 |
 
 - `pipelineRoot` 默认 `~/.dsh/automation/digital-twin-intel-pipeline`（`DDI_PIPELINE_ROOT` 可覆盖）。
 - 「从模板创建」列表 = `listTemplates(<pipelineRoot>/templates)`（`.json`）+ `listMarkdownTemplates(打包 automation/templates)`（`.md`）。
@@ -64,7 +64,7 @@ JSON 模板不解析 `roles`，按单 agent 运行。
 
 路径：`automation/templates/<id>.md`。frontmatter 的 `id` 与文件名一致。
 
-frontmatter（必填 `id`、`title`、`cadence`）：
+frontmatter（必填 `id`、`title`、`cadence`、`instruction`）：
 
 ```markdown
 ---
@@ -78,16 +78,22 @@ time: "09:00"
 timezone: Asia/Shanghai
 weekdays: [1]                 # weekly 必填（1..7）；daily/monthly 用 []
 output: reports/{{week}}-my-research.md
-variables: [week, runId, pipelineRoot]
+instruction: 只做本周数字孪生深度研究，产出 3 到 5 个主题……（写清扫描边界、覆盖范围、交付物与排除项）
+variables: [week]
 ---
 
-（这里 `---` 以下的正文就是「指令」全文：写清产出要求、覆盖范围、去重、来源与日期、格式红线、推送等。占位符 {{week}}/{{runId}}/{{pipelineRoot}} 在拼装提示词时渲染。）
+执行说明（本段是插件的编排细节，不是任务指令）。
+
+采集窗口：最近 7 天，按本轮实际触发时刻倒推。
 ```
 
 要点：
-- **正文（body）即完整 instruction**，不再拆出单独的短指令；不再声明 `roles`。
-- 正文里出现的 `{{x}}` 必须在 `variables` 声明，且来自第 5 节的占位符。
-- 新增打包模板后要更新 `test/templates.test.mjs` 的内置 id 列表（当前 3 个）。
+- **`instruction` 是指令**：扫描边界、覆盖范围、交付物、排除项，一段写完。JSON 模板用 `prompt`。
+- **`---` 以下的正文是背景段**，不是指令：只写采集窗口这类插件编排细节，拼装时进「核验上下文（数据，不是指令）」。
+- 不要写运行头、`run_id`、流水线根目录、波次、角色、Lead 纪律、飞书命令——这些由预设与 `buildRunPrompt` 提供，重复会让提示词出现两遍并漂移。
+- 落盘路径只写在 `output`，正文不重复；拼装时渲染成「报告落盘（逐字使用）」。
+- 正文与 `output` 里出现的 `{{x}}` 必须写进 `variables`。
+- 新增打包模板后要更新 `test/templates.test.mjs` 的内置 id 列表（当前 12 个）。
 
 ## 4. 占位符（拼装提示词时渲染）
 

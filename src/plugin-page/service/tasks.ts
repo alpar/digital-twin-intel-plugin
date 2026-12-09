@@ -9,7 +9,7 @@ import { getRuntimeConfig } from '../../config/index.js'
 import { ERROR_CODES } from '../contract.js'
 import { badRequest } from '../errors.js'
 import { extractInstruction } from '../prompt.js'
-import { renderTemplateBody, templateTiming, unresolvedPlaceholders } from '../server/index.js'
+import { templateTiming, unresolvedPlaceholders } from '../server/index.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
 function errorCode(error: unknown): string | undefined {
@@ -150,12 +150,16 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         request.json(404, { error: ERROR_CODES.templateNotFound, templateId })
         return
       }
-      const vars = ctx.buildTemplateVars(template, now)
-      // Two layers: the short order the user may edit, and the execution logic
-      // the template owns. The logic rides in the contract's background section.
-      const executionLogic = template.body
-        ? renderTemplateBody(template.body, vars)
-        : (template.prompt || '')
+      // Two layers, kept apart the way CapGen keeps them: the order the user
+      // may edit, and the plugin-owned execution scaffolding. The scaffolding
+      // must never become the order — it carries the run header, run_id and the
+      // pipeline root, so promoting it duplicated the whole prompt and showed a
+      // run transcript where the user's own instruction belongs. It rides in the
+      // contract's background section instead, which is marked as data, and it
+      // keeps its {{placeholders}}: rendering here would freeze the creation
+      // moment's run id into a task that runs every day. prompt-builder renders
+      // them per run.
+      const executionLogic = template.body ? template.body.trim() : ''
       const instruction = template.instruction
         || (template.body ? '' : String(template.prompt || '').trim())
         || String(template.summary || template.title || '').trim()
@@ -164,6 +168,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           title: String(template.title || '').slice(0, 40) + String(body.copySuffix || '（副本）').slice(0, 20),
           description: template.summary || '',
           instruction,
+          ...(executionLogic ? { context: executionLogic } : {}),
           category: template.category || template.cadence || 'daily',
           trigger: {
             cadence: template.cadence || 'daily',
@@ -319,9 +324,10 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       // keep the template body as the immutable execution context.
       const rawTitle = String(body.title ?? '').trim() || template.title
 
-      // CapGen model: the instruction is the one complete order. For a Markdown
-      // template that order is its body (runtime placeholders are rendered at
-      // prompt-build time); a JSON template's order is `prompt`. No context.
+      // CapGen model: the instruction is the authored order, and the body is
+      // plugin-owned execution scaffolding carried on the definition. The user
+      // may override the order here; the scaffolding stays inherited, so a
+      // template fix reaches this task without a re-add.
       const instruction = String(body.instruction ?? '').trim()
         || template.instruction
         || String(template.prompt || '').trim()
@@ -358,12 +364,14 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           ...(trigger ? { trigger } : {}),
           ...(notifications ? { notifications } : {}),
         })
-        // No template-level background context: the order is the whole story.
-        await ctx.taskStore.patch(patched.id, row => {
-          const next: Record<string, unknown> = { ...row, templateVersion: Number(template.version) || 1 }
-          delete next.context
-          return next
-        })
+        // The body already rides on the template definition as the background
+        // section. Copying it onto the row would shadow that definition, and the
+        // task would keep the first version forever — the exact staleness this
+        // split exists to avoid. Only the revision stamp is per task.
+        await ctx.taskStore.patch(patched.id, row => ({
+          ...row,
+          templateVersion: Number(template.version) || 1,
+        }))
         const result = await svc.get(patched.id)
         const RUN_VARS = ['date', 'week', 'month', 'runId', 'pipelineRoot', 'reportRoot']
         request.json(200, { result, templateId, unresolved: unresolvedPlaceholders(instruction).filter(k => !RUN_VARS.includes(k)) })

@@ -18,11 +18,15 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 
 ## 架构
 
-- 主 preset：digital-twin-intel（自动模式）
+- 主 preset：dsh-dti-intel（自动模式）
 - 角色 preset：ddi-collector-cn、ddi-collector-en、ddi-verifier、ddi-analyst、ddi-daily-writer、ddi-research-writer
 - 主 preset 挂六个专用 spawn 工具：subagent_ddi_collector_cn 等
 - 角色为叶子节点，maxDepth 1，不允许再创建子代理
-- 自动任务模板：`automation/templates/dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`
+- 自动任务模板：`automation/templates/` 下按领域分组，每个领域一套日/周/月：
+  - 数字孪生：`dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`
+  - 政策：`dti-policy-daily.md`、`dti-policy-weekly.md`、`dti-policy-monthly.md`
+  - 科技：`dti-tech-daily.md`、`dti-tech-weekly.md`、`dti-tech-monthly.md`
+  - 医疗健康：`dti-health-daily.md`、`dti-health-weekly.md`、`dti-health-monthly.md`
 - 模板工具：ddi_template_list、ddi_template_preview、ddi_task_create、ddi_task_list
 
 ## 工程结构（3.1 重构后）
@@ -174,7 +178,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v0.33.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v0.34.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

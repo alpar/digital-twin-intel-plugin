@@ -6,6 +6,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { CATEGORIES as TASK_CATEGORIES } from '../../automation/lib/task-model.js'
 
 /** The timing union the host schedule service accepts. */
 export interface TemplateTiming {
@@ -50,6 +51,7 @@ export interface TemplateRow {
   cadence?: string
   time?: string
   weekdays?: number[]
+  dayOfMonth?: number | 'last'
   output?: string
   variables?: string[]
   instruction?: string
@@ -127,12 +129,13 @@ export function listTemplates(templateRoot: string): TemplateRow[] {
         id: name.replace(/\.json$/, ''),
         title: String(source.title),
         summary: String(source.summary ?? ''),
-        category: String(source.category ?? ''),
+        category: taskCategoryKey(source.category, cadence),
         trigger: String(source.trigger ?? ''),
         timeZone,
         cadence,
         time,
         weekdays: sourceWeekdays.length > 0 ? sourceWeekdays : timingWeekdays,
+        dayOfMonth: timingDayOfMonth(timing),
         // The row is only listed when a prompt exists; dropping it here would
         // force the caller to fall back to the one-line summary as the task
         // instruction, which is a different (much weaker) prompt.
@@ -164,6 +167,21 @@ export function listTemplates(templateRoot: string): TemplateRow[] {
  * when nothing usable can be derived: the caller then hides the add button
  * rather than sending a rule the host will reject.
  */
+/** Read the day-of-month back out of a resolved timing, so a row can carry it. */
+export function timingDayOfMonth(timing: unknown): number | 'last' | undefined {
+  const t = (timing && typeof timing === 'object' ? timing : {}) as {
+    kind?: unknown
+    cron?: { expression?: unknown }
+  }
+  if (t.kind !== 'cron' || !t.cron) return undefined
+  const parts = String(t.cron.expression || '').trim().split(/\s+/)
+  if (parts.length < 3) return undefined
+  const dom = parts[2]
+  if (dom === 'L') return 'last'
+  const day = Number(dom)
+  return Number.isFinite(day) && day >= 1 && day <= 31 ? day : undefined
+}
+
 export function templateTiming(parsed: unknown, fallbackZone?: string): TemplateTiming {
   const source = (parsed && typeof parsed === 'object' ? parsed : {}) as TemplateMeta
   const zone = String(source.timeZone || fallbackZone || 'Asia/Shanghai')
@@ -295,19 +313,29 @@ export function listMarkdownTemplates(dir: string): TemplateRow[] {
       version: Number.isFinite(Number(meta.version)) ? Number(meta.version) : 1,
       title: String(meta.title),
       summary: String(meta.description || ''),
-      category: cadenceLabel(meta.cadence),
+      // `category` is the task-category key (daily/weekly/monthly/research/…),
+      // not a display label. It reaches the task model, whose whitelist rejects
+      // anything else and silently falls back to DEFAULT_CATEGORY — which is how
+      // every markdown template ended up painted as "research".
+      category: taskCategoryKey(meta.category, meta.cadence),
       trigger: describeCadence(meta),
       timeZone: String(meta.timezone || 'Asia/Shanghai'),
       builtin: true,
       cadence: String(meta.cadence),
       time: String(meta.time || '08:00'),
       weekdays: Array.isArray(meta.weekdays) ? (meta.weekdays as unknown[]).map(Number) : [],
+      dayOfMonth: timingDayOfMonth(templateTiming(meta, String(meta.timezone || 'Asia/Shanghai'))),
       output: String(meta.output || ''),
       variables: Array.isArray(meta.variables) ? (meta.variables as unknown[]).map(String) : [],
-      // The user-facing order: a short description of what the task does. The
-      // body below stays plugin-owned execution logic and is not shown as an
-      // editable instruction.
-      instruction: (parsed.body && parsed.body.trim()) ? parsed.body.trim() : String(meta.instruction || '').trim(),
+      // The user-facing order is the authored `instruction` in the frontmatter.
+      // The body below is plugin-owned execution scaffolding and must never be
+      // promoted to the order: it carries the run header, run_id, the pipeline
+      // root and the wave plan, all of which prompt-builder emits itself, so
+      // folding it in duplicated the whole prompt and showed the user a run
+      // transcript where their own instruction belongs (CapGen keeps the two
+      // apart: `instruction` is the order, the runner owns the scaffolding).
+      // The body remains the fallback for a template that only has a body.
+      instruction: String(meta.instruction || '').trim() || (parsed.body ? parsed.body.trim() : ''),
       body: parsed.body,
       source: 'markdown',
       // The add button is disabled without a usable timing, so the row has to
@@ -318,12 +346,29 @@ export function listMarkdownTemplates(dir: string): TemplateRow[] {
   return rows
 }
 
-/** "daily" -> 日报, "weekly" -> 周报, "monthly" -> 月度. */
+/**
+ * "daily" -> 日报, "weekly" -> 周报, "monthly" -> 月度.
+ * A display label only: never feed it back into a row's `category`.
+ */
 export function cadenceLabel(cadence: unknown): string {
   const value = String(cadence || '')
   if (value === 'weekly') return '周报'
   if (value === 'monthly') return '月度'
   return '日报'
+}
+
+/**
+ * The task-category key a template row carries.
+ *
+ * Frontmatter may state a category outright; otherwise the cadence is the key.
+ * Anything outside the task model's whitelist resolves to 'daily', so the row
+ * and the resolved task agree instead of the task silently becoming 'research'.
+ */
+export function taskCategoryKey(category: unknown, cadence: unknown): string {
+  const explicit = String(category || '')
+  if (TASK_CATEGORIES.includes(explicit)) return explicit
+  const fromCadence = String(cadence || '')
+  return TASK_CATEGORIES.includes(fromCadence) ? fromCadence : 'daily'
 }
 
 /** Human trigger line rebuilt from cadence fields, never hand-written. */

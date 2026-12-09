@@ -6,7 +6,7 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { loadTemplates, renderTemplate, defaultVars } from './lib/template-engine.js'
+import { loadTemplates } from './lib/template-engine.js'
 import type { Template } from './lib/template-engine.js'
 import { createTaskStore } from './lib/task-store.js'
 import { createTaskService } from './lib/task-service.js'
@@ -164,11 +164,27 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       const definitions = new Map<string, unknown>()
       for (const template of await templates()) {
         definitions.set(template.id, {
+          // The shipped revision, so a task can tell its definition is stale.
+          version: template.version,
           category: template.category || template.cadence,
           title: template.title,
           description: template.description,
-          instruction: (await renderTemplate(template, defaultVars(template, {}, resolved) as unknown as Record<string, string>)).trim(),
-          trigger: { cadence: template.cadence, time: template.time, timeZone: template.timezone, weekdays: template.weekdays },
+          // The authored order, not the rendered body: the body is the plugin's
+          // execution scaffolding and prompt-builder emits its own run header,
+          // so rendering it here both duplicated the prompt and stored one
+          // run's ids and paths inside a definition that must stay static.
+          instruction: template.instruction.trim(),
+          // Plugin-owned scaffolding rides on the definition, with its
+          // {{placeholders}} intact; prompt-builder renders them per run.
+          ...(template.body.trim() ? { context: template.body.trim() } : {}),
+          ...(template.output.trim() ? { output: template.output.trim() } : {}),
+          trigger: {
+            cadence: template.cadence,
+            time: template.time,
+            timeZone: template.timezone,
+            weekdays: template.weekdays,
+            ...(template.cadence === 'monthly' && template.dayOfMonth !== undefined ? { dayOfMonth: template.dayOfMonth } : {}),
+          },
           roles: template.roles,
           limits: undefined,
           notifications: undefined,

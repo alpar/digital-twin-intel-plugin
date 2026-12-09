@@ -379,6 +379,7 @@ export async function runTaskInNewSession(
         instruction: task.instruction,
         category: task.category,
         context,
+        output: (task as { output?: unknown }).output,
         templateVersion: task.templateVersion,
         runId,
         occurrence: runId,

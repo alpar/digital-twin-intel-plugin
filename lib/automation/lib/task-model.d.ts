@@ -66,6 +66,8 @@ export interface ResolvedTask {
     mode: string;
     trigger: TaskTrigger;
     instruction: string;
+    /** The deliverable path the template declares, placeholders unresolved. */
+    output?: string;
     limits: TaskLimits | undefined;
     effectiveLimits: TaskLimits;
     notifications: NotificationSettings;
@@ -157,6 +159,8 @@ export declare function resolveTask(stored?: unknown, definition?: unknown, sett
  * go into overrides; custom tasks merge into `custom`. Limits equal to defaults
  * are dropped so the task keeps following the settings card.
  */
-export declare function buildStoredPatch(wire?: unknown, origin?: unknown, settings?: TaskSettings): StoredPatch;
+export declare function buildStoredPatch(wire?: unknown, origin?: unknown, settings?: TaskSettings, current?: unknown): StoredPatch;
+/** Structural equality for plain JSON values; overrides are always JSON. */
+export declare function isDeepEqual(left: unknown, right: unknown): boolean;
 /** Copy a builtin into an editable custom task (CapGen copy-as-mine parity). */
 export declare function copyAsMine(resolved: CopySource, id?: unknown): CopyTask;

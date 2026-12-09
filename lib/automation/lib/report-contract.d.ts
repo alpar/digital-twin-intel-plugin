@@ -20,6 +20,19 @@ export interface ReportCategory {
 }
 /** The four categories, in the order a report should present them. */
 export declare const REPORT_CATEGORIES: readonly ReportCategory[];
+/** The default domain: the built-in digital-twin templates and their taxonomy. */
+export declare const DEFAULT_DOMAIN = "digital-twin";
+/**
+ * Per-domain daily-report categories for the other built-in domain templates.
+ * Each domain keeps its own taxonomy so a policy or health report is not judged
+ * against the digital-twin categories. Unknown domains fall back to
+ * REPORT_CATEGORIES via categoriesForDomain().
+ */
+export declare const DOMAIN_CATEGORIES: Readonly<Record<string, readonly ReportCategory[]>>;
+/** The categories a daily report of a given domain should draw from. */
+export declare function categoriesForDomain(domain: unknown): readonly ReportCategory[];
+/** Which domain a report filename belongs to; unknown names default to digital-twin. */
+export declare function domainOfReportFile(file: unknown): string;
 /** Daily report entry bounds. */
 export declare const DAILY_MIN_ITEMS = 15;
 export declare const DAILY_MAX_ITEMS = 25;
@@ -29,6 +42,16 @@ export type ReportKind = 'daily' | 'weekly' | 'monthly' | 'research';
 export declare const TITLE_EMOJI: readonly string[];
 /** The emoji that opens every report title and every Feishu card title. */
 export declare const REPORT_TITLE_EMOJI = "\uD83D\uDCF0";
+/**
+ * ISO week token for a calendar date: `YYYY-Www`, with the ISO week-year.
+ *
+ * The week-year is not the calendar year: 2027-01-01 belongs to 2026-W53. Using
+ * the calendar year produced a token that no reader could reconcile, and the
+ * earlier `ceil((day + 3) / 7)` was week-of-month, which restarts every month —
+ * 2026-12-09 came out as W02 instead of W50. Every caller that formats a week
+ * token goes through here so there is one answer.
+ */
+export declare function isoWeekToken(year: number, month: number, day: number): string;
 /** The period token a report title carries: daily YYYY-MM-DD, weekly YYYY-Www, monthly YYYY-MM. */
 export declare function reportTitlePeriod(cadence: unknown, year: number, month: number, day: number): string;
 /** One report title everywhere: emoji + task name + period, the same as the Feishu card. */

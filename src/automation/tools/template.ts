@@ -7,9 +7,9 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { buildRunPrompt } from '../lib/prompt-builder.js'
 import { getRuntimeConfig } from '../../config/index.js'
-import { defaultVars, renderTemplate, unresolvedVars } from '../lib/template-engine.js'
-import type { TemplateArgs } from '../lib/template-engine.js'
+import { defaultVars, unresolvedVars } from '../lib/template-engine.js'
 import { invalidInput } from '../lib/errors.js'
+import type { TemplateArgs } from '../lib/template-engine.js'
 import { renderJson } from './types.js'
 import type { PluginContext, ToolDeps } from './types.js'
 
@@ -70,23 +70,30 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
       const list = await deps.templates()
       const template = list.find(t => t.id === args.id)
       if (!template) throw invalidInput(deps.t('errors.unknownTemplate', { id: args.id }), { id: args.id })
+      // Preview must show what a run receives: the authored order, with the
+      // scaffolding in the background section. Rendering the body as the order
+      // made the preview a wall of run metadata instead of the task itself.
+      // The vars are only for this sample render — nothing is stored.
+      const RUN_VARS = ['date', 'week', 'month', 'runId', 'pipelineRoot', 'reportRoot']
+      const unresolvedList = unresolvedVars(template.body).filter(key => !RUN_VARS.includes(key))
       const vars = defaultVars(template, args as TemplateArgs, deps.config)
-      const instruction = renderTemplate(template, vars as unknown as Record<string, string>).trim()
-      const unresolvedList = unresolvedVars(instruction)
+      const sampleAt = Date.parse(String(vars.date) + 'T' + String(template.time || '08:00') + ':00+08:00')
       // Preview must match what a scheduled run actually receives: the layered
       // contract, not the bare template body. One builder for every surface.
       const prompt = buildRunPrompt({
         id: template.id,
         title: '[' + 'DDI] ' + template.title,
         description: template.description,
-        instruction,
+        instruction: template.instruction.trim(),
+        context: template.body.trim(),
+        output: template.output.trim(),
         category: template.category || template.cadence,
         runId: vars.runId,
         occurrence: vars.runId,
         trigger: 'scheduled',
         cadence: template.cadence,
         profileName: 'desktop',
-        now: Date.now(),
+        now: Number.isFinite(sampleAt) ? sampleAt : Date.now(),
         timeZone: template.timezone || deps.config.timezone,
         timeoutMinutes: 60,
         idleMinutes: 5,

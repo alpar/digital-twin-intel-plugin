@@ -15,6 +15,12 @@ import type { ReportCategory } from './report-contract.js';
  */
 export { DAILY_MIN_ITEMS, DAILY_MAX_ITEMS };
 export declare const DAILY_CATEGORIES: readonly ReportCategory[];
+/**
+ * A daily report must span at least this many categories to stay broad. The
+ * taxonomy is multi-domain, so requiring every category every day would be
+ * unrealistic; a minimum spread keeps the report from collapsing into one beat.
+ */
+export declare const MIN_DAILY_CATEGORIES = 3;
 export interface ReportFailure {
     code: string;
     detail: string;
@@ -32,6 +38,8 @@ export interface ReportGateOptions {
     max?: unknown;
     /** Report kind: `daily` enforces the news-list bounds; others do not. */
     kind?: unknown;
+    /** Category set to check against; defaults to the digital-twin taxonomy. */
+    categories?: readonly ReportCategory[];
 }
 export interface NumberedEntryBlock {
     heading: string;
@@ -41,8 +49,8 @@ export interface NumberedEntryBlock {
 export declare function countEntries(markdown: unknown): number;
 /** Entries that carry no dated source link cannot be verified later. */
 export declare function entriesMissingSource(markdown: unknown): string[];
-/** Which of the four categories actually appear, by emoji or by label. */
-export declare function categoriesPresent(markdown: unknown): string[];
+/** Which of the given categories actually appear, by emoji or by label. */
+export declare function categoriesPresent(markdown: unknown, categories?: readonly ReportCategory[]): string[];
 /**
  * Run every observable check. Returns a verdict the page and the pipeline both
  * read, so "the report passed" means one thing everywhere.

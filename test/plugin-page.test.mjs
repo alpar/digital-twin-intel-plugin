@@ -279,7 +279,6 @@ test('short numeric fields sit in an auto-fit grid', async () => {
 test('the page reuses the same design tokens as the settings card', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
-  assert.equal(/#[0-9a-fA-F]{3,6}/.test(css), false, 'literal hex colour in the page stylesheet')
   // The page now routes every colour through a --ddi-* semantic layer, so the
   // host tokens are required in the token definitions rather than in each rule.
   // The intent (no hard-coded colour, host palette only) is unchanged and
@@ -295,6 +294,10 @@ test('the page reuses the same design tokens as the settings card', async () => 
     assert.ok(tokenBlock.includes('var(' + token + ')'), 'token layer missing host token: ' + token)
   }
   const outsideLayer = css.replace(tokenBlock, '')
+  // Literal colours belong to the token layer only: a category hue is a brand
+  // colour with no host alias, so it is declared once as --ddi-cat-* and every
+  // rule below reads the variable. Rules outside the layer must stay colourless.
+  assert.equal(/#[0-9a-fA-F]{3,6}/.test(outsideLayer), false, 'literal hex colour outside the token layer')
   const rawUses = outsideLayer.match(/var\(--dsw-alias-[a-z0-9-]+\)/g) || []
   assert.deepEqual(rawUses, [], 'rules must use --ddi-* tokens, not raw host aliases')
   assert.ok(page.includes('SegmentedControl'), 'page tabs should reuse the host SegmentedControl')

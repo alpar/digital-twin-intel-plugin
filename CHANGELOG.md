@@ -2,6 +2,48 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [0.34.0] - 2026-12-09
+
+### 新增：多领域内置模板（政策 / 科技 / 医疗健康）
+
+在数字孪生领域三套模板之外，新增政策、科技、医疗健康三个领域各一套日/周/月模板，共 9 个新模板（内置模板由 3 增至 12）。模板 frontmatter 新增 `domain` 字段；`report-contract` 增加 `DOMAIN_CATEGORIES`（每个领域一套日报条目分类）及 `categoriesForDomain` / `domainOfReportFile`；日报分类覆盖规则由「四类全覆盖」放宽为「至少覆盖 3 类」，`reports.verify` 按报告文件名的领域选择分类。数字孪生三模板与其四类分类保持不变。
+
+### 修复：模板指令被拼接后的提示词污染
+
+模板的 `instruction` 原先取自 Markdown 正文，而正文装的是插件编排脚手架（运行头、`run_id`、流水线根目录、四波分工）。用户打开模板看到的是运行记录而不是自己的指令，且 `prompt-builder` 会再生成一遍同样的运行头，提示词出现两遍。现按 CapGen 的分层修正：`instruction` 取 frontmatter 里作者写的指令，正文作为 `body` 进入「核验上下文（数据，不是指令）」背景段。涉及页面模板目录、调度器定义装配、`ddi_template_preview`、`ddi_task_create`、从模板建任务五条路径。
+
+### 修复：任务分类配色只有四色，七个分类互相撞色
+
+图标与分类标签原先映射到四个语义色，周报/研究/复盘同为绿、月度/监控同为橙。现按 CapGen 的 tone 表为七个分类各配一组渐变（`--ddi-cat-<分类>-a/b`）与标签色（`-text`），深色界面单独提亮。颜色集中在 token 层，规则只引用变量；架构守卫相应收紧为「token 层之外不得出现 hex」。
+
+### 修复：模板卡图标恒为蓝色
+
+模板卡读 `tpl.cadence`，而服务端行没有这个字段，取值永远 `undefined` 并回退 `daily`。改为与任务行同一个 `taskCategory()`。同时服务端把 `category` 填成了中文标签（「日报」），不在任务模型白名单内会静默回退 `research`，一并改为分类键。
+
+### 修复：周号算成「当月第几周」
+
+`ceil((日 + 3) / 7)` 是当月第几周，2026-12-09 得到 `W02`（应为 `W50`），跨月重号；跨年时 2027-01-01 会得到 `2027-W01`，而 ISO 周应归入 `2026-W53`。三处调用统一到 `isoWeekToken`，按 ISO 周周年输出。
+
+### 修复：落盘路径存在两份定义
+
+模板 frontmatter 的 `output` 解析后无人读取，正文里又手写一遍，两处必然漂移。现 `output` 进入任务模型，由 `prompt-builder` 渲染为「报告落盘（逐字使用）」一行，正文不再重复。
+
+### 修复：月报 `dayOfMonth` 在定义装配时丢失
+
+两处 definitions 只传了 cadence/time/timeZone/weekdays，月报靠 `normalizeTrigger` 的默认值 1 兜底。现 `TemplateRow` 与 `Template` 均带 `dayOfMonth`，定义装配一并传递。
+
+### 修复：模板定义升级后已有任务不跟随
+
+`Template` 接口没有 `version`，`definitionVersionOf` 恒返回 1；且写入时把整份定义存进 overrides，模板修订永远传不到任务。现补齐版本字段；写入时只存真正改过的字段；读取时按版本比对，把与当前定义相同的字段从 overrides 移除（`context` 归插件所有，一律清理）。
+
+### 优化：模板正文精简
+
+正文删去与预设、`prompt-builder` 重复的采集窗口细则、四波分工、Lead 纪律与飞书命令块，只保留采集窗口一句；落盘路径交给 `output`。模板提示词总长由 2144 字降至 1872 字，无重复段。
+
+### 修复：`context` 无法通过 patch 写入
+
+`buildStoredPatch` 的字段白名单缺 `context`，模板正文经 patch 路径会被静默丢弃；`resolveTask` 也只从行顶层读 `context`，overrides 里的值无人读取。两处一并修正。
+
 ## [0.33.0] - 2026-12-09
 
 ### 改名：DTi 情报站 → DTi 新闻情报站
@@ -30,7 +72,9 @@
 
 ### 优化：模板/任务统一为 description 短描述 + 完整 instruction（对齐 CapGen）
 
-Markdown 富模板的 body 现作为任务的完整 instruction（CapGen：instruction 是一条完整可执行指令，没有 summary/prompt 双层）；body 里的运行时占位符（`date`/`runId`/`pipelineRoot` 等）改为在**拼装提示词时**渲染，不再烘死进存储的指令，也不再把 body 降级成「核验上下文（数据，不是指令）」背景段。JSON 模板仍为 description=summary、instruction=prompt。已全量测试（597）与独立实例验证：存储保留占位符、无绝对路径，拼装后无 `{{`、无「核验上下文」、指令段为完整 body。
+Markdown 富模板的运行时占位符（`date`/`runId`/`pipelineRoot` 等）改为在**拼装提示词时**渲染，不再烘死进存储的指令。JSON 模板为 description=summary、instruction=prompt。
+
+> 注：本条最初把 body 当作完整 instruction 并取消背景段。该做法在 0.34.0 被推翻——body 是插件编排脚手架，混进指令会让提示词出现两遍运行头。现为 instruction（作者写的指令）+ body（背景段）两层，详见 0.34.0。
 
 ### 修复：JSON 模板把「简介」当成指令、指令被塞进背景
 

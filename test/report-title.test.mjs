@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   buildReportTitle,
   reportTitlePeriod,
+  isoWeekToken,
   REPORT_TITLE_EMOJI,
   isSectionLabel,
   splitSectionPrefix,
@@ -19,6 +20,17 @@ test('period token follows the cadence', () => {
   assert.equal(reportTitlePeriod('daily', 2026, 12, 3), '2026-12-03')
   assert.equal(reportTitlePeriod('monthly', 2026, 12, 3), '2026-12')
   assert.equal(reportTitlePeriod('weekly', 2026, 12, 3), '2026-W49')
+})
+
+test('the week token is the ISO week, not the week of the month', () => {
+  // Week-of-month restarts every month: 2026-12-09 came out as W02 instead of
+  // W50, so two reports in different months could share a token.
+  assert.equal(isoWeekToken(2026, 12, 9), '2026-W50')
+  assert.equal(isoWeekToken(2026, 1, 1), '2026-W01')
+  assert.equal(isoWeekToken(2026, 6, 15), '2026-W25')
+  // The ISO week-year is not the calendar year: 2027-01-01 is still 2026-W53.
+  assert.equal(isoWeekToken(2027, 1, 1), '2026-W53')
+  assert.equal(reportTitlePeriod('weekly', 2027, 1, 1), '2026-W53')
 })
 
 test('section labels distinguish a quiet marker h4 from a content heading h4', () => {

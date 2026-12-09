@@ -326,6 +326,28 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       --ddi-radius-card: 16px;
       --ddi-radius-panel: 12px;
       --ddi-radius-pill: 999px;
+      /* Category palette: one gradient pair and one tag-text colour per task
+         category, the same shape CapGen's task tones use. Seven categories
+         cannot share the four semantic roles — weekly/research/review would
+         all read green and monthly/monitor both amber — so each owns its hue.
+         These are brand colours, not surface aliases, so they are literal here
+         and referenced as variables everywhere below. */
+      --ddi-cat-daily-a: #5b9dff;    --ddi-cat-daily-b: #2563eb;    --ddi-cat-daily-text: #2f6fd0;
+      --ddi-cat-weekly-a: #39d7a8;   --ddi-cat-weekly-b: #0d9488;   --ddi-cat-weekly-text: #0f766e;
+      --ddi-cat-monthly-a: #ffbd4a;  --ddi-cat-monthly-b: #f97316;  --ddi-cat-monthly-text: #a85a08;
+      --ddi-cat-research-a: #84cc16; --ddi-cat-research-b: #4d7c0f; --ddi-cat-research-text: #4d7c0f;
+      --ddi-cat-monitor-a: #06b6d4;  --ddi-cat-monitor-b: #0e7490;  --ddi-cat-monitor-text: #0e7490;
+      --ddi-cat-review-a: #b18cff;   --ddi-cat-review-b: #7c3aed;   --ddi-cat-review-text: #6d4ac4;
+      --ddi-cat-market-a: #f472b6;   --ddi-cat-market-b: #db2777;   --ddi-cat-market-text: #b3246d;
+      /* Lighter tag text for dark surfaces: the hues above sit under the 4.5:1
+         contrast floor on a near-black card. The tile gradient keeps its pair,
+         because white glyphs read on both. */
+      --ddi-cat-daily-text-dark: #6ba6ff;    --ddi-cat-weekly-text-dark: #56d9b4;
+      --ddi-cat-monthly-text-dark: #ffb45c;  --ddi-cat-research-text-dark: #a3e635;
+      --ddi-cat-monitor-text-dark: #22d3ee;  --ddi-cat-review-text-dark: #b79aff;
+      --ddi-cat-market-text-dark: #f79bc3;
+      /* Glyph colour on a category tile: white reads on every gradient stop. */
+      --ddi-on-cat: #fff;
     }
     /* CapGen keys dark mode on a body attribute, DDI on the media query. Support
        both, because the host may set the attribute without the media query
@@ -417,28 +439,50 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .ddi-brief-card:hover { background: var(--ddi-hover); border-color: var(--ddi-line); transform: translateY(-1px); }
     .ddi-brief-card:focus-visible { outline: 2px solid var(--ddi-focus); outline-offset: 2px; }
     .ddi-brief-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    /* One icon family for reports, tasks, templates and details. A soft
-       coloured tile carries a 15px line glyph; colour comes from the task
-       token so every surface reads the same category the same way. */
+    /* One icon family for reports, tasks, templates and details. A coloured
+       tile carries a line glyph; the category palette supplies both gradient
+       stops so every surface reads the same category the same way. */
     .ddi-kind-icon { display: inline-grid; place-items: center; flex: none;
-      width: 30px; height: 30px; border-radius: 9px; color: var(--ddi-surface);
-      background: linear-gradient(145deg, var(--cat, var(--ddi-business)), color-mix(in srgb, var(--cat, var(--ddi-business)) 68%, var(--ddi-text)));
+      width: 30px; height: 30px; border-radius: 9px; color: var(--ddi-on-cat);
+      background: linear-gradient(135deg, var(--cat-a, var(--ddi-cat-daily-a)), var(--cat-b, var(--ddi-cat-daily-b)));
       box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .08); }
     .ddi-kind-icon svg { width: 16px; height: 16px; display: block; }
     .ddi-kind-icon.sm { width: 22px; height: 22px; border-radius: 7px; }
     .ddi-kind-icon.sm svg { width: 13px; height: 13px; }
     .ddi-kind-icon.lg { width: 40px; height: 40px; border-radius: 12px; }
     .ddi-kind-icon.lg svg { width: 21px; height: 21px; }
-    /* One category colour drives both the icon tile and the category tag, so a
-       row's tag always matches its icon (CapGen's rule). The token is shared
-       via --cat; the tag tints it, the tile uses it as the gradient base. */
-    .ddi-kind-icon.daily,    .ddi-cat-daily    { --cat: var(--ddi-business); }
-    .ddi-kind-icon.weekly,   .ddi-cat-weekly   { --cat: var(--ddi-ok); }
-    .ddi-kind-icon.monthly,  .ddi-cat-monthly  { --cat: var(--ddi-warn); }
-    .ddi-kind-icon.research, .ddi-cat-research { --cat: var(--ddi-ok); }
-    .ddi-kind-icon.monitor,  .ddi-cat-monitor  { --cat: var(--ddi-warn); }
-    .ddi-kind-icon.review,   .ddi-cat-review   { --cat: var(--ddi-ok); }
-    .ddi-kind-icon.market,   .ddi-cat-market   { --cat: var(--ddi-err); }
+    /* One category palette drives the icon tile and the category tag, so a row's
+       tag always matches its icon. Seven categories need seven hues: mapping
+       them onto the four semantic roles collapsed weekly/research/review into
+       one green and monthly/monitor into one amber. The colours live in the
+       token layer above; these rules only bind a category to its three vars. */
+    .ddi-kind-icon.daily,    .ddi-cat-daily    { --cat-a: var(--ddi-cat-daily-a);    --cat-b: var(--ddi-cat-daily-b);    --cat-text: var(--ddi-cat-daily-text); }
+    .ddi-kind-icon.weekly,   .ddi-cat-weekly   { --cat-a: var(--ddi-cat-weekly-a);   --cat-b: var(--ddi-cat-weekly-b);   --cat-text: var(--ddi-cat-weekly-text); }
+    .ddi-kind-icon.monthly,  .ddi-cat-monthly  { --cat-a: var(--ddi-cat-monthly-a);  --cat-b: var(--ddi-cat-monthly-b);  --cat-text: var(--ddi-cat-monthly-text); }
+    .ddi-kind-icon.research, .ddi-cat-research { --cat-a: var(--ddi-cat-research-a); --cat-b: var(--ddi-cat-research-b); --cat-text: var(--ddi-cat-research-text); }
+    .ddi-kind-icon.monitor,  .ddi-cat-monitor  { --cat-a: var(--ddi-cat-monitor-a);  --cat-b: var(--ddi-cat-monitor-b);  --cat-text: var(--ddi-cat-monitor-text); }
+    .ddi-kind-icon.review,   .ddi-cat-review   { --cat-a: var(--ddi-cat-review-a);   --cat-b: var(--ddi-cat-review-b);   --cat-text: var(--ddi-cat-review-text); }
+    .ddi-kind-icon.market,   .ddi-cat-market   { --cat-a: var(--ddi-cat-market-a);   --cat-b: var(--ddi-cat-market-b);   --cat-text: var(--ddi-cat-market-text); }
+    /* Dark surfaces need lighter tag text: the light hues above sit under the
+       4.5:1 contrast floor on a near-black card. CapGen re-points the same table
+       for its dark theme, so this mirrors it. The tile gradient is unchanged —
+       white glyphs already read on both. */
+    body[data-ds-dark-theme] .ddi-cat-daily    { --cat-text: var(--ddi-cat-daily-text-dark); }
+    body[data-ds-dark-theme] .ddi-cat-weekly   { --cat-text: var(--ddi-cat-weekly-text-dark); }
+    body[data-ds-dark-theme] .ddi-cat-monthly  { --cat-text: var(--ddi-cat-monthly-text-dark); }
+    body[data-ds-dark-theme] .ddi-cat-research { --cat-text: var(--ddi-cat-research-text-dark); }
+    body[data-ds-dark-theme] .ddi-cat-monitor  { --cat-text: var(--ddi-cat-monitor-text-dark); }
+    body[data-ds-dark-theme] .ddi-cat-review   { --cat-text: var(--ddi-cat-review-text-dark); }
+    body[data-ds-dark-theme] .ddi-cat-market   { --cat-text: var(--ddi-cat-market-text-dark); }
+    @media (prefers-color-scheme: dark) {
+      .ddi-cat-daily    { --cat-text: var(--ddi-cat-daily-text-dark); }
+      .ddi-cat-weekly   { --cat-text: var(--ddi-cat-weekly-text-dark); }
+      .ddi-cat-monthly  { --cat-text: var(--ddi-cat-monthly-text-dark); }
+      .ddi-cat-research { --cat-text: var(--ddi-cat-research-text-dark); }
+      .ddi-cat-monitor  { --cat-text: var(--ddi-cat-monitor-text-dark); }
+      .ddi-cat-review   { --cat-text: var(--ddi-cat-review-text-dark); }
+      .ddi-cat-market   { --cat-text: var(--ddi-cat-market-text-dark); }
+    }
     .ddi-brief-kind { font-size: 13px; font-weight: 600; color: var(--ddi-text); white-space: nowrap; }
     .ddi-brief-top .ddi-cat { font-size: 11.5px; height: 18px; }
     .ddi-brief-spacer { flex: 1 1 auto; min-width: 0; }
@@ -493,8 +537,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        from a monitor task when scanning the list. */
     .ddi-cat { display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
       border-radius: 999px; font-size: 10.5px; font-weight: 500;
-      background: color-mix(in srgb, var(--cat, var(--ddi-business)) 12%, var(--ddi-card));
-      color: var(--cat, var(--ddi-business)); }
+      background: color-mix(in srgb, var(--cat-text, var(--ddi-cat-daily-text)) 12%, var(--ddi-card));
+      color: var(--cat-text, var(--ddi-cat-daily-text)); }
     .ddi-task-row { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
       align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
       position: relative;
@@ -1097,6 +1141,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       border: 0.5px solid var(--ddi-line-soft); border-radius: var(--ddi-radius-card); background: var(--ddi-card); transition: border-color .15s, background .15s; }
     .ddi-tpl-card:hover { border-color: var(--ddi-line); }
     .ddi-tpl-head { display: flex; align-items: center; gap: 8px; }
+    /* The template card carries the same category chip as a task row, so the
+       tile colour and the label always agree; only the type scale is smaller. */
+    .ddi-tpl-head .ddi-cat { font-size: 10.5px; height: 17px; }
     .ddi-tpl-title { font-size: 13px; font-weight: 600; color: var(--ddi-text); }
     .ddi-tpl-summary { font-size: 12px; line-height: 18px; color: var(--ddi-text-dim);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3967,10 +4014,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               'aria-label': tpl.title,
             },
               h('div', { className: 'ddi-tpl-head' },
-                h(KindIcon, { category: tpl.cadence || 'daily', size: 'sm' }),
+                h(KindIcon, { category: taskCategory(tpl), size: 'sm' }),
                 h('span', { className: 'ddi-tpl-title' }, tpl.title),
-                h(Pill, { className: 'ddi-pill' }, tpl.cadence === 'weekly' ? t('freqWeekly')
-                  : tpl.cadence === 'monthly' ? t('freqMonthly') : t('freqDaily'))),
+                // Same category chip the task row draws: one value drives both
+                // the tile colour and the label, so a template never reads as
+                // "daily" just because the row carries no cadence field.
+                h('span', { className: 'ddi-cat ddi-cat-' + taskCategory(tpl) },
+                  (COPY[locale()].categories || {})[taskCategory(tpl)] || taskCategory(tpl))),
               h('div', { className: 'ddi-tpl-summary' }, tpl.description || '—')),
             h('div', { className: 'ddi-tpl-foot' },
               h('span', { className: 'ddi-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), scheduleLine(tpl)].filter(Boolean).join(' · ')),

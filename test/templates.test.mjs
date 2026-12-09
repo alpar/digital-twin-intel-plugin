@@ -3,32 +3,72 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadTemplates, renderTemplate, unresolvedVars } from '../automation/lib/template-engine.js'
-import { runOnce } from '../automation/lib/runner.js'
+import { loadTemplates, renderTemplate, unresolvedVars } from '../lib/automation/lib/template-engine.js'
+import { runOnce } from '../lib/automation/lib/runner.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TEMPLATES = join(ROOT, 'automation/templates')
 
-test('loads three templates with required fields', async () => {
+test('loads every built-in domain template with required fields', async () => {
   const list = await loadTemplates(TEMPLATES)
-  assert.equal(list.length, 3)
   const ids = list.map(t => t.id).sort()
-  assert.deepEqual(ids, ['dti-daily-news','dti-monthly-deepdive','dti-weekly-research'])
+  assert.deepEqual(ids, [
+    'dti-daily-news', 'dti-health-daily', 'dti-health-monthly', 'dti-health-weekly',
+    'dti-monthly-deepdive', 'dti-policy-daily', 'dti-policy-monthly', 'dti-policy-weekly',
+    'dti-tech-daily', 'dti-tech-monthly', 'dti-tech-weekly', 'dti-weekly-research',
+  ])
   for (const t of list) {
-    assert.ok(t.title)
-    assert.ok(t.cadence)
+    assert.ok(t.title, t.id + ' needs a title')
+    assert.ok(t.cadence, t.id + ' needs a cadence')
     assert.equal('agentPreset' in t, false, 'templates must not carry a preset pointer')
-    assert.ok(t.variables.length > 0)
+    assert.ok(t.variables.length > 0, t.id + ' needs variables')
   }
 })
 
-test('renders daily template without unresolved variables', async () => {
+test('each domain template declares its domain and maps to its own categories', async () => {
+  const { categoriesForDomain } = await import('../lib/automation/lib/report-contract.js')
+  const byId = Object.fromEntries((await loadTemplates(TEMPLATES)).map(t => [t.id, t]))
+  assert.equal(byId['dti-policy-daily'].domain, 'policy')
+  assert.equal(byId['dti-tech-daily'].domain, 'tech')
+  assert.equal(byId['dti-health-daily'].domain, 'health')
+  assert.equal(byId['dti-daily-news'].domain, '', 'digital-twin templates keep the default (empty) domain')
+  assert.deepEqual(categoriesForDomain('policy').map(c => c.key), ['regulation', 'legislature', 'industrial-policy', 'local'])
+  assert.deepEqual(categoriesForDomain('tech').map(c => c.key), ['ai', 'chip', 'software', 'device'])
+  assert.deepEqual(categoriesForDomain('health').map(c => c.key), ['drug', 'medical-device', 'public-health', 'care'])
+})
+
+test('the page catalog keys every template by its task category, not a display label', async () => {
+  const { listMarkdownTemplates, taskCategoryKey } = await import('../lib/plugin-page/server/templates.js')
+  const rows = listMarkdownTemplates(join(ROOT, 'lib/automation/templates'))
+  assert.equal(rows.length, 12)
+  // A Chinese label ("日报") in `category` is not a task-category key: the task
+  // model's whitelist rejects it and falls back to 'research', which painted a
+  // whole family of templates in one colour.
+  for (const row of rows) {
+    assert.ok(['daily', 'weekly', 'monthly'].includes(row.category),
+      row.id + ' must carry a category key, got ' + JSON.stringify(row.category))
+    assert.equal(row.category, row.cadence, row.id + ' category must agree with its cadence')
+  }
+  assert.equal(taskCategoryKey('日报', 'weekly'), 'weekly', 'a display label falls back to the cadence')
+  assert.equal(taskCategoryKey('research', 'weekly'), 'research', 'an explicit key wins over the cadence')
+  assert.equal(taskCategoryKey(undefined, undefined), 'daily')
+})
+
+test('the template body carries only the scaffolding the runner cannot infer', async () => {
   const list = await loadTemplates(TEMPLATES)
   const daily = list.find(t => t.id === 'dti-daily-news')
-  const prompt = renderTemplate(daily, { date: '2026-12-03', runId: '2026-12-03-0800', pipelineRoot: '/tmp/pipeline' })
-  assert.ok(prompt.includes('2026-12-03'))
-  assert.ok(prompt.includes('2026-12-03-0800'))
-  assert.deepEqual(unresolvedVars(prompt), [])
+  const body = renderTemplate(daily, { date: '2026-12-03', runId: '2026-12-03-0800', pipelineRoot: '/tmp/pipeline' })
+  // The body names only the collection window. Wave plans, role names, data
+  // discipline and the unattended policy belong to the preset and
+  // prompt-builder; repeating them here doubled the prompt and drifted. The
+  // deliverable path has its own field (`output`), rendered once.
+  assert.ok(body.includes('24 小时'), 'the collection window is stated')
+  const outputPath = renderTemplate({ ...daily, body: daily.output }, { date: '2026-12-03', runId: '2026-12-03-0800', pipelineRoot: '/tmp/pipeline' })
+  assert.ok(outputPath.includes('reports/2026-12-03-digital-twin-intel.md'), 'the deliverable path is rendered from output')
+  for (const duplicate of ['collector-cn', 'verifier', 'daily-writer', '禁止编造', '不直接检索']) {
+    assert.equal(body.includes(duplicate), false, 'the body must not repeat the runner: ' + duplicate)
+  }
+  assert.deepEqual(unresolvedVars(body), [])
 })
 
 test('template copy stays in the digital-twin domain', async () => {

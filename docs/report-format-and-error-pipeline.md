@@ -33,7 +33,9 @@
 - `categoryLabel(key)` / `categoryEmoji(key)` — 分类查找
 - `stripLeadPrefix(text)` / `hasLeadPrefix(text)` — 结论前缀的剥离与检测
 
-### 1.3 日报分类
+### 1.3 日报分类（按领域）
+
+`REPORT_CATEGORIES` 是数字孪生领域的默认分类；其他领域在 `DOMAIN_CATEGORIES` 里各有一套（policy / tech / health），由模板 frontmatter 的 `domain` 选择，`categoriesForDomain(domain)` 取用。日报要求至少覆盖 3 类。
 
 | key | emoji | 标签 |
 | :-- | :-- | :-- |

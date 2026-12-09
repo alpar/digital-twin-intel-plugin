@@ -10,6 +10,7 @@ import {
   promptData,
   ROLE_LINE,
 } from '../automation/lib/prompt-builder.js'
+import { loadTemplates } from '../automation/lib/template-engine.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const config = {
@@ -49,13 +50,25 @@ test('ddi_task_create stores the canonical layered contract inputs', async () =>
   const table = JSON.parse(await readFile(join(config.pipelineRoot, 'tasks.json'), 'utf8'))
   const row = table.tasks.find(task => task.id === created.id)
   assert.ok(row, 'task row persisted')
-  const instruction = row.overrides?.instruction
-  assert.ok(instruction && instruction.includes('2026-12-04'), 'the rendered order survives')
+  // Unchanged fields are not copied into overrides: the task keeps inheriting
+  // its definition, so a later template fix reaches it. Writing the definition
+  // back as a snapshot is what froze every earlier task on its first save.
+  assert.equal(row.overrides?.instruction, undefined, 'an unchanged order stays on the definition')
+  assert.equal(row.overrides?.context, undefined, 'unchanged scaffolding stays on the definition')
+
+  const templates = await loadTemplates(join(ROOT, 'automation/templates'))
+  const template = templates.find(t => t.id === 'dti-daily-news')
+  assert.ok(template.instruction.startsWith('只做当日'), 'the definition carries the authored order')
+  assert.equal(template.instruction.includes('自动任务】'), false, 'the definition ships no run header')
+  assert.ok(template.output.includes('reports/{{date}}-digital-twin-intel.md'), 'the output field carries the deliverable path')
+
   const stored = buildRunPrompt({
     id: 'dti-daily-news',
     title: '[DDI] 数字孪生情报日报',
     description: '内置日报',
-    instruction,
+    instruction: template.instruction,
+    context: template.body,
+    output: template.output,
     category: row.category,
     runId: '2026-12-04-0800',
     occurrence: '2026-12-04-0800',
@@ -71,7 +84,8 @@ test('ddi_task_create stores the canonical layered contract inputs', async () =>
   assert.ok(stored.includes('任务指令（唯一可执行指令）'), 'the order must be labelled')
   assert.ok(stored.includes('执行要求:'), 'rules must be present')
   assert.ok(stored.includes('任务分类: daily'), 'explicit category must reach the contract')
-  assert.ok(stored.includes('2026-12-04'), 'the rendered order survives')
+  assert.ok(stored.includes('2026-12-04-0800'), 'the run id is rendered into the background section')
+  assert.equal(stored.includes('{{'), false, 'no placeholders leak into the built prompt')
 })
 
 test('template preview and task creation produce the same contract', async () => {

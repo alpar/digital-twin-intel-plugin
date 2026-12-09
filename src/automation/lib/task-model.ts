@@ -93,6 +93,8 @@ export interface ResolvedTask {
   mode: string
   trigger: TaskTrigger
   instruction: string
+  /** The deliverable path the template declares, placeholders unresolved. */
+  output?: string
   limits: TaskLimits | undefined
   effectiveLimits: TaskLimits
   notifications: NotificationSettings
@@ -319,12 +321,21 @@ export function resolveTask(stored?: unknown, definition?: unknown, settings: Ta
     mode: String(pick('mode') ?? 'dsh-dti-intel'),
     trigger: normalizeTrigger(pick('trigger')),
     instruction: String(pick('instruction') ?? ''),
+    ...(typeof pick('output') === 'string' && String(pick('output')).trim()
+      ? { output: String(pick('output')).trim() }
+      : {}),
     limits: pinnedLimits,
     effectiveLimits: limits,
     notifications,
     carrierId: String(s.carrierId ?? ''),
     createdAt: String(s.createdAt ?? ''),
     updatedAt: String(s.updatedAt ?? ''),
+    // The background section belongs to the same precedence chain as every
+    // other field: a definition carries the template's scaffolding, an override
+    // can replace it, and neither is the order.
+    ...(typeof pick('context') === 'string' && String(pick('context')).trim().length > 0
+      ? { context: String(pick('context')) }
+      : {}),
   }
 }
 
@@ -333,9 +344,12 @@ export function resolveTask(stored?: unknown, definition?: unknown, settings: Ta
  * go into overrides; custom tasks merge into `custom`. Limits equal to defaults
  * are dropped so the task keeps following the settings card.
  */
-export function buildStoredPatch(wire?: unknown, origin?: unknown, settings: TaskSettings = {}): StoredPatch {
+export function buildStoredPatch(wire?: unknown, origin?: unknown, settings: TaskSettings = {}, current?: unknown): StoredPatch {
   const w: Record<string, unknown> = isRecord(wire) ? wire : {}
-  const fields = ['category', 'title', 'description', 'instruction', 'workspace', 'workspaceTitle', 'mode', 'trigger', 'notifications']
+  // `context` is the background section: plugin-owned scaffolding kept apart
+  // from the order. Without it here, a template body written through the patch
+  // path would silently vanish.
+  const fields = ['category', 'title', 'description', 'instruction', 'workspace', 'workspaceTitle', 'mode', 'trigger', 'notifications', 'context', 'output']
   const patch: Record<string, unknown> = {}
   for (const key of fields) {
     if (w[key] !== undefined) patch[key] = key === 'trigger' ? normalizeTrigger(w[key]) : clone(w[key])
@@ -344,7 +358,30 @@ export function buildStoredPatch(wire?: unknown, origin?: unknown, settings: Tas
     const limits = normalizeLimits(w.limits, settings)
     patch.limits = limitsAreDefault(w.limits, settings) ? null : limits
   }
+  // A builtin task stores only what the user actually changed. Writing the whole
+  // definition back as an override freezes it: a later template fix would never
+  // reach the task, because every field already shadowed the definition. This is
+  // what CapGen's migrateBuiltinRecord prunes; doing it at write time is cheaper
+  // and keeps the row honest from the first save.
+  if (origin === 'builtin' && isRecord(current)) {
+    for (const key of Object.keys(patch)) {
+      if (isDeepEqual(patch[key], current[key])) delete patch[key]
+    }
+    return { overrides: patch }
+  }
   return origin === 'builtin' ? { overrides: patch } : { custom: patch }
+}
+
+/** Structural equality for plain JSON values; overrides are always JSON. */
+export function isDeepEqual(left: unknown, right: unknown): boolean {
+  if (left === right) return true
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false
+  if (Array.isArray(left) !== Array.isArray(right)) return false
+  const a = left as Record<string, unknown>
+  const b = right as Record<string, unknown>
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+  for (const key of keys) if (!isDeepEqual(a[key], b[key])) return false
+  return true
 }
 
 /** Copy a builtin into an editable custom task (CapGen copy-as-mine parity). */

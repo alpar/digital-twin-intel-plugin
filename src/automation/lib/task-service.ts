@@ -21,6 +21,7 @@ import {
   STATES, LIMIT_DEFAULTS,
   defaultCustomConfig, normalizeTrigger, validateWire,
   resolveTask, buildStoredPatch, copyAsMine,
+  isDeepEqual,
 } from './task-model.js'
 import type {
   DefaultCustomConfig, ResolvedTask, TaskSettings, TaskTrigger,
@@ -107,6 +108,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       mode: resolved.mode || 'dsh-dti-intel',
       category: resolved.category,
       context: resolved.context,
+      output: resolved.output,
       templateVersion: resolved.templateVersion,
       runId: runId || resolved.id,
       occurrence: runId || resolved.id,
@@ -143,6 +145,33 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
    * survive. This is what lets the catalog be a slice of the task table
    * instead of a second data source.
    */
+  /**
+   * Drop the overrides a definition revision has made redundant.
+   *
+   * An older build copied the whole definition into `overrides` on first save,
+   * so every field shadowed it and a shipped fix never reached the task. A
+   * field that still equals the current definition carries no user intent, so
+   * removing it lets the task follow the definition again. This is CapGen's
+   * `migrateBuiltinRecord`, kept at the same seam.
+   */
+  function pruneStaleOverrides(
+    overrides: Record<string, unknown>,
+    baseline: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const next: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(overrides)) {
+      // Compare against the definition as the task would resolve without any
+      // overrides: that baseline already normalizes the trigger and fills the
+      // default limits, so a semantically identical value is not mistaken for
+      // a user edit. `context` is plugin-owned either way — the UI never edits
+      // it, so a stored copy is always a stale scaffold.
+      if (key === 'context') continue
+      if (isDeepEqual(value, baseline[key])) continue
+      next[key] = value
+    }
+    return next
+  }
+
   async function ensureDormant(): Promise<void> {
     const rows = await store.list()
     const have = new Set(rows
@@ -162,6 +191,25 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
         createdAt: stamp,
         updatedAt: stamp,
       })
+    }
+    // Bring existing rows up to the shipped revision. Rows without a stored
+    // version predate the field, so they migrate on first read.
+    for (const row of rows) {
+      const id = row.sourceBuiltinId === undefined ? undefined : String(row.sourceBuiltinId)
+      if (row.origin !== 'builtin' || id === undefined) continue
+      const definition = definitionFor(id)
+      if (definition === undefined) continue
+      const shipped = definitionVersionOf(definition)
+      const stored = Number(row.definitionVersion)
+      if (Number.isFinite(stored) && stored >= shipped) continue
+      const baseline = store.resolvedFor({ ...row, overrides: {} }, definition, settings) as unknown as Record<string, unknown>
+      const overrides = isRecord(row.overrides) ? pruneStaleOverrides(row.overrides, baseline) : {}
+      await store.patch(String(row.id), current => ({
+        ...current,
+        ...(Object.keys(overrides).length > 0 ? { overrides } : { overrides: undefined }),
+        definitionVersion: shipped,
+        updatedAt: stamp,
+      }))
     }
   }
 
@@ -254,7 +302,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
     const merged = Object.assign({}, resolved as unknown as Record<string, unknown>, wire) as Record<string, unknown>
     const issues = validateWire(merged)
     if (Object.keys(issues).length > 0) fail('INVALID_INPUT', JSON.stringify(issues))
-    const patchBlock = buildStoredPatch(wire, resolved.origin, settings)
+    const patchBlock = buildStoredPatch(wire, resolved.origin, settings, resolved)
     const wireProps = Object(wire) as Record<string, unknown>
     const nextRow = await store.patch(String(id), current => {
       const out: TaskRow = { ...current }
