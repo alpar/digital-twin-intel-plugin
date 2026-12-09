@@ -5,10 +5,18 @@ export interface DomainTable {
     delete(key: string): Promise<void>;
     entries(): IterableIterator<[string, unknown]>;
 }
-/** The structural slice of an opened domain this plugin uses. */
+/**
+ * The structural slice of an opened domain this plugin uses.
+ *
+ * The host's domain exposes tables through `table(name)`; the JSON fallback
+ * exposes a `tables` record. Both shapes are accepted here, because reading
+ * `tables.runs` off a host domain silently answered undefined and the runs
+ * list reported zero records while the file held them.
+ */
 export interface DomainHandle {
     readonly name: string;
-    readonly tables: Record<string, DomainTable>;
+    readonly tables?: Record<string, DomainTable>;
+    table?(name: string): DomainTable | undefined;
     close(): Promise<void>;
 }
 /** What a caller gets: the handle when the host serves the domain. */

@@ -185,53 +185,43 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
   // plane uses. Two stores over two files would let the page and the scheduler
   // disagree about which tasks exist — the exact split this refactor removes.
   const domain = openDomainAccess(ctx as unknown as { get?: (name: string) => unknown })
-  const runTable = {
-    get: (key: string): unknown => domain.domain?.tables.runs?.get(key),
-    put: async (key: string, value: unknown): Promise<void> => {
-      await domain.ready()
-      await domain.domain?.tables.runs?.put(key, value)
-    },
-    delete: async (key: string): Promise<void> => {
-      await domain.ready()
-      await domain.domain?.tables.runs?.delete(key)
-    },
-    entries: (): IterableIterator<[string, unknown]> => {
-      const table = domain.domain?.tables.runs
-      if (table !== undefined) return table.entries()
-      const empty = new Map<string, unknown>()
-      return empty.entries()
-    },
+  /**
+   * One table proxy, opened on demand.
+   *
+   * The domain opens asynchronously, so a synchronous read that arrives first
+   * would see an empty table and answer "no records" — which is what made the
+   * runs list read 0 while the file held 40 rows. Reads therefore block on the
+   * open through the page's `taskReady` gate before touching the table.
+   */
+  const tableProxy = (name: 'runs' | 'reports' | 'tasks' | 'scheduler') => {
+    const table = () => domain.tableNow(name) as {
+      get(key: string): unknown
+      put(key: string, value: unknown): Promise<void>
+      delete(key: string): Promise<void>
+      entries(): IterableIterator<[string, unknown]>
+    } | undefined
+    return {
+      get: (key: string): unknown => table()?.get(key),
+      put: async (key: string, value: unknown): Promise<void> => {
+        await domain.ready()
+        await table()?.put(key, value)
+      },
+      delete: async (key: string): Promise<void> => {
+        await domain.ready()
+        await table()?.delete(key)
+      },
+      entries: (): IterableIterator<[string, unknown]> => {
+        const t = table()
+        if (t !== undefined) return t.entries()
+        const empty = new Map<string, unknown>()
+        return empty.entries()
+      },
+    }
   }
-  const reportTable = {
-    get: (key: string): unknown => domain.domain?.tables.reports?.get(key),
-    put: async (key: string, value: unknown): Promise<void> => {
-      await domain.ready()
-      await domain.domain?.tables.reports?.put(key, value)
-    },
-    entries: (): IterableIterator<[string, unknown]> => {
-      const table = domain.domain?.tables.reports
-      if (table !== undefined) return table.entries()
-      const empty = new Map<string, unknown>()
-      return empty.entries()
-    },
-  }
-  const taskTable = {
-    get: (key: string): unknown => domain.domain?.tables.tasks?.get(key),
-    put: async (key: string, value: unknown): Promise<void> => {
-      await domain.ready()
-      await domain.domain?.tables.tasks?.put(key, value)
-    },
-    delete: async (key: string): Promise<void> => {
-      await domain.ready()
-      await domain.domain?.tables.tasks?.delete(key)
-    },
-    entries: (): IterableIterator<[string, unknown]> => {
-      const table = domain.domain?.tables.tasks
-      if (table !== undefined) return table.entries()
-      const empty = new Map<string, unknown>()
-      return empty.entries()
-    },
-  }
+  const runTable = tableProxy('runs')
+  const reportTable = tableProxy('reports')
+  const schedulerTable = tableProxy('scheduler')
+  const taskTable = tableProxy('tasks')
   // The domain handle lives as long as this plugin's registration; the host
   // closes it when the plugin unloads, so no explicit dispose call is needed
   // here. `dispose()` stays available for tests that open one directly.
@@ -246,6 +236,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         taskReady: () => domain.ready(),
         reportTable,
         runRoot: runTable,
+        schedulerRoot: schedulerTable,
         legacyTaskFile: String(readSetting(settings, 'legacyTaskFile', '')),
         getDefaultSchedule: () => ({ daily: '08:00', weekly: 'MON 09:00' }),
         bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,

@@ -341,19 +341,52 @@ export function readRunHistoryAcross(roots: readonly string[], limit = 40): RunR
     .slice(0, bounded)
 }
 
-export function readWaveHistory(runRoot: string, runKey: unknown): WaveRow[] {
+/**
+ * Find one run's record in the table by runId, sessionId or taskId.
+ * @param table - the run-record table.
+ * @param key - any of those three identifiers.
+ * @returns the matching record, or undefined.
+ */
+function resolveRunRow(
+  table: { get(key: string): unknown; entries(): IterableIterator<[string, unknown]> },
+  key: string,
+): unknown {
+  const direct = table.get(key)
+  if (direct !== undefined) return direct
+  for (const [, value] of table.entries()) {
+    if (!value || typeof value !== 'object') continue
+    const row = value as { runId?: unknown; sessionId?: unknown; taskId?: unknown }
+    if (row.runId === key || row.sessionId === key || row.taskId === key) return value
+  }
+  return undefined
+}
+
+export function readWaveHistory(
+  runRoot: string | { get(key: string): unknown; entries(): IterableIterator<[string, unknown]> },
+  runKey: unknown,
+): WaveRow[] {
   const key = String(runKey ?? '').trim()
   // A path segment, never a path: reject separators and dot segments outright.
   if (!key || key === '.' || key === '..' || key.includes('/') || key.includes('\\')) return []
+  if (typeof runRoot === 'object' && runRoot !== null && typeof runRoot.get === 'function') {
+    // The domain keeps a run's wave and agent layers inside its own record, so
+    // there is no per-run directory to open.
+    const row = resolveRunRow(runRoot, key)
+    const waves = row && Array.isArray((row as { waves?: unknown[] }).waves)
+      ? (row as { waves: unknown[] }).waves
+      : []
+    return waves.filter(w => w && typeof w === 'object') as WaveRow[]
+  }
+  const root = runRoot as string
   const candidates = [key]
-  if (!existsSync(join(runRoot, key, 'waves.jsonl'))) {
+  if (!existsSync(join(root, key, 'waves.jsonl'))) {
     // Directory is keyed by runId; a sessionId/taskId needs one lookup hop.
-    const hit = readRunHistory(runRoot, 500).find(run =>
+    const hit = readRunHistory(root, 500).find(run =>
       run.runId === key || run.sessionId === key || run.taskId === key)
     if (hit && hit.runId && hit.runId !== key) candidates.push(hit.runId)
   }
   for (const id of candidates) {
-    const full = join(runRoot, id, 'waves.jsonl')
+    const full = join(root, id, 'waves.jsonl')
     if (!existsSync(full)) continue
     let text = ''
     try {
@@ -395,8 +428,20 @@ export function readWaveHistory(runRoot: string, runKey: unknown): WaveRow[] {
  * page shows this snapshot; it never drives the scheduler. Missing or torn
  * files read as empty maps so the status endpoint is always answerable.
  */
-export function readSchedulerState(runRoot: string): SchedulerState {
-  const full = join(runRoot, 'scheduler.json')
+export function readSchedulerState(runRoot: string | { get(key: string): unknown }): SchedulerState {
+  if (typeof runRoot === 'object' && runRoot !== null && typeof runRoot.get === 'function') {
+    // Scheduler watermarks live in the domain's own `scheduler` table; the run
+    // table carries no scheduler document.
+    const state = runRoot.get('state')
+    if (!state || typeof state !== 'object') return { lastFiredAt: {}, leases: {} }
+    const asMap = (value: unknown): Record<string, unknown> =>
+      (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>
+    return {
+      lastFiredAt: asMap((state as { lastFiredAt?: unknown }).lastFiredAt),
+      leases: asMap((state as { leases?: unknown }).leases),
+    }
+  }
+  const full = join(runRoot as string, 'scheduler.json')
   if (!existsSync(full)) return { lastFiredAt: {}, leases: {} }
   let parsed: unknown
   try {

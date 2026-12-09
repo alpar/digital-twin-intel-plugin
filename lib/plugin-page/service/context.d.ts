@@ -57,6 +57,8 @@ export interface PageHandlerOptions {
     reportTable?: unknown;
     /** The host's `runs` table; absent means a directory of JSONL (tests). */
     runRoot?: unknown;
+    /** The host's `scheduler` table; absent falls back to `runRoot`. */
+    schedulerRoot?: unknown;
     /** A `tasks.json` from an older build, imported once when the table is empty. */
     legacyTaskFile?: unknown;
     bundledTemplateRoot?: unknown;
@@ -102,6 +104,10 @@ export interface PageContext {
     syncReportIndex(): Promise<void>;
     /** The report index rows, newest first. */
     reportIndex(): Promise<ReportRow[]>;
+    /** Await the storage domain before reading run records. */
+    readyRuns(): Promise<void>;
+    /** The scheduler-state table (domain), or a directory for a test fixture. */
+    readonly schedulerRoot: unknown;
     /** Every workspace that may own run records, derived from the task table. */
     runRoots(): Promise<string[]>;
     readonly logRoot: string;

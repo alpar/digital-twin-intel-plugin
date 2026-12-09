@@ -184,14 +184,14 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   /** Read the persisted scheduler state from the domain, if it has one. */
   async function domainState(): Promise<Record<string, unknown> | undefined> {
     await domain.ready()
-    const stored = domain.domain?.tables.scheduler?.get('state')
+    const stored = (domain.tableNow('scheduler') as { get(key: string): unknown } | undefined)?.get('state')
     return isObjectLike(stored) ? stored : undefined
   }
 
   /** Persist scheduler state into the domain. */
   async function writeDomainState(value: Record<string, unknown>): Promise<void> {
     await domain.ready()
-    await domain.domain?.tables.scheduler?.put('state', value)
+    await (domain.tableNow('scheduler') as { put(key: string, value: unknown): Promise<void> } | undefined)?.put('state', value)
   }
 
   /**

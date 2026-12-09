@@ -24,7 +24,8 @@ function runKeyOf(run: Record<string, unknown>): string {
 
 export function createRunsService(ctx: PageContext): PageHandlers {
   return {
-    'runs.list'(request: PageRequest): void {
+    async 'runs.list'(request: PageRequest): Promise<void> {
+      await ctx.readyRuns()
       const all = readRunHistory(ctx.runRoot, ctx.runScanLimit)
       const taskId = request.url.searchParams.get('taskId') || ''
       const state = request.url.searchParams.get('state') || 'all'
@@ -43,13 +44,15 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       })
     },
 
-    'runs.waves'(request: PageRequest): void {
+    async 'runs.waves'(request: PageRequest): Promise<void> {
+      await ctx.readyRuns()
       const runKey = request.params.id || ''
       const waves = readWaveHistory(ctx.runRoot, runKey)
       request.json(200, { runId: runKey, waves, total: waves.length })
     },
 
-    'runs.detail'(request: PageRequest): void {
+    async 'runs.detail'(request: PageRequest): Promise<void> {
+      await ctx.readyRuns()
       const key = request.url.searchParams.get('key') || ''
       if (!key) throw badRequest('key is required')
       const detail = runDetail(readRunHistory(ctx.runRoot, ctx.runScanLimit), key)
@@ -60,7 +63,8 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       request.json(200, { run: detail })
     },
 
-    'runs.history'(request: PageRequest): void {
+    async 'runs.history'(request: PageRequest): Promise<void> {
+      await ctx.readyRuns()
       // Run history now comes from the engine's own runs.jsonl: the host
       // delivery log is not part of the execution path anymore.
       const id = request.url.searchParams.get('id') || ''
@@ -93,7 +97,8 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       }
     },
 
-    'runs.heatmap'(request: PageRequest): void {
+    async 'runs.heatmap'(request: PageRequest): Promise<void> {
+      await ctx.readyRuns()
       const year = ['1', 'true', 'yes'].includes(String(request.url.searchParams.get('year') || ''))
       const months = Number(request.url.searchParams.get('months')) || 0
       const days = Number(request.url.searchParams.get('days')) || 28
@@ -110,11 +115,12 @@ export function createRunsService(ctx: PageContext): PageHandlers {
     },
 
     async 'scheduler.status'(request: PageRequest): Promise<void> {
+      await ctx.readyRuns()
       // Read-only scheduler snapshot. Prefer a live scheduler.status() when one
       // is wired on this ctx; otherwise fall back to what the automation layer
       // persisted (runs/scheduler.json) plus the local task table.
       const tasks = await ctx.listPageTasks()
-      const persisted = readSchedulerState(ctx.runRoot)
+      const persisted = readSchedulerState(ctx.schedulerRoot as never)
       let live: unknown
       if (ctx.getSchedulerStatus) {
         try { live = ctx.getSchedulerStatus() } catch { live = undefined }

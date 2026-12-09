@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { IncomingMessage } from 'node:http'
 
 import { createTaskStore, type TaskStore } from '../../automation/lib/task-store.js'
+import { createPageStorage } from './page-storage.js'
 import { taskSettingsFromRuntime } from '../../config/index.js'
 import { createTaskService, type TaskService } from '../../automation/lib/task-service.js'
 import { normalizeRunStatus } from '../../automation/lib/run-status.js'
@@ -77,6 +78,8 @@ export interface PageHandlerOptions {
   reportTable?: unknown
   /** The host's `runs` table; absent means a directory of JSONL (tests). */
   runRoot?: unknown
+  /** The host's `scheduler` table; absent falls back to `runRoot`. */
+  schedulerRoot?: unknown
   /** A `tasks.json` from an older build, imported once when the table is empty. */
   legacyTaskFile?: unknown
   bundledTemplateRoot?: unknown
@@ -125,6 +128,10 @@ export interface PageContext {
   syncReportIndex(): Promise<void>
   /** The report index rows, newest first. */
   reportIndex(): Promise<ReportRow[]>
+  /** Await the storage domain before reading run records. */
+  readyRuns(): Promise<void>
+  /** The scheduler-state table (domain), or a directory for a test fixture. */
+  readonly schedulerRoot: unknown
   /** Every workspace that may own run records, derived from the task table. */
   runRoots(): Promise<string[]>
   readonly logRoot: string
@@ -251,21 +258,6 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
   }
 }
 
-/** An isolated task table for callers that injected none (tests, minimal hosts). */
-function memoryTaskTable(): {
-  get(key: string): unknown
-  put(key: string, value: unknown): Promise<void>
-  delete(key: string): Promise<void>
-  entries(): IterableIterator<[string, unknown]>
-} {
-  const rows = new Map<string, unknown>()
-  return {
-    get: key => rows.get(key),
-    put: async (key, value) => { rows.set(key, value) },
-    delete: async key => { rows.delete(key) },
-    entries: () => rows.entries(),
-  }
-}
 
 /** Assemble the page context once; services never re-derive these paths. */
 export function createPageContext(options: PageHandlerOptions): PageContext {
@@ -284,6 +276,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   // Run records are persistent data and live in the storage domain; `runRoot`
   // is that table (a test fixture may still pass a directory).
   const runRoot = (options.runRoot as never) ?? join(workspaceRoot, 'runs')
+  // Scheduler watermarks are their own domain table, not part of the run rows.
+  const schedulerRoot = (options.schedulerRoot as never) ?? runRoot
   const templateRoot = join(workspaceRoot, 'templates')
   const bundledTemplateRoot = String(options.bundledTemplateRoot || '')
   const listWorkspaces = typeof options.listWorkspaces === 'function' ? options.listWorkspaces : () => []
@@ -309,120 +303,23 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     return [...seen.values()].sort(compareTemplates)
   }
 
-  /**
-   * Distinct workspace paths that may hold reports.
-   *
-   * The default workspace is always included so a fresh install still shows the
-   * reports an older build left behind in it; task workspaces are added by id
-   * and by path, because a row may carry either.
-   */
-  async function workspaceRoots(): Promise<string[]> {
-    const roots = new Set<string>()
-    if (reportRoot) roots.add(reportRoot)
-    const known = new Map<string, string>()
-    for (const row of listWorkspaces() as Array<Record<string, unknown>>) {
-      if (row && row.id !== undefined) known.set(String(row.id), String(row.path || ''))
-    }
-    try {
-      const tasks = await (await getTaskService()).list()
-      for (const task of tasks) {
-        const wanted = String(task.workspace || '')
-        const byId = wanted ? known.get(wanted) : ''
-        if (byId) { roots.add(byId); continue }
-        if (wanted && wanted.startsWith('/')) roots.add(wanted)
-      }
-    } catch { /* a read failure must not empty the page */ }
-    return [...roots]
-  }
-
-  async function runRoots(): Promise<string[]> {
-    return (await workspaceRoots()).map(root => join(root, 'runs'))
-  }
-
-  const reportTable = options.reportTable as
-    | { get(key: string): unknown; put(key: string, value: unknown): Promise<void>; entries(): IterableIterator<[string, unknown]> }
-    | undefined
-
-  /**
-   * Rebuild the report index from every workspace that owns reports.
-   *
-   * A report body is produced by the run's agent inside its own workspace; the
-   * index row records where it is and what it says, so the board can list it
-   * without scanning a filesystem on every request.
-   */
-  async function syncReportIndex(): Promise<void> {
-    if (reportTable === undefined) return
-    if (typeof options.taskReady === 'function') await (options.taskReady as () => Promise<void>)()
-    const roots = await reportRoots()
-    for (const root of roots) {
-      for (const row of listReports(join(root, 'reports'))) {
-        const existing = reportTable.get(row.key) as Record<string, unknown> | undefined
-        // Only rewrite when the body changed; the index is read far more often
-        // than it is written.
-        if (existing !== undefined && existing.createdAt === row.createdAt && existing.bytes === row.bytes) continue
-        await reportTable.put(row.key, {
-          key: row.key,
-          date: row.date,
-          title: row.title,
-          summary: row.summary,
-          category: row.category,
-          createdAt: row.createdAt,
-          bytes: row.bytes,
-          workspacePath: root,
-          file: row.file,
-        })
-      }
-    }
-  }
-
-  /** Index rows, newest first. Falls back to a live scan when no table is bound. */
-  async function reportIndex(): Promise<ReportRow[]> {
-    if (reportTable === undefined) {
-      // `reportRoots()` answers workspace roots; each one's reports live in its
-      // own `reports/` subdirectory.
-      const rows: ReportRow[] = []
-      for (const root of await reportRoots()) {
-        // Carry the owning workspace on the row: the opener needs it to find
-        // the body again, and a scan result otherwise has no way back.
-        for (const row of listReports(join(root, 'reports'))) rows.push({ ...row, workspacePath: root })
-      }
-      return rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-    }
-    await syncReportIndex()
-    const indexed = [...reportTable.entries()]
-      .map(([, value]) => (value && typeof value === 'object' ? value as ReportRow : undefined))
-      .filter((row): row is ReportRow => row !== undefined)
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-    if (indexed.length > 0) return indexed
-    // An index that has never been populated (first boot after upgrade, or a
-    // host whose domain is read-only) still has to show the reports the
-    // workspaces already hold.
-    const scanned: ReportRow[] = []
-    for (const root of await reportRoots()) {
-      for (const row of listReports(join(root, 'reports'))) scanned.push({ ...row, workspacePath: root })
-    }
-    return scanned.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-  }
-
-  async function reportRoots(): Promise<string[]> {
-    // Workspace roots, not report directories: each workspace owns `reports/`.
-    const roots = new Set<string>()
-    if (workspaceRoot) roots.add(workspaceRoot)
-    const known = new Map<string, string>()
-    for (const row of listWorkspaces() as Array<Record<string, unknown>>) {
-      if (row && row.id !== undefined) known.set(String(row.id), String(row.path || ''))
-    }
-    try {
-      const tasks = await (await getTaskService()).list()
-      for (const task of tasks) {
-        const wanted = String(task.workspace || '')
-        const byId = wanted ? known.get(wanted) : ''
-        if (byId) { if (byId) roots.add(byId); continue }
-        if (wanted && wanted.startsWith('/')) roots.add(wanted)
-      }
-    } catch { /* a read failure must not empty the board */ }
-    return [...roots]
-  }
+  // Storage (tables, workspaces, report index) is one seam, built once.
+  const storage = createPageStorage({
+    workspaceRoot,
+    taskTable: options.taskTable,
+    reportTable: options.reportTable,
+    runRoot: options.runRoot,
+    schedulerRoot: options.schedulerRoot,
+    taskReady: options.taskReady,
+    listWorkspaces,
+    tasks: async () => (await getTaskService()).list() as unknown as Array<{ workspace?: unknown }>,
+  })
+  const readyRuns = storage.ready
+  const workspaceRoots = storage.workspaceRoots
+  const runRoots = storage.runRoots
+  const reportRoots = storage.reportRoots
+  const syncReportIndex = storage.syncReportIndex
+  const reportIndex = storage.reportIndex
 
   // The local task table is the single source of truth (S7).
   let taskServicePromise: Promise<TaskService> | undefined
@@ -433,9 +330,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   // Warm the domain open at construction: the first request would otherwise
   // read run records before the async open settled and answer an empty list.
   if (typeof options.taskReady === 'function') void (options.taskReady as () => Promise<void>)().catch(() => {})
-  const fallbackTable = memoryTaskTable()
   const taskStore = createTaskStore({
-    table: () => ((options.taskTable as never) ?? fallbackTable),
+    table: () => storage.taskTable as never,
     ready: typeof options.taskReady === 'function' ? options.taskReady as () => Promise<void> : undefined,
     // A workspace-local `tasks.json` is the per-workspace upgrade source; an
     // explicit option wins so a caller can point at the old fixed root.
@@ -546,6 +442,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     reportRoots,
     syncReportIndex,
     reportIndex,
+    readyRuns,
+    schedulerRoot,
     runRoots,
     logRoot,
     runRoot,

@@ -18,6 +18,7 @@ async function collectWindow(ctx: PageContext, days: number): Promise<BoardWindo
   // Both sides read the storage domain: the report index and the run records.
   // No filesystem scan, so a workspace that was cleaned or moved cannot make
   // the board disagree with what the runs actually recorded.
+  await ctx.readyRuns()
   let reports = await ctx.reportIndex()
   let runs = readRunHistory(ctx.runRoot, ctx.runScanLimit)
   if (days > 0) {
@@ -48,6 +49,7 @@ function reportCards(reports: readonly ReportRow[]): Array<{ date: string; title
 export function createBoardService(ctx: PageContext): PageHandlers {
   return {
     async 'board.notices'(request: PageRequest): Promise<void> {
+      await ctx.readyRuns()
       const runs = readRunHistory(ctx.runRoot, 500)
       const tasks = await ctx.listPageTasks()
       request.json(200, { notices: buildNotices(runs, tasks) })

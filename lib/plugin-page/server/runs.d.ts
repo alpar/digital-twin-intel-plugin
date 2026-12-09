@@ -119,14 +119,19 @@ export declare function readRunHistory(runRoot: string | {
  * @returns merged run rows, newest first.
  */
 export declare function readRunHistoryAcross(roots: readonly string[], limit?: number): RunRow[];
-export declare function readWaveHistory(runRoot: string, runKey: unknown): WaveRow[];
+export declare function readWaveHistory(runRoot: string | {
+    get(key: string): unknown;
+    entries(): IterableIterator<[string, unknown]>;
+}, runKey: unknown): WaveRow[];
 /**
  * Scheduler state the automation plugin persists to <runRoot>/scheduler.json
  * ({ lastFiredAt: {taskId: iso}, leases: {taskId: {runId, startedAt}} }). The
  * page shows this snapshot; it never drives the scheduler. Missing or torn
  * files read as empty maps so the status endpoint is always answerable.
  */
-export declare function readSchedulerState(runRoot: string): SchedulerState;
+export declare function readSchedulerState(runRoot: string | {
+    get(key: string): unknown;
+}): SchedulerState;
 /** Dashboard counters for the overview tab; every number is derived, never guessed. */
 export declare function summarize(reports: readonly SummaryReport[], runs: unknown, tasks: readonly SummaryTask[]): RunSummary;
 /**
