@@ -12,7 +12,7 @@
 
   function ReportsTab({ version, days, onOpen, onGotoTasks }) {
     const activeDays = days || '0';
-    const { state, loadMore, reload } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
+    const { state, loadMore, reload, loadingMore } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
     const today = new Date().toISOString().slice(0, 10);
     // The time-range filter lives above the stats strip in the page shell and is
     // shared with the counters, so this tab only lists the reports.
@@ -62,7 +62,7 @@
               report.summary || t('items', { count: report.items })));
         });
         parts.push(h('div', { className: 'ddi-brief-list' }, ...rows));
-        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore }));
+        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore, busy: loadingMore }));
       }
     }
     return h('div', { className: 'ddi-reports-page' }, parts);

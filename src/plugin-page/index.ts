@@ -37,7 +37,6 @@ export const BUNDLED_TEMPLATE_DIR = join(dirname(fileURLToPath(import.meta.url))
 
 export const Config = z.object({
   pipelineRoot: z.string().default(DEFAULT_PIPELINE_ROOT).volatile(),
-  maxReports: z.number().min(5).max(200).default(60).volatile(),
 })
 
 /** .volatile() fields resolve to a wrapper with get(); a bare read yields the wrapper itself. */
@@ -179,7 +178,6 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
       path: PAGE_ROUTE,
       handler: createPageHandler({
         pipelineRoot,
-        maxReports: readSetting(settings, 'maxReports', 60),
         getDefaultSchedule: () => ({ daily: '08:00', weekly: 'MON 09:00' }),
         bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
         profileName: readSetting(settings, 'profileName', 'desktop'),

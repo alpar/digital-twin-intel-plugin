@@ -15,7 +15,7 @@ interface BoardWindow {
 /** The shared `days` window: reports by mtime, runs by start time. */
 function collectWindow(ctx: PageContext, days: number): BoardWindow {
   let reports = listReports(ctx.reportRoot)
-  let runs = readRunHistory(ctx.runRoot, ctx.maxRuns)
+  let runs = readRunHistory(ctx.runRoot, ctx.runScanLimit)
   if (days > 0) {
     // Same window rule as /reports: report files by mtime, runs by start.
     const cutoff = Date.now() - days * 86400000
@@ -29,7 +29,6 @@ function collectWindow(ctx: PageContext, days: number): BoardWindow {
       return Number.isFinite(at) ? at >= cutoff : false
     })
   }
-  reports = reports.slice(0, ctx.maxReports)
   return { reports, runs }
 }
 

@@ -25,7 +25,7 @@ function runKeyOf(run: Record<string, unknown>): string {
 export function createRunsService(ctx: PageContext): PageHandlers {
   return {
     'runs.list'(request: PageRequest): void {
-      const all = readRunHistory(ctx.runRoot, ctx.maxRuns)
+      const all = readRunHistory(ctx.runRoot, ctx.runScanLimit)
       const taskId = request.url.searchParams.get('taskId') || ''
       const state = request.url.searchParams.get('state') || 'all'
       const days = Number(request.url.searchParams.get('days')) || 0
@@ -39,6 +39,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
         runs: page.items, total: page.total, limit: paging.limit, counts,
         nextBefore: page.nextBefore,
         hasMore: page.hasMore,
+        invalidCursor: page.invalidCursor,
       })
     },
 
@@ -51,7 +52,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
     'runs.detail'(request: PageRequest): void {
       const key = request.url.searchParams.get('key') || ''
       if (!key) throw badRequest('key is required')
-      const detail = runDetail(readRunHistory(ctx.runRoot, ctx.maxRuns), key)
+      const detail = runDetail(readRunHistory(ctx.runRoot, ctx.runScanLimit), key)
       if (!detail) {
         request.json(404, { error: ERROR_CODES.runNotFound, key })
         return
@@ -65,10 +66,11 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       const id = request.url.searchParams.get('id') || ''
       if (!id) throw badRequest('id is required')
       const limit = Math.max(1, Math.min(100, Number(request.url.searchParams.get('limit')) || 20))
-      const items = readRunHistory(ctx.runRoot, 500)
+      const matched = readRunHistory(ctx.runRoot, 500)
         .filter(run => String(run.taskId || '') === id)
-        .slice(0, limit)
-      request.json(200, { items, total: items.length })
+      // `total` is the match count, not the page size: reporting the sliced
+      // length made "20 / 20" look complete when 200 runs matched.
+      request.json(200, { items: matched.slice(0, limit), total: matched.length })
     },
 
     async 'runs.cancel'(request: PageRequest): Promise<void> {

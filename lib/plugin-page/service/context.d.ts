@@ -48,7 +48,6 @@ export type AuthorizeFn = (req: IncomingMessage) => number | undefined;
 /** Options accepted by `createPageHandler`; unknown keys are ignored (legacy callers). */
 export interface PageHandlerOptions {
     pipelineRoot?: unknown;
-    maxReports?: unknown;
     bundledTemplateRoot?: unknown;
     runTask?: (task: ResolvedTask) => unknown;
     listWorkspaces?: () => unknown;
@@ -81,8 +80,7 @@ export interface PageContext {
     readonly runRoot: string;
     readonly templateRoot: string;
     readonly bundledTemplateRoot: string;
-    readonly maxReports: number;
-    readonly maxRuns: number;
+    readonly runScanLimit: number;
     readonly profileName: string;
     readonly taskStore: TaskStore;
     getTaskService(): Promise<TaskService>;

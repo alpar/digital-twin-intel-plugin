@@ -77,10 +77,13 @@
   }
 
   /** One load-more footer for every paged list, so the pattern cannot drift. */
-  function Pager({ shown, total, hasMore, onMore }) {
+  function Pager({ shown, total, hasMore, onMore, busy }) {
+    // `busy` disables the button while a page is in flight: a second click
+    // reuses the same cursor and appends the same rows twice.
     return h('div', { className: 'ddi-pager' },
       h('span', { className: 'ddi-card-meta' }, shown + ' / ' + total),
-      hasMore ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onMore }, t('loadMore')) : null);
+      hasMore ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onMore, disabled: busy === true },
+        busy === true ? t('loading') : t('loadMore')) : null);
   }
 
   function StateBlock({ state, onRetry, skeleton, children }) {

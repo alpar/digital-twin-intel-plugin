@@ -17,8 +17,13 @@ test('a cursor is stable when a row is inserted at the top', () => {
   assert.equal(second.hasMore, false)
 })
 
-test('an unknown cursor restarts from the top instead of returning nothing', () => {
+test('an unknown cursor returns the first page but flags it as invalid', () => {
   const page = pageByCursor([{ id: 'a' }, { id: 'b' }], { before: 'gone', limit: 1 }, id)
+  // The rows are page one, not a continuation. A caller that appends them to
+  // what it already holds duplicates a whole page, so the flag must be set.
   assert.deepEqual(page.items.map(id), ['a'])
   assert.equal(page.hasMore, true)
+  assert.equal(page.invalidCursor, true)
+  assert.equal(pageByCursor([{ id: 'a' }], { before: '', limit: 1 }, id).invalidCursor, false)
+  assert.equal(pageByCursor([{ id: 'a' }], { before: 'a', limit: 1 }, id).invalidCursor, false)
 })

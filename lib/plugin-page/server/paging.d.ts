@@ -17,6 +17,13 @@ export interface PagedItems<T> {
     /** Cursor for the next page, or null when this is the last one. */
     nextBefore: string | null;
     hasMore: boolean;
+    /**
+     * The caller sent a cursor that no longer exists (the row was pruned, or the
+     * list was rebuilt). The items returned are the first page, not a
+     * continuation — appending them to what the client holds would duplicate a
+     * whole page, so the client must reset instead.
+     */
+    invalidCursor: boolean;
 }
 export declare const DEFAULT_PAGE_LIMIT = 40;
 export declare const MAX_PAGE_LIMIT = 200;
@@ -29,8 +36,10 @@ export declare function parsePaging(url: {
 /**
  * Slice one page out of an already-ordered list by cursor.
  *
- * `idOf` must be stable and unique within the list. An unknown cursor restarts
- * from the top rather than returning nothing: a stale link then shows the
- * first page instead of an empty screen.
+ * `idOf` must be stable and unique within the list. An unknown cursor still
+ * returns the first page — a stale deep link shows content instead of a blank
+ * screen — but flags `invalidCursor`, so a caller asking for a *continuation*
+ * knows these rows are not one. CapGen raises `invalid_cursor` for the same
+ * case; returning a silent first page made "load more" append page one twice.
  */
 export declare function pageByCursor<T>(items: T[], paging: PagingRequest, idOf: (item: T) => string): PagedItems<T>;

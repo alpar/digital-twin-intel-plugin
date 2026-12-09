@@ -52,12 +52,14 @@ export function createReportsService(ctx: PageContext): PageHandlers {
           return Number.isFinite(at) ? at >= cutoff : String(report.date || '') >= isoCut
         })
       }
-      const capped = filtered.slice(0, ctx.maxReports)
-      const page = pageByCursor(capped, paging, report => String(report.key || report.file || ''))
+      // Page over the whole filtered set. Slicing to a scan cap before paging
+      // made "load more" stop at that cap with no way to reach the rest.
+      const page = pageByCursor(filtered, paging, report => String(report.key || report.file || ''))
       request.json(200, {
         reports: page.items, reportRoot: ctx.reportRoot, total: page.total, limit: paging.limit,
         nextBefore: page.nextBefore,
         hasMore: page.hasMore,
+        invalidCursor: page.invalidCursor,
       })
     },
 

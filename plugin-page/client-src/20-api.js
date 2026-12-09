@@ -206,7 +206,7 @@
     const jobs = [];
     try {
       if (!hasFreshSnapshot('/summary')) jobs.push(fetchPage('/summary'));
-      if (!hasFreshSnapshot('/reports?limit=12')) jobs.push(fetchPage('/reports?limit=12'));
+      if (!hasFreshSnapshot('/reports?days=0&limit=20')) jobs.push(fetchPage('/reports?days=0&limit=20'));
     } catch (error) {
       lastWarmAt = 0;
       warmStarted = false;

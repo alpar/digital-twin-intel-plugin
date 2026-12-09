@@ -301,7 +301,7 @@
               key: String(run.runId || run.sessionId || index), run,
               onCancel: onChanged, onOpenSession: onOpenSession,
             }))),
-          h(Pager, { shown: runs.length, total: paged.total, hasMore: paged.hasMore, onMore: runsPaged.loadMore }));
+          h(Pager, { shown: runs.length, total: paged.total, hasMore: paged.hasMore, onMore: runsPaged.loadMore, busy: runsPaged.loadingMore }));
       }
     } else {
       const runs = runsPaged.state.items;

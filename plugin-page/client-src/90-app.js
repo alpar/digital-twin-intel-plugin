@@ -20,7 +20,9 @@
     const [reportDays, setReportDays] = React.useState('0');
     // The board's own signal: if the first report page is already cached, the
     // layout paints instantly; otherwise the whole board skeleton shows now.
-    const boardState = useEndpoint('/reports?days=' + (reportDays || '0') + '&offset=0&limit=20', version);
+    // Must match the paged list's cache key exactly, or the prewarm warms a
+    // second copy and the board pays for two reads of the same first page.
+    const boardState = useEndpoint('/reports?days=' + (reportDays || '0') + '&limit=20', version);
     const mountAtRef = React.useRef(0);
     if (!mountAtRef.current) mountAtRef.current = nowMs();
     const boardReadyRef = React.useRef(false);

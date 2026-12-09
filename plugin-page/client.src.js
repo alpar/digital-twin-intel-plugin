@@ -1466,7 +1466,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const jobs = [];
     try {
       if (!hasFreshSnapshot('/summary')) jobs.push(fetchPage('/summary'));
-      if (!hasFreshSnapshot('/reports?limit=12')) jobs.push(fetchPage('/reports?limit=12'));
+      if (!hasFreshSnapshot('/reports?days=0&limit=20')) jobs.push(fetchPage('/reports?days=0&limit=20'));
     } catch (error) {
       lastWarmAt = 0;
       warmStarted = false;
@@ -1604,10 +1604,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /** One load-more footer for every paged list, so the pattern cannot drift. */
-  function Pager({ shown, total, hasMore, onMore }) {
+  function Pager({ shown, total, hasMore, onMore, busy }) {
+    // `busy` disables the button while a page is in flight: a second click
+    // reuses the same cursor and appends the same rows twice.
     return h('div', { className: 'ddi-pager' },
       h('span', { className: 'ddi-card-meta' }, shown + ' / ' + total),
-      hasMore ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onMore }, t('loadMore')) : null);
+      hasMore ? h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button', onClick: onMore, disabled: busy === true },
+        busy === true ? t('loading') : t('loadMore')) : null);
   }
 
   function StateBlock({ state, onRetry, skeleton, children }) {
@@ -1937,7 +1940,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   function ReportsTab({ version, days, onOpen, onGotoTasks }) {
     const activeDays = days || '0';
-    const { state, loadMore, reload } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
+    const { state, loadMore, reload, loadingMore } = usePagedList('/reports' + '?days=' + activeDays, version, 'reports', 20);
     const today = new Date().toISOString().slice(0, 10);
     // The time-range filter lives above the stats strip in the page shell and is
     // shared with the counters, so this tab only lists the reports.
@@ -1987,7 +1990,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               report.summary || t('items', { count: report.items })));
         });
         parts.push(h('div', { className: 'ddi-brief-list' }, ...rows));
-        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore }));
+        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore, busy: loadingMore }));
       }
     }
     return h('div', { className: 'ddi-reports-page' }, parts);
@@ -2852,7 +2855,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               key: String(run.runId || run.sessionId || index), run,
               onCancel: onChanged, onOpenSession: onOpenSession,
             }))),
-          h(Pager, { shown: runs.length, total: paged.total, hasMore: paged.hasMore, onMore: runsPaged.loadMore }));
+          h(Pager, { shown: runs.length, total: paged.total, hasMore: paged.hasMore, onMore: runsPaged.loadMore, busy: runsPaged.loadingMore }));
       }
     } else {
       const runs = runsPaged.state.items;
@@ -3644,6 +3647,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       total: Number(body && body.total) || 0,
       hasMore: !!(body && body.hasMore === true),
       nextBefore: body && typeof body.nextBefore === 'string' ? body.nextBefore : null,
+      // A continuation whose cursor has vanished returns page one flagged:
+      // appending it would duplicate a whole page, so the caller resets.
+      invalidCursor: !!(body && body.invalidCursor === true),
       error: '',
       code: '',
       counts: body && body.counts && typeof body.counts === 'object' ? body.counts : null,
@@ -3653,7 +3659,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   const EMPTY_PAGED_STATE = {
     status: 'loading', items: [], total: 0, hasMore: false, nextBefore: null,
-    error: '', code: '', counts: null, fromCache: false,
+    invalidCursor: false, error: '', code: '', counts: null, fromCache: false,
   };
 
   /** Generic paged list: first page eager, later pages append by cursor. */
@@ -3668,6 +3674,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       return { ...pagedState(cached.data, key), status: 'revalidating', fromCache: true };
     });
     const cursorRef = React.useRef('');
+    // One append at a time: two clicks on "load more" before the first
+    // response lands would both use the same cursor and append the same page.
+    const appendingRef = React.useRef(false);
+    const [loadingMore, setLoadingMore] = React.useState(false);
     const load = React.useCallback((before, append) => {
       const url = pathFor(before);
       const cached = !append ? getPageCache(url) : null;
@@ -3684,10 +3694,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         cursorRef.current = next.nextBefore || '';
         return;
       }
+      if (append) { appendingRef.current = true; setLoadingMore(true); }
       fetchPage(url, before === '')
         .then(body => {
           const next = pagedState(body, key);
-          setState(prev => ({ ...next, items: append ? prev.items.concat(next.items) : next.items }));
+          // An invalid continuation cursor comes back as page one, not a later
+          // page: replace instead of appending so nothing repeats.
+          const shouldAppend = append && !next.invalidCursor;
+          setState(prev => ({ ...next, items: shouldAppend ? prev.items.concat(next.items) : next.items }));
           cursorRef.current = next.nextBefore || '';
         })
         .catch(error => {
@@ -3699,12 +3713,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             if (fallback) return { ...pagedState(fallback.data, key), status: 'error', error: message, code, fromCache: true };
             return { ...EMPTY_PAGED_STATE, status: 'error', error: message, code };
           });
-        });
+        })
+        .finally(() => { if (append) { appendingRef.current = false; setLoadingMore(false); } });
     }, [baseQuery, key, size, version]);
     React.useEffect(() => { cursorRef.current = ''; load('', false); }, [load, version]);
-    const loadMore = () => { if (cursorRef.current) load(cursorRef.current, true); };
+    const loadMore = () => {
+      if (!cursorRef.current || appendingRef.current) return;
+      load(cursorRef.current, true);
+    };
     const reload = () => load('', false);
-    return { state, loadMore, reload };
+    return { state, loadMore, reload, loadingMore };
   }
 
   function RunsView({ version, heatmap, pickedDay, onOpenSession }) {
@@ -3712,7 +3730,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // The status chips are the only filter: no task or time dropdowns on the
     // runs page (the calendar above already narrows by day when one is picked).
     const baseQuery = '/runs?state=' + status;
-    const { state, loadMore, reload } = usePagedList(baseQuery, version, 'runs', 40);
+    const { state, loadMore, reload, loadingMore } = usePagedList(baseQuery, version, 'runs', 40);
     // Live tracking: while any visible run is still active, poll so the row
     // settles without the user reloading the page.
     const hasLive = state.items.some(run => ['running', 'starting', 'queued'].includes(String(run.status || '').toLowerCase()));
@@ -3758,7 +3776,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           onCancel: reload, onOpenSession,
         }));
         parts.push(h('div', { className: 'ddi-run-flat' }, rows));
-        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore }));
+        parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore, busy: loadingMore }));
       }
     }
     return h('div', { className: 'ddi-runs-page' }, parts);
@@ -4052,7 +4070,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const [reportDays, setReportDays] = React.useState('0');
     // The board's own signal: if the first report page is already cached, the
     // layout paints instantly; otherwise the whole board skeleton shows now.
-    const boardState = useEndpoint('/reports?days=' + (reportDays || '0') + '&offset=0&limit=20', version);
+    // Must match the paged list's cache key exactly, or the prewarm warms a
+    // second copy and the board pays for two reads of the same first page.
+    const boardState = useEndpoint('/reports?days=' + (reportDays || '0') + '&limit=20', version);
     const mountAtRef = React.useRef(0);
     if (!mountAtRef.current) mountAtRef.current = nowMs();
     const boardReadyRef = React.useRef(false);
