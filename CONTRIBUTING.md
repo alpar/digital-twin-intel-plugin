@@ -191,21 +191,57 @@ variables: [week, runId, pipelineRoot]
 
 ## 7. 数据与存储
 
-流水线根目录由运行环境配置，默认布局：
+数据分两处，判据是「要不要跨运行查询」。
+
+**插件记录 → 宿主 `storageDomain`**（落在 `~/.dsh/storages/ddi_automation.json`）：
 
 ~~~text
-<pipelineRoot>/
-  runs/runs.jsonl        运行记录，追加式，同一 runId 多行取最后一行
-  reports/<stem>.md      报告正文（HTML 由插件渲染生成）
-  state/feishu.json      飞书连接状态，0600
-  templates/             运行期模板
+tasks       任务表，键为任务 id
+runs        运行记录，键为 runId
+scheduler   调度水位与租约，键为 state
+reports     报告索引，键为报告 key（正文不在这里）
 ~~~
 
-约定：
+**运行产物 → 任务工作区**：
 
-- `runs.jsonl` 追加写，读取时按 `runId` 取最后一行
+~~~text
+<workspace>/
+  reports/<stem>.md      报告正文（HTML 由插件渲染生成）
+  runs/<run_id>/         本轮中间产物
+  logs/                  日志
+~~~
+
+### 硬性规范：只能走接口，不能直接改文件
+
+`~/.dsh/storages/*.json` 是宿主持久层的落地形态，不是插件的配置文件。**绝对禁止**用脚本、`jq`、`sed`、编辑器直接修改它。
+
+原因不是"不方便"，是绕过了一整套模型：格式与版本归宿主管、写入要过 schema 校验、跨进程有锁、并发有合并语义。手工改即使内容看起来对了，也会在宿主下一次写入时被覆盖，或者让宿主读到一个它没写过的版本。
+
+要改数据，走这些路径：
+
+- 插件运行时：`domain.tableNow(name).put(key, value)` / `.delete(key)`
+- 任务与调度：`createTaskService(...)` 的方法，或页面 `/ddi-page/*` 接口
+- 一次性迁移：写成插件启动时执行的显式迁移代码，要求幂等、只补缺口、写日志
+
+只读排查是允许的（`cat`、`jq` 读取看状态）；**修复必须走接口**。
+
+### 迁移的写法
+
+旧版本留下的数据要迁进 domain 时，不要在终端跑一次性脚本，而是：
+
+1. 在 `assembly.ts` 的启动路径里加一个 `importLegacy*` 函数
+2. 只补缺失项，不覆盖已有值（已有更新时不写）
+3. 没有可迁移内容就直接返回，不写空值
+4. 用插件自己的 `persist*` 写回，不碰文件
+5. 打一条 `*_imported` 日志，写明补了几条
+
+参考 `importLegacySchedulerState()`：调度水位丢失会让 `isDue` 把任务当成「从未触发」而补跑所有历史调度点——周报在周三夜里跑起来就是这么来的。
+
+### 其他约定
+
 - 报告 HTML 一律由插件渲染，writer 只写 md
 - 密钥只进配置与 0600 状态文件，绝不写进任务或日志
+- 运行记录读取时按 `runId` 取最后一行（追加式存储）
 
 ---
 

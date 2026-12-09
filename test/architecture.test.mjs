@@ -96,3 +96,26 @@ test('the compiled tree contains no hand-written duplicate of a source module', 
     assert.ok(libStat.mtimeMs >= srcStat.mtimeMs - 1000, `${rel} is stale relative to source`)
   }
 })
+
+test('nothing writes the host storages directory directly', async () => {
+  // The storage domain is the host's data, not ours: it owns the format, the
+  // version, the schema check and the cross-process lock. A script that edits
+  // `~/.dsh/storages/*.json` bypasses all of that, and the host's next write
+  // overwrites the edit anyway. Reads are fine (diagnosis); writes go through
+  // the domain table.
+  const offenders = []
+  for (const file of await sourceFiles()) {
+    const text = await readFile(file, 'utf8')
+    // A write call whose target mentions the storages directory or a domain file.
+    const suspicious = [
+      /writeFileSync\([^)]*storages[^)]*\)/s,
+      /writeFile\([^)]*storages[^)]*\)/s,
+      /renameSync\([^)]*storages[^)]*\)/s,
+      /writeFileSync\([^)]*ddi_automation\.json/s,
+    ]
+    for (const pattern of suspicious) {
+      if (pattern.test(text)) offenders.push(relative(ROOT, file) + ' :: ' + pattern.source)
+    }
+  }
+  assert.deepEqual(offenders, [], 'storage writes must go through the domain interface')
+})
