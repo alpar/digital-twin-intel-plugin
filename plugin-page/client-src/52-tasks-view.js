@@ -1,5 +1,11 @@
   function TasksView({ version, onRefresh, onOpenSession }) {
     const state = useEndpoint('/tasks', version);
+    // The open detail keeps only the id it was opened from, plus the row as it
+    // looked then. Holding the row alone froze a snapshot: autosave bumps
+    // `version`, the list refetches, but the copied row never changed, so
+    // leaving the config pane and coming back rebuilt the form from the
+    // pre-edit values. The copied row stays as a fallback because a template
+    // that is not added yet only exists in /templates, never in /tasks.
     const [open, setOpen] = React.useState(null);
     const [filter, setFilter] = React.useState('all');
     const [query, setQuery] = React.useState('');
@@ -28,7 +34,21 @@
     };
     // Any change to what is visible starts again from the first page.
     React.useEffect(() => { setShown(pageSize); }, [filter, query, sortBy]);
-    if (open) return h(TaskDetail, { task: open, version, onBack: () => setOpen(null), onChanged: onRefresh, onOpenSession });
+    if (open) {
+      // Resolve the row from the freshest list the view already holds, so an
+      // autosave that bumps `version` reaches the detail too. The copied row
+      // opened from stays as a fallback: a template that has not been added yet
+      // only exists in /templates, never in /tasks.
+      const rows = Array.isArray(state.data?.tasks) ? state.data.tasks : [];
+      const current = rows.find(row => String(row.id) === String(open.id));
+      return h(TaskDetail, {
+        task: current || open,
+        version,
+        onBack: () => setOpen(null),
+        onChanged: onRefresh,
+        onOpenSession,
+      });
+    }
     const cats = COPY[locale()].categories || {};
     const pageParts = [
       h(StateBlock, { state, onRetry: () => location.reload(), skeleton: h(TasksSkeleton) }, data => {

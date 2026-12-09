@@ -1046,3 +1046,14 @@ test('buttons and static chips render through the host primitives', async () => 
   assert.equal(raw.test(page), false, 'a raw button with ddi-btn escaped the wrapper')
   assert.equal(page.includes('.ddi-btn {'), false, 'the old button rule must be gone')
 })
+
+test('the open detail resolves its row from the refreshed list', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  // Autosave bumps the version, which refetches /tasks. A detail that held the
+  // row it was opened from kept the pre-edit values, so switching panes and
+  // coming back rebuilt the config form from stale data.
+  assert.match(page, /const current = rows\.find\(row => String\(row\.id\) === String\(open\.id\)\)/,
+    'the detail must look its row up in the current list')
+  assert.match(page, /task: current \|\| open/, 'the opened row is only a fallback for unadded templates')
+  assert.equal(page.includes('task: open,'), false, 'the detail must not render a frozen row snapshot')
+})
