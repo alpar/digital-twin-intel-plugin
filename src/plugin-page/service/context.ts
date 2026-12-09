@@ -430,6 +430,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   // domain, so the page and the scheduler can never disagree about it. A caller
   // that injected no table (a test fixture, a minimal host) gets an isolated
   // in-memory table rather than reaching into the live one.
+  // Warm the domain open at construction: the first request would otherwise
+  // read run records before the async open settled and answer an empty list.
+  if (typeof options.taskReady === 'function') void (options.taskReady as () => Promise<void>)().catch(() => {})
   const fallbackTable = memoryTaskTable()
   const taskStore = createTaskStore({
     table: () => ((options.taskTable as never) ?? fallbackTable),
