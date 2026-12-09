@@ -61,8 +61,6 @@
     "week": "ISO week label.",
     "month": "Month label YYYY-MM.",
     "pipelineRoot": "Pipeline root override.",
-    "firstDate": "First run date YYYY-MM-DD.",
-    "firstRunId": "Run id for the first occurrence.",
     "cwd": "Workspace directory for created sessions.",
     "active": "Only active tasks when true; only inactive when false.",
     "ref": "Credential reference name; defaults to FEISHU_APP_SECRET.",

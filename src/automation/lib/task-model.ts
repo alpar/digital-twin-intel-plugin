@@ -135,6 +135,10 @@ export interface CopySource {
   title?: unknown
   description?: unknown
   instruction?: unknown
+  /** Plugin-owned scaffolding carried as the background section. */
+  context?: unknown
+  /** The template's declared deliverable path, placeholders unresolved. */
+  output?: unknown
   workspace?: unknown
   workspaceTitle?: unknown
   mode?: unknown
@@ -153,6 +157,8 @@ export interface CopyTask {
     title: string
     description: unknown
     instruction: unknown
+    context?: unknown
+    output?: unknown
     workspace: unknown
     workspaceTitle: unknown
     mode: unknown
@@ -396,6 +402,11 @@ export function copyAsMine(resolved: CopySource, id?: unknown): CopyTask {
       title: String(resolved.title ?? '').slice(0, TITLE_MAX) + '（副本）',
       description: resolved.description,
       instruction: resolved.instruction,
+      // A copy is a first-class task with no definition behind it, so the
+      // scaffolding and the deliverable path have to travel with it. Dropping
+      // them gave the copy an empty background section and no report path.
+      ...(typeof resolved.context === 'string' && resolved.context.trim() ? { context: resolved.context } : {}),
+      ...(typeof resolved.output === 'string' && resolved.output.trim() ? { output: resolved.output } : {}),
       workspace: resolved.workspace || '',
       workspaceTitle: resolved.workspaceTitle || '',
       mode: resolved.mode || 'dsh-dti-intel',

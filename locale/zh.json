@@ -61,8 +61,6 @@
     "week": "ISO 周标签。",
     "month": "月份 YYYY-MM。",
     "pipelineRoot": "流水线根目录覆盖值。",
-    "firstDate": "首次运行日期 YYYY-MM-DD。",
-    "firstRunId": "首次运行的运行 id。",
     "cwd": "创建会话使用的工作目录。",
     "active": "true 只看启用任务；false 只看停用任务。",
     "ref": "凭据引用名，默认 FEISHU_APP_SECRET。",

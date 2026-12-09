@@ -218,6 +218,47 @@ test('promptFor combines the global gate and the task Feishu switch', async () =
   await rm(h.dir, { recursive: true, force: true })
 })
 
+test('sync and hibernate keep the workspace choice', async () => {
+  const h = await harness()
+  const builtin = await h.svc.enableTemplate('daily-news')
+  await h.svc.patch(builtin.id, { workspace: 'ws-chosen', workspaceTitle: '我的工作区' })
+
+  const synced = await h.svc.syncTemplate(builtin.id)
+  // A template reset replaces the definition copy, not a real user decision.
+  // CapGen keeps the workspace for the same reason: it is the one override that
+  // is a choice even when it equals the default.
+  assert.equal(synced.workspace, 'ws-chosen', 'sync must not reset the workspace')
+  assert.equal(synced.workspaceTitle, '我的工作区')
+
+  const hibernated = await h.svc.hibernate(builtin.id)
+  assert.equal(hibernated.workspace, 'ws-chosen', 'hibernate must not reset the workspace')
+  await rm(h.dir, { recursive: true, force: true })
+})
+
+test('a copy carries the background scaffolding and the deliverable path', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-copy-'))
+  const store = createTaskStore({ file: join(dir, 'tasks.json') })
+  const svc = createTaskService({
+    store,
+    definitions: new Map([['with-body', {
+      category: 'monthly', title: '月度深潜', description: '内置月报',
+      instruction: '只做本月深潜。', context: '采集窗口：最近 30 天。',
+      output: 'reports/{{month}}-deepdive.md',
+      trigger: { cadence: 'monthly', time: '10:00', timeZone: 'Asia/Shanghai', dayOfMonth: 15 },
+      limits: { ...LIMIT_DEFAULTS }, notifications: { inApp: true, onFailure: true, onSuccess: false },
+    }]]),
+    defaultCwd: '/tmp/work',
+    profileName: 'desktop',
+  })
+  const builtin = await svc.enableTemplate('with-body')
+  const copied = await svc.copy(builtin.id)
+  // A copy has no definition behind it, so anything left out is lost for good.
+  assert.equal(copied.context, '采集窗口：最近 30 天。', 'the scaffolding travels with the copy')
+  assert.equal(copied.output, 'reports/{{month}}-deepdive.md', 'the deliverable path travels with the copy')
+  assert.equal(copied.trigger.dayOfMonth, 15, 'the monthly day travels with the copy')
+  await rm(dir, { recursive: true, force: true })
+})
+
 test('syncTemplate refuses custom tasks', async () => {
   const h = await harness()
   const custom = await h.svc.create({

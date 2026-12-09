@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { loadTemplates, renderTemplate, unresolvedVars } from '../lib/automation/lib/template-engine.js'
 import { runOnce } from '../lib/automation/lib/runner.js'
@@ -69,6 +70,31 @@ test('the template body carries only the scaffolding the runner cannot infer', a
     assert.equal(body.includes(duplicate), false, 'the body must not repeat the runner: ' + duplicate)
   }
   assert.deepEqual(unresolvedVars(body), [])
+})
+
+test('a JSON template carries the same fields as a markdown one', async () => {
+  const { listTemplates, describeCadence } = await import('../lib/plugin-page/server/templates.js')
+  const dir = join(tmpdir(), 'ddi-json-tpl-' + process.pid)
+  mkdirSync(dir, { recursive: true })
+  try {
+    writeFileSync(join(dir, 'my.json'), JSON.stringify({
+      title: '测试模板', prompt: '只做测试。', summary: '简介',
+      cadence: 'monthly', time: '10:00', dayOfMonth: 15,
+      output: 'reports/{{month}}-test.md', version: 3,
+    }))
+    const rows = listTemplates(dir)
+    assert.equal(rows.length, 1)
+    // Both formats feed the same row shape; a field only one format populated
+    // silently vanished from the other.
+    assert.equal(rows[0].output, 'reports/{{month}}-test.md', 'JSON templates carry the deliverable path')
+    assert.equal(rows[0].version, 3, 'JSON templates carry their revision')
+    assert.equal(rows[0].dayOfMonth, 15, 'JSON templates carry the monthly day')
+  } finally { rmSync(dir, { recursive: true }) }
+
+  // The schedule line must state the declared day, not a hardcoded 1st.
+  assert.equal(describeCadence({ cadence: 'monthly', time: '10:00', dayOfMonth: 15 }), '每月 15 日 10:00')
+  assert.equal(describeCadence({ cadence: 'monthly', time: '10:00', dayOfMonth: 'last' }), '每月月末 10:00')
+  assert.equal(describeCadence({ cadence: 'monthly', time: '10:00' }), '每月 1 日 10:00')
 })
 
 test('template copy stays in the digital-twin domain', async () => {

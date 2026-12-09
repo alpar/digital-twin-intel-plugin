@@ -334,12 +334,30 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
    * its active/dormant state. Clearing overrides makes resolveTask fall back to
    * the definition again, so a renamed or edited template flows into the task.
    */
+  /**
+   * Clear the overrides a template revision replaces, keeping the fields that
+   * are a real user decision rather than a copy of the definition.
+   *
+   * The workspace is the one CapGen singles out ("a workspace choice is real
+   * even when it equals the default; everything else can fall back"). Resetting
+   * a template used to drop it silently: the task fell back to the profile
+   * default and started writing into the wrong workspace.
+   */
+  function resetOverrides(overrides: unknown): Record<string, unknown> {
+    if (!isRecord(overrides)) return {}
+    const next: Record<string, unknown> = {}
+    for (const key of ['workspace', 'workspaceTitle']) {
+      if (overrides[key] !== undefined) next[key] = overrides[key]
+    }
+    return next
+  }
+
   async function syncTemplate(id: unknown): Promise<ResolvedTask> {
     const row = await store.get(String(id))
     if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
     const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
     if (resolved.origin !== 'builtin') fail('INVALID_ORIGIN', 'only builtin tasks can sync a template')
-    const next = await store.patch(String(id), current => ({ ...current, overrides: {} }))
+    const next = await store.patch(String(id), current => ({ ...current, overrides: resetOverrides(current.overrides) }))
     return store.resolvedFor(next, definitionFor(next?.sourceBuiltinId), settings)
   }
 
@@ -348,7 +366,11 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
     if (row === undefined) fail('NOT_FOUND', 'task not found: ' + id)
     const resolved = store.resolvedFor(row, definitionFor(row.sourceBuiltinId), settings)
     if (resolved.origin !== 'builtin') fail('INVALID_ORIGIN', 'only builtin tasks can hibernate')
-    const next = await store.patch(String(id), current => ({ ...current, state: 'dormant', overrides: {} }))
+    const next = await store.patch(String(id), current => ({
+      ...current,
+      state: 'dormant',
+      overrides: resetOverrides(current.overrides),
+    }))
     return store.resolvedFor(next, definitionFor(next?.sourceBuiltinId), settings)
   }
 

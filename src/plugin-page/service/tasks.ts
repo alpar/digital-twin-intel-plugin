@@ -169,6 +169,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           description: template.summary || '',
           instruction,
           ...(executionLogic ? { context: executionLogic } : {}),
+          ...(template.output && String(template.output).trim() ? { output: String(template.output).trim() } : {}),
           category: template.category || template.cadence || 'daily',
           trigger: {
             cadence: template.cadence || 'daily',
@@ -177,6 +178,10 @@ export function createTasksService(ctx: PageContext): PageHandlers {
               : ctx.defaultSchedule.daily),
             timeZone: template.timeZone || 'Asia/Shanghai',
             weekdays: template.weekdays || [],
+            // A monthly copy without its day silently fires on the 1st.
+            ...(template.cadence === 'monthly' && template.dayOfMonth !== undefined
+              ? { dayOfMonth: template.dayOfMonth }
+              : {}),
           },
         })
         const paused = await svc.setState(created.id, 'paused')

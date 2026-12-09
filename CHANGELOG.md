@@ -2,6 +2,32 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [0.35.0] - 2026-12-09
+
+### 修复：同步模板与休眠会丢掉工作区选择
+
+`syncTemplate` 与 `hibernate` 直接清空整份 overrides，用户选的工作区随之丢失，任务回落到 profile 默认工作区。CapGen 的迁移逻辑对 workspace 有明确例外（「工作区选择是真实意图，即使它等于默认值」）。现两者都保留 `workspace` / `workspaceTitle`，其余字段照旧回落到定义。
+
+### 修复：复制任务丢失背景段与落盘路径
+
+`copyAsMine` 只搬运 category / title / description / instruction 等字段，`context`（执行脚手架）与 `output`（报告落盘路径）没带过去。副本没有定义可以回落，这两项一丢就是永久丢失：提示词缺背景段，报告也没有声明目的地。现已随副本一并复制。
+
+### 修复：从模板直接复制丢 output 与 dayOfMonth
+
+`tasks.copyByTemplate` 构造自定义任务时同样漏了 `output`，月报还漏了 `dayOfMonth`，副本会固定到每月 1 日。两处补齐。
+
+### 修复：JSON 模板不读 output 与 version
+
+`listTemplates` 的 JSON 分支没有读 `output` 与 `version`，同样声明了却拿不到值。现两个字段与 Markdown 模板一致解析。
+
+### 修复：月报排期文案写死「每月 1 日」
+
+`describeCadence` 对 monthly 恒返回「每月 1 日」，即使模板声明 15 日或月末。现按 `dayOfMonth` 渲染，`last` 显示为「每月月末」。
+
+### 清理：`ddi_task_create` 的死参数与 `buildTemplateVars`
+
+`ddi_task_create` 仍声明 `date` / `runId` / `week` / `month` 四个参数，但指令已改为静态、占位符在拼装时渲染，这四个参数不再有任何作用；工具描述还称其为「首次运行日期」，调用方无法察觉。现移除参数与对应词条。`PageContext.buildTemplateVars` 已无调用方，一并删除。
+
 ## [0.34.0] - 2026-12-09
 
 ### 新增：多领域内置模板（政策 / 科技 / 医疗健康）

@@ -12,7 +12,6 @@ import { createTaskService, type TaskService } from '../../automation/lib/task-s
 import { normalizeRunStatus } from '../../automation/lib/run-status.js'
 import { nextFireAt } from '../../automation/lib/schedule-calc.js'
 import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js'
-import { isoWeekToken } from '../../automation/lib/report-contract.js'
 import { openInDefaultBrowser } from '../open-path.js'
 import {
   compareTemplates,
@@ -21,7 +20,6 @@ import {
   listTemplates,
   appendRun as appendRunRecord,
   readRunHistory,
-  renderTemplateBody,
   type TemplateRow,
 } from '../server/index.js'
 
@@ -113,7 +111,6 @@ export interface PageContext {
   /** Dormant builtin rows for the template catalog, task-shaped. */
   listPageTemplates(): Promise<PageTaskRow[]>
   listAllTemplates(): TemplateRow[]
-  buildTemplateVars(template: TemplateRow, now: number): Record<string, string>
   triggerFromTiming(timing: unknown, fallbackZone?: string): TaskTrigger | undefined
   listWorkspaces(): unknown[]
   getWorkspaceTitle(id: string): string
@@ -253,21 +250,6 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     ? options.openPath
     : openInDefaultBrowser
 
-  const buildTemplateVars = (template: TemplateRow, now: number): Record<string, string> => {
-    const date = new Date(now)
-    const pad = (value: number): string => String(value).padStart(2, '0')
-    const ymd = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-    const week = isoWeekToken(date.getFullYear(), date.getMonth() + 1, date.getDate())
-    return {
-      date: ymd,
-      week,
-      month: ymd.slice(0, 7),
-      runId: ymd + '-' + pad(date.getHours()) + pad(date.getMinutes()),
-      pipelineRoot,
-      reportRoot: join(pipelineRoot, 'reports'),
-    }
-  }
-
   // Merge bundled markdown templates with the pipeline's own JSON ones.
   const listAllTemplates = (): TemplateRow[] => {
     const seen = new Map<string, TemplateRow>()
@@ -393,7 +375,6 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     listPageTasks,
     listPageTemplates,
     listAllTemplates,
-    buildTemplateVars,
     triggerFromTiming: convertTriggerFromTiming,
     listWorkspaces: (): unknown[] => {
       let workspaces: unknown = []

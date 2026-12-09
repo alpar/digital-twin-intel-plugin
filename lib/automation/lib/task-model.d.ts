@@ -105,6 +105,10 @@ export interface CopySource {
     title?: unknown;
     description?: unknown;
     instruction?: unknown;
+    /** Plugin-owned scaffolding carried as the background section. */
+    context?: unknown;
+    /** The template's declared deliverable path, placeholders unresolved. */
+    output?: unknown;
     workspace?: unknown;
     workspaceTitle?: unknown;
     mode?: unknown;
@@ -122,6 +126,8 @@ export interface CopyTask {
         title: string;
         description: unknown;
         instruction: unknown;
+        context?: unknown;
+        output?: unknown;
         workspace: unknown;
         workspaceTitle: unknown;
         mode: unknown;

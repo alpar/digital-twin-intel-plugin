@@ -127,6 +127,9 @@ export function listTemplates(templateRoot: string): TemplateRow[] {
         : []
       rows.push({
         id: name.replace(/\.json$/, ''),
+        // A JSON template may declare a revision too; without it every edit
+        // looked like version 1 and no task could tell it had gone stale.
+        version: Number.isFinite(Number(source.version)) && Number(source.version) > 0 ? Number(source.version) : 1,
         title: String(source.title),
         summary: String(source.summary ?? ''),
         category: taskCategoryKey(source.category, cadence),
@@ -136,6 +139,9 @@ export function listTemplates(templateRoot: string): TemplateRow[] {
         time,
         weekdays: sourceWeekdays.length > 0 ? sourceWeekdays : timingWeekdays,
         dayOfMonth: timingDayOfMonth(timing),
+        // The deliverable path is a first-class field in both template formats;
+        // without it a JSON template's report had no declared destination.
+        output: String(source.output ?? ''),
         // The row is only listed when a prompt exists; dropping it here would
         // force the caller to fall back to the one-line summary as the task
         // instruction, which is a different (much weaker) prompt.
@@ -380,7 +386,13 @@ export function describeCadence(meta: TemplateMeta | null | undefined): string {
     const days = Array.isArray(meta?.weekdays) && meta.weekdays.length > 0 ? (meta.weekdays as unknown[]).map(Number) : [1]
     return '每周' + days.map(d => names[d] || '一').join('、') + ' ' + time
   }
-  if (cadence === 'monthly') return '每月 1 日 ' + time
+  if (cadence === 'monthly') {
+    // Read the declared day: a template that fires on the 15th was described as
+    // "每月 1 日", so the card contradicted the schedule it actually ran on.
+    if (meta?.dayOfMonth === 'last') return '每月月末 ' + time
+    const day = String(Number(meta?.dayOfMonth) || 1)
+    return '每月 ' + day + ' 日 ' + time
+  }
   return '每天 ' + time
 }
 

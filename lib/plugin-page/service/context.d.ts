@@ -90,7 +90,6 @@ export interface PageContext {
     /** Dormant builtin rows for the template catalog, task-shaped. */
     listPageTemplates(): Promise<PageTaskRow[]>;
     listAllTemplates(): TemplateRow[];
-    buildTemplateVars(template: TemplateRow, now: number): Record<string, string>;
     triggerFromTiming(timing: unknown, fallbackZone?: string): TaskTrigger | undefined;
     listWorkspaces(): unknown[];
     getWorkspaceTitle(id: string): string;
