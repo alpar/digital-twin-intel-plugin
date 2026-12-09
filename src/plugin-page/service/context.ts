@@ -18,8 +18,10 @@ import {
   describeTrigger,
   listMarkdownTemplates,
   listTemplates,
+  listReports,
   appendRun as appendRunRecord,
   readRunHistory,
+  type ReportRow,
   type TemplateRow,
 } from '../server/index.js'
 
@@ -65,7 +67,18 @@ export type AuthorizeFn = (req: IncomingMessage) => number | undefined
 
 /** Options accepted by `createPageHandler`; unknown keys are ignored (legacy callers). */
 export interface PageHandlerOptions {
-  pipelineRoot?: unknown
+  /** Workspace whose reports/runs/logs the page reads. */
+  workspaceRoot?: unknown
+  /** The host's `tasks` table (storage domain); shared with the automation plane. */
+  taskTable?: unknown
+  /** Awaited before the first table read, so an async domain open is visible. */
+  taskReady?: unknown
+  /** The host's `reports` index table; absent means the page scans instead. */
+  reportTable?: unknown
+  /** The host's `runs` table; absent means a directory of JSONL (tests). */
+  runRoot?: unknown
+  /** A `tasks.json` from an older build, imported once when the table is empty. */
+  legacyTaskFile?: unknown
   bundledTemplateRoot?: unknown
   runTask?: (task: ResolvedTask) => unknown
   listWorkspaces?: () => unknown
@@ -95,8 +108,25 @@ export type PageHandlers = Record<string, PageHandler>
 
 /** The shared dependency slice every service factory receives. */
 export interface PageContext {
-  readonly pipelineRoot: string
+  /**
+   * The workspace the page reads run artifacts from. Reports, runs and logs are
+   * workspace-owned, so this is one workspace, not a plugin-wide root.
+   */
+  readonly workspaceRoot: string
   readonly reportRoot: string
+  /**
+   * Every workspace that may own reports, derived from the task table.
+   *
+   * A run writes into its own workspace, so the board has to look across all of
+   * them; a single directory no longer describes where reports live.
+   */
+  reportRoots(): Promise<string[]>
+  /** Refresh the report index in the storage domain from the workspaces. */
+  syncReportIndex(): Promise<void>
+  /** The report index rows, newest first. */
+  reportIndex(): Promise<ReportRow[]>
+  /** Every workspace that may own run records, derived from the task table. */
+  runRoots(): Promise<string[]>
   readonly logRoot: string
   readonly runRoot: string
   readonly templateRoot: string
@@ -221,9 +251,25 @@ function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: strin
   }
 }
 
+/** An isolated task table for callers that injected none (tests, minimal hosts). */
+function memoryTaskTable(): {
+  get(key: string): unknown
+  put(key: string, value: unknown): Promise<void>
+  delete(key: string): Promise<void>
+  entries(): IterableIterator<[string, unknown]>
+} {
+  const rows = new Map<string, unknown>()
+  return {
+    get: key => rows.get(key),
+    put: async (key, value) => { rows.set(key, value) },
+    delete: async key => { rows.delete(key) },
+    entries: () => rows.entries(),
+  }
+}
+
 /** Assemble the page context once; services never re-derive these paths. */
 export function createPageContext(options: PageHandlerOptions): PageContext {
-  const pipelineRoot = String(options.pipelineRoot || '')
+  const workspaceRoot = String(options.workspaceRoot || '')
   // Scan bound, not a page size: the Runs list pages by cursor, so the read
   // must be able to reach past the first page. CapGen reads 2 000 rows for the
   // same reason. A 40-row scan made "load more" unreachable — page one was the
@@ -233,10 +279,12 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const defaultSchedule = typeof options.getDefaultSchedule === 'function'
     ? options.getDefaultSchedule()
     : { daily: '08:00', weekly: 'MON 09:00' }
-  const reportRoot = join(pipelineRoot, 'reports')
-  const logRoot = join(pipelineRoot, 'logs')
-  const runRoot = join(pipelineRoot, 'runs')
-  const templateRoot = join(pipelineRoot, 'templates')
+  const reportRoot = join(workspaceRoot, 'reports')
+  const logRoot = join(workspaceRoot, 'logs')
+  // Run records are persistent data and live in the storage domain; `runRoot`
+  // is that table (a test fixture may still pass a directory).
+  const runRoot = (options.runRoot as never) ?? join(workspaceRoot, 'runs')
+  const templateRoot = join(workspaceRoot, 'templates')
   const bundledTemplateRoot = String(options.bundledTemplateRoot || '')
   const listWorkspaces = typeof options.listWorkspaces === 'function' ? options.listWorkspaces : () => []
   const getWorkspaceTitleOption = typeof options.getWorkspaceTitle === 'function' ? options.getWorkspaceTitle : undefined
@@ -261,12 +309,141 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     return [...seen.values()].sort(compareTemplates)
   }
 
+  /**
+   * Distinct workspace paths that may hold reports.
+   *
+   * The default workspace is always included so a fresh install still shows the
+   * reports an older build left behind in it; task workspaces are added by id
+   * and by path, because a row may carry either.
+   */
+  async function workspaceRoots(): Promise<string[]> {
+    const roots = new Set<string>()
+    if (reportRoot) roots.add(reportRoot)
+    const known = new Map<string, string>()
+    for (const row of listWorkspaces() as Array<Record<string, unknown>>) {
+      if (row && row.id !== undefined) known.set(String(row.id), String(row.path || ''))
+    }
+    try {
+      const tasks = await (await getTaskService()).list()
+      for (const task of tasks) {
+        const wanted = String(task.workspace || '')
+        const byId = wanted ? known.get(wanted) : ''
+        if (byId) { roots.add(byId); continue }
+        if (wanted && wanted.startsWith('/')) roots.add(wanted)
+      }
+    } catch { /* a read failure must not empty the page */ }
+    return [...roots]
+  }
+
+  async function runRoots(): Promise<string[]> {
+    return (await workspaceRoots()).map(root => join(root, 'runs'))
+  }
+
+  const reportTable = options.reportTable as
+    | { get(key: string): unknown; put(key: string, value: unknown): Promise<void>; entries(): IterableIterator<[string, unknown]> }
+    | undefined
+
+  /**
+   * Rebuild the report index from every workspace that owns reports.
+   *
+   * A report body is produced by the run's agent inside its own workspace; the
+   * index row records where it is and what it says, so the board can list it
+   * without scanning a filesystem on every request.
+   */
+  async function syncReportIndex(): Promise<void> {
+    if (reportTable === undefined) return
+    if (typeof options.taskReady === 'function') await (options.taskReady as () => Promise<void>)()
+    const roots = await reportRoots()
+    for (const root of roots) {
+      for (const row of listReports(join(root, 'reports'))) {
+        const existing = reportTable.get(row.key) as Record<string, unknown> | undefined
+        // Only rewrite when the body changed; the index is read far more often
+        // than it is written.
+        if (existing !== undefined && existing.createdAt === row.createdAt && existing.bytes === row.bytes) continue
+        await reportTable.put(row.key, {
+          key: row.key,
+          date: row.date,
+          title: row.title,
+          summary: row.summary,
+          category: row.category,
+          createdAt: row.createdAt,
+          bytes: row.bytes,
+          workspacePath: root,
+          file: row.file,
+        })
+      }
+    }
+  }
+
+  /** Index rows, newest first. Falls back to a live scan when no table is bound. */
+  async function reportIndex(): Promise<ReportRow[]> {
+    if (reportTable === undefined) {
+      // `reportRoots()` answers workspace roots; each one's reports live in its
+      // own `reports/` subdirectory.
+      const rows: ReportRow[] = []
+      for (const root of await reportRoots()) {
+        // Carry the owning workspace on the row: the opener needs it to find
+        // the body again, and a scan result otherwise has no way back.
+        for (const row of listReports(join(root, 'reports'))) rows.push({ ...row, workspacePath: root })
+      }
+      return rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    }
+    await syncReportIndex()
+    const indexed = [...reportTable.entries()]
+      .map(([, value]) => (value && typeof value === 'object' ? value as ReportRow : undefined))
+      .filter((row): row is ReportRow => row !== undefined)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    if (indexed.length > 0) return indexed
+    // An index that has never been populated (first boot after upgrade, or a
+    // host whose domain is read-only) still has to show the reports the
+    // workspaces already hold.
+    const scanned: ReportRow[] = []
+    for (const root of await reportRoots()) {
+      for (const row of listReports(join(root, 'reports'))) scanned.push({ ...row, workspacePath: root })
+    }
+    return scanned.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+  }
+
+  async function reportRoots(): Promise<string[]> {
+    // Workspace roots, not report directories: each workspace owns `reports/`.
+    const roots = new Set<string>()
+    if (workspaceRoot) roots.add(workspaceRoot)
+    const known = new Map<string, string>()
+    for (const row of listWorkspaces() as Array<Record<string, unknown>>) {
+      if (row && row.id !== undefined) known.set(String(row.id), String(row.path || ''))
+    }
+    try {
+      const tasks = await (await getTaskService()).list()
+      for (const task of tasks) {
+        const wanted = String(task.workspace || '')
+        const byId = wanted ? known.get(wanted) : ''
+        if (byId) { if (byId) roots.add(byId); continue }
+        if (wanted && wanted.startsWith('/')) roots.add(wanted)
+      }
+    } catch { /* a read failure must not empty the board */ }
+    return [...roots]
+  }
+
   // The local task table is the single source of truth (S7).
   let taskServicePromise: Promise<TaskService> | undefined
-  const taskStore = createTaskStore({ root: pipelineRoot })
+  // The task table is host-owned data, shared with the automation plane: one
+  // domain, so the page and the scheduler can never disagree about it. A caller
+  // that injected no table (a test fixture, a minimal host) gets an isolated
+  // in-memory table rather than reaching into the live one.
+  const fallbackTable = memoryTaskTable()
+  const taskStore = createTaskStore({
+    table: () => ((options.taskTable as never) ?? fallbackTable),
+    ready: typeof options.taskReady === 'function' ? options.taskReady as () => Promise<void> : undefined,
+    // A workspace-local `tasks.json` is the per-workspace upgrade source; an
+    // explicit option wins so a caller can point at the old fixed root.
+    legacyFile: options.legacyTaskFile ?? (workspaceRoot ? join(workspaceRoot, 'tasks.json') : undefined),
+  })
   const getTaskService = (): Promise<TaskService> => {
     if (taskServicePromise !== undefined) return taskServicePromise
     taskServicePromise = (async () => {
+      // One-time upgrade: a workspace that still holds an old `tasks.json` gets
+      // its rows imported before the first read. Idempotent, so a restart is safe.
+      await taskStore.importLegacy()
       const definitions = new Map<string, unknown>()
       for (const row of listAllTemplates()) {
         const meta = row as TemplateRow & { roles?: unknown }
@@ -361,8 +538,12 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   }
 
   return {
-    pipelineRoot,
+    workspaceRoot,
     reportRoot,
+    reportRoots,
+    syncReportIndex,
+    reportIndex,
+    runRoots,
     logRoot,
     runRoot,
     templateRoot,

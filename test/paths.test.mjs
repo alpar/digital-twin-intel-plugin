@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  defaultPipelineRoot,
+  explicitPipelineRoot,
+  legacyPipelineRoot,
+  migrationRoot,
   expandHome,
   profileDirs,
   resolveProfileBin,
   resolveProfilePackage,
   normalizePipelinePaths,
-  looksLikePipelineRoot,
-  discoverPipelineRoot,
   displayPath,
   ROOT_PLACEHOLDER,
 } from '../lib/paths.js'
@@ -16,11 +16,19 @@ import {
 const HOME = '/home/tester'
 const FRESH = { DDI_PIPELINE_ROOT: '', HERMES_HOME: '' }
 
-test('default root follows env override, then home, never a literal user', () => {
-  assert.equal(defaultPipelineRoot({}, HOME), `${HOME}/.dsh/automation/digital-twin-intel-pipeline`)
-  assert.equal(defaultPipelineRoot({ DDI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
-  assert.equal(defaultPipelineRoot({ HERMES_HOME: '/opt/hermes' }, HOME), '/opt/hermes')
-  assert.equal(defaultPipelineRoot({ DDI_PIPELINE_ROOT: '~/work/dti' }, HOME), `${HOME}/work/dti`)
+test('no root is assumed unless the deployment names one', () => {
+  // A run's files belong to its workspace. Inventing a deployment-wide root is
+  // what put every run outside its own sandbox boundary.
+  assert.equal(explicitPipelineRoot(FRESH, HOME), '', 'no env means no configured root')
+  assert.equal(explicitPipelineRoot({ DDI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
+  assert.equal(explicitPipelineRoot({ HERMES_HOME: '/opt/hermes' }, HOME), '/opt/hermes')
+  assert.equal(explicitPipelineRoot({ DDI_PIPELINE_ROOT: '~/work/dti' }, HOME), `${HOME}/work/dti`)
+})
+
+test('the fixed legacy root stays available for migration only', () => {
+  assert.equal(legacyPipelineRoot(FRESH, HOME), `${HOME}/.dsh/automation/digital-twin-intel-pipeline`)
+  // Migration reads whatever the install already had; nothing is written there.
+  assert.equal(migrationRoot({ DDI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
 })
 
 test('expand home only for tilde prefixes', () => {
@@ -82,21 +90,15 @@ test('normalize rewrites old absolute roots and placeholders only', () => {
   ].join('\n'))
 })
 
-test('root discovery requires all three feature files', () => {
-  const files = new Set([
-    '/work/dti/task-prompt.md',
-    '/work/dti/RUNBOOK.md',
-    '/work/dti/scripts/collect_news.py',
-  ])
-  const exists = p => files.has(p)
-  assert.equal(looksLikePipelineRoot('/work/dti', { exists }), true)
-  assert.equal(looksLikePipelineRoot('/work/other', { exists }), false)
-  assert.equal(looksLikePipelineRoot('relative', { exists: () => true }), false)
-  assert.equal(
-    discoverPipelineRoot({ env: { ...FRESH, DDI_PIPELINE_ROOT: '/work/dti' }, home: HOME, cwd: '/tmp', exists, listing: [] }),
-    '/work/dti',
-  )
-  assert.equal(discoverPipelineRoot({ env: FRESH, home: HOME, cwd: '/tmp', exists, listing: [] }), '')
+test('a stale root is rewritten only onto a named workspace', () => {
+  const stale = 'cd ' + legacyPipelineRoot(FRESH, HOME) + ' && ls'
+  // Without a destination the text is left byte-identical: there is no default
+  // root to rewrite onto any more, and guessing one is how paths went wrong.
+  assert.equal(normalizePipelinePaths(stale, '', { home: HOME, env: FRESH }), stale)
+  const rewritten = normalizePipelinePaths(stale, '/work/ws', { home: HOME, env: FRESH })
+  assert.equal(rewritten, 'cd /work/ws && ls')
+  // The shipped placeholder is rewritten the same way.
+  assert.equal(normalizePipelinePaths('root=' + ROOT_PLACEHOLDER, '/work/ws', { home: HOME, env: FRESH }), 'root=/work/ws')
 })
 
 test('display path shortens only the home prefix', () => {

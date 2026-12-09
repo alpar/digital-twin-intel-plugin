@@ -90,7 +90,8 @@ export interface DshContext {
 
 export interface RunTaskOptions {
   [key: string]: unknown
-  runRoot?: string
+  /** The run-record store: the host's `runs` table, or a test fixture path. */
+  runRoot?: unknown
   pipelineRoot?: string
   fallbackCwd?: string
   runtime?: RuntimeLike
@@ -279,8 +280,11 @@ export function lastTurnEnd(session: SessionLike | undefined): TurnEndEventLike 
  * occurrence: without this, the next scheduler tick still sees the task as due
  * and starts a duplicate independent Session after a restart.
  */
-export async function markSchedulerFired(runRoot: string | undefined, taskId: unknown, finishedAt: string): Promise<void> {
-  if (!runRoot) return
+export async function markSchedulerFired(runRoot: unknown, taskId: unknown, finishedAt: string): Promise<void> {
+  // Scheduler watermarks live in the storage domain now; only a test fixture
+  // passes a directory here. The live process already records the finish in
+  // `taskRunState.lastFinishedAt`, which is what the next tick reads.
+  if (typeof runRoot !== 'string' || !runRoot) return
   const file = join(runRoot, 'scheduler.json')
   try {
     let state: Record<string, unknown> = {}
@@ -522,22 +526,22 @@ export function dedupeErrors(errors: readonly RunErrorEntry[]): RunErrorEntry[] 
 }
 
 /** Write the live (running) row plus its wave/agent placeholders. */
-export function writeLiveRun(runRoot: string, record: Record<string, unknown>): void {
+export async function writeLiveRun(runRoot: unknown, record: Record<string, unknown>): Promise<void> {
   const runId = String(record.runId || '')
   try {
-    writeRun(runRoot, record)
-    writeWave(runRoot, runId, { wave: 1, status: 'running', roles: ['main'] })
-    writeAgent(runRoot, runId, { wave: 1, role: 'main', status: 'running' })
+    await writeRun(runRoot, record)
+    await writeWave(runRoot, runId, { wave: 1, status: 'running', roles: ['main'] })
+    await writeAgent(runRoot, runId, { wave: 1, role: 'main', status: 'running' })
   } catch { /* live progress is best-effort; the terminal record still writes */ }
 }
 
 /** Write the terminal run row plus its final wave/agent rows. */
-export function writeTerminalRun(runRoot: string, record: SessionRunRecord): void {
+export async function writeTerminalRun(runRoot: unknown, record: SessionRunRecord): Promise<void> {
   const runId = String(record.runId || '')
   const status = String(record.status || '')
   try {
-    writeRun(runRoot, record)
-    writeWave(runRoot, runId, { wave: 1, status, roles: ['main'] })
-    writeAgent(runRoot, runId, { wave: 1, role: 'main', status })
+    await writeRun(runRoot, record)
+    await writeWave(runRoot, runId, { wave: 1, status, roles: ['main'] })
+    await writeAgent(runRoot, runId, { wave: 1, role: 'main', status })
   } catch { /* a recording failure must not erase the task result */ }
 }

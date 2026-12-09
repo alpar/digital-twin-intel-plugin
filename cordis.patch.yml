@@ -27,3 +27,7 @@
 - insert:
     - id: dti-daily-page
       name: './plugin-page/index.js'
+      config:
+        # One-time upgrade source: the fixed root older builds wrote to.
+        legacyTaskFile: !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline/tasks.json')"
+

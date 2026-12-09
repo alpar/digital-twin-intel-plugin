@@ -37,6 +37,12 @@ export interface ReportRow {
   createdAt: string
   category: string
   summary: string
+  /**
+   * Workspace that holds this report's body, for an index row read from the
+   * storage domain. Absent on a row derived from a live scan, where the caller
+   * already knows the root it scanned.
+   */
+  workspacePath?: string
 }
 
 export interface ReportDigestItem {
@@ -131,6 +137,32 @@ export function listReports(reportRoot: string): ReportRow[] {
     if (Number.isFinite(byCreated) && byCreated !== 0) return byCreated
     const byPeriod = reportSortKey(b.key) - reportSortKey(a.key)
     if (Number.isFinite(byPeriod) && byPeriod !== 0) return byPeriod
+    return a.key < b.key ? 1 : a.key > b.key ? -1 : 0
+  })
+}
+
+/**
+ * Reports across every workspace that owns some.
+ *
+ * Runs write into their own workspace, so there is no single directory that
+ * holds them all. Duplicates (a copy left behind by an older build) resolve to
+ * the newest file for a given key, which is the one the run actually produced.
+ * @param roots - workspace roots to scan; missing or unreadable ones are skipped.
+ * @returns every report, newest first.
+ */
+export function listReportsAcross(roots: readonly string[]): ReportRow[] {
+  const byKey = new Map<string, ReportRow>()
+  for (const root of roots) {
+    if (!root) continue
+    for (const row of listReports(root)) {
+      const previous = byKey.get(row.key)
+      if (previous === undefined) { byKey.set(row.key, row); continue }
+      if (Date.parse(row.createdAt) > Date.parse(previous.createdAt)) byKey.set(row.key, row)
+    }
+  }
+  return [...byKey.values()].sort((a, b) => {
+    const byCreated = Date.parse(b.createdAt) - Date.parse(a.createdAt)
+    if (Number.isFinite(byCreated) && byCreated !== 0) return byCreated
     return a.key < b.key ? 1 : a.key > b.key ? -1 : 0
   })
 }

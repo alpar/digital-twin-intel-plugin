@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import { type TaskStore } from '../../automation/lib/task-store.js';
 import { type TaskService } from '../../automation/lib/task-service.js';
 import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js';
-import { type TemplateRow } from '../server/index.js';
+import { type ReportRow, type TemplateRow } from '../server/index.js';
 /** A page task row: the shape the Tasks tab has always rendered. */
 export interface PageTaskRow {
     id: string;
@@ -47,7 +47,18 @@ export interface SessionControllerLike {
 export type AuthorizeFn = (req: IncomingMessage) => number | undefined;
 /** Options accepted by `createPageHandler`; unknown keys are ignored (legacy callers). */
 export interface PageHandlerOptions {
-    pipelineRoot?: unknown;
+    /** Workspace whose reports/runs/logs the page reads. */
+    workspaceRoot?: unknown;
+    /** The host's `tasks` table (storage domain); shared with the automation plane. */
+    taskTable?: unknown;
+    /** Awaited before the first table read, so an async domain open is visible. */
+    taskReady?: unknown;
+    /** The host's `reports` index table; absent means the page scans instead. */
+    reportTable?: unknown;
+    /** The host's `runs` table; absent means a directory of JSONL (tests). */
+    runRoot?: unknown;
+    /** A `tasks.json` from an older build, imported once when the table is empty. */
+    legacyTaskFile?: unknown;
     bundledTemplateRoot?: unknown;
     runTask?: (task: ResolvedTask) => unknown;
     listWorkspaces?: () => unknown;
@@ -74,8 +85,25 @@ export type PageHandler = (request: PageRequest) => Promise<void> | void;
 export type PageHandlers = Record<string, PageHandler>;
 /** The shared dependency slice every service factory receives. */
 export interface PageContext {
-    readonly pipelineRoot: string;
+    /**
+     * The workspace the page reads run artifacts from. Reports, runs and logs are
+     * workspace-owned, so this is one workspace, not a plugin-wide root.
+     */
+    readonly workspaceRoot: string;
     readonly reportRoot: string;
+    /**
+     * Every workspace that may own reports, derived from the task table.
+     *
+     * A run writes into its own workspace, so the board has to look across all of
+     * them; a single directory no longer describes where reports live.
+     */
+    reportRoots(): Promise<string[]>;
+    /** Refresh the report index in the storage domain from the workspaces. */
+    syncReportIndex(): Promise<void>;
+    /** The report index rows, newest first. */
+    reportIndex(): Promise<ReportRow[]>;
+    /** Every workspace that may own run records, derived from the task table. */
+    runRoots(): Promise<string[]>;
     readonly logRoot: string;
     readonly runRoot: string;
     readonly templateRoot: string;

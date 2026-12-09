@@ -6,6 +6,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { apply } from '../automation/index.js'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -166,7 +169,7 @@ test('ddi_task_create/list use the local task table, never the host schedule', a
   }
   apply(ctx, {
     templateDir: join(ROOT, 'automation/templates'),
-    pipelineRoot: dir,
+    workspaceRoot: dir,
     defaultCwd: dir,
     timezone: 'Asia/Shanghai',
     locale: 'zh',

@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,18 +14,20 @@ import {
   ROLE_LINE,
 } from '../automation/lib/prompt-builder.js'
 import { loadTemplates } from '../automation/lib/template-engine.js'
+import { fakeStorageDomain } from './helpers/memory-task-table.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const config = {
   templateDir: join(ROOT, 'automation/templates'),
   // Isolated per test process: parallel test files must not share the task table.
-  pipelineRoot: join(tmpdir(), 'ddi-prompt-builder-test-' + process.pid),
+  workspaceRoot: join(tmpdir(), 'ddi-prompt-builder-test-' + process.pid),
   defaultCwd: '/tmp/work',
   timezone: 'Asia/Shanghai',
 }
 
 function fakeCtx() {
   const registered = []
+  const domain = fakeStorageDomain()
   const created = []
   return {
     credentials: {
@@ -34,6 +39,8 @@ function fakeCtx() {
       create: async req => { created.push(req); return { id: 'x', title: req.title, status: 'active', scheduledAt: '2026-12-04T00:00:00.000Z' } },
       list: async () => ({ items: [], total: 0 }),
     },
+    get(name) { return name === 'storageDomain' ? domain : undefined },
+    domain,
     registered, created,
   }
 }
@@ -47,8 +54,7 @@ test('ddi_task_create stores the canonical layered contract inputs', async () =>
   const create = ctx.registered.find(t => t.name === 'ddi_task_create')
   const created = await create.execute({ id: 'dti-daily-news', date: '2026-12-04' }, {})
 
-  const table = JSON.parse(await readFile(join(config.pipelineRoot, 'tasks.json'), 'utf8'))
-  const row = table.tasks.find(task => task.id === created.id)
+  const row = ctx.domain.tables.tasks.snapshot().find(task => task.id === created.id)
   assert.ok(row, 'task row persisted')
   // Unchanged fields are not copied into overrides: the task keeps inheriting
   // its definition, so a later template fix reaches it. Writing the definition
@@ -96,8 +102,7 @@ test('template preview and task creation produce the same contract', async () =>
   const args = { id: 'dti-weekly-research', date: '2026-12-04', week: '2026-W49' }
   const shown = await preview.execute(args, {})
   const created = await create.execute(args, {})
-  const table = JSON.parse(await readFile(join(config.pipelineRoot, 'tasks.json'), 'utf8'))
-  const row = table.tasks.find(task => task.id === created.id)
+  const row = ctx.domain.tables.tasks.snapshot().find(task => task.id === created.id)
   const stored = buildRunPrompt({
     id: 'dti-weekly-research',
     title: '[DDI] 数字孪生情报周报',

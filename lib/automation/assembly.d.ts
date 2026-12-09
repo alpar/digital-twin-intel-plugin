@@ -1,5 +1,17 @@
 import type { AutomationConfig, PluginContext, ToolDeps } from './tools/types.js';
 export interface AutomationRuntime {
     deps: ToolDeps;
+    /**
+     * Import an older build's `tasks.json` into the storage domain.
+     *
+     * Exposed rather than done inside the constructor: the caller decides when
+     * the one-time upgrade runs, and a host that serves no domain simply has
+     * nothing to import into.
+     */
+    importLegacyTasks: () => Promise<number>;
+    /** Whether this host serves the storage domain the import would write into. */
+    servesDomain: () => boolean;
+    /** Await the domain open so `servesDomain` reflects the real service. */
+    readyDomain: () => Promise<void>;
 }
 export declare function createAutomationRuntime(ctx: PluginContext, config: AutomationConfig): AutomationRuntime;

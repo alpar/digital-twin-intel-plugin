@@ -35,7 +35,6 @@ import {
   sessionControllerOf,
   sessionTitle,
   summarizeToolCall,
-  syncRunArtifacts,
   toolResultText,
   writeLiveRun,
   writeTerminalRun,
@@ -184,9 +183,9 @@ async function reconcileRecordedErrors(
 }
 
 /** Warn when a report-producing run finished green but wrote no report. */
-function checkExpectedArtifact(errors: RunErrorEntry[], pipelineRoot: string, startedAtMs: number, category: string): void {
+function checkExpectedArtifact(errors: RunErrorEntry[], workspaceRoot: string, startedAtMs: number, category: string): void {
   if (!['daily', 'weekly', 'monthly'].includes(String(category || ''))) return
-  const reportRoot = pipelineRoot ? join(pipelineRoot, 'reports') : ''
+  const reportRoot = workspaceRoot ? join(workspaceRoot, 'reports') : ''
   if (!reportRoot || !existsSync(reportRoot)) return
   try {
     const fresh = readdirSync(reportRoot).some(name => {
@@ -210,9 +209,12 @@ export async function runTaskInNewSession(
   if (taskRunState.active.has(taskKey)) throw upstream('task is already running: ' + taskKey)
   taskRunState.active.set(taskKey, runId)
   const startedAt = new Date()
-  const pipelineRoot = String(options.pipelineRoot || (options.runRoot ? dirname(options.runRoot) : '') || '').trim()
+  // The run's own workspace is the only writable root there is. A separate
+  // pipeline root outside it could only be written after an escalation, which
+  // an unattended run may never request — so there is no second root to keep
+  // in sync, and no artifact copy afterwards.
   const workspace = await runWorkspaceFor(ctx, task, options.fallbackCwd || process.cwd())
-  const runRoot = options.runRoot || join(pipelineRoot || workspace.path || options.fallbackCwd || process.cwd(), 'runs')
+  const runRoot = options.runRoot || join(workspace.path, 'runs')
   const runtime = options.runtime || {}
   const triggerLabel = options.trigger === 'manual' ? 'manual' : 'scheduled'
   // The host `sessionController.prompt(request, signal)` is a Remote method:
@@ -347,7 +349,7 @@ export async function runTaskInNewSession(
         waves: [{ wave: 1, status: 'running', roles: ['main'] }],
         runtime,
       }
-      writeLiveRun(runRoot, liveRecord)
+      await writeLiveRun(runRoot, liveRecord)
       try {
         await sessionController.rename({ sessionId, title: sessionTitle(task, startedAt, runId) })
       } catch { /* title is cosmetic; a missing rename must not fail the run */ }
@@ -357,14 +359,11 @@ export async function runTaskInNewSession(
       if (!resolved || !resolvedRecord.agent) throw upstream('sessionController.resolveAgent returned no agent')
       agent = resolvedRecord.agent as AgentLike
 
-      const outputRoot = (workspace.path || pipelineRoot || options.fallbackCwd) as string
-      // First the exact current root (works for any custom root), then
-      // machine-specific roots from stored tasks and shipped placeholders.
-      const remapToWorkspace = (value: unknown): string => {
-        let out = String(value ?? '')
-        if (pipelineRoot && pipelineRoot !== outputRoot) out = out.split(pipelineRoot).join(outputRoot)
-        return normalizePipelinePaths(out, outputRoot)
-      }
+      const outputRoot = workspace.path
+      // Stored text from older builds may still embed the fixed root they were
+      // created with; rewrite it onto this run's workspace. There is no second
+      // root to reconcile with, so this is the only rewrite that happens.
+      const remapToWorkspace = (value: unknown): string => normalizePipelinePaths(value, outputRoot)
       const context = remapToWorkspace(task.context || '')
       const taskTrigger = isObjectLike(task.trigger) ? task.trigger : undefined
       const taskLimits = isObjectLike(task.limits) ? task.limits : undefined
@@ -389,7 +388,7 @@ export async function runTaskInNewSession(
         mode: task.mode || 'dsh-dti-intel',
         workspaceTitle: workspace.title,
         workspace: outputRoot,
-        pipelineRoot: pipelineRoot || outputRoot,
+        workspaceRoot: outputRoot,
         now: Date.now(),
         timeZone: taskTrigger?.timeZone || task.timeZone || 'Asia/Shanghai',
         timeoutMinutes: taskEffectiveLimits?.runTimeoutMinutes || taskLimits?.runTimeoutMinutes || 60,
@@ -431,7 +430,6 @@ export async function runTaskInNewSession(
     }
 
     const finishedAt = new Date()
-    await syncRunArtifacts(workspace.path, pipelineRoot, runId, startedAt)
     // The host settles a turn with a durable `turn/end` event. Read it after
     // the Agent goes idle: a user cancel or a turn error must not be recorded
     // as a green "succeeded" run just because the Session stopped cleanly.
@@ -455,7 +453,7 @@ export async function runTaskInNewSession(
     try {
       await reconcileRecordedErrors(errors, workspace.path, sessionId, startedAt.getTime(), sessionController)
     } catch { /* diagnostics must never fail the run */ }
-    checkExpectedArtifact(errors, pipelineRoot, startedAt.getTime(), String(task.category || ''))
+    checkExpectedArtifact(errors, workspace.path, startedAt.getTime(), String(task.category || ''))
     const errorList = dedupeErrors(errors)
     const record: SessionRunRecord = {
       runId,
@@ -477,7 +475,7 @@ export async function runTaskInNewSession(
       ...(errorList.length > 0 ? { errors: errorList } : {}),
     }
     if (message) record.message = message
-    writeTerminalRun(runRoot, record)
+    await writeTerminalRun(runRoot, record)
     // A manual run is the day's fire. Advance both the live scheduler state
     // and scheduler.json, otherwise the next tick catches up behind it and
     // creates a duplicate independent Session.

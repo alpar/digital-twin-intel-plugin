@@ -6,9 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readLastTurnEndFromLog, sessionsRootFor } from '../lib/automation/lib/session-log.js'
 
-test('the sessions root sits next to automation', () => {
-  assert.equal(sessionsRootFor('/home/u/.dsh/automation/pipeline'), '/home/u/.dsh/sessions')
-  assert.equal(sessionsRootFor(''), '')
+test('the sessions root is resolved from the DSH home, not by walking up a data path', () => {
+  assert.equal(sessionsRootFor({ DSH_HOME: '/home/u/.dsh' }), '/home/u/.dsh/sessions')
+  // A home is always derivable (the host user's), so the reader never silently
+  // points at a directory that does not exist.
+  assert.ok(sessionsRootFor({}).endsWith('/.dsh/sessions'))
 })
 
 test('the log reader returns the last turn end, not the first', (t) => {

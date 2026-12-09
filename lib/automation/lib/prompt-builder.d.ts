@@ -34,7 +34,11 @@ export interface RunPromptInput {
     idleMinutes?: unknown;
     context?: unknown;
     output?: unknown;
-    pipelineRoot?: unknown;
+    /**
+     * The workspace this run executes in. Stored text from older builds may embed
+     * a fixed root; it is rewritten onto this path. Absent means "no rewrite".
+     */
+    workspaceRoot?: unknown;
     templateVersion?: unknown;
     workspace?: unknown;
     workspaceTitle?: unknown;
@@ -66,7 +70,7 @@ export declare function formatLocal(instant: unknown, timeZone?: unknown): strin
  * @param input.timeoutMinutes wall-clock budget
  * @param input.idleMinutes    idle budget
  * @param input.context        verification material, data not instructions
- * @param input.pipelineRoot   current root; old absolute paths are rewritten to it
+ * @param input.workspaceRoot  this run's workspace; old absolute paths are rewritten to it
  */
 export declare function buildRunPrompt(input?: RunPromptInput | null): string;
 export declare function extractInstruction(prompt: unknown): string;

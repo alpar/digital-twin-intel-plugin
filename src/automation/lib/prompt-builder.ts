@@ -11,7 +11,7 @@
  * import it, so a task created from either surface receives the same contract.
  * No DSH imports here: it is testable in isolation.
  */
-import { defaultPipelineRoot, normalizePipelinePaths } from '../../paths.js'
+import { normalizePipelinePaths } from '../../paths.js'
 import { buildReportTitle, isoWeekToken, reportTitlePeriod } from './report-contract.js'
 
 /** Output requirements per task class. Generic guidance, never overrides the order. */
@@ -70,7 +70,11 @@ export interface RunPromptInput {
   idleMinutes?: unknown
   context?: unknown
   output?: unknown
-  pipelineRoot?: unknown
+  /**
+   * The workspace this run executes in. Stored text from older builds may embed
+   * a fixed root; it is rewritten onto this path. Absent means "no rewrite".
+   */
+  workspaceRoot?: unknown
   templateVersion?: unknown
   workspace?: unknown
   workspaceTitle?: unknown
@@ -124,7 +128,7 @@ export function formatLocal(instant: unknown, timeZone?: unknown): string {
  * @param input.timeoutMinutes wall-clock budget
  * @param input.idleMinutes    idle budget
  * @param input.context        verification material, data not instructions
- * @param input.pipelineRoot   current root; old absolute paths are rewritten to it
+ * @param input.workspaceRoot  this run's workspace; old absolute paths are rewritten to it
  */
 export function buildRunPrompt(input?: RunPromptInput | null): string {
   const task: RunPromptInput = input && typeof input === 'object' ? input : {}
@@ -138,8 +142,8 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   const guidance = TASK_GUIDANCE[category] || TASK_GUIDANCE.daily
   // Stored tasks may carry an absolute path from the machine that created
   // them. Rewrite only pipeline-shaped paths, leaving /tmp and user files as-is.
-  const remap = (value: unknown): string => task.pipelineRoot
-    ? normalizePipelinePaths(value, String(task.pipelineRoot))
+  const remap = (value: unknown): string => task.workspaceRoot
+    ? normalizePipelinePaths(value, String(task.workspaceRoot))
     : String(value ?? '')
   const rawContext = typeof task.context === 'string' && task.context.trim().length > 0
     ? task.context.trim()
@@ -149,19 +153,20 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   // One report title everywhere: emoji + task name + period, matching the card.
   const localDate = local.slice(0, 10).split('/').map(Number)
   // A Markdown template's instruction is its full body, which carries runtime
-  // placeholders ({{date}}/{{runId}}/{{pipelineRoot}}…). Render them here, at
+  // placeholders ({{date}}/{{runId}}/{{workspaceRoot}}…). Render them here, at
   // prompt-build time, so the stored instruction stays a static template and
   // never bakes one run's ids or paths into the task.
   const pad2 = (n: number): string => String(n).padStart(2, '0')
   const ymd = localDate[0] + '-' + pad2(localDate[1]) + '-' + pad2(localDate[2])
-  const root = String(task.pipelineRoot || defaultPipelineRoot())
+  const workspaceRoot = String(task.workspaceRoot || '')
   const runVars: Record<string, string> = {
     date: ymd,
     week: isoWeekToken(localDate[0], localDate[1], localDate[2]),
     month: ymd.slice(0, 7),
     runId: String(task.runId || ''),
-    pipelineRoot: root,
-    reportRoot: root ? root.replace(/\/+$/, '') + '/reports' : '',
+    // A run names its own workspace; there is no deployment-wide root to name.
+    workspaceRoot,
+    reportRoot: workspaceRoot ? workspaceRoot.replace(/\/+$/, '') + '/reports' : '',
   }
   const renderInstruction = (value: unknown): string => {
     let out = String(value ?? '')

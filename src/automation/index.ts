@@ -8,10 +8,9 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import z from '@deepseek-ai/schemastery'
-import { defaultPipelineRoot } from '../paths.js'
 import { createAutomationRuntime } from './assembly.js'
 import { reconcileStaleRuns } from './lib/run-reconcile.js'
-import { syncRunArtifacts, lastTurnEnd } from './lib/session-runner-support.js'
+import { lastTurnEnd } from './lib/session-runner-support.js'
 import { outcomeOf } from './lib/run-status.js'
 import { readLastTurnEndFromLog, sessionsRootFor } from './lib/session-log.js'
 import { registerTemplateTools } from './tools/template.js'
@@ -29,15 +28,20 @@ export type {
 
 export const name = 'ddi-automation'
 
-export const inject = ['tools', 'schedule', 'credentials']
+export const inject = ['tools', 'schedule', 'credentials', 'storageDomain']
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
 export const Config = z.object({
   templateDir: z.string().default(join(HERE, 'templates')),
-  // Resolved at runtime so the plugin is portable across machines and users.
-  pipelineRoot: z.string().default(defaultPipelineRoot()),
+  // A run's files go to its own workspace. This is only the fallback for a run
+  // that has none (a headless host, or a task with no workspace registered).
   defaultCwd: z.string().default(process.cwd()),
+  /**
+   * An older build's `tasks.json`, imported once on upgrade. Empty means
+   * "nothing to migrate" — a fresh install must never read a path it did not name.
+   */
+  legacyTaskFile: z.string().default(''),
   timezone: z.string().default('Asia/Shanghai'),
   locale: z.string().default('zh'),
   // S7 own scheduler: the local task table is now the only execution source.
@@ -58,19 +62,29 @@ export const Config = z.object({
  */
 export function apply(ctx: PluginContext, config: AutomationConfig): void {
   const runtime = createAutomationRuntime(ctx, config)
+  // One-time upgrade step: move an older build's task table into the host's
+  // storage domain. Only meaningful when the domain actually exists — a host
+  // without one (or a test fixture) keeps its own empty table, so importing the
+  // live install's file there would hand it production data.
+  void (async () => {
+    await runtime.readyDomain()
+    if (!runtime.servesDomain()) return
+    await runtime.importLegacyTasks()
+  })().catch(() => { /* the old table stays readable */ })
   registerTemplateTools(ctx, runtime.deps)
   registerTaskTools(ctx, runtime.deps)
   registerSecretTools(ctx, runtime.deps)
 
-  // A run interrupted by a restart never reaches its finalize step: the row
-  // stays `running` and the report finished in the workspace is never copied to
-  // the pipeline root. Close those rows here and re-sync their artifacts, once,
-  // without blocking plugin load.
-  const pipelineRoot = String(runtime.deps.config?.pipelineRoot || '')
-  if (pipelineRoot) {
-    const reconcile = () => reconcileStaleRuns({
-      runRoot: join(pipelineRoot, 'runs'),
-      pipelineRoot,
+  // A run interrupted by a restart never reaches its finalize step, so its row
+  // stays `running`. Close those rows here, once, without blocking plugin load.
+  // There is nothing to copy: each run already wrote into its own workspace.
+  // Reconcile whichever run directories this profile has: the default
+  // workspace's, plus any workspace a task was pinned to. Reading a fixed
+  // pipeline root here would miss every workspace but one.
+  const runRoots = runtime.deps.runRoots ? runtime.deps.runRoots() : []
+  if (runRoots.length > 0) {
+    const reconcile = () => Promise.all(runRoots.map(runRoot => reconcileStaleRuns({
+      runRoot,
       // Proof first, exactly like the live path: the durable session log still
       // holds the `turn/end` event the interrupted run never got to write down.
       outcomeFor: async row => {
@@ -98,12 +112,11 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
           }
         } catch { /* fall through to the log */ }
         // Fallback: read the durable session log directly.
-        const logged = readLastTurnEndFromLog(sessionsRootFor(pipelineRoot), sessionId)
+        const logged = readLastTurnEndFromLog(sessionsRootFor(), sessionId)
         if (!logged) return undefined
         return { status: statusOf(logged.kind, logged.timeout === true) }
       },
-      syncArtifacts: syncRunArtifacts,
-    }).catch(() => { /* reconcile is best-effort */ })
+    }))).catch(() => { /* reconcile is best-effort */ })
     // Give the host services a moment to come up; a failure here is silent by
     // design and the next restart retries it.
     const timer = setTimeout(reconcile, 3_000)

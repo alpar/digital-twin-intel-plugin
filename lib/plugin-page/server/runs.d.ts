@@ -93,7 +93,9 @@ export declare function filterRuns(runs: unknown, options?: RunFilterOptions): C
 export declare function runCounts(runs: unknown, options?: RunFilterOptions): RunCounts;
 /** Detail projection for one run: every stored field, normalized once. */
 export declare function runDetail(runs: unknown, key: unknown): CanonRun | undefined;
-export declare function readRunHistory(runRoot: string, limit?: number): RunRow[];
+export declare function readRunHistory(runRoot: string | {
+    entries(): IterableIterator<[string, unknown]>;
+}, limit?: number): RunRow[];
 /**
  * Wave-level history for one run. The engine records each wave as a line in
  * <runRoot>/<runId>/waves.jsonl (append-only). The page only needs a read path
@@ -105,6 +107,18 @@ export declare function readRunHistory(runRoot: string, limit?: number): RunRow[
  * so the page degrades instead of throwing. Rows come back in wave order, which
  * is the order the runner executes them in.
  */
+/**
+ * Run history across every workspace that owns run records.
+ *
+ * A run writes its `runs.jsonl` into its own workspace, so a single directory
+ * can no longer describe the history. Rows are deduplicated by `runId`, newest
+ * first, and the caller's limit applies to the merged result rather than to
+ * each file separately.
+ * @param roots - workspace roots that may hold runs.
+ * @param limit - maximum rows to return.
+ * @returns merged run rows, newest first.
+ */
+export declare function readRunHistoryAcross(roots: readonly string[], limit?: number): RunRow[];
 export declare function readWaveHistory(runRoot: string, runKey: unknown): WaveRow[];
 /**
  * Scheduler state the automation plugin persists to <runRoot>/scheduler.json

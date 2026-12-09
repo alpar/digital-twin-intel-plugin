@@ -10,13 +10,13 @@ import type { PageContext, PageHandlers, PageRequest } from './context.js'
 export function createSystemService(ctx: PageContext): PageHandlers {
   return {
     'health'(request: PageRequest): void {
-      request.json(200, { ok: true, pipelineRoot: ctx.pipelineRoot, reportCount: listReports(ctx.reportRoot).length })
+      request.json(200, { ok: true, workspaceRoot: ctx.workspaceRoot, reportCount: listReports(ctx.reportRoot).length })
     },
 
     'system.dedup'(request: PageRequest): void {
       // The store is the record; the page only reports its size so the user can
       // see cross-run dedup is actually accumulating.
-      request.json(200, dedupStats(ctx.pipelineRoot))
+      request.json(200, dedupStats(ctx.workspaceRoot))
     },
 
     'system.workspaces'(request: PageRequest): void {

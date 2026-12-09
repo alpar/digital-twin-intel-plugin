@@ -54,21 +54,21 @@ export function createFeishuHandlers(ctx: PageContext): PageHandlers {
   return {
     async 'feishu.test'(request: PageRequest): Promise<void> {
       const body = await request.body()
-      const pipelineRoot = ctx.pipelineRoot
-      const newest = listReports(join(pipelineRoot, 'reports'))[0]
+      const workspaceRoot = ctx.workspaceRoot
+      const newest = listReports(ctx.reportRoot)[0]
       if (newest === undefined) {
         request.json(400, { ok: false, code: 'NO_REPORT', error: 'NO_REPORT', message: '没有可推送的报告' })
         return
       }
       const args = [
-        '--report', join(pipelineRoot, 'reports', newest.file),
+        '--report', join(ctx.reportRoot, newest.file),
         '--task', taskIdFor(newest.file, typeof body.taskId === 'string' ? body.taskId : undefined),
       ]
       const chat = String(getRuntimeConfig().feishuHomeChatId || '').trim()
       if (chat) args.push('--chat', chat)
       if (body.dryRun === true) args.push('--dry-run')
-      const scriptPath = join(pipelineRoot, 'scripts', 'dsh_feishu_send.mjs')
-      const result = await runSendScript(scriptPath, args, pipelineRoot)
+      const scriptPath = join(workspaceRoot, 'scripts', 'dsh_feishu_send.mjs')
+      const result = await runSendScript(scriptPath, args, workspaceRoot)
       if (result.ok) {
         request.json(200, result)
         return

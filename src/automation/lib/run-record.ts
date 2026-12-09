@@ -73,16 +73,50 @@ export interface AgentRow extends AgentRecordInput {
 
 const trim = (value: unknown): string => String(value ?? '').trim()
 
+/**
+ * Where run records live: the host's storage domain.
+ *
+ * A run record is persistent data — it must survive a workspace being cleaned,
+ * moved, or replaced, so it cannot live in the task workspace. It lives in the
+ * `runs` table beside the task table instead, one record per run id (updated in
+ * place as the run progresses). The wave and agent layers ride inside that
+ * record: they are small and always read together with it.
+ *
+ * A string root is still accepted so a test can point at a scratch directory;
+ * that path is only ever a test fixture, never a production location.
+ */
+export interface RunTable {
+  get(key: string): unknown
+  put(key: string, value: unknown): Promise<void>
+  delete(key: string): Promise<void>
+  entries(): IterableIterator<[string, unknown]>
+}
+
+/** True when the value is a host table rather than a filesystem root. */
+export function isRunTable(value: unknown): value is RunTable {
+  return value !== null && typeof value === 'object'
+    && typeof (value as { get?: unknown }).get === 'function'
+    && typeof (value as { put?: unknown }).put === 'function'
+}
+
 function appendJsonl(file: string, row: unknown): void {
   mkdirSync(dirname(file), { recursive: true })
   appendFileSync(file, JSON.stringify(row) + '\n', 'utf8')
+}
+
+/** Merge one record into the domain row for a run, keeping its nested layers. */
+async function mergeRunRow(table: RunTable, runId: string, patch: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const previous = (table.get(runId) as Record<string, unknown> | undefined) ?? {}
+  const next = { ...previous, ...patch, runId }
+  await table.put(runId, next)
+  return next
 }
 
 
 /* ── writers ─────────────────────────────────────────────────────────────── */
 
 /** Append one run-level record to <runRoot>/runs.jsonl. */
-export function writeRun(runRoot: unknown, record: RunRecordInput = {}): RunRow {
+export async function writeRun(runRoot: unknown, record: RunRecordInput = {}): Promise<RunRow> {
   const root = trim(runRoot)
   if (!root) throw invalidInput('run-record: runRoot is required')
   const source: RunRecordInput = record && typeof record === 'object' ? record : {}
@@ -98,12 +132,16 @@ export function writeRun(runRoot: unknown, record: RunRecordInput = {}): RunRow 
     durationMs: Number(source.durationMs ?? 0),
     errorCount: Number(source.errorCount ?? 0),
   }
+  if (isRunTable(runRoot)) {
+    await mergeRunRow(runRoot, runId, row as unknown as Record<string, unknown>).catch(() => undefined)
+    return row
+  }
   appendJsonl(join(root, 'runs.jsonl'), row)
   return row
 }
 
 /** Append one wave-level record to <runRoot>/<runId>/waves.jsonl. */
-export function writeWave(runRoot: unknown, runId: unknown, wave: WaveRecordInput = {}): WaveRow {
+export async function writeWave(runRoot: unknown, runId: unknown, wave: WaveRecordInput = {}): Promise<WaveRow> {
   const root = trim(runRoot)
   const id = trim(runId)
   if (!root) throw invalidInput('run-record: runRoot is required')
@@ -115,12 +153,19 @@ export function writeWave(runRoot: unknown, runId: unknown, wave: WaveRecordInpu
     wave: Number(source.wave ?? 1),
     status: String(source.status ?? 'unknown'),
   }
+  if (isRunTable(runRoot)) {
+    const current = (runRoot.get(id) as Record<string, unknown> | undefined) ?? {}
+    const waves = Array.isArray(current.waves) ? current.waves.slice() : []
+    waves.push(row)
+    await runRoot.put(id, { ...current, runId: id, waves }).catch(() => undefined)
+    return row
+  }
   appendJsonl(join(root, id, 'waves.jsonl'), row)
   return row
 }
 
 /** Append one agent/role-level record to <runRoot>/<runId>/agents.jsonl. */
-export function writeAgent(runRoot: unknown, runId: unknown, agent: AgentRecordInput = {}): AgentRow {
+export async function writeAgent(runRoot: unknown, runId: unknown, agent: AgentRecordInput = {}): Promise<AgentRow> {
   const root = trim(runRoot)
   const id = trim(runId)
   if (!root) throw invalidInput('run-record: runRoot is required')
@@ -132,6 +177,13 @@ export function writeAgent(runRoot: unknown, runId: unknown, agent: AgentRecordI
     wave: Number(source.wave ?? 1),
     role: String(source.role ?? source.id ?? ''),
     status: String(source.status ?? 'unknown'),
+  }
+  if (isRunTable(runRoot)) {
+    const current = (runRoot.get(id) as Record<string, unknown> | undefined) ?? {}
+    const agents = Array.isArray(current.agents) ? current.agents.slice() : []
+    agents.push(row)
+    await runRoot.put(id, { ...current, runId: id, agents }).catch(() => undefined)
+    return row
   }
   appendJsonl(join(root, id, 'agents.jsonl'), row)
   return row

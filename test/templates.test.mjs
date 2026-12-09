@@ -58,13 +58,13 @@ test('the page catalog keys every template by its task category, not a display l
 test('the template body carries only the scaffolding the runner cannot infer', async () => {
   const list = await loadTemplates(TEMPLATES)
   const daily = list.find(t => t.id === 'dti-daily-news')
-  const body = renderTemplate(daily, { date: '2026-12-03', runId: '2026-12-03-0800', pipelineRoot: '/tmp/pipeline' })
+  const body = renderTemplate(daily, { date: '2026-12-03', runId: '2026-12-03-0800', workspaceRoot: '/tmp/pipeline' })
   // The body names only the collection window. Wave plans, role names, data
   // discipline and the unattended policy belong to the preset and
   // prompt-builder; repeating them here doubled the prompt and drifted. The
   // deliverable path has its own field (`output`), rendered once.
   assert.ok(body.includes('24 小时'), 'the collection window is stated')
-  const outputPath = renderTemplate({ ...daily, body: daily.output }, { date: '2026-12-03', runId: '2026-12-03-0800', pipelineRoot: '/tmp/pipeline' })
+  const outputPath = renderTemplate({ ...daily, body: daily.output }, { date: '2026-12-03', runId: '2026-12-03-0800', workspaceRoot: '/tmp/pipeline' })
   assert.ok(outputPath.includes('reports/2026-12-03-digital-twin-intel.md'), 'the deliverable path is rendered from output')
   for (const duplicate of ['collector-cn', 'verifier', 'daily-writer', '禁止编造', '不直接检索']) {
     assert.equal(body.includes(duplicate), false, 'the body must not repeat the runner: ' + duplicate)

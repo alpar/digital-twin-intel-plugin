@@ -9,9 +9,9 @@
  * is the run closed as `unknown_after_restart`, and it is never retried
  * silently.
  *
- * DTI also needs the artifact copy: the session writes into its own workspace
- * while the board reads the canonical pipeline root, and that copy normally
- * happens at the end of a live run.
+ * There is no artifact copy to redo: a run writes its report into its own
+ * workspace, and the board reads that same workspace. A restart therefore only
+ * has to settle the record, not move files.
  */
 import { appendFile, readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -23,18 +23,14 @@ const NON_TERMINAL: ReadonlySet<string> = new Set(['running', 'starting', 'queue
 export const STALE_RUN_STATUS = 'unknown_after_restart'
 
 export interface StaleRunReconcileOptions {
-  /** Directory holding `runs.jsonl` (the pipeline root's `runs/`). */
+  /** Directory holding `runs.jsonl`. */
   runRoot: string
-  /** Canonical pipeline root the artifacts are synced into. */
-  pipelineRoot: string
   now?: () => number
   /**
    * Prove a run's outcome from something durable. Returning undefined means the
    * outcome cannot be proven, which is not the same as "it failed".
    */
   outcomeFor?: (row: Record<string, unknown>) => Promise<{ status: string } | undefined>
-  /** Same copier the runner calls after a live turn. */
-  syncArtifacts?: (workspacePath: string, pipelineRoot: string, runId: string, startedAt: Date) => Promise<void>
 }
 
 export interface StaleRunReconcileResult {
@@ -119,7 +115,6 @@ function closePhases(row: Record<string, unknown>, status: string): Record<strin
 export async function reconcileStaleRuns(options: StaleRunReconcileOptions): Promise<StaleRunReconcileResult> {
   const result: StaleRunReconcileResult = { reconciled: 0, synced: 0, unknown: 0 }
   const runRoot = String(options.runRoot || '').trim()
-  const pipelineRoot = String(options.pipelineRoot || '').trim()
   if (!runRoot) return result
   const file = join(runRoot, 'runs.jsonl')
 
@@ -153,17 +148,6 @@ export async function reconcileStaleRuns(options: StaleRunReconcileOptions): Pro
     const finishedAt = new Date(now).toISOString()
     const startedAtMs = Number.isFinite(startedMs) ? startedMs : now
 
-    // Sync first: the report-existence check below has to see files the sync
-    // just brought in, and the live path syncs before it inspects anything.
-    const workspacePath = String(row.workspacePath || '').trim()
-    const runId = String(row.runId || '').trim()
-    if (typeof options.syncArtifacts === 'function' && workspacePath && pipelineRoot && runId) {
-      try {
-        await options.syncArtifacts(workspacePath, pipelineRoot, runId, new Date(startedAtMs))
-        result.synced += 1
-      } catch { /* artifact sync is best-effort */ }
-    }
-
     const errors = Array.isArray(row.errors) ? row.errors.slice() : []
     if (settled === undefined) {
       errors.push({
@@ -188,7 +172,8 @@ export async function reconcileStaleRuns(options: StaleRunReconcileOptions): Pro
     // A recovered "succeeded" is still only a claim about the turn. For a
     // report-producing category the report has to be there too.
     if (finalStatus === 'succeeded' && REPORTING_CATEGORIES.has(String(row.category || ''))) {
-      const fresh = await hasFreshReport(join(pipelineRoot, 'reports'), startedAtMs)
+      // The report lives in the workspace the run itself used.
+      const fresh = await hasFreshReport(join(String(row.workspacePath || '').trim(), 'reports'), startedAtMs)
       if (!fresh) {
         errors.push({
           phase: 'storage',

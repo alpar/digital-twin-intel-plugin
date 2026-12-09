@@ -9,6 +9,12 @@ export interface ReportRow {
     createdAt: string;
     category: string;
     summary: string;
+    /**
+     * Workspace that holds this report's body, for an index row read from the
+     * storage domain. Absent on a row derived from a live scan, where the caller
+     * already knows the root it scanned.
+     */
+    workspacePath?: string;
 }
 export interface ReportDigestItem {
     title: string;
@@ -47,6 +53,16 @@ export interface ReportHtmlInput {
 export declare function reportSortKey(key: unknown): number;
 /** Newest first. Only files that look like a dated report are listed. */
 export declare function listReports(reportRoot: string): ReportRow[];
+/**
+ * Reports across every workspace that owns some.
+ *
+ * Runs write into their own workspace, so there is no single directory that
+ * holds them all. Duplicates (a copy left behind by an older build) resolve to
+ * the newest file for a given key, which is the one the run actually produced.
+ * @param roots - workspace roots to scan; missing or unreadable ones are skipped.
+ * @returns every report, newest first.
+ */
+export declare function listReportsAcross(roots: readonly string[]): ReportRow[];
 /** The period token of a report key: a date, an ISO week, or a month. */
 export declare function reportPeriod(key: unknown): string;
 /**

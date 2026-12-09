@@ -9,6 +9,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(ROOT, 'src', 'automation')
@@ -112,7 +115,7 @@ test('automation entry keeps name, inject, Config and apply exports', async () =
   const source = await sourceOf('index.ts')
   for (const marker of [
     "export const name = 'ddi-automation'",
-    "export const inject = ['tools', 'schedule', 'credentials']",
+    "export const inject = ['tools', 'schedule', 'credentials', 'storageDomain']",
     'export const Config = z.object(',
     'export function apply(',
   ]) {

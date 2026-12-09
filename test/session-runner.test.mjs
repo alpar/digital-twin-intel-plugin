@@ -160,13 +160,15 @@ test('runTaskInNewSession records a failed run when prompt admission fails', asy
 })
 
 
-test('runs in the task workspace and syncs artifacts to the pipeline root', async () => {
+test('runs in the task workspace and leaves the report there', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ddi-session-root-'))
-  const pipelineRoot = join(root, 'pipeline')
+  const workspaceRoot = join(root, 'pipeline')
   const userWorkspace = join(root, 'user-workspace')
   mkdirSync(join(userWorkspace, 'reports'), { recursive: true })
-  mkdirSync(pipelineRoot, { recursive: true })
+  mkdirSync(workspaceRoot, { recursive: true })
   writeFileSync(join(userWorkspace, 'reports', '2026-12-04-digital-twin-intel.md'), '# report\n', 'utf8')
+  // The old design copied this file out to the pipeline root after the turn.
+  // Now the workspace IS the destination: nothing may be written elsewhere.
   try {
     const selected = { id: 'ws-user', title: '用户工作区', path: userWorkspace }
     const calls = { create: [], prompt: [] }
@@ -187,13 +189,16 @@ test('runs in the task workspace and syncs artifacts to the pipeline root', asyn
     const record = await runTaskInNewSession(ctx, {
       id: 't-workspace', title: '工作区任务', instruction: 'x', category: 'daily',
       workspace: 'ws-user', trigger: { timeZone: 'Asia/Shanghai' },
-      context: '流水线根目录：' + pipelineRoot,
-    }, { runRoot: join(pipelineRoot, 'runs'), pipelineRoot, trigger: 'manual' })
+      // A stored order from an older build may carry that build's fixed root;
+      // the run rewrites it onto this run's workspace.
+      context: '流水线根目录：/home/u/.dsh/automation/digital-twin-intel-pipeline',
+    }, { trigger: 'manual' })
     assert.equal(record.status, 'succeeded')
     assert.equal(calls.create[0].workspaceId, 'ws-user', 'the task workspace must own the session')
     assert.equal(record.workspacePath, userWorkspace)
     assert.ok(calls.prompt[0].content[0].text.includes(userWorkspace))
-    assert.equal(readFileSync(join(pipelineRoot, 'reports', '2026-12-04-digital-twin-intel.md'), 'utf8'), '# report\n')
+    // Nothing was copied to the separate root: it must not even exist there.
+    assert.equal(existsSync(join(workspaceRoot, 'reports')), false, 'no artifact copy to a pipeline root')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

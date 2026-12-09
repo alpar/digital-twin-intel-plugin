@@ -12,7 +12,8 @@
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 /** Turn-end reason, the same shape the live path maps with `outcomeOf`. */
 export interface TurnEndProof {
@@ -20,11 +21,20 @@ export interface TurnEndProof {
   timeout?: boolean
 }
 
-/** `<dsh-home>/automation/<pipeline>` → `<dsh-home>/sessions`. */
-export function sessionsRootFor(pipelineRoot: string): string {
-  const root = String(pipelineRoot || '').trim()
-  if (!root) return ''
-  return join(dirname(dirname(root)), 'sessions')
+/**
+ * The host's session log directory.
+ *
+ * Resolved from the DSH home directly rather than by walking up from a data
+ * root: that inversion assumed one fixed directory depth, so any layout change
+ * silently pointed the reader at a directory that does not exist and every
+ * recovery fell back to "cannot prove".
+ * @param env - environment to read `DSH_HOME` from.
+ * @returns the sessions directory, or '' when no home can be determined.
+ */
+export function sessionsRootFor(env: Record<string, string | undefined> = process.env): string {
+  const explicit = String(env.DSH_HOME || '').trim()
+  const home = explicit.length > 0 ? explicit : join(homedir(), '.dsh')
+  return home ? join(home, 'sessions') : ''
 }
 
 /**

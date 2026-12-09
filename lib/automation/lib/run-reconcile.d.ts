@@ -1,10 +1,8 @@
 /** Status written when a run could not prove it finished (turn boundary lost). */
 export declare const STALE_RUN_STATUS = "unknown_after_restart";
 export interface StaleRunReconcileOptions {
-    /** Directory holding `runs.jsonl` (the pipeline root's `runs/`). */
+    /** Directory holding `runs.jsonl`. */
     runRoot: string;
-    /** Canonical pipeline root the artifacts are synced into. */
-    pipelineRoot: string;
     now?: () => number;
     /**
      * Prove a run's outcome from something durable. Returning undefined means the
@@ -13,8 +11,6 @@ export interface StaleRunReconcileOptions {
     outcomeFor?: (row: Record<string, unknown>) => Promise<{
         status: string;
     } | undefined>;
-    /** Same copier the runner calls after a live turn. */
-    syncArtifacts?: (workspacePath: string, pipelineRoot: string, runId: string, startedAt: Date) => Promise<void>;
 }
 export interface StaleRunReconcileResult {
     /** Rows closed because they were left behind by an earlier process. */

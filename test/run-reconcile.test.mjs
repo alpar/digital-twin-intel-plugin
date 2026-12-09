@@ -24,24 +24,21 @@ test('a run that cannot prove its end is closed as unknown and not retried', asy
     roles: [{ id: 'main', wave: 1, status: 'running' }],
     waves: [{ wave: 1, status: 'running', roles: ['main'] }],
   }])
-  const synced = []
   try {
+    // No artifact copy exists any more: a run wrote into its own workspace, so
+    // there is nothing to move when the record is settled.
     const result = await reconcileStaleRuns({
       runRoot: dir,
-      pipelineRoot: '/tmp/pipeline',
       outcomeFor: async () => undefined,
-      syncArtifacts: async (ws, root, runId) => { synced.push([ws, root, runId]) },
     })
     assert.equal(result.reconciled, 1)
     assert.equal(result.unknown, 1)
-    assert.equal(result.synced, 1)
     const row = lastRow(dir, 'run-a')
     assert.equal(row.status, STALE_RUN_STATUS)
     assert.ok(row.finishedAt, 'a closed run needs a finish time')
     assert.equal(row.roles[0].status, STALE_RUN_STATUS, 'phases must not stay running')
     assert.equal(row.waves[0].status, STALE_RUN_STATUS)
     assert.ok(row.errors.some(e => e.code === STALE_RUN_STATUS), 'the reason is recorded')
-    assert.deepEqual(synced, [['/tmp/ws-a', '/tmp/pipeline', 'run-a']])
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -53,7 +50,6 @@ test('a run whose turn can be proven settles with that outcome', async () => {
   try {
     const result = await reconcileStaleRuns({
       runRoot: dir,
-      pipelineRoot: '/tmp/pipeline',
       outcomeFor: async () => ({ status: 'failed' }),
     })
     assert.equal(result.unknown, 0, 'a proven run is not unknown')
@@ -67,7 +63,7 @@ test('a finished run is left untouched', async () => {
   const dir = seed([{ runId: 'run-c', status: 'succeeded', startedAt: '2026-12-08T10:00:00.000Z' }])
   try {
     const before = readFileSync(join(dir, 'runs.jsonl'), 'utf8')
-    const result = await reconcileStaleRuns({ runRoot: dir, pipelineRoot: '/tmp/pipeline' })
+    const result = await reconcileStaleRuns({ runRoot: dir })
     assert.equal(result.reconciled, 0)
     assert.equal(readFileSync(join(dir, 'runs.jsonl'), 'utf8'), before, 'no line is appended')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -83,7 +79,7 @@ test('a recovered success must still show its report, else NO_ARTIFACT', async (
   const pipeline = mkdtempSync(join(tmpdir(), 'ddi-pipe-'))
   try {
     await reconcileStaleRuns({
-      runRoot: dir, pipelineRoot: pipeline,
+      runRoot: dir,
       outcomeFor: async () => ({ status: 'succeeded' }),
     })
     const row = lastRow(dir, 'run-d')
@@ -95,22 +91,24 @@ test('a recovered success must still show its report, else NO_ARTIFACT', async (
 
 test('a recovered success with a fresh report raises no artifact warning', async () => {
   const startedAt = new Date().toISOString()
+  // The report lives in the workspace the run used, so the row names it.
+  const workspace = mkdtempSync(join(tmpdir(), 'ddi-ws-'))
   const dir = seed([{
     runId: 'run-e', status: 'running', startedAt, category: 'monthly',
+    workspacePath: workspace,
   }])
-  const pipeline = mkdtempSync(join(tmpdir(), 'ddi-pipe-'))
   try {
-    mkdirSync(join(pipeline, 'reports'), { recursive: true })
-    writeFileSync(join(pipeline, 'reports', '2026-12-deepdive.md'), '# report\n')
+    mkdirSync(join(workspace, 'reports'), { recursive: true })
+    writeFileSync(join(workspace, 'reports', '2026-12-deepdive.md'), '# report\n')
     await reconcileStaleRuns({
-      runRoot: dir, pipelineRoot: pipeline,
+      runRoot: dir,
       outcomeFor: async () => ({ status: 'succeeded' }),
     })
     const row = lastRow(dir, 'run-e')
     assert.equal(row.status, 'succeeded')
     assert.equal(row.errorCount, 0)
     assert.equal(row.errors, undefined)
-  } finally { rmSync(dir, { recursive: true, force: true }); rmSync(pipeline, { recursive: true, force: true }) }
+  } finally { rmSync(dir, { recursive: true, force: true }); rmSync(workspace, { recursive: true, force: true }) }
 })
 
 test('a recovered failure always counts at least one error', async () => {
@@ -118,7 +116,7 @@ test('a recovered failure always counts at least one error', async () => {
   const pipeline = mkdtempSync(join(tmpdir(), 'ddi-pipe-'))
   try {
     await reconcileStaleRuns({
-      runRoot: dir, pipelineRoot: pipeline,
+      runRoot: dir,
       outcomeFor: async () => ({ status: 'failed' }),
     })
     const row = lastRow(dir, 'run-f')

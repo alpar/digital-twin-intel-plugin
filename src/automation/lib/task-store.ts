@@ -1,20 +1,28 @@
 /**
- * DDI sidecar task store.
+ * DDI task store.
  *
- * The host `schedule` service owns the carrier (id/title/prompt/timing/target/
- * status) but exposes no custom metadata. This store keeps the richer task
- * model fields (origin/state/category/limits/overrides) in one JSON file under
- * the pipeline root, mirroring CapGen's own store at a much smaller scale.
+ * The task table is **host-owned data**, exactly as in CapGen: it lives in the
+ * `ddi_automation` storage domain (`~/.dsh/storages/ddi_automation.json`), not
+ * in a file the plugin picks. Two reasons, both learned the hard way:
  *
- * Durability rules (CapGen parity):
- *   - atomic write via temp file + rename, so a crash leaves the old file intact
- *   - a single serialize chain so create/patch/copy cannot interleave writes
+ *   1. A task table under a directory of our own meant the table sat outside
+ *      every task workspace, so a run that touched it hit the sandbox boundary
+ *      and was denied — and an unattended run may not ask for an escalation.
+ *   2. The host owns durability for its domains (atomic writes, single-writer
+ *      serialization). Re-implementing that over a loose JSON file was our own
+ *      bug surface, and one interrupted write could lose the whole table.
+ *
+ * Durability rules that still apply here:
+ *   - one serialize chain so create/patch/copy cannot interleave writes
  *   - clamp stored limits on read; one stale row never breaks the whole table
  *   - unknown fields pass through untouched, so a forward-compatible edit by a
  *     newer version is not silently dropped
+ *
+ * A `tasks.json` written by an older build is read **once** and imported, so an
+ * upgrade keeps its tasks. Nothing writes that file afterwards.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { CATEGORIES, ORIGINS, STATES, LIMIT_DEFAULTS, LIMIT_BOUNDS, clamp, resolveTask } from './task-model.js'
 import type { LimitKey, ResolvedTask, TaskSettings } from './task-model.js'
 import { invalidInput } from './errors.js'
@@ -66,9 +74,37 @@ export interface TaskRow {
   carrierId?: unknown
 }
 
+/**
+ * The table this store reads and writes. Structural so the store never imports
+ * the host's storage package: `ctx.storageDomain.open()` answers this shape.
+ */
+export interface TaskTable {
+  get(key: string): unknown
+  put(key: string, value: unknown): Promise<void>
+  delete(key: string): Promise<void>
+  entries(): IterableIterator<[string, unknown]>
+}
+
 export interface TaskStoreOptions {
-  root?: unknown
-  file?: unknown
+  /**
+   * Resolves the host's `tasks` table. A function, not the table itself: the
+   * domain opens asynchronously, and a store constructed at `apply()` time would
+   * otherwise capture "not open yet" as "no table".
+   */
+  table: () => TaskTable
+  /**
+   * Awaited before the first read, so the table function sees the opened
+   * domain. Absent means the table is already available.
+   */
+  ready?: () => Promise<void>
+  /**
+   * A `tasks.json` from an older build, read only by {@link importLegacy}.
+   *
+   * Deliberately not read on load: an empty table is equally what a fresh
+   * install and a test fixture have, and importing there would hand a test the
+   * live install's tasks. The migration is an explicit step.
+   */
+  legacyFile?: unknown
   now?: () => number
 }
 
@@ -79,6 +115,8 @@ export interface TaskStore {
   put(input: unknown): Promise<TaskRow>
   patch(id: unknown, patcher: (row: TaskRow) => TaskRow): Promise<TaskRow | undefined>
   remove(id: unknown): Promise<boolean>
+  /** Import an older build's `tasks.json`; see {@link TaskStore.importLegacy}. */
+  importLegacy(): Promise<number>
   resolvedFor(row: unknown, definition: unknown, settings?: TaskSettings): ResolvedTask
   readonly file: string
 }
@@ -117,40 +155,37 @@ function repairTask(row: unknown): TaskRow {
 }
 
 export function createTaskStore(options: TaskStoreOptions): TaskStore {
-  const root = String(options?.root ?? '')
-  const file = options?.file ? String(options.file) : join(root, 'tasks.json')
+  const tableOf = options.table
+  const ready = options.ready
+  const legacyFile = options.legacyFile === undefined ? '' : String(options.legacyFile)
   const now = typeof options?.now === 'function' ? options.now : () => Date.now()
   let chain: Promise<unknown> = Promise.resolve()
   let cache: Map<string, TaskRow> | undefined
   let loaded = false
 
+  /**
+   * Load the table from the host, importing an older build's file once.
+   *
+   * The import is a repair pass over rows the host never validated, so it runs
+   * through the same `repairTask` as a live read; a row that cannot be keyed is
+   * dropped rather than failing the whole table.
+   */
   async function load(): Promise<Map<string, TaskRow>> {
     if (loaded) return cache as Map<string, TaskRow>
     loaded = true
-    try {
-      const text = await readFile(file, 'utf8')
-      const parsed: unknown = JSON.parse(text)
-      const rows = isRecord(parsed) && Array.isArray(parsed.tasks) ? parsed.tasks : []
-      cache = new Map<string, TaskRow>()
-      for (const row of rows) {
-        const task = repairTask(row)
-        if (task.id) cache.set(String(task.id), task)
-      }
-    } catch (error) {
-      const code = isRecord(error) ? error.code : undefined
-      if (code === 'ENOENT') cache = new Map<string, TaskRow>()
-      else throw error
+    if (typeof ready === 'function') await ready()
+    const rows = new Map<string, TaskRow>()
+    for (const [, value] of tableOf().entries()) {
+      const task = repairTask(value)
+      if (task.id) rows.set(String(task.id), task)
     }
-    return cache as Map<string, TaskRow>
+    cache = rows
+    return cache
   }
 
-  async function flush(): Promise<void> {
-    const table = await load()
-    await mkdir(dirname(file), { recursive: true })
-    const payload = { schemaVersion: SCHEMA_VERSION, tasks: [...table.values()] }
-    const tmp = file + '.tmp'
-    await writeFile(tmp, JSON.stringify(payload, null, 2), 'utf8')
-    await rename(tmp, file)
+  /** Write one row through the host; the domain owns durability. */
+  async function flushRow(task: TaskRow): Promise<void> {
+    await tableOf().put(String(task.id), task)
   }
 
   /** Mutating operations serialize through one chain; reads see the settled table. */
@@ -161,8 +196,8 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
   }
 
   async function list(): Promise<TaskRow[]> {
-    const table = await load()
-    return [...table.values()].sort((a, b) => {
+    const rows = await load()
+    return [...rows.values()].sort((a, b) => {
       const at = String(a.createdAt ?? '')
       const bt = String(b.createdAt ?? '')
       return at < bt ? -1 : at > bt ? 1 : String(a.id).localeCompare(String(b.id))
@@ -170,44 +205,75 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
   }
 
   async function get(id: unknown): Promise<TaskRow | undefined> {
-    const table = await load()
-    return table.get(String(id))
+    const rows = await load()
+    return rows.get(String(id))
   }
 
   async function put(input: unknown): Promise<TaskRow> {
     return serialize(async () => {
-      const table = await load()
+      const rows = await load()
       const task = repairTask(input)
       if (!task.id) throw invalidInput('task id is required')
       if (!task.createdAt) task.createdAt = new Date(now()).toISOString()
       task.updatedAt = new Date(now()).toISOString()
-      table.set(String(task.id), task)
-      await flush()
+      rows.set(String(task.id), task)
+      await flushRow(task)
       return clone(task)
     })
   }
 
   async function patch(id: unknown, patcher: (row: TaskRow) => TaskRow): Promise<TaskRow | undefined> {
     return serialize(async () => {
-      const table = await load()
-      const current = table.get(String(id))
+      const rows = await load()
+      const current = rows.get(String(id))
       if (current === undefined) return undefined
       const next = repairTask(patcher(clone(current)))
       next.id = String(id)
       next.updatedAt = new Date(now()).toISOString()
-      table.set(String(id), next)
-      await flush()
+      rows.set(String(id), next)
+      await flushRow(next)
       return clone(next)
     })
   }
 
   async function remove(id: unknown): Promise<boolean> {
     return serialize(async () => {
-      const table = await load()
-      const existed = table.delete(String(id))
-      if (existed) await flush()
+      const rows = await load()
+      const existed = rows.delete(String(id))
+      if (existed) await tableOf().delete(String(id))
       return existed
     })
+  }
+
+  /**
+   * Import an older build's `tasks.json` into this table.
+   *
+   * Idempotent: a row already present is left alone, so running it twice cannot
+   * clobber an edit made after the first import. Every imported row is written
+   * immediately, so a crash mid-import resumes rather than restarting.
+   * @returns the number of rows written.
+   */
+  async function importLegacy(): Promise<number> {
+    if (legacyFile.length === 0) return 0
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(await readFile(legacyFile, 'utf8'))
+    } catch (error) {
+      const code = isRecord(error) ? error.code : undefined
+      if (code === 'ENOENT') return 0
+      throw error
+    }
+    const imported = isRecord(parsed) && Array.isArray(parsed.tasks) ? parsed.tasks : []
+    const rows = await load()
+    let written = 0
+    for (const raw of imported) {
+      const task = repairTask(raw)
+      if (!task.id || rows.has(String(task.id))) continue
+      rows.set(String(task.id), task)
+      await flushRow(task)
+      written += 1
+    }
+    return written
   }
 
   /** Resolve a stored row against a builtin definition into the page shape. */
@@ -215,5 +281,5 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
     return resolveTask(row, definition, settings)
   }
 
-  return { list, get, put, patch, remove, resolvedFor, get file() { return file } }
+  return { list, get, put, patch, remove, importLegacy, resolvedFor, get file() { return legacyFile } }
 }

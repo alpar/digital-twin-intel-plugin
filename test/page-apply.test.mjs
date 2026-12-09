@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { apply } from '../plugin-page/index.js'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 
 /**
  * Cordis throws on direct context-property reads that were not declared with
@@ -53,7 +56,7 @@ function guardedContext() {
 test('apply never reads inject-gated context properties', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-page-apply-'))
   try {
-    assert.doesNotThrow(() => apply(guardedContext(), { pipelineRoot: dir }))
+    assert.doesNotThrow(() => apply(guardedContext(), { workspaceRoot: dir }))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -73,7 +76,7 @@ test('apply registers the /ddi-page prefix exactly once', () => {
     logger: { info: () => {} },
   }
   try {
-    apply(ctx, { pipelineRoot: dir })
+    apply(ctx, { workspaceRoot: dir })
     assert.equal(registrations, 1)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -108,7 +111,7 @@ test('the mode list drops presets the host marked broken', async () => {
     logger: { info: () => {} },
   }
   try {
-    apply(ctx, { pipelineRoot: dir })
+    apply(ctx, { workspaceRoot: dir })
     assert.equal(typeof handler, 'function', 'the page handler must be registered')
     const response = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v }, end(body) { this.body = body } }
     await handler({ method: 'GET', url: '/ddi-page/modes', headers: {}, on() {} }, response)

@@ -65,7 +65,8 @@ export interface DshContext {
 }
 export interface RunTaskOptions {
     [key: string]: unknown;
-    runRoot?: string;
+    /** The run-record store: the host's `runs` table, or a test fixture path. */
+    runRoot?: unknown;
     pipelineRoot?: string;
     fallbackCwd?: string;
     runtime?: RuntimeLike;
@@ -168,7 +169,7 @@ export declare function lastTurnEnd(session: SessionLike | undefined): TurnEndEv
  * occurrence: without this, the next scheduler tick still sees the task as due
  * and starts a duplicate independent Session after a restart.
  */
-export declare function markSchedulerFired(runRoot: string | undefined, taskId: unknown, finishedAt: string): Promise<void>;
+export declare function markSchedulerFired(runRoot: unknown, taskId: unknown, finishedAt: string): Promise<void>;
 export declare function makeRunId(taskId: unknown): string;
 export declare function runWorkspaceFor(ctx: DshContext, task: TaskRecord, fallbackPath: string): Promise<WorkspaceInfo>;
 /** Copy this run's workspace artifacts to the canonical pipeline root. */
@@ -203,7 +204,7 @@ export declare function toolResultText(content: unknown): string;
 /** Deduplicate by phase + code + message, keep insertion order, cap the panel length. */
 export declare function dedupeErrors(errors: readonly RunErrorEntry[]): RunErrorEntry[];
 /** Write the live (running) row plus its wave/agent placeholders. */
-export declare function writeLiveRun(runRoot: string, record: Record<string, unknown>): void;
+export declare function writeLiveRun(runRoot: unknown, record: Record<string, unknown>): Promise<void>;
 /** Write the terminal run row plus its final wave/agent rows. */
-export declare function writeTerminalRun(runRoot: string, record: SessionRunRecord): void;
+export declare function writeTerminalRun(runRoot: unknown, record: SessionRunRecord): Promise<void>;
 export {};

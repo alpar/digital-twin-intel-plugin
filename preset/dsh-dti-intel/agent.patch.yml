@@ -558,10 +558,12 @@
           - id: ddi-automation
             name: '@alpar/dsh-dti-intel/automation'
             config:
-              # Resolved at load time from the active home / DDI_PIPELINE_ROOT,
-              # never a literal user path. Mirrors lib/paths.js#defaultPipelineRoot.
-              pipelineRoot: !!js "(process.env.DDI_PIPELINE_ROOT || process.env.HERMES_HOME || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline'))"
-              defaultCwd: !!js "(process.env.DDI_PIPELINE_ROOT || process.env.HERMES_HOME || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline'))"
+              # A run's files belong to the workspace its session runs in; there
+              # is no plugin-wide data root. This fallback only covers a run that
+              # has no workspace registered at all (a headless host).
+              defaultCwd: !!js "process.env.DDI_PIPELINE_ROOT || process.env.HERMES_HOME || process.cwd()"
+              # One-time upgrade source: the fixed root older builds wrote to.
+              legacyTaskFile: !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.dsh/automation/digital-twin-intel-pipeline/tasks.json')"
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:

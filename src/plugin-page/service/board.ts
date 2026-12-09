@@ -4,24 +4,28 @@
  * task, run and report lists so the board does not fan out to five endpoints.
  */
 import type { ReportRow } from '../server/index.js'
-import { buildNotices, buildRunHealth, listReports, readRunHistory, summarize } from '../server/index.js'
+import { buildNotices, buildRunHealth, readRunHistory, summarize } from '../server/index.js'
+import type { RunRow } from '../server/runs.js'
 import type { PageContext, PageHandlers, PageRequest, PageTaskRow } from './context.js'
 
 interface BoardWindow {
   reports: ReportRow[]
-  runs: ReturnType<typeof readRunHistory>
+  runs: RunRow[]
 }
 
 /** The shared `days` window: reports by mtime, runs by start time. */
-function collectWindow(ctx: PageContext, days: number): BoardWindow {
-  let reports = listReports(ctx.reportRoot)
+async function collectWindow(ctx: PageContext, days: number): Promise<BoardWindow> {
+  // Both sides read the storage domain: the report index and the run records.
+  // No filesystem scan, so a workspace that was cleaned or moved cannot make
+  // the board disagree with what the runs actually recorded.
+  let reports = await ctx.reportIndex()
   let runs = readRunHistory(ctx.runRoot, ctx.runScanLimit)
   if (days > 0) {
     // Same window rule as /reports: report files by mtime, runs by start.
     const cutoff = Date.now() - days * 86400000
     const isoCut = new Date(cutoff).toISOString().slice(0, 10)
     reports = reports.filter(report => {
-      const at = Date.parse(report.createdAt)
+      const at = Date.parse(String(report.createdAt || ''))
       return Number.isFinite(at) ? at >= cutoff : String(report.date || '') >= isoCut
     })
     runs = runs.filter(run => {
@@ -51,7 +55,7 @@ export function createBoardService(ctx: PageContext): PageHandlers {
 
     async 'board.summary'(request: PageRequest): Promise<void> {
       const days = Number(request.url.searchParams.get('days')) || 0
-      const { reports, runs } = collectWindow(ctx, days)
+      const { reports, runs } = await collectWindow(ctx, days)
       let tasks: PageTaskRow[] = []
       try { tasks = await ctx.listPageTasks() } catch { tasks = [] }
       request.json(200, {
@@ -65,7 +69,7 @@ export function createBoardService(ctx: PageContext): PageHandlers {
 
     async 'board.aggregate'(request: PageRequest): Promise<void> {
       const days = Number(request.url.searchParams.get('days')) || 0
-      const { reports, runs } = collectWindow(ctx, days)
+      const { reports, runs } = await collectWindow(ctx, days)
       let tasks: PageTaskRow[] = []
       try { tasks = await ctx.listPageTasks() } catch { tasks = [] }
       request.json(200, {

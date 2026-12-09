@@ -5,19 +5,24 @@
  * the three tool families. Everything here is created lazily on `apply()`.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { loadTemplates } from './lib/template-engine.js'
 import type { Template } from './lib/template-engine.js'
 import { createTaskStore } from './lib/task-store.js'
+import type { TaskTable } from './lib/task-store.js'
+import { openDomainAccess } from './lib/domain-access.js'
 import { createTaskService } from './lib/task-service.js'
 import { createOwnerLease } from './lib/owner-lease.js'
 import { writeRun } from './lib/run-record.js'
+import type { RunTable as RunTableLike } from './lib/run-record.js'
 import type { TaskService, TaskServiceOptions } from './lib/task-service.js'
 import { createScheduler } from './lib/scheduler.js'
 import type { Scheduler, SchedulerStateInput } from './lib/scheduler.js'
 import { createLauncher } from './lib/subagent-orchestrator.js'
 import { createRunner } from './lib/runner.js'
 import { runTaskInNewSession, isTaskRunning, taskRunState, bindSchedulerState } from './lib/session-runner.js'
+import { runWorkspaceFor } from './lib/session-runner-support.js'
 import type { TaskRecord } from './lib/session-runner.js'
 import { nextFireAt, isDue } from './lib/schedule-calc.js'
 import { notConfigured } from './lib/errors.js'
@@ -27,6 +32,18 @@ import type { AutomationConfig, PluginContext, ToolDeps } from './tools/types.js
 
 export interface AutomationRuntime {
   deps: ToolDeps
+  /**
+   * Import an older build's `tasks.json` into the storage domain.
+   *
+   * Exposed rather than done inside the constructor: the caller decides when
+   * the one-time upgrade runs, and a host that serves no domain simply has
+   * nothing to import into.
+   */
+  importLegacyTasks: () => Promise<number>
+  /** Whether this host serves the storage domain the import would write into. */
+  servesDomain: () => boolean
+  /** Await the domain open so `servesDomain` reflects the real service. */
+  readyDomain: () => Promise<void>
 }
 
 type AutomationTask = TaskRecord
@@ -55,6 +72,10 @@ function serviceOf(ctx: PluginContext, name: string): unknown {
 export function createAutomationRuntime(ctx: PluginContext, config: AutomationConfig): AutomationRuntime {
   const resolved = config
   const templateDir = resolved.templateDir
+  // The plugin's own records live in the host's storage domain, the way CapGen
+  // keeps `capital_automation`. Opening is async, so it starts here and every
+  // reader awaits `ready()` through the accessors below.
+  const domain = openDomainAccess(ctx as unknown as { get?: (name: string) => unknown; logger?: never })
   const t = translator(resolveLocale(resolved.locale))
   // ctx.logger may be absent in minimal hosts; never let logging break a tool call.
   const log = (level: string, message: string, detail?: unknown): void => {
@@ -68,6 +89,121 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
 
   async function templates(): Promise<Template[]> {
     return await loadTemplates(templateDir)
+  }
+
+  /**
+   * One host table, or undefined when this host serves no storage domain.
+   *
+   * Awaits the open attempt so the first read sees real data rather than an
+   * empty table that a later write would then overwrite.
+   */
+  /**
+   * The plugin's own state directory, for things that cannot live in a domain.
+   *
+   * A cross-process lease needs a real directory with per-claim subdirectories;
+   * it is plugin state, not task data, so it sits under the host's storages
+   * area beside the domains rather than inside any task's workspace.
+   */
+  function pluginStateDir(): string {
+    const home = String(process.env.DSH_HOME || '').trim()
+    const base = home.length > 0 ? home : join(homedir(), '.dsh')
+    return join(base, 'storages', 'ddi_automation-locks')
+  }
+
+  /**
+   * Where one task's run records live: inside the workspace it runs in.
+   *
+   * A skipped run still needs a row, and that row belongs with the task's other
+   * artifacts — not in a plugin-wide directory the run itself cannot write to.
+   */
+  function runRootFor(_task: Record<string, unknown>): unknown {
+    // Run records are persistent data: they go to the storage domain, not into
+    // a workspace that may be cleaned or replaced.
+    return runTable()
+  }
+
+  const memoryRuns = new Map<string, unknown>()
+  const runTableProxy: RunTableLike = {
+    get: key => (domain.tableNow('runs') as RunTableLike | undefined)?.get(key) ?? memoryRuns.get(key),
+    put: async (key, value) => {
+      const host = domain.tableNow('runs') as RunTableLike | undefined
+      if (host !== undefined) { await host.put(key, value); return }
+      memoryRuns.set(key, value)
+    },
+    delete: async key => {
+      const host = domain.tableNow('runs') as RunTableLike | undefined
+      if (host !== undefined) { await host.delete(key); return }
+      memoryRuns.delete(key)
+    },
+    entries: () => (domain.tableNow('runs') as RunTableLike | undefined)?.entries() ?? memoryRuns.entries(),
+  }
+  function runTable(): RunTableLike {
+    return runTableProxy
+  }
+
+  /**
+   * The task table.
+   *
+   * Resolved synchronously so the store can be constructed at `apply()` time:
+   * the host's table when this host serves the domain, otherwise an in-memory
+   * one. The choice is made from the service lookup alone — never by waiting on
+   * an async open, because a caller that ran before the open settled would read
+   * an empty table and then write over real data.
+   */
+  /**
+   * A stable table handle that routes to the host domain once it is open.
+   *
+   * `apply()` is synchronous while opening a domain is not, so the store is
+   * constructed before the table exists. This proxy resolves the destination on
+   * every call; the store awaits `ready()` before its first read, so by then it
+   * reads and writes the real table. Before that, an isolated map keeps a
+   * headless or test host working.
+   */
+  const memoryTasks = new Map<string, unknown>()
+  const taskTableProxy: TaskTable = {
+    get: key => hostTaskTable()?.get(key) ?? memoryTasks.get(key),
+    put: async (key, value) => {
+      const host = hostTaskTable()
+      if (host !== undefined) { await host.put(key, value); return }
+      memoryTasks.set(key, value)
+    },
+    delete: async key => {
+      const host = hostTaskTable()
+      if (host !== undefined) { await host.delete(key); return }
+      memoryTasks.delete(key)
+    },
+    entries: () => hostTaskTable()?.entries() ?? memoryTasks.entries(),
+  }
+  function hostTaskTable(): TaskTable | undefined {
+    return domain.tableNow('tasks') as TaskTable | undefined
+  }
+  function taskTable(): TaskTable {
+    return taskTableProxy
+  }
+
+  /** Read the persisted scheduler state from the domain, if it has one. */
+  async function domainState(): Promise<Record<string, unknown> | undefined> {
+    await domain.ready()
+    const stored = domain.domain?.tables.scheduler?.get('state')
+    return isObjectLike(stored) ? stored : undefined
+  }
+
+  /** Persist scheduler state into the domain. */
+  async function writeDomainState(value: Record<string, unknown>): Promise<void> {
+    await domain.ready()
+    await domain.domain?.tables.scheduler?.put('state', value)
+  }
+
+  /**
+   * Every run directory this profile knows about.
+   *
+   * Collected from the task table rather than by scanning the filesystem: a
+   * workspace a task no longer uses is not ours to walk, and a scan of `~/.dsh`
+   * would be both slow and a permission problem in its own right.
+   */
+  function knownRunRoots(): string[] {
+    if (resolved.defaultCwd) return [join(resolved.defaultCwd, 'runs')]
+    return []
   }
 
   // A scheduler tick runs outside any tool call, so remember the latest
@@ -116,8 +252,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     const sessionController = serviceOf(ctx, 'sessionController')
     if (isObjectLike(sessionController) && typeof sessionController.create === 'function' && typeof sessionController.prompt === 'function') {
       return runTaskInNewSession(ctx, task, {
-        runRoot: join(resolved.pipelineRoot, 'runs'),
-        pipelineRoot: resolved.pipelineRoot,
+        runRoot: runTable(),
         fallbackCwd: resolved.defaultCwd,
         runtime: getRuntimeConfig(),
         trigger: 'scheduled',
@@ -143,7 +278,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       parent,
       cwd: resolved.defaultCwd,
     })
-    const runner = createRunner({ launcher, runsRoot: join(resolved.pipelineRoot, 'runs'), ctx: { config: getRuntimeConfig() } })
+    const runner = createRunner({ launcher, runsRoot: join(resolved.defaultCwd, 'runs'), ctx: { config: getRuntimeConfig() } })
     return runner({
       taskId: task.id,
       title: task.title,
@@ -153,10 +288,15 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     })
   }
 
-  // Sidecar store + service: the local task table is the single source of
-  // truth since S7; the service owns CRUD and delegates execution to the
-  // Runner seam above.
-  const store = createTaskStore({ root: resolved.pipelineRoot })
+  // The task table is host-owned data (storage domain), the single source of
+  // truth since S7; the service owns CRUD and delegates execution to the Runner
+  // seam above. A `tasks.json` from an older build is imported once on first
+  // read, then never touched again.
+  const store = createTaskStore({
+    table: () => taskTable(),
+    ready: () => domain.ready(),
+    legacyFile: String(resolved.legacyTaskFile || ''),
+  })
   let servicePromise: Promise<TaskService> | undefined
   async function service(): Promise<TaskService> {
     if (servicePromise !== undefined) return servicePromise
@@ -215,23 +355,23 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     lastHandled: {} as Record<string, string>,
   }
   bindSchedulerState(schedulerState)
-  const schedulerFile = join(resolved.pipelineRoot, 'runs', 'scheduler.json')
   let schedulerHydrated = false
   async function hydrateSchedulerState(): Promise<void> {
     if (schedulerHydrated) return
     schedulerHydrated = true
-    try {
-      const parsed: unknown = JSON.parse(await readFile(schedulerFile, 'utf8'))
-      const state = isObjectLike(parsed) ? parsed : {}
-      if (isObjectLike(state.lastFiredAt)) Object.assign(schedulerState.lastFiredAt, state.lastFiredAt)
-      if (isObjectLike(state.leases)) Object.assign(schedulerState.leases, state.leases)
-      if (isObjectLike(state.lastHandled)) Object.assign(schedulerState.lastHandled, state.lastHandled)
-    } catch { /* first run: no state file yet */ }
+    const state = await domainState()
+    if (state === undefined) return
+    if (isObjectLike(state.lastFiredAt)) Object.assign(schedulerState.lastFiredAt, state.lastFiredAt)
+    if (isObjectLike(state.leases)) Object.assign(schedulerState.leases, state.leases)
+    if (isObjectLike(state.lastHandled)) Object.assign(schedulerState.lastHandled, state.lastHandled)
   }
   async function persistSchedulerState(): Promise<void> {
     try {
-      await mkdir(dirname(schedulerFile), { recursive: true })
-      await writeFile(schedulerFile, JSON.stringify({ lastFiredAt: schedulerState.lastFiredAt, leases: schedulerState.leases, lastHandled: schedulerState.lastHandled }, null, 2), 'utf8')
+      await writeDomainState({
+        lastFiredAt: schedulerState.lastFiredAt,
+        leases: schedulerState.leases,
+        lastHandled: schedulerState.lastHandled,
+      })
     } catch (error) {
       log('warn', 'scheduler_state_persist_failed', { message: messageOf(error) })
     }
@@ -271,7 +411,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   // One process per profile owns the schedule; the rest stand by. The lease
   // lives beside the scheduler state so both survive together.
   const ownerLease = createOwnerLease({
-    directory: join(resolved.pipelineRoot, 'runs', 'owner'),
+    directory: join(pluginStateDir(), 'owner'),
     ownerId: `owner-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
     leaseMs: Number(resolved.schedulerLeaseMs) > 0 ? Number(resolved.schedulerLeaseMs) : 30 * 60_000,
     profileKey: 'desktop',
@@ -308,7 +448,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     // instead of looking like nothing ever happened.
     onSkipped: async (task, info) => {
       try {
-        writeRun(join(resolved.pipelineRoot, 'runs'), {
+        await writeRun(await runRootFor(task), {
           runId: `skipped-${String(task.id)}-${Date.now().toString(36)}`,
           taskId: String(task.id || ''),
           title: String(task.title || task.id || ''),
@@ -341,12 +481,18 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   if (resolved.useOwnScheduler === true) scheduler.start({ intervalMs: resolved.schedulerIntervalMs })
 
   return {
+    importLegacyTasks: () => store.importLegacy(),
+    servesDomain: () => domain.served,
+    readyDomain: () => domain.ready(),
     deps: {
       t,
       log,
       templates,
       service,
-      config: { pipelineRoot: resolved.pipelineRoot, timezone: resolved.timezone },
+      config: { timezone: resolved.timezone },
+      // Startup reconcile has to visit every workspace that owns run records:
+      // there is no single directory they all live under any more.
+      runRoots: () => knownRunRoots(),
       captureAgent,
       credentials: ctx.credentials,
     },

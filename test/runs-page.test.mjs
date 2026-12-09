@@ -29,7 +29,7 @@ function res() {
 
 function handlerFor(dir, opts = {}) {
   return createPageHandler({
-    pipelineRoot: dir,
+    workspaceRoot: dir,
     ...opts,
   })
 }

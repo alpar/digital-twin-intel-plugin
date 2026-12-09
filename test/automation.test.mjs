@@ -5,11 +5,16 @@ import { tmpdir } from 'node:os'
 import { rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../automation/index.js'
+import { fakeStorageDomain } from './helpers/memory-task-table.mjs'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 function fakeCtx() {
   const registered = []
+  const domain = fakeStorageDomain()
   const calls = { create: [], list: 0 }
   const secrets = new Map()
   return {
@@ -38,7 +43,7 @@ const config = {
   templateDir: join(ROOT, 'automation/templates'),
   // Isolated per test process: the task table is a real file now, so sharing
   // one root across parallel test files corrupts it via the atomic-write tmp.
-  pipelineRoot: join(tmpdir(), 'ddi-automation-test-' + process.pid),
+  workspaceRoot: join(tmpdir(), 'ddi-automation-test-' + process.pid),
   defaultCwd: '/tmp/work',
   timezone: 'Asia/Shanghai',
 }

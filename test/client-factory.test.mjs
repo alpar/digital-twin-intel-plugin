@@ -29,6 +29,9 @@ function loadFactory(file) {
 }
 
 import { readFileSync } from 'node:fs'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 
 const stubComponent = () => null
 const primitives = new Proxy({}, { get: () => stubComponent })

@@ -50,11 +50,15 @@ export interface TemplateArgs {
   runId?: string
   week?: string
   month?: string
-  pipelineRoot?: string
+  workspaceRoot?: string
 }
 
 export interface TemplateConfig {
-  pipelineRoot: string
+  /**
+   * Workspace a preview is rendered against. A preview is a sample, so it names
+   * the caller's own workspace; nothing is stored from it.
+   */
+  workspaceRoot: string
 }
 
 export interface TemplateDefaults {
@@ -62,7 +66,7 @@ export interface TemplateDefaults {
   runId: string
   week: string
   month: string
-  pipelineRoot: string
+  workspaceRoot: string
   reportRoot: string
 }
 
@@ -243,7 +247,7 @@ export function defaultVars(template: Template, args: TemplateArgs, config: Temp
     runId,
     week,
     month,
-    pipelineRoot: args.pipelineRoot || config.pipelineRoot,
-    reportRoot: config.pipelineRoot + '/reports',
+    workspaceRoot: args.workspaceRoot || config.workspaceRoot,
+    reportRoot: config.workspaceRoot ? config.workspaceRoot.replace(/\/+$/, '') + '/reports' : '',
   }
 }

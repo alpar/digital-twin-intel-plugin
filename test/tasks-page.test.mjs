@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -29,7 +32,7 @@ function handler(overrides = {}) {
   return {
     dir,
     h: createPageHandler({
-      pipelineRoot: dir,
+      workspaceRoot: dir,
       // Template creation is the only path now, so the handler needs the root.
       bundledTemplateRoot: join(ROOT, 'automation/templates'),
       profileName: 'desktop',

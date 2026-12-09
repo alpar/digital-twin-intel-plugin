@@ -32,8 +32,14 @@ export interface PluginContext {
 /** Resolved plugin config handed to `apply`; schema defaults fill the rest. */
 export interface AutomationConfig {
     templateDir: string;
-    pipelineRoot: string;
+    /**
+     * Workspace used when a run has no workspace of its own (a headless host, or
+     * a task created before workspaces were required). A run's files always land
+     * in its workspace; this is only the fallback for "no workspace at all".
+     */
     defaultCwd: string;
+    /** Older build's `tasks.json` to import once; empty means none. */
+    legacyTaskFile?: string;
     timezone?: string;
     locale?: string;
     useOwnScheduler?: boolean;
@@ -41,9 +47,8 @@ export interface AutomationConfig {
     schedulerLeaseMs?: number;
     subagentProvider?: string;
 }
-/** Config slice the tools read (template defaults plus preview timezone). */
+/** Config slice the tools read (preview timezone only). */
 export interface ToolConfig {
-    pipelineRoot: string;
     timezone?: string;
 }
 export type Translator = (key: unknown, vars?: Record<string, unknown>) => string;
@@ -53,6 +58,8 @@ export interface ToolDeps {
     log: (level: string, message: string, detail?: unknown) => void;
     templates: () => Promise<Template[]>;
     service: () => Promise<TaskService>;
+    /** Directories that may hold run records, for startup reconciliation. */
+    runRoots?: () => string[];
     config: ToolConfig;
     captureAgent: (exec: unknown) => void;
     credentials: CredentialsLike;

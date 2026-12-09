@@ -41,9 +41,29 @@ export interface AgentRow extends AgentRecordInput {
     role: string;
     status: string;
 }
+/**
+ * Where run records live: the host's storage domain.
+ *
+ * A run record is persistent data — it must survive a workspace being cleaned,
+ * moved, or replaced, so it cannot live in the task workspace. It lives in the
+ * `runs` table beside the task table instead, one record per run id (updated in
+ * place as the run progresses). The wave and agent layers ride inside that
+ * record: they are small and always read together with it.
+ *
+ * A string root is still accepted so a test can point at a scratch directory;
+ * that path is only ever a test fixture, never a production location.
+ */
+export interface RunTable {
+    get(key: string): unknown;
+    put(key: string, value: unknown): Promise<void>;
+    delete(key: string): Promise<void>;
+    entries(): IterableIterator<[string, unknown]>;
+}
+/** True when the value is a host table rather than a filesystem root. */
+export declare function isRunTable(value: unknown): value is RunTable;
 /** Append one run-level record to <runRoot>/runs.jsonl. */
-export declare function writeRun(runRoot: unknown, record?: RunRecordInput): RunRow;
+export declare function writeRun(runRoot: unknown, record?: RunRecordInput): Promise<RunRow>;
 /** Append one wave-level record to <runRoot>/<runId>/waves.jsonl. */
-export declare function writeWave(runRoot: unknown, runId: unknown, wave?: WaveRecordInput): WaveRow;
+export declare function writeWave(runRoot: unknown, runId: unknown, wave?: WaveRecordInput): Promise<WaveRow>;
 /** Append one agent/role-level record to <runRoot>/<runId>/agents.jsonl. */
-export declare function writeAgent(runRoot: unknown, runId: unknown, agent?: AgentRecordInput): AgentRow;
+export declare function writeAgent(runRoot: unknown, runId: unknown, agent?: AgentRecordInput): Promise<AgentRow>;

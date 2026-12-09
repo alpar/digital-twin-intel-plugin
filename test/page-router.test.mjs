@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -80,7 +83,7 @@ function boardFixture() {
 test('dispatcher returns 404 for unknown routes and 405 for unsupported methods', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
   try {
-    const handler = createPageHandler({ pipelineRoot: dir })
+    const handler = createPageHandler({ workspaceRoot: dir })
     const unknown = await call(handler, 'GET', '/ddi-page/nope')
     assert.equal(unknown.status, 404)
     assert.deepEqual(unknown.body, { error: 'not_found', path: '/ddi-page/nope' })
@@ -101,7 +104,7 @@ test('dispatcher returns 404 for unknown routes and 405 for unsupported methods'
 test('dispatcher refuses an oversized body before buffering it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
   try {
-    const handler = createPageHandler({ pipelineRoot: dir })
+    const handler = createPageHandler({ workspaceRoot: dir })
     let readStarted = false
     const oversized = {
       method: 'POST',
@@ -122,7 +125,7 @@ test('dispatcher refuses an oversized body before buffering it', async () => {
 test('dispatcher maps invalid JSON and domain errors to stable codes', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
   try {
-    const handler = createPageHandler({ pipelineRoot: dir })
+    const handler = createPageHandler({ workspaceRoot: dir })
     const badJson = await call(handler, 'POST', '/ddi-page/task/create', '{not json')
     assert.equal(badJson.status, 400)
     assert.equal(badJson.body.error, 'invalid_json')
@@ -158,17 +161,17 @@ test('dispatcher maps invalid JSON and domain errors to stable codes', async () 
 test('authorizer fails closed and maps 401/403', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
   try {
-    const throwing = createPageHandler({ pipelineRoot: dir, authorize: () => { throw new Error('boom') } })
+    const throwing = createPageHandler({ workspaceRoot: dir, authorize: () => { throw new Error('boom') } })
     const unauthorized = await call(throwing, 'GET', '/ddi-page/reports')
     assert.equal(unauthorized.status, 401)
     assert.deepEqual(unauthorized.body, { error: 'unauthorized' })
 
-    const forbidding = createPageHandler({ pipelineRoot: dir, authorize: () => 403 })
+    const forbidding = createPageHandler({ workspaceRoot: dir, authorize: () => 403 })
     const forbidden = await call(forbidding, 'GET', '/ddi-page/reports')
     assert.equal(forbidden.status, 403)
     assert.deepEqual(forbidden.body, { error: 'forbidden' })
 
-    const open = createPageHandler({ pipelineRoot: dir })
+    const open = createPageHandler({ workspaceRoot: dir })
     const allowed = await call(open, 'GET', '/ddi-page/reports')
     assert.equal(allowed.status, 200)
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -178,7 +181,7 @@ test('opening a report hands the rendered .html to the host opener', async () =>
   const dir = boardFixture()
   const opened = []
   try {
-    const handler = createPageHandler({ pipelineRoot: dir, openPath: path => { opened.push(path) } })
+    const handler = createPageHandler({ workspaceRoot: dir, openPath: path => { opened.push(path) } })
     const openedRes = await call(handler, 'POST', '/ddi-page/report/open', { date: '2026-12-05' })
     assert.equal(openedRes.status, 200)
     assert.equal(openedRes.body.ok, true)
@@ -199,7 +202,7 @@ test('opening a report hands the rendered .html to the host opener', async () =>
 test('/board returns the full home-page aggregate in one response', async () => {
   const dir = boardFixture()
   try {
-    const handler = createPageHandler({ pipelineRoot: dir })
+    const handler = createPageHandler({ workspaceRoot: dir })
     const board = await call(handler, 'GET', '/ddi-page/board')
     assert.equal(board.status, 200)
     assert.deepEqual(Object.keys(board.body).sort(), [
@@ -233,7 +236,7 @@ test('/board returns the full home-page aggregate in one response', async () => 
 test('/board is empty-safe on a fresh pipeline root', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
   try {
-    const handler = createPageHandler({ pipelineRoot: dir })
+    const handler = createPageHandler({ workspaceRoot: dir })
     const board = await call(handler, 'GET', '/ddi-page/board')
     assert.equal(board.status, 200)
     assert.equal(board.body.ok, true)
@@ -247,7 +250,7 @@ test('/board is empty-safe on a fresh pipeline root', async () => {
 test('feishu test route reports NO_REPORT when no report exists', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
   try {
-    const handler = createPageHandler({ pipelineRoot: dir })
+    const handler = createPageHandler({ workspaceRoot: dir })
     const response = res()
     await handler(req('POST', '/ddi-page/feishu/test', {}), response)
     assert.equal(response.statusCode, 400)
@@ -284,7 +287,7 @@ test('apply keeps name/apply exports and registers the page prefix', async () =>
     },
     logger: { info() {} },
   }
-  host.apply(ctx, { pipelineRoot: '/tmp/ddi-apply-test' })
+  host.apply(ctx, { workspaceRoot: '/tmp/ddi-apply-test' })
   assert.equal(registration.kind, 'prefix')
   assert.equal(registration.path, '/ddi-page')
   const response = res()

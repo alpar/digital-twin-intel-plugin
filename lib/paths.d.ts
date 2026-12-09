@@ -31,7 +31,31 @@ interface TestHooks {
     pathTail(value: unknown): string;
     firstExisting(candidates: readonly string[], exists: ExistsFn): string;
 }
-export declare function defaultPipelineRoot(env?: EnvLike, home?: string): string;
+/**
+ * The root a deployment explicitly configured, or '' when it configured none.
+ *
+ * '' is the normal answer. A run's files belong to the Workspace its session
+ * runs in, and the sandbox's writable boundary IS that workspace. A second root
+ * outside it can only be written after an escalation, which an unattended run
+ * is forbidden to request — so defaulting to one guaranteed a denial on every
+ * run that touched it. This reads only what an operator spelled out.
+ */
+export declare function explicitPipelineRoot(env?: EnvLike, home?: string): string;
+/**
+ * The fixed root older builds wrote to (`~/.dsh/automation/<dirname>`).
+ *
+ * A migration source only, never a destination: an install upgraded from those
+ * builds keeps its task table, runs and reports there, so the first read has to
+ * find them once and move them into the workspace. New runs never write here.
+ */
+export declare function legacyPipelineRoot(env?: EnvLike, home?: string): string;
+/**
+ * The root a caller may still be pointed at, for one-time migration reads.
+ *
+ * Empty means "nothing to migrate": a fresh install has no legacy directory.
+ * Callers must treat the value as read-only and never as a write target.
+ */
+export declare function migrationRoot(env?: EnvLike, home?: string): string;
 export declare function expandHome(value: unknown, home?: string): string;
 /** Distinct profile roots: the active one plus every installed profile. */
 export declare function profileDirs(env?: EnvLike, home?: string, listing?: readonly DirEntryLike[]): string[];
@@ -40,16 +64,20 @@ export declare function resolveProfileBin(name: string, options?: ResolveOptions
 /** Find an installed package directory across profiles. */
 export declare function resolveProfilePackage(packageName: string, options?: ResolveOptions): string;
 /**
- * Rewrite any machine-specific pipeline root found inside text to `target`.
+ * Rewrite a stale pipeline root found inside text to `target`.
  *
- * Matches literal absolute roots, `~/.dsh/...` spellings and the shipped
- * `<PIPELINE_ROOT>` placeholder. Relative paths and unrelated absolutes stay
- * byte-identical, so a path such as `/tmp/report.md` is never touched.
+ * This exists only to clean up text written by older builds: a stored task may
+ * still carry the machine-specific root it was created with. `target` is
+ * required, because the honest destination is always the caller's own
+ * workspace — there is no deployment-wide default left to fall back to. With no
+ * target the text is returned untouched rather than rewritten to a path nobody
+ * chose.
+ * @param text - text that may embed an old root.
+ * @param target - the workspace path to rewrite onto; '' leaves the text alone.
+ * @param options - environment/home overrides for the legacy spellings.
+ * @returns the text with every old root spelling replaced.
  */
 export declare function normalizePipelinePaths(text: unknown, target?: string, options?: NormalizeOptions): string;
-/** Feature-file check used by the skill's root-discovery protocol. */
-export declare function looksLikePipelineRoot(path: unknown, options?: CommonOptions): boolean;
-export declare function discoverPipelineRoot(options?: DiscoverOptions): string;
 export declare function displayPath(path: unknown, home?: string): string;
 export declare const __test__: TestHooks;
 export {};

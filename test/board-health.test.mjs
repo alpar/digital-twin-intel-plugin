@@ -63,7 +63,7 @@ test('buildRunHealth is empty-safe', () => {
 
 test('/summary returns health and cards in one aggregate', async () => {
   const h = createPageHandler({
-    pipelineRoot: '/tmp/ddi-summary-test',
+    workspaceRoot: '/tmp/ddi-summary-test',
     schedule: () => ({ list: async () => ({ items: [] }) }),
   })
   const r = res()
@@ -93,7 +93,7 @@ test('/summary?days narrows the report and run counters to the window', async ()
     writeFileSync(join(dir, 'runs', 'runs.jsonl'),
       JSON.stringify({ runId: 'r1', startedAt: iso(1 * day), status: 'succeeded', errorCount: 0 }) + '\n' +
       JSON.stringify({ runId: 'r2', startedAt: iso(200 * day), status: 'failed', errorCount: 3 }) + '\n')
-    const handler = createPageHandler({ pipelineRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
+    const handler = createPageHandler({ workspaceRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
     const get = async url => { const r = res(); await handler({ method: 'GET', url, headers: {} }, r); return JSON.parse(r.body) }
     const all = await get('/ddi-page/summary')
     assert.equal(all.reportCount, 2, 'all reports counted without a window')
@@ -135,7 +135,7 @@ test('/report/html renders HTML and prefers a sibling .html file', async () => {
     mkdirSync(join(dir, 'reports'), { recursive: true })
     writeFileSync(join(dir, 'reports', '2026-12-05-demo.md'),
       '# 数字孪生情报\n\n> 2026-12-05 | 共 1 条\n\n### 1. 某平台发布 🏗️\n- **来源：** 媒体 A · 2026-12-05\n摘要正文。\n')
-    const handler = createPageHandler({ pipelineRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
+    const handler = createPageHandler({ workspaceRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
     const a = res()
     await handler({ method: 'GET', url: '/ddi-page/report/html?date=2026-12-05-demo', headers: {} }, a)
     assert.equal(a.statusCode, 200)

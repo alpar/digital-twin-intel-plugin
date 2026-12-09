@@ -1,35 +1,39 @@
 import test from 'node:test'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTaskStore } from '../automation/lib/task-store.js'
+import { memoryTaskTable } from './helpers/memory-task-table.mjs'
 
-async function scratch() {
-  const dir = await mkdtemp(join(tmpdir(), 'ddi-store-'))
-  return { dir, file: join(dir, 'tasks.json') }
+/** A store over an isolated in-memory table, plus an optional legacy file. */
+function scratch() {
+  const dir = ''
+  return { dir, table: memoryTaskTable() }
 }
 
 test('store persists tasks and round-trips them', async () => {
-  const { dir, file } = await scratch()
+  const { table } = scratch()
   let clock = Date.parse('2026-12-03T00:00:00Z')
-  const store = createTaskStore({ file, now: () => clock })
+  const store = createTaskStore({ table: () => table, now: () => clock })
   await store.put({ id: 't1', origin: 'custom', state: 'active', category: 'daily', title: 'A' })
   clock += 1000
   await store.put({ id: 't2', origin: 'builtin', state: 'dormant', category: 'weekly', title: 'B' })
   const rows = await store.list()
   assert.deepEqual(rows.map(r => r.id), ['t1', 't2'])
   assert.equal(rows[1].createdAt, '2026-12-03T00:00:01.000Z')
-  const raw = JSON.parse(await readFile(file, 'utf8'))
-  assert.equal(raw.schemaVersion, 1)
-  assert.equal(raw.tasks.length, 2)
-  await rm(dir, { recursive: true, force: true })
+  // The host table holds both rows; nothing is written to a file of our own.
+  assert.equal(table.snapshot().length, 2)
+  assert.equal(table.snapshot()[0].schemaVersion, 1)
 })
 
 test('patch preserves identity and bumps updatedAt; remove deletes', async () => {
-  const { dir, file } = await scratch()
+  const { table } = scratch()
   let clock = 1000
-  const store = createTaskStore({ file, now: () => clock })
+  const store = createTaskStore({ table: () => table, now: () => clock })
   await store.put({ id: 't1', origin: 'custom', state: 'active', category: 'daily', title: 'A' })
   clock += 500
   const patched = await store.patch('t1', row => ({ ...row, category: 'monthly' }))
@@ -40,33 +44,25 @@ test('patch preserves identity and bumps updatedAt; remove deletes', async () =>
   assert.equal(await store.remove('t1'), true)
   assert.equal(await store.remove('t1'), false)
   assert.equal((await store.list()).length, 0)
-  await rm(dir, { recursive: true, force: true })
 })
 
 test('serialize prevents interleaved writes', async () => {
-  const { dir, file } = await scratch()
-  const store = createTaskStore({ file })
+  const { table } = scratch()
+  const store = createTaskStore({ table: () => table })
   await Promise.all([
     store.put({ id: 'a', origin: 'custom', state: 'active', category: 'daily', title: 'A' }),
     store.put({ id: 'b', origin: 'custom', state: 'active', category: 'daily', title: 'B' }),
     store.put({ id: 'c', origin: 'custom', state: 'active', category: 'daily', title: 'C' }),
   ])
-  const raw = JSON.parse(await readFile(file, 'utf8'))
-  assert.deepEqual(raw.tasks.map(t => t.id).sort(), ['a', 'b', 'c'])
-  await rm(dir, { recursive: true, force: true })
+  assert.deepEqual(table.snapshot().map(t => t.id).sort(), ['a', 'b', 'c'])
 })
 
 test('repair clamps stored limits on read instead of failing the table', async () => {
-  const { dir, file } = await scratch()
-  await writeFile(file, JSON.stringify({
-    schemaVersion: 1,
-    tasks: [
-      { id: 'ok', origin: 'custom', state: 'active', category: 'daily', title: 'OK' },
-      { id: 'bad', origin: 'weird', state: '??', category: 'daily', title: 'BAD',
-        limits: { runTimeoutMinutes: 9999, idleTimeoutMinutes: -5 } },
-    ],
-  }), 'utf8')
-  const store = createTaskStore({ file })
+  const { table } = scratch()
+  table.put('ok', { id: 'ok', origin: 'custom', state: 'active', category: 'daily', title: 'OK' })
+  table.put('bad', { id: 'bad', origin: 'weird', state: '??', category: 'daily', title: 'BAD',
+    limits: { runTimeoutMinutes: 9999, idleTimeoutMinutes: -5 } })
+  const store = createTaskStore({ table: () => table })
   const rows = await store.list()
   assert.equal(rows.length, 2)
   const bad = rows.find(r => r.id === 'bad')
@@ -74,22 +70,22 @@ test('repair clamps stored limits on read instead of failing the table', async (
   assert.equal(bad.state, 'active')
   assert.equal(bad.limits.runTimeoutMinutes, 120)
   assert.equal(bad.limits.idleTimeoutMinutes, 1)
-  await rm(dir, { recursive: true, force: true })
 })
 
 test('a fresh store with no file starts empty', async () => {
-  const { dir, file } = await scratch()
-  const store = createTaskStore({ file })
+  const { table } = scratch()
+  const store = createTaskStore({ table: () => table })
   assert.deepEqual(await store.list(), [])
   assert.equal(await store.get('missing'), undefined)
-  await rm(dir, { recursive: true, force: true })
 })
 
-test('a row written before the version field is migrated and stamped', async () => {
-  // Repair-on-read fixes values; a migration fixes shape. A legacy row has no
-  // version at all, and every write has to leave a baseline behind.
-  const { dir, file } = await scratch()
+test('an older tasks.json is imported once, explicitly', async () => {
+  // Repair-on-read fixes values; a migration fixes shape. The import is the one
+  // path that still reads a file, and it must be idempotent: a second run cannot
+  // clobber a row edited after the first.
+  const dir = await mkdtemp(join(tmpdir(), 'ddi-store-'))
   try {
+    const file = join(dir, 'tasks.json')
     await writeFile(file, JSON.stringify({
       schemaVersion: 1,
       tasks: [{
@@ -98,15 +94,17 @@ test('a row written before the version field is migrated and stamped', async () 
       }],
     }), 'utf8')
 
-    const store = createTaskStore({ file })
+    const table = memoryTaskTable()
+    const store = createTaskStore({ table: () => table, legacyFile: file })
+    assert.equal(await store.importLegacy(), 1, 'one row imported')
     const rows = await store.list()
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0].schemaVersion, 1, 'a legacy row is stamped on read')
+    assert.equal(rows[0].schemaVersion, 1, 'a legacy row is stamped on import')
     assert.equal(rows[0].keepMe, 'forward-compatible', 'unknown fields survive')
     assert.equal(rows[0].title, '旧记录')
 
-    // Stamping is idempotent: reading again must not double-apply.
-    const again = await store.list()
-    assert.equal(again[0].schemaVersion, 1)
+    // Idempotent: an edit survives a second import.
+    await store.patch('legacy-1', row => ({ ...row, title: '改过' }))
+    assert.equal(await store.importLegacy(), 0, 'nothing re-imported')
+    assert.equal((await store.get('legacy-1')).title, '改过')
   } finally { await rm(dir, { recursive: true, force: true }) }
 })

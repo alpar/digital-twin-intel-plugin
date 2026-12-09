@@ -39,17 +39,21 @@ export interface TemplateArgs {
     runId?: string;
     week?: string;
     month?: string;
-    pipelineRoot?: string;
+    workspaceRoot?: string;
 }
 export interface TemplateConfig {
-    pipelineRoot: string;
+    /**
+     * Workspace a preview is rendered against. A preview is a sample, so it names
+     * the caller's own workspace; nothing is stored from it.
+     */
+    workspaceRoot: string;
 }
 export interface TemplateDefaults {
     date: string;
     runId: string;
     week: string;
     month: string;
-    pipelineRoot: string;
+    workspaceRoot: string;
     reportRoot: string;
 }
 interface ParsedFrontmatter {

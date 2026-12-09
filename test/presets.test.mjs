@@ -150,11 +150,19 @@ test('patch JS expressions evaluate without a require binding', async () => {
     evaluate()
   }
   const rootExpr = expressions.find(e => e.includes('DDI_PIPELINE_ROOT'))
-  assert.ok(rootExpr, 'pipelineRoot must be derived at load time')
+  assert.ok(rootExpr, 'the default cwd must be derived at load time')
   assert.equal(rootExpr.includes('require('), false, 'must not use require in patch expressions')
   const value = new Function('process', 'baseUrl', 'return (' + rootExpr + ')')(
-    { ...process, env: { DDI_PIPELINE_ROOT: '', HERMES_HOME: '' } },
+    { ...process, env: { DDI_PIPELINE_ROOT: '', HERMES_HOME: '' }, cwd: () => '/tmp/fallback' },
     baseUrl,
   )
-  assert.equal(value, join(process.env.HOME || process.env.USERPROFILE || '', '.dsh/automation/digital-twin-intel-pipeline'))
+  // No plugin-wide data root: with no explicit override the fallback is the
+  // process directory, which is what a host without a workspace resolves to.
+  assert.equal(value, '/tmp/fallback', 'no fixed pipeline root is assumed')
+  // An explicit override still wins: existing installs keep their data.
+  const overridden = new Function('process', 'baseUrl', 'return (' + rootExpr + ')')(
+    { ...process, env: { DDI_PIPELINE_ROOT: '/srv/dti', HERMES_HOME: '' } },
+    baseUrl,
+  )
+  assert.equal(overridden, '/srv/dti')
 })

@@ -4,13 +4,14 @@
  * plumbing moved out of the monolith.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { checkDailyReport } from '../../automation/lib/report-gate.js'
 import { categoriesForDomain, domainOfReportFile } from '../../automation/lib/report-contract.js'
 import { ERROR_CODES } from '../contract.js'
 import { pageByCursor, parsePaging } from '../server/paging.js'
 import { badRequest } from '../errors.js'
 import {
-  listReports,
+  listReportsAcross,
   readReport,
   renderReportHtml,
   reportDigest,
@@ -36,9 +37,32 @@ function renderReportHtmlFile(file: string, date: string): { html: string; htmlF
 }
 
 export function createReportsService(ctx: PageContext): PageHandlers {
+  /** Locate one report by date across every workspace that may own it. */
+  const findReport = async (date: string): Promise<string | undefined> => {
+    // Resolve through the index so a report is opened from the workspace that
+    // actually produced it, not from a directory that happens to exist.
+    for (const row of await ctx.reportIndex()) {
+      const key = String(row.key || '')
+      if (key !== date && !key.startsWith(date)) continue
+      const root = String(row.workspacePath || '')
+      const file = String(row.file || '')
+      if (root && file) return join(root, 'reports', file)
+    }
+    for (const root of await ctx.reportRoots()) {
+      const file = resolveReportPath(join(root, 'reports'), date)
+      if (file) return file
+    }
+    return undefined
+  }
+  const readAny = async (date: string): Promise<string | undefined> => {
+    const file = await findReport(date)
+    if (!file) return undefined
+    return readReport(file.replace(/[\\/][^\\/]+$/, ''), date)
+  }
   return {
-    'reports.list'(request: PageRequest): void {
-      const all = listReports(ctx.reportRoot)
+    async 'reports.list'(request: PageRequest): Promise<void> {
+      // The index lives in the storage domain; bodies stay in their workspaces.
+      const all = await ctx.reportIndex()
       const days = Number(request.url.searchParams.get('days')) || 0
       const paging = parsePaging(request.url, 20)
       let filtered = all
@@ -48,7 +72,7 @@ export function createReportsService(ctx: PageContext): PageHandlers {
         const cutoff = Date.now() - days * 86400000
         const isoCut = new Date(cutoff).toISOString().slice(0, 10)
         filtered = all.filter(report => {
-          const at = Date.parse(report.createdAt)
+          const at = Date.parse(String(report.createdAt || ''))
           return Number.isFinite(at) ? at >= cutoff : String(report.date || '') >= isoCut
         })
       }
@@ -63,9 +87,9 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       })
     },
 
-    'reports.html'(request: PageRequest): void {
+    async 'reports.html'(request: PageRequest): Promise<void> {
       const date = request.url.searchParams.get('date') || ''
-      const file = resolveReportPath(ctx.reportRoot, date)
+      const file = await findReport(date)
       if (!file) {
         request.html(404, '<!doctype html><meta charset="utf-8"><h1>报告不存在 / Report not found</h1>')
         return
@@ -85,7 +109,7 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       // browser. `date` arrives in the query and, from the page, in the body.
       const body = await request.body().catch(() => ({} as Record<string, unknown>))
       const date = String(request.url.searchParams.get('date') || body.date || '')
-      const file = resolveReportPath(ctx.reportRoot, date)
+      const file = await findReport(date)
       if (!file) {
         request.json(404, { error: ERROR_CODES.reportNotFound, date })
         return
@@ -95,9 +119,9 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       request.json(200, { ok: true, path: htmlFile })
     },
 
-    'reports.read'(request: PageRequest): void {
+    async 'reports.read'(request: PageRequest): Promise<void> {
       const date = request.url.searchParams.get('date') || ''
-      const text = readReport(ctx.reportRoot, date)
+      const text = await readAny(date)
       if (text === undefined) {
         request.json(404, { error: ERROR_CODES.reportNotFound, date })
         return
@@ -105,14 +129,14 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       request.json(200, { date, markdown: text })
     },
 
-    'reports.verify'(request: PageRequest): void {
+    async 'reports.verify'(request: PageRequest): Promise<void> {
       // Observable checks live here, not in the prompt: a report that fails
       // these is not accepted, whatever the run claimed.
       const date = request.url.searchParams.get('date') || ''
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         throw badRequest('date must be YYYY-MM-DD')
       }
-      const markdown = readReport(ctx.reportRoot, date)
+      const markdown = await readAny(date)
       if (markdown === undefined) {
         request.json(404, { error: ERROR_CODES.reportNotFound, date })
         return
@@ -120,7 +144,7 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       // Pick the category taxonomy from the report's domain (policy / tech /
       // health / digital-twin), so a non-digital-twin daily is not judged
       // against the wrong categories.
-      const file = resolveReportPath(ctx.reportRoot, date)
+      const file = await findReport(date)
       const categories = categoriesForDomain(file ? domainOfReportFile(file) : '')
       request.json(200, { date, ...checkDailyReport(markdown, { categories }) })
     },

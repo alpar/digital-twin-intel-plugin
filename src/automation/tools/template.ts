@@ -51,7 +51,7 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
       runId: { type: 'string', description: deps.t('params.runId') },
       week: { type: 'string', description: deps.t('params.week') },
       month: { type: 'string', description: deps.t('params.month') },
-      pipelineRoot: { type: 'string', description: deps.t('params.pipelineRoot') },
+      workspaceRoot: { type: 'string', description: deps.t('params.workspaceRoot') },
     },
     output: {
       render: renderJson,
@@ -74,9 +74,9 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
       // scaffolding in the background section. Rendering the body as the order
       // made the preview a wall of run metadata instead of the task itself.
       // The vars are only for this sample render — nothing is stored.
-      const RUN_VARS = ['date', 'week', 'month', 'runId', 'pipelineRoot', 'reportRoot']
+      const RUN_VARS = ['date', 'week', 'month', 'runId', 'workspaceRoot', 'reportRoot']
       const unresolvedList = unresolvedVars(template.body).filter(key => !RUN_VARS.includes(key))
-      const vars = defaultVars(template, args as TemplateArgs, deps.config)
+      const vars = defaultVars(template, args as TemplateArgs, { workspaceRoot: String((args as { workspaceRoot?: unknown }).workspaceRoot || process.cwd()) })
       const sampleAt = Date.parse(String(vars.date) + 'T' + String(template.time || '08:00') + ':00+08:00')
       // Preview must match what a scheduled run actually receives: the layered
       // contract, not the bare template body. One builder for every surface.

@@ -73,10 +73,10 @@ test('wave and agent layers are isolated per runId', () => {
   } finally { done() }
 })
 
-test('records keep extra fields and normalize numbers', () => {
+test('records keep extra fields and normalize numbers', async () => {
   const { root, done } = workspace()
   try {
-    const row = writeRun(root, {
+    const row = await writeRun(root, {
       runId: 'r', taskId: 't', status: 'succeeded', extra: 'kept',
       durationMs: '123', errorCount: '2',
     })
@@ -89,13 +89,13 @@ test('records keep extra fields and normalize numbers', () => {
 
 /* ── typed guards ────────────────────────────────────────────────────────── */
 
-test('every writer requires its identifiers with a typed INVALID_INPUT', () => {
+test('every writer requires its identifiers with a typed INVALID_INPUT', async () => {
   const { root, done } = workspace()
   try {
-    assert.throws(() => writeRun(root, { taskId: 't' }), (error) => error && error.code === 'INVALID_INPUT')
-    assert.throws(() => writeWave(root, '', { wave: 1 }), (error) => error && error.code === 'INVALID_INPUT')
-    assert.throws(() => writeAgent(root, '', { role: 'a' }), (error) => error && error.code === 'INVALID_INPUT')
-    assert.throws(() => writeRun('', { runId: 'x' }), (error) => error && error.code === 'INVALID_INPUT')
+    await assert.rejects(() => writeRun(root, { taskId: 't' }), (error) => error && error.code === 'INVALID_INPUT')
+    await assert.rejects(() => writeWave(root, '', { wave: 1 }), (error) => error && error.code === 'INVALID_INPUT')
+    await assert.rejects(() => writeAgent(root, '', { role: 'a' }), (error) => error && error.code === 'INVALID_INPUT')
+    await assert.rejects(() => writeRun('', { runId: 'x' }), (error) => error && error.code === 'INVALID_INPUT')
   } finally { done() }
 })
 

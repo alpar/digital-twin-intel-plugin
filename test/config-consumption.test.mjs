@@ -6,6 +6,9 @@ import { join } from 'node:path'
 import { apply, getRuntimeConfig } from '../config/index.js'
 import { runOnce } from '../automation/lib/runner.js'
 import { buildRunPrompt, PUSH_GATE_LINE } from '../automation/lib/prompt-builder.js'
+import { tmpdir as _tmp } from 'node:os'
+import { join as _join } from 'node:path'
+process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 
 function tempRoot() {
   return mkdtempSync(join(tmpdir(), 'ddi-config-'))

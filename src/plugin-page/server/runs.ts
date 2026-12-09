@@ -193,8 +193,20 @@ interface RunHistoryCache {
 }
 const RUN_HISTORY_CACHE = new Map<string, RunHistoryCache>()
 
-export function readRunHistory(runRoot: string, limit = 40): RunRow[] {
-  const full = join(runRoot, 'runs.jsonl')
+export function readRunHistory(runRoot: string | { entries(): IterableIterator<[string, unknown]> }, limit = 40): RunRow[] {
+  // A table (the normal case) holds one row per run; a string root is a test
+  // fixture reading a scratch JSONL file.
+  if (typeof runRoot === 'object' && runRoot !== null && typeof runRoot.entries === 'function') {
+    const rows: RunRow[] = []
+    for (const [, value] of runRoot.entries()) {
+      if (!value || typeof value !== 'object') continue
+      rows.push(normalizeRun(value as RunLike))
+    }
+    rows.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0))
+    return rows.slice(0, Math.max(1, Number(limit) || 40))
+  }
+  const root = runRoot as string
+  const full = join(root, 'runs.jsonl')
   let info
   try {
     info = statSync(full)
@@ -298,6 +310,37 @@ function normalizeRun(row: RunLike): RunRow {
  * so the page degrades instead of throwing. Rows come back in wave order, which
  * is the order the runner executes them in.
  */
+/**
+ * Run history across every workspace that owns run records.
+ *
+ * A run writes its `runs.jsonl` into its own workspace, so a single directory
+ * can no longer describe the history. Rows are deduplicated by `runId`, newest
+ * first, and the caller's limit applies to the merged result rather than to
+ * each file separately.
+ * @param roots - workspace roots that may hold runs.
+ * @param limit - maximum rows to return.
+ * @returns merged run rows, newest first.
+ */
+export function readRunHistoryAcross(roots: readonly string[], limit = 40): RunRow[] {
+  const byRun = new Map<string, RunRow>()
+  const bounded = Math.max(1, Number(limit) || 40)
+  for (const root of roots) {
+    if (!root) continue
+    for (const row of readRunHistory(root, bounded)) {
+      const key = String((row as { runId?: unknown }).runId || '')
+      if (key.length === 0) continue
+      const previous = byRun.get(key)
+      if (previous === undefined) { byRun.set(key, row); continue }
+      const at = String((row as { startedAt?: unknown }).startedAt || '')
+      const before = String((previous as { startedAt?: unknown }).startedAt || '')
+      if (at > before) byRun.set(key, row)
+    }
+  }
+  return [...byRun.values()]
+    .sort((a, b) => String((b as { startedAt?: unknown }).startedAt || '').localeCompare(String((a as { startedAt?: unknown }).startedAt || '')))
+    .slice(0, bounded)
+}
+
 export function readWaveHistory(runRoot: string, runKey: unknown): WaveRow[] {
   const key = String(runKey ?? '').trim()
   // A path segment, never a path: reject separators and dot segments outright.

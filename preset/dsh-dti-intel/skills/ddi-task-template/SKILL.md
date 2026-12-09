@@ -22,22 +22,22 @@ description: DTi 新闻情报站（DDI）任务模板创建指引：在对话里
 
 | 类型 | 存放路径 | 用途 | 是否改代码/测试 |
 |---|---|---|---|
-| 用户 JSON 模板（推荐用于自定义） | `<pipelineRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
+| 用户 JSON 模板（推荐用于自定义） | 任务工作区内的 `templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
 | 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是：需更新 `test/templates.test.mjs` 的内置 id 列表 |
 
-- `pipelineRoot` 默认 `~/.dsh/automation/digital-twin-intel-pipeline`（`DDI_PIPELINE_ROOT` 可覆盖）。
-- 「从模板创建」列表 = `listTemplates(<pipelineRoot>/templates)`（`.json`）+ `listMarkdownTemplates(打包 automation/templates)`（`.md`）。
+- 没有插件级数据根：用户模板放任务工作区的 `templates/`，内置模板随插件包发布。
+- 「从模板创建」列表 = `listTemplates(工作区/templates)`（`.json`）+ `listMarkdownTemplates(打包 automation/templates)`（`.md`）。
 
 ## 2. 方案 A：用户 JSON 模板（推荐）
 
-路径：`<pipelineRoot>/templates/<id>.json`（文件名 `<id>.json` 即模板 id）。
+路径：任务工作区内的 `templates/<id>.json`（文件名 `<id>.json` 即模板 id）。
 
 字段：
 - 必填：`title`、`prompt`。
 - `summary`：简介（一句短描述）；不填时卡片显示空。
 - 可选：`category`、`timeZone`、计时字段。
 
-`prompt` 就是任务的「指令」全文。运行时把 `{{date}}`/`{{runId}}`/`{{pipelineRoot}}` 等占位符渲染成当轮真实值，**不烘死进存储**，所以可以放心在 prompt 里用占位符。
+`prompt` 就是任务的「指令」全文。运行时把 `{{date}}`/`{{runId}}`/`{{workspaceRoot}}` 等占位符渲染成当轮真实值，**不烘死进存储**，所以可以放心在 prompt 里用占位符。
 
 计时二选一：
 - 人读串：`"trigger": "每天 09:00"` / `"每周一 09:00"` / `"每月 1 日 10:00"`。
@@ -97,7 +97,7 @@ variables: [week]
 
 ## 4. 占位符（拼装提示词时渲染）
 
-可用：`date`（YYYY-MM-DD）、`runId`、`week`（YYYY-Www）、`month`（YYYY-MM）、`pipelineRoot`、`reportRoot`。
+可用：`date`（YYYY-MM-DD）、`runId`、`week`（YYYY-Www）、`month`（YYYY-MM）、`workspaceRoot`、`reportRoot`。
 
 规则：正文里的每个 `{{x}}` 都必须是上面之一并在 `variables` 声明；渲染在拼装提示词时发生，存储里保留占位符。JSON 模板的 prompt 同样适用。
 
@@ -109,7 +109,7 @@ Markdown 模板（改完先跑）：
 node --input-type=module -e '
 import { loadTemplates, renderTemplate, unresolvedVars } from "./automation/lib/template-engine.js"
 const t = (await loadTemplates("./automation/templates")).find(x => x.id === "my-research")
-const p = renderTemplate(t, { date: "2026-12-06", runId: "r1", week: "2026-W49", month: "2026-12", pipelineRoot: "/tmp/p", reportRoot: "/tmp/p/reports" })
+const p = renderTemplate(t, { date: "2026-12-06", runId: "r1", week: "2026-W49", month: "2026-12", workspaceRoot: "/tmp/ws", reportRoot: "/tmp/ws/reports" })
 console.log("unresolved:", unresolvedVars(p), "roles:", t.roles.length)
 '
 node --test test/templates.test.mjs
@@ -120,7 +120,7 @@ JSON 模板（写完可让页面读到）：
 ```bash
 node --input-type=module -e '
 import { listTemplates } from "./plugin-page/data.js"
-const root = (process.env.DDI_PIPELINE_ROOT || process.env.HOME + "/.dsh/automation/digital-twin-intel-pipeline") + "/templates"
+const root = process.cwd() + "/templates"
 console.log(listTemplates(root).find(r => r.id === "my-watch"))
 '
 ```
