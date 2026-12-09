@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { apply, getRuntimeConfig } from '../config/index.js'
 import { runOnce } from '../automation/lib/runner.js'
 import { buildRunPrompt, PUSH_GATE_LINE } from '../automation/lib/prompt-builder.js'
+import { resolveTask } from '../automation/lib/task-model.js'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
 process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
@@ -115,4 +116,23 @@ test('the run prompt carries the global push gate as a hard prefix rule', () => 
 
   const implicit = buildRunPrompt({ instruction: '生成报告' })
   assert.ok(implicit.includes(PUSH_GATE_LINE(true)), 'gate defaults to on')
+})
+
+test('a task that never touched its switches is not told its push switch is off', () => {
+  // `resolveTask` fills the defaults, so a row with no stored `notifications`
+  // resolves to feishu: true. The scheduler used to read the raw field and fall
+  // back to `{}`, which made `feishu === true` false — the run was told
+  // "任务开关=关闭" while the switch was on.
+  const resolved = resolveTask(
+    { id: 'x', origin: 'builtin', sourceBuiltinId: 't', state: 'active', overrides: {} },
+    { id: 't', title: 'T', instruction: 'i', category: 'weekly' },
+    {},
+  )
+  assert.equal(resolved.notifications?.feishu, true, 'the default is on')
+  const prompt = buildRunPrompt({
+    id: 't', title: 'T', instruction: 'i', workspaceRoot: '/ws',
+    pushEnabled: true, feishuEnabled: resolved.notifications?.feishu === true,
+  })
+  assert.ok(prompt.includes(PUSH_GATE_LINE(true)), 'the gate must authorize delivery')
+  assert.equal(prompt.includes('任务开关=关闭'), false, 'it must not claim the task switch is off')
 })

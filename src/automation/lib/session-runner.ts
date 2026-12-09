@@ -368,9 +368,14 @@ export async function runTaskInNewSession(
       const taskTrigger = isObjectLike(task.trigger) ? task.trigger : undefined
       const taskLimits = isObjectLike(task.limits) ? task.limits : undefined
       const taskEffectiveLimits = isObjectLike(task.effectiveLimits) ? task.effectiveLimits : undefined
-      const taskNotifications = isObjectLike((task as { notifications?: unknown }).notifications)
-        ? (task as { notifications: Record<string, unknown> }).notifications
-        : {}
+      // `resolveTask` has already merged the defaults, so this object exists for
+      // every resolved task. Falling back to `{}` when it looked absent turned
+      // "not overridden" into "switch off": `feishu === true` then read false and
+      // the run was told not to push, even though the switch was on.
+      const resolvedNotifications = (task as { notifications?: unknown }).notifications
+      const taskNotifications: Record<string, unknown> = isObjectLike(resolvedNotifications)
+        ? resolvedNotifications as Record<string, unknown>
+        : { feishu: true }
       let prompt = buildRunPrompt({
         id: task.id,
         title: '[DDI] ' + String(task.title || task.id || ''),
