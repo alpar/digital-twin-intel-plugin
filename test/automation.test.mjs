@@ -55,7 +55,7 @@ test('lists and previews templates', async () => {
   apply(ctx, config)
   const listTool = ctx.registered.find(t => t.name === 'ddi_template_list')
   const listed = await listTool.execute({}, {})
-  assert.equal(listed.total, 12)
+  assert.equal(listed.total, 13)
   const previewTool = ctx.registered.find(t => t.name === 'ddi_template_preview')
   const preview = await previewTool.execute({ id: 'dti-daily-news', date: '2026-12-04' }, {})
   assert.equal(preview.unresolved.length, 0)

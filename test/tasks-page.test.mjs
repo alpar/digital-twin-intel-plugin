@@ -303,8 +303,8 @@ test('a template leaves the list once a task exists for it', async () => {
     assert.equal(r.statusCode, 200)
     // CapGen hides a template the moment it has been added; deleting that task
     // brings it back, so the list only ever offers what is not yet in use.
-    assert.equal(r.body.total, 12, 'twelve templates ship with the plugin')
-    assert.equal(r.body.templates.length, 11, 'the added one must be hidden')
+    assert.equal(r.body.total, 13, 'thirteen templates ship with the plugin')
+    assert.equal(r.body.templates.length, 12, 'the added one must be hidden')
     assert.equal(r.body.templates.some(t => t.id === 'dti-daily-news'), false, 'dti-daily-news is in use')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -389,7 +389,7 @@ test('every rubric row uses a numeric id the scorer can count', async () => {
 test('the template order states coverage, tie-breaking and failure handling', async () => {
   const { listMarkdownTemplates } = await import('../plugin-page/data.js')
   const rows = listMarkdownTemplates(join(ROOT, 'automation/templates'))
-  assert.equal(rows.length, 12)
+  assert.equal(rows.length, 13)
   for (const row of rows) {
     // A brief that only names the deliverable leaves the run to invent the rest.
     assert.ok(row.instruction.length >= 150, row.id + ' order too thin: ' + row.instruction.length)

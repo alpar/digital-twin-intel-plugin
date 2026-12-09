@@ -356,7 +356,7 @@ test('every bundled markdown template yields a usable timing', async () => {
   const { fileURLToPath } = await import('node:url')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation/templates')
   const rows = listMarkdownTemplates(dir)
-  assert.equal(rows.length, 12)
+  assert.equal(rows.length, 13)
   for (const row of rows) {
     assert.ok(row.timing, row.id + ' must carry a timing or its add button stays disabled')
     assert.ok(['daily', 'weekly', 'cron'].includes(row.timing.kind), row.id + ' has an unusable kind')

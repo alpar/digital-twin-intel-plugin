@@ -27,6 +27,7 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
   - 政策：`dti-policy-daily.md`、`dti-policy-weekly.md`、`dti-policy-monthly.md`
   - 科技：`dti-tech-daily.md`、`dti-tech-weekly.md`、`dti-tech-monthly.md`
   - 医疗健康：`dti-health-daily.md`、`dti-health-weekly.md`、`dti-health-monthly.md`
+  - AI 新闻：`dti-ai-news.md`（每日AI新闻，关注 AI coding 与具身智能）
 - 模板工具：ddi_template_list、ddi_template_preview、ddi_task_create、ddi_task_list
 
 ## 工程结构（3.1 重构后）
@@ -178,7 +179,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v0.36.1。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v0.36.2。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 
