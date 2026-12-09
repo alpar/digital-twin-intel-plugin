@@ -50,6 +50,29 @@ test('describeTrigger renders each schedule kind as one readable line', () => {
   assert.equal(describeTrigger({}), '—')
 })
 
+test('a weekday set folds to the words a person uses', () => {
+  const z = 'Asia/Shanghai'
+  const weekly = days => describeTrigger({ kind: 'weekly', time: '09:00', weekdays: days, timeZone: z })
+  // Five working days read as 工作日, not a five-name list. This is the same
+  // fold the trigger picker shows, so the picker and the row cannot disagree.
+  assert.equal(weekly([1, 2, 3, 4, 5]), '每工作日 09:00 · ' + z)
+  assert.equal(weekly([6, 7]), '每周末 09:00 · ' + z)
+  assert.equal(weekly([1, 2, 3, 4, 5, 6, 7]), '每天 09:00 · ' + z)
+  // A single day must not stutter into 每周周一.
+  assert.equal(weekly([1]), '每周一 09:00 · ' + z)
+  assert.equal(weekly([3]), '每周三 09:00 · ' + z)
+  // An irregular set stays explicit.
+  assert.equal(weekly([1, 3, 5]), '每周一、周三、周五 09:00 · ' + z)
+})
+
+test('a monthly day reads as a phrase, including the last day', () => {
+  const z = 'Asia/Shanghai'
+  assert.equal(describeTrigger({ kind: 'cron', expression: '0 10 1 * *', timeZone: z }), '每月 1 日 10:00 · ' + z)
+  assert.equal(describeTrigger({ kind: 'cron', expression: '0 10 28 * *', timeZone: z }), '每月 28 日 10:00 · ' + z)
+  // `L` is the last day of the month; it must not leak as a raw token.
+  assert.equal(describeTrigger({ kind: 'cron', expression: '0 10 L * *', timeZone: z }), '每月最后一天 10:00 · ' + z)
+})
+
 test('toTaskRowDetailed surfaces the fields the detail panes read', () => {
   const row = toTaskRowDetailed({
     id: 'schedule-1',

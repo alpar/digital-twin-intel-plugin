@@ -172,15 +172,44 @@
   }
 
   /** Schedule headline without the clock/zone: those live in the small hint. */
+  /**
+   * The schedule a task row carries, in the `timing` shape the config screen
+   * builds. A list row's `trigger` is already a display string, so it cannot be
+   * posted back; the structured fields are the only usable source.
+   * @param task - a task or template row.
+   * @returns the timing block, or undefined when the row has no schedule.
+   */
+  function rowTiming(task) {
+    if (!task || typeof task !== 'object') return undefined;
+    const kind = String(task.kind || task.cadence || '');
+    const clock = String(task.time || '').length === 5 ? String(task.time) + ':00' : String(task.time || '');
+    const zone = String(task.timeZone || 'Asia/Shanghai');
+    if (!clock) return undefined;
+    if (kind === 'weekly') {
+      const weekdays = Array.isArray(task.weekdays)
+        ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
+        : [];
+      return weekdays.length > 0
+        ? { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } }
+        : undefined;
+    }
+    if (kind === 'monthly' || kind === 'cron') {
+      const dom = task.dayOfMonth === 'last' ? 28 : Math.min(31, Math.max(1, Number(task.dayOfMonth) || 1));
+      const [hh, mm] = clock.split(':');
+      return { kind: 'cron', cron: { expression: mm + ' ' + hh + ' ' + dom + ' * *', time_zone: zone } };
+    }
+    if (kind === 'daily') return { kind: 'daily', daily: { time: clock, time_zone: zone } };
+    return undefined;
+  }
+
   function scheduleHeadline(task) {
     const kind = String(task && (task.kind || task.cadence) || 'daily');
     if (kind === 'weekly') {
       const days = Array.isArray(task.weekdays)
         ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
         : [];
-      const names = COPY[locale()].weekdayNames || [];
-      const labels = days.map(day => names[day - 1] || '')
-        .filter(Boolean).join(COPY[locale()].listSep || '、');
+      // Same folding as the trigger editor: 工作日 rather than five names.
+      const labels = weekdayText(days);
       return labels ? t('freqWeekly') + labels : t('freqWeekly');
     }
     if (kind === 'monthly' || kind === 'cron') {
@@ -368,14 +397,19 @@
               ? h(ActionButton, { label: t('addTemplate'), primary: true, busyLabel: '…',
                   onClick: async () => {
                     // Goes through the template route so the server renders the
-                    // template body into the run context; the resolved fields
-                    // ride along so edits made while dormant survive.
+                    // template body into the run context; every field the user
+                    // may have edited while the template was dormant rides
+                    // along. The schedule is sent as `timing` — the shape the
+                    // config screen builds — because `task.trigger` on a list row
+                    // is a display string, not a rule. Leaving it out was the bug:
+                    // an edited schedule was replaced by the template default.
                     await postJson('/task/from-template', {
                       templateId: task.sourceBuiltinId || task.id,
                       title: task.title,
                       description: task.description,
                       instruction: task.instruction,
                       category: task.category,
+                      ...(rowTiming(task) ? { timing: rowTiming(task) } : {}),
                     });
                     onBack && onBack();
                     onChanged && onChanged();

@@ -78,7 +78,44 @@ export function filterDdiTasks(items: unknown): TaskRow[] {
     .map(toTaskRow)
 }
 
-const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+/** Weekday labels indexed by the DDI convention: 1 = Monday … 7 = Sunday. */
+const WEEKDAY_LABELS: Record<number, string> = {
+  1: '周一', 2: '周二', 3: '周三', 4: '周四', 5: '周五', 6: '周六', 7: '周日',
+}
+/** Monday-first order, the order a person reads a week in. */
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 7]
+const WORKDAYS = [1, 2, 3, 4, 5]
+const WEEKEND = [6, 7]
+
+/**
+ * Say a weekday set the way CapGen's picker summarizes it.
+ *
+ * Five working days read as 工作日, not 周一、周二、周三、周四、周五 — the long
+ * form is accurate but nobody says it. The same set comparison the picker uses
+ * keeps the two surfaces agreeing.
+ * @param days - weekday numbers, 1 = Monday … 7 = Sunday.
+ * @returns the folded label, or the explicit list for an irregular set.
+ */
+export function weekdayText(days: readonly unknown[]): string {
+  const picked = [...new Set(days.map(Number).filter(day => WEEKDAY_ORDER.includes(day)))].sort((a, b) => a - b)
+  if (picked.length === 0) return ''
+  if (picked.length === 7) return '每天'
+  if (picked.length === 5 && WORKDAYS.every(day => picked.includes(day))) return '工作日'
+  if (picked.length === 2 && WEEKEND.every(day => picked.includes(day))) return '周末'
+  return picked.map(day => WEEKDAY_LABELS[day] || String(day)).join('、')
+}
+
+/**
+ * Say a monthly day the way CapGen does: `每月最后一天`, or `每月 N 日`.
+ * @param day - 1..31, or the string 'last'.
+ * @returns the summary, or '' when the day is unusable.
+ */
+export function monthDayText(day: unknown): string {
+  if (day === 'last') return '每月最后一天'
+  const value = Number(day)
+  if (!Number.isInteger(value) || value < 1 || value > 31) return ''
+  return '每月 ' + value + ' 日'
+}
 
 /** Host times arrive as HH:mm:ss.SSS; the UI only ever needs HH:mm. */
 export function shortTime(value: unknown): string {
@@ -96,8 +133,14 @@ export function describeTrigger(entry: ScheduleEntry | null | undefined): string
   if (kind === 'daily') return '每天 ' + (time || '—') + suffix
   if (kind === 'weekly') {
     const days = Array.isArray(entry?.weekdays) ? entry.weekdays : []
-    const labels = days.map(day => WEEKDAY_LABELS[Number(day) % 7] || String(day)).join('、')
-    return '每' + (labels || '周') + ' ' + (time || '—') + suffix
+    const label = weekdayText(days)
+    // Every label already carries its own "每" or "周": 每天 / 工作日 / 周末 /
+    // 周一. Prepending 每周 would read "每周周一" or "每每天".
+    const body = label === '每天' ? label
+      : label === '工作日' || label === '周末' ? '每' + label
+        : label ? '每周' + label.slice(1)
+          : '每周'
+    return body + ' ' + (time || '—') + suffix
   }
   if (kind === 'every') return '每 ' + String(entry?.everySeconds ?? 0) + ' 秒' + suffix
   if (kind === 'after') return String(entry?.afterSeconds ?? 0) + ' 秒后' + suffix
@@ -109,11 +152,12 @@ export function describeTrigger(entry: ScheduleEntry | null | undefined): string
     const parts = String(entry?.expression ?? '').trim().split(/\s+/)
     const isNum = (value: string | undefined): boolean =>
       value !== undefined && value !== '*' && Number.isFinite(Number(value))
-    if (parts.length >= 5 && isNum(parts[0]) && isNum(parts[1]) && isNum(parts[2]) && parts[3] === '*' && parts[4] === '*') {
+    if (parts.length >= 5 && isNum(parts[0]) && isNum(parts[1]) && parts[3] === '*' && parts[4] === '*') {
       const minute = pad2(Number(parts[0]))
       const hour = pad2(Number(parts[1]))
-      const day = String(Number(parts[2]))
-      return '每月 ' + day + ' 日 ' + hour + ':' + minute + suffix
+      // `L` is the last day of the month, which reads as a phrase, not a number.
+      const summary = monthDayText(parts[2] === 'L' ? 'last' : Number(parts[2]))
+      if (summary) return summary + ' ' + hour + ':' + minute + suffix
     }
     return String(entry?.expression ?? 'cron') + suffix
   }

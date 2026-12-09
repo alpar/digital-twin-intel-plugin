@@ -61,11 +61,8 @@
     // Same shortcuts the reference shows: a full week reads 每天, and the two
     // common subsets get their own words instead of a seven-item list.
     const weekSet = (Array.isArray(weekdays) ? weekdays : []).slice().sort((a, b) => a - b);
-    const weekLabel = weekSet.length === 0 ? t('dayNone')
-      : weekSet.length === 7 ? t('dayEvery')
-        : weekSet.join(',') === '1,2,3,4,5' ? t('dayWorkdays')
-          : weekSet.join(',') === '6,7' ? t('dayWeekend')
-            : weekSet.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '').filter(Boolean).join('、');
+    // Folded by the shared helper so the picker and every other surface agree.
+    const weekLabel = weekSet.length === 0 ? t('dayNone') : weekdayText(weekSet);
     const weekMenu = h(TriggerMenu, {
       label: t('weekdays'),
       display: weekLabel,

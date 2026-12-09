@@ -1236,6 +1236,28 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /**
+   * Say a weekday set the way a person does: 每天 / 工作日 / 周末, or the
+   * explicit list for an irregular set.
+   *
+   * One function for every surface that prints weekdays. The trigger editor,
+   * the task list headline and the server-side schedule summary all read the
+   * same set, so they must fold it the same way — a set that shows 工作日 in the
+   * picker and 周一、周二、周三、周四、周五 in the list is the same data told twice.
+   * @param days - weekday numbers, 1 = Monday … 7 = Sunday.
+   * @returns the folded label, or '' when nothing is selected.
+   */
+  function weekdayText(days) {
+    const order = [1, 2, 3, 4, 5, 6, 7];
+    const picked = [...new Set((Array.isArray(days) ? days : []).map(Number).filter(day => order.includes(day)))].sort((a, b) => a - b);
+    if (picked.length === 0) return '';
+    if (picked.length === 7) return t('dayEvery');
+    if (picked.length === 5 && [1, 2, 3, 4, 5].every(day => picked.includes(day))) return t('dayWorkdays');
+    if (picked.length === 2 && [6, 7].every(day => picked.includes(day))) return t('dayWeekend');
+    const names = COPY[locale()].weekdayNames || [];
+    return picked.map(day => names[day - 1] || '').filter(Boolean).join(COPY[locale()].listSep || '、');
+  }
+
+  /**
    * Elapsed time since a run started, in the same shape CapGen uses: 刚刚 /
    * N 分钟前 / N 小时前 / N 天前. A live row needs "how long has this been
    * going", not the wall-clock start.
@@ -2502,11 +2524,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // Same shortcuts the reference shows: a full week reads 每天, and the two
     // common subsets get their own words instead of a seven-item list.
     const weekSet = (Array.isArray(weekdays) ? weekdays : []).slice().sort((a, b) => a - b);
-    const weekLabel = weekSet.length === 0 ? t('dayNone')
-      : weekSet.length === 7 ? t('dayEvery')
-        : weekSet.join(',') === '1,2,3,4,5' ? t('dayWorkdays')
-          : weekSet.join(',') === '6,7' ? t('dayWeekend')
-            : weekSet.map(day => (WEEKDAYS.find(item => item.value === day) || {}).label || '').filter(Boolean).join('、');
+    // Folded by the shared helper so the picker and every other surface agree.
+    const weekLabel = weekSet.length === 0 ? t('dayNone') : weekdayText(weekSet);
     const weekMenu = h(TriggerMenu, {
       label: t('weekdays'),
       display: weekLabel,
@@ -2758,15 +2777,44 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /** Schedule headline without the clock/zone: those live in the small hint. */
+  /**
+   * The schedule a task row carries, in the `timing` shape the config screen
+   * builds. A list row's `trigger` is already a display string, so it cannot be
+   * posted back; the structured fields are the only usable source.
+   * @param task - a task or template row.
+   * @returns the timing block, or undefined when the row has no schedule.
+   */
+  function rowTiming(task) {
+    if (!task || typeof task !== 'object') return undefined;
+    const kind = String(task.kind || task.cadence || '');
+    const clock = String(task.time || '').length === 5 ? String(task.time) + ':00' : String(task.time || '');
+    const zone = String(task.timeZone || 'Asia/Shanghai');
+    if (!clock) return undefined;
+    if (kind === 'weekly') {
+      const weekdays = Array.isArray(task.weekdays)
+        ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
+        : [];
+      return weekdays.length > 0
+        ? { kind: 'weekly', weekly: { time: clock, time_zone: zone, weekdays } }
+        : undefined;
+    }
+    if (kind === 'monthly' || kind === 'cron') {
+      const dom = task.dayOfMonth === 'last' ? 28 : Math.min(31, Math.max(1, Number(task.dayOfMonth) || 1));
+      const [hh, mm] = clock.split(':');
+      return { kind: 'cron', cron: { expression: mm + ' ' + hh + ' ' + dom + ' * *', time_zone: zone } };
+    }
+    if (kind === 'daily') return { kind: 'daily', daily: { time: clock, time_zone: zone } };
+    return undefined;
+  }
+
   function scheduleHeadline(task) {
     const kind = String(task && (task.kind || task.cadence) || 'daily');
     if (kind === 'weekly') {
       const days = Array.isArray(task.weekdays)
         ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
         : [];
-      const names = COPY[locale()].weekdayNames || [];
-      const labels = days.map(day => names[day - 1] || '')
-        .filter(Boolean).join(COPY[locale()].listSep || '、');
+      // Same folding as the trigger editor: 工作日 rather than five names.
+      const labels = weekdayText(days);
       return labels ? t('freqWeekly') + labels : t('freqWeekly');
     }
     if (kind === 'monthly' || kind === 'cron') {
@@ -2954,14 +3002,19 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               ? h(ActionButton, { label: t('addTemplate'), primary: true, busyLabel: '…',
                   onClick: async () => {
                     // Goes through the template route so the server renders the
-                    // template body into the run context; the resolved fields
-                    // ride along so edits made while dormant survive.
+                    // template body into the run context; every field the user
+                    // may have edited while the template was dormant rides
+                    // along. The schedule is sent as `timing` — the shape the
+                    // config screen builds — because `task.trigger` on a list row
+                    // is a display string, not a rule. Leaving it out was the bug:
+                    // an edited schedule was replaced by the template default.
                     await postJson('/task/from-template', {
                       templateId: task.sourceBuiltinId || task.id,
                       title: task.title,
                       description: task.description,
                       instruction: task.instruction,
                       category: task.category,
+                      ...(rowTiming(task) ? { timing: rowTiming(task) } : {}),
                     });
                     onBack && onBack();
                     onChanged && onChanged();

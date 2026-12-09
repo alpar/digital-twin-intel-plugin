@@ -288,6 +288,11 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       category: resolved.category, overrides: {},
       trigger: normalizeTrigger((definition as { trigger?: unknown }).trigger),
       ownSchedule: true,
+      // Stamp the shipped revision at creation. Without it the row reads as
+      // "older build", and the next `ensureDormant()` pass prunes the overrides
+      // the user just set while adding the template — the task then shows the
+      // template's defaults instead of the edited values.
+      definitionVersion: definitionVersionOf(definition),
     })
     return store.resolvedFor(stored, definition, settings)
   }

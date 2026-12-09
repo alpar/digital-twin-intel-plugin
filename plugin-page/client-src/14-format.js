@@ -20,6 +20,28 @@
   }
 
   /**
+   * Say a weekday set the way a person does: 每天 / 工作日 / 周末, or the
+   * explicit list for an irregular set.
+   *
+   * One function for every surface that prints weekdays. The trigger editor,
+   * the task list headline and the server-side schedule summary all read the
+   * same set, so they must fold it the same way — a set that shows 工作日 in the
+   * picker and 周一、周二、周三、周四、周五 in the list is the same data told twice.
+   * @param days - weekday numbers, 1 = Monday … 7 = Sunday.
+   * @returns the folded label, or '' when nothing is selected.
+   */
+  function weekdayText(days) {
+    const order = [1, 2, 3, 4, 5, 6, 7];
+    const picked = [...new Set((Array.isArray(days) ? days : []).map(Number).filter(day => order.includes(day)))].sort((a, b) => a - b);
+    if (picked.length === 0) return '';
+    if (picked.length === 7) return t('dayEvery');
+    if (picked.length === 5 && [1, 2, 3, 4, 5].every(day => picked.includes(day))) return t('dayWorkdays');
+    if (picked.length === 2 && [6, 7].every(day => picked.includes(day))) return t('dayWeekend');
+    const names = COPY[locale()].weekdayNames || [];
+    return picked.map(day => names[day - 1] || '').filter(Boolean).join(COPY[locale()].listSep || '、');
+  }
+
+  /**
    * Elapsed time since a run started, in the same shape CapGen uses: 刚刚 /
    * N 分钟前 / N 小时前 / N 天前. A live row needs "how long has this been
    * going", not the wall-clock start.
