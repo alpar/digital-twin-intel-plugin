@@ -1,11 +1,11 @@
 ---
 id: dti-daily-news
-version: 3
+version: 4
 title: 数字孪生日报
-description: 每个运行日北京时间 08:00 生成 15-25 条数字孪生、物理 AI 与世界模型情报
+description: 每天生成 15-25 条数字孪生、物理 AI 与世界模型情报
 category: daily
 cadence: daily
-time: "08:00"
+time: "07:50"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{date}}-digital-twin-intel.md
