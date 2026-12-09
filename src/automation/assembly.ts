@@ -337,6 +337,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
         profileName: 'desktop',
         settings: taskSettingsFromRuntime(),
         runTask: runScheduledTask,
+        workspacePathFor: async task => (await runWorkspaceFor(ctx as never, task as never, resolved.defaultCwd)).path,
       } as TaskServiceOptions & { defaultCwd?: string })
     })()
     return servicePromise

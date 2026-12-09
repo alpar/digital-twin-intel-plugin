@@ -54,7 +54,7 @@ test('create writes a custom task to the local table with a scheduler trigger', 
   assert.equal(row.ownSchedule, true)
   assert.deepEqual(row.trigger, { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' })
   assert.equal(displayTitle(task), '我的任务')
-  const prompt = h.svc.promptFor(task)
+  const prompt = await h.svc.promptFor(task)
   assert.ok(prompt.includes('任务指令（唯一可执行指令）'))
   assert.ok(prompt.includes('只做这件事'))
   assert.ok(prompt.includes('任务分类输出要求'))
@@ -209,15 +209,15 @@ test('promptFor combines the global gate and the task Feishu switch', async () =
   })
   apply(undefined, { pushEnabled: false, feishuHomeChatId: '' })
   try {
-    const off = h.svc.promptFor(task)
+    const off = await h.svc.promptFor(task)
     assert.ok(off.includes('总开关=关闭'), 'global off must win')
   } finally {
     apply(undefined, { pushEnabled: true, feishuHomeChatId: '' })
   }
-  const onDefault = h.svc.promptFor(task)
+  const onDefault = await h.svc.promptFor(task)
   assert.ok(onDefault.includes('总开关=开启'), 'the task Feishu switch defaults on, so pushing is allowed when the global gate is on')
   const feishuOff = await h.svc.patch(task.id, { notifications: { inApp: true, onFailure: true, onSuccess: false, feishu: false } })
-  const off = h.svc.promptFor(feishuOff)
+  const off = await h.svc.promptFor(feishuOff)
   assert.ok(off.includes('任务开关=关闭'), 'turning the task switch off must surface')
   await rm(h.dir, { recursive: true, force: true })
 })

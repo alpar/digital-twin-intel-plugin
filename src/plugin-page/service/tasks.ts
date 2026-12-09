@@ -45,7 +45,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         request.json(404, { error: ERROR_CODES.taskNotFound, id })
         return
       }
-      request.json(200, { id, instruction: task.instruction, assembled: svc.promptFor(task) })
+      request.json(200, { id, instruction: task.instruction, assembled: await svc.promptFor(task) })
     },
 
     async 'tasks.notifications'(request: PageRequest): Promise<void> {

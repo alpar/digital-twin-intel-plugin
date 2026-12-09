@@ -38,6 +38,15 @@ export interface TaskServiceOptions {
   settings?: unknown
   profileName?: unknown
   runTask?: (task: ResolvedTask) => unknown | Promise<unknown>
+  /**
+   * Resolve the workspace path a task runs in.
+   *
+   * The prompt preview must show what a run would actually receive, and a run's
+   * paths are rewritten onto its workspace. Without this the preview kept the
+   * retired fixed root while the live run pointed at a workspace — the two
+   * disagreed, and the preview was the one a user read.
+   */
+  workspacePathFor?: (task: ResolvedTask) => Promise<string> | string
 }
 
 /** The service surface returned to tools and page handlers. */
@@ -55,7 +64,7 @@ export interface TaskService {
   hibernate(id: unknown): Promise<ResolvedTask>
   remove(id: unknown): Promise<boolean>
   run(id: unknown): Promise<unknown>
-  promptFor(resolved: ResolvedTask, runId?: string): string
+  promptFor(resolved: ResolvedTask, runId?: string): Promise<string>
   carrierPrefix: string
 }
 
@@ -97,8 +106,12 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
   }
 
   /** Compose the layered prompt from a resolved task; one builder, every surface. */
-  function promptFor(resolved: ResolvedTask, runId?: string): string {
+  async function promptFor(resolved: ResolvedTask, runId?: string): Promise<string> {
+    const workspaceRoot = typeof options.workspacePathFor === 'function'
+      ? String(await options.workspacePathFor(resolved) || '')
+      : ''
     return buildRunPrompt({
+      workspaceRoot,
       id: resolved.id,
       title: TASK_PREFIX + resolved.title,
       description: resolved.description,

@@ -168,3 +168,46 @@ test('each category selects exactly one guidance block', () => {
   assert.ok(monthly.includes('月度：'))
   assert.ok(!monthly.includes('日报：'))
 })
+
+test('an old pipeline-root line is renamed and repointed at the workspace', () => {
+  // A task stored before the storage refactor carries a line like
+  // `流水线根目录：/Users/x/.dsh/automation/digital-twin-intel-pipeline`.
+  // Rewriting only the path produced a line that said "pipeline root" while
+  // pointing at a workspace, which is what a live run showed.
+  const prompt = buildRunPrompt({
+    id: 'dti-daily-news',
+    title: '数字孪生日报',
+    instruction: '写日报',
+    context: '流水线根目录：/Users/x/.dsh/automation/digital-twin-intel-pipeline\n\n其余背景',
+    workspaceRoot: '/Users/x/.dsh/Digital-twin-intel-workspace',
+  })
+  assert.equal(prompt.includes('流水线根目录'), false, 'the stale label must not survive')
+  assert.equal(prompt.includes('digital-twin-intel-pipeline'), false, 'the stale path must not survive')
+  assert.ok(prompt.includes('工作区：/Users/x/.dsh/Digital-twin-intel-workspace'), 'the line names the real workspace')
+})
+
+test('the stale label is renamed even when no workspace is known', () => {
+  // No workspace means no path to rewrite; the label alone still contradicts
+  // the design, so it is corrected on its own.
+  const prompt = buildRunPrompt({
+    id: 't', title: 'T', instruction: 'x',
+    context: '流水线根目录：/somewhere/digital-twin-intel-pipeline',
+  })
+  assert.equal(prompt.includes('流水线根目录'), false)
+})
+
+test('a stored background block is retargeted to this run, not its origin run', () => {
+  // A background block saved by an earlier run carries that run's day and id.
+  // Left alone the prompt tells today's run to write into yesterday's paths.
+  const prompt = buildRunPrompt({
+    id: 'dti-daily-news', title: '数字孪生日报', instruction: '写日报',
+    context: '运行日：2026-12-05\nrun_id：2026-12-05-1053\n产出到 runs/2026-12-05-1053/ 与 reports/2026-12-05-x.md',
+    workspaceRoot: '/ws', runId: '2026-12-10-0750',
+    now: Date.parse('2026-12-10T07:50:00+08:00'),
+  })
+  assert.equal(prompt.includes('2026-12-05'), false, 'the origin run date must not survive')
+  assert.ok(prompt.includes('运行日：2026-12-10'), 'the run day is this run\'s')
+  assert.ok(prompt.includes('run_id：2026-12-10-0750'))
+  assert.ok(prompt.includes('runs/2026-12-10-0750/'), 'run directories point at this run')
+  assert.ok(prompt.includes('reports/2026-12-10-x.md'), 'deliverable paths point at this run')
+})

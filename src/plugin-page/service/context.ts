@@ -337,6 +337,29 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     // explicit option wins so a caller can point at the old fixed root.
     legacyFile: options.legacyTaskFile ?? (workspaceRoot ? join(workspaceRoot, 'tasks.json') : undefined),
   })
+  /**
+   * The workspace path a task runs in.
+   *
+   * A task stores a workspace id; the path lives in the host's registry. A task
+   * that names no workspace falls back to the page's default workspace.
+   */
+  function workspacePathOf(id: string): string {
+    const wanted = String(id || '')
+    if (wanted.length > 0) {
+      if (wanted.startsWith('/')) return wanted
+      for (const row of listWorkspaces() as Array<Record<string, unknown>>) {
+        if (row && String(row.id) === wanted) return String(row.path || '')
+      }
+      const title = getWorkspaceTitleOption ? String(getWorkspaceTitleOption(wanted) || '') : ''
+      if (title.length > 0) {
+        for (const row of listWorkspaces() as Array<Record<string, unknown>>) {
+          if (row && String(row.title) === title) return String(row.path || '')
+        }
+      }
+    }
+    return workspaceRoot
+  }
+
   const getTaskService = (): Promise<TaskService> => {
     if (taskServicePromise !== undefined) return taskServicePromise
     taskServicePromise = (async () => {
@@ -382,6 +405,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
         profileName: 'desktop',
         settings: taskSettingsFromRuntime(),
         runTask: options.runTask,
+        // The preview must show the workspace a run would actually use; without
+        // this the stored paths kept pointing at the retired fixed root.
+        workspacePathFor: task => workspacePathOf(task.workspace || ''),
       })
     })()
     return taskServicePromise
