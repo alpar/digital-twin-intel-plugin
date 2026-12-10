@@ -2,7 +2,6 @@
  * System service: health, dedup stats, workspaces, modes and the operation log.
  * These are the small read-only surfaces around the core board domain.
  */
-import { stats as dedupStats } from '../../automation/lib/dedup.js'
 import { getRuntimeConfig } from '../../config/index.js'
 import { listLogFilesAcross, readOperationLogAcross } from '../server/index.js'
 import { join } from 'node:path'
@@ -21,11 +20,6 @@ export function createSystemService(ctx: PageContext): PageHandlers {
       })
     },
 
-    'system.dedup'(request: PageRequest): void {
-      // The store is the record; the page only reports its size so the user can
-      // see cross-run dedup is actually accumulating.
-      request.json(200, dedupStats(ctx.workspaceRoot))
-    },
 
     'system.workspaces'(request: PageRequest): void {
       request.json(200, {

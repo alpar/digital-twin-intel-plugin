@@ -50,7 +50,6 @@ const ROUTES: readonly RouteSpec[] = Object.freeze([
   { method: 'GET', path: '/heatmap', handler: 'runs.heatmap' },
   { method: 'GET', path: '/scheduler/status', handler: 'scheduler.status' },
   { method: 'GET', path: '/notices', handler: 'board.notices' },
-  { method: 'GET', path: '/dedup/stats', handler: 'system.dedup' },
   { method: 'GET', path: '/templates', handler: 'templates.list' },
   { method: 'GET', path: '/workspaces', handler: 'system.workspaces' },
   { method: 'GET', path: '/modes', handler: 'system.modes' },

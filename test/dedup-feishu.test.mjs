@@ -1,31 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { stats, normalizeTitle, normalizeUrl } from '../automation/lib/dedup.js'
 import { NOTIFICATION_DEFAULTS } from '../automation/lib/task-model.js'
 
-const tmp = name => {
-  const dir = join('/tmp', 'ddi-' + name + '-' + Date.now())
-  rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir, { recursive: true })
-  return dir
-}
-
-test('dedup recognises a title across punctuation and tracking params', () => {
-  assert.equal(normalizeTitle('数字孪生，进入量产。'), normalizeTitle('数字孪生进入量产'))
-  assert.equal(normalizeUrl('https://a.com/x?utm=1#f'), normalizeUrl('https://a.com/x'))
-})
-
-test('stats reports an empty store before anything is recorded', () => {
-  const dir = tmp('dedup-stats')
-  try { assert.equal(stats(dir).total, 0) } finally { rmSync(dir, { recursive: true, force: true }) }
-})
+/**
+ * The Feishu push switch defaults.
+ *
+ * The dedup half of this file went away with `automation/lib/dedup.ts`: nothing
+ * ever wrote its store, so `stats()` read a file that could not exist and the
+ * board showed a permanent zero. Cross-run deduplication belongs in the report
+ * index (CapGen derives `firstSeenAt` from its run records the same way), not in
+ * a file nothing fills.
+ */
 
 test('the feishu switch is on by default and holds no credential', () => {
-  assert.equal(NOTIFICATION_DEFAULTS.feishu, true)
-  // The record carries booleans only; a URL here would mean the secret leaked
-  // into every task copy.
-  for (const value of Object.values(NOTIFICATION_DEFAULTS)) assert.equal(typeof value, 'boolean')
+  assert.equal(NOTIFICATION_DEFAULTS.feishu, true, 'push is on unless a task turns it off')
+  // The switch is a boolean, never a token: credentials live with the IM plugin.
+  assert.equal(typeof NOTIFICATION_DEFAULTS.feishu, 'boolean')
+  assert.deepEqual(
+    Object.keys(NOTIFICATION_DEFAULTS).sort(),
+    ['feishu', 'inApp', 'onFailure', 'onSuccess'],
+    'no credential field may appear in the per-task switches',
+  )
 })
-

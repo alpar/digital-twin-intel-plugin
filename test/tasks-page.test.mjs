@@ -401,14 +401,15 @@ test('the template order states coverage, tie-breaking and failure handling', as
   }
 })
 
-test('the endpoints that had no surface now have one', async () => {
+test('the feishu test endpoint has a surface', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  // /dedup/stats and /feishu/test existed but nothing called them, so the user
-  // could not tell whether dedup was filling or the bot was reachable.
-  assert.ok(page.includes("useEndpoint('/dedup/stats'"), 'the board must read dedup stats')
+  // /feishu/test existed but nothing called it, so the user could not tell
+  // whether the bot was reachable.
   assert.ok(page.includes("postJson('/feishu/test'"), 'the form must offer a test push')
-  assert.ok(page.includes('dedupTotal'), 'the dedup card needs a label')
   assert.ok(page.includes('testFeishu'), 'the test button needs a label')
+  // The dedup counter went away with its unwritten store: a card that can only
+  // ever read zero tells the user nothing.
+  assert.equal(page.includes("useEndpoint('/dedup/stats'"), false, 'the dead dedup card must be gone')
 })
 
 test('the page exposes custom-task create and template-add routes', async () => {

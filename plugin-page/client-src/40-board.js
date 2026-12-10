@@ -407,16 +407,13 @@
     // A days window drives the counters; day 0 (all) shares the rail's cache.
     const summaryUrl = '/summary' + (days && days !== '0' ? '?days=' + days : '');
     const state = useEndpoint(summaryUrl, version);
-    const dedup = useEndpoint('/dedup/stats', version);
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const dedupData = dedup.data || {};
       const cards = [
         { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—', jump: 'reports' },
         { label: t('latestItems'), value: data.latestReportItems, hint: t('items', { count: data.latestReportItems }), jump: 'reports' },
         { label: t('taskTotal'), value: data.taskCount, hint: t('enabledTasks') + ' ' + data.enabledTasks, jump: 'tasks' },
         { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount, jump: 'heatmap' },
         { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
-        { label: t('dedupTotal'), value: dedupData.total ?? '—', hint: dedupData.lastRunId ? t('dedupLast') + ' ' + dedupData.lastRunId : t('dedupEmpty') },
       ];
       return h('div', { className: 'ddi-stats ddi-stats-full' }, cards.map(card => h(Stat, {
         key: card.label, label: card.label, value: card.value, hint: card.hint,

@@ -119,10 +119,10 @@ export declare function readWaveHistory(runTable: {
     entries(): IterableIterator<[string, unknown]>;
 } | undefined, runKey: unknown): WaveRow[];
 /**
- * Scheduler state the automation plugin persists to <runRoot>/scheduler.json
- * ({ lastFiredAt: {taskId: iso}, leases: {taskId: {runId, startedAt}} }). The
- * page shows this snapshot; it never drives the scheduler. Missing or torn
- * files read as empty maps so the status endpoint is always answerable.
+ * Scheduler state from the domain's `scheduler` table
+ * (`{ lastFiredAt: {taskId: iso}, leases: {taskId: {runId, startedAt}} }`). The
+ * page shows this snapshot; it never drives the scheduler. A missing document
+ * reads as empty maps so the status endpoint is always answerable.
  */
 export declare function readSchedulerState(schedulerTable: {
     get(key: string): unknown;

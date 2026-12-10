@@ -110,7 +110,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       maxSteps: '最大步骤', maxToolCalls: '最大工具调用',
       notifySection: '通知', freqLabel: '频率', timeLabel: '时间',
       testFeishu: '测试推送', testing: '测试中…', feishuOk: '已送达',
-      dedupTotal: '去重库', dedupLast: '最近', dedupEmpty: '尚无记录',
       timeZone: '时区',  mode: '模式',   
       presetStandardName: '标准模式', presetPtcName: 'PTC 模式', presetMinimalName: '极简模式', presetCordisName: '创造模式', notifyInApp: '写入任务通知中心', notifyOnFailure: '失败或超时时推送',
       notifyOnSuccess: '成功时推送', notifyFeishu: '推送到飞书',
@@ -207,7 +206,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       maxSteps: 'Max steps', maxToolCalls: 'Max tool calls',
       notifySection: 'Notifications', freqLabel: 'Frequency', timeLabel: 'Time',
       testFeishu: 'Send test', testing: 'Testing…', feishuOk: 'Delivered',
-      dedupTotal: 'Dedup store', dedupLast: 'Latest', dedupEmpty: 'Empty',
       timeZone: 'Time zone', workspace: 'Workspace', mode: 'Mode',  notAdded: 'Not added', followDefault: 'Follow the default workspace',
       presetStandardName: 'Standard', presetPtcName: 'PTC', presetMinimalName: 'Minimal', presetCordisName: 'Creator', notifyInApp: 'Write to the task inbox', notifyOnFailure: 'Push on failure or timeout',
       notifyOnSuccess: 'Push on success', notifyFeishu: 'Push to Feishu',
@@ -2389,16 +2387,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     // A days window drives the counters; day 0 (all) shares the rail's cache.
     const summaryUrl = '/summary' + (days && days !== '0' ? '?days=' + days : '');
     const state = useEndpoint(summaryUrl, version);
-    const dedup = useEndpoint('/dedup/stats', version);
     return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const dedupData = dedup.data || {};
       const cards = [
         { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—', jump: 'reports' },
         { label: t('latestItems'), value: data.latestReportItems, hint: t('items', { count: data.latestReportItems }), jump: 'reports' },
         { label: t('taskTotal'), value: data.taskCount, hint: t('enabledTasks') + ' ' + data.enabledTasks, jump: 'tasks' },
         { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount, jump: 'heatmap' },
         { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
-        { label: t('dedupTotal'), value: dedupData.total ?? '—', hint: dedupData.lastRunId ? t('dedupLast') + ' ' + dedupData.lastRunId : t('dedupEmpty') },
       ];
       return h('div', { className: 'ddi-stats ddi-stats-full' }, cards.map(card => h(Stat, {
         key: card.label, label: card.label, value: card.value, hint: card.hint,
