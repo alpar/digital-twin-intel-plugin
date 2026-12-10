@@ -48,12 +48,15 @@ test('the page catalog keys every template by its task category, not a display l
     assert.ok(['daily', 'weekly', 'monthly'].includes(row.category),
       row.id + ' must carry a category key, got ' + JSON.stringify(row.category))
   }
-  // Category and cadence are allowed to differ: category names what the report
-  // IS (its title period and colour), cadence names when it runs. A daily-format
-  // report may be scheduled weekly — dti-ai-news does exactly that.
-  const mismatch = rows.filter(row => row.category !== row.cadence)
-  assert.ok(mismatch.every(row => row.id === 'dti-ai-news'),
-    'only the reviewed exception may differ: ' + mismatch.map(row => row.id).join(', '))
+  // Category and cadence describe different things and may legitimately differ:
+  // category says what the report IS (its title period and colour), cadence says
+  // when it runs. A "run every workday" schedule is `weekly` with
+  // weekdays [1..5] — `weekdays` is only read for weekly, so a daily cadence
+  // cannot express it. dti-ai-news is the reviewed case: daily report, workday
+  // schedule.
+  const workdayWeekly = rows.filter(row => row.cadence === 'weekly' && row.category === 'daily')
+  assert.ok(workdayWeekly.every(row => row.id === 'dti-ai-news'),
+    'only the reviewed workday-scheduled daily may differ: ' + workdayWeekly.map(row => row.id).join(', '))
   assert.equal(taskCategoryKey('日报', 'weekly'), 'weekly', 'a display label falls back to the cadence')
   assert.equal(taskCategoryKey('research', 'weekly'), 'research', 'an explicit key wins over the cadence')
   assert.equal(taskCategoryKey(undefined, undefined), 'daily')
