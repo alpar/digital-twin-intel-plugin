@@ -67,7 +67,6 @@ export interface PageHandlerOptions {
     listWorkspaces?: () => unknown;
     getWorkspaceTitle?: (id: string) => unknown;
     listModes?: () => Promise<unknown> | unknown;
-    appendRun?: (row: unknown) => void;
     authorize?: AuthorizeFn;
     /** Open one host file in its default application; tests inject a stub. */
     openPath?: (filePath: string) => Promise<void> | void;
@@ -145,7 +144,6 @@ export interface PageContext {
         daily: string;
         weekly: string;
     };
-    appendRun(row: unknown): void;
 }
 /** Assemble the page context once; services never re-derive these paths. */
 export declare function createPageContext(options: PageHandlerOptions): PageContext;

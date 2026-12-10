@@ -160,10 +160,5 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       })
     },
 
-    async 'runs.append'(request: PageRequest): Promise<void> {
-      const body = await request.body()
-      ctx.appendRun(body)
-      request.json(200, { ok: true })
-    },
   }
 }

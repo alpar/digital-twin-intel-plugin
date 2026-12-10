@@ -70,7 +70,6 @@ const ROUTES: readonly RouteSpec[] = Object.freeze([
   { method: 'POST', path: '/task/sync', handler: 'tasks.sync', write: true },
   { method: 'POST', path: '/task/action', handler: 'tasks.action', write: true },
   { method: 'POST', path: '/task/from-template', handler: 'tasks.fromTemplate', write: true },
-  { method: 'POST', path: '/runs/append', handler: 'runs.append', write: true },
   { method: 'POST', path: '/feishu/test', handler: 'feishu.test', write: true },
 ])
 

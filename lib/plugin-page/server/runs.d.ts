@@ -1,3 +1,10 @@
+/**
+ * Runs tab data: run state normalization, history/wave/scheduler reads and the
+ * dashboard summary. Heatmap/health/notice aggregates live in insights.ts.
+ *
+ * Everything derives from records on disk; missing or torn files read as an
+ * empty result so the status endpoint is always answerable.
+ */
 import { type RunStatus } from '../../automation/lib/run-status.js';
 import { type CanonRun } from './run-model.js';
 export type { CanonRun, RunLike } from './run-model.js';
@@ -122,8 +129,3 @@ export declare function readSchedulerState(schedulerTable: {
 } | undefined): SchedulerState;
 /** Dashboard counters for the overview tab; every number is derived, never guessed. */
 export declare function summarize(reports: readonly SummaryReport[], runs: unknown, tasks: readonly SummaryTask[]): RunSummary;
-/**
- * Append one run record. The store is JSONL so a crash mid-write loses at most
- * the last line, and a reader that hits a partial line skips it.
- */
-export declare function appendRun(runRoot: string, row: unknown): RunRow;

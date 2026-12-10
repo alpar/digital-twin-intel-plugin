@@ -20,7 +20,6 @@ import {
   listMarkdownTemplates,
   listTemplates,
   listReports,
-  appendRun as appendRunRecord,
   readRunHistory,
   type ReportRow,
   type TemplateRow,
@@ -87,7 +86,6 @@ export interface PageHandlerOptions {
   listWorkspaces?: () => unknown
   getWorkspaceTitle?: (id: string) => unknown
   listModes?: () => Promise<unknown> | unknown
-  appendRun?: (row: unknown) => void
   authorize?: AuthorizeFn
   /** Open one host file in its default application; tests inject a stub. */
   openPath?: (filePath: string) => Promise<void> | void
@@ -157,7 +155,6 @@ export interface PageContext {
   getSchedulerStatus?(): unknown
   getDefaultSchedule?(): { daily: string; weekly: string }
   readonly defaultSchedule: { daily: string; weekly: string }
-  appendRun(row: unknown): void
 }
 
 /** Human-readable trigger, reusing the page's one formatter. */
@@ -284,9 +281,6 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const listWorkspaces = typeof options.listWorkspaces === 'function' ? options.listWorkspaces : () => []
   const getWorkspaceTitleOption = typeof options.getWorkspaceTitle === 'function' ? options.getWorkspaceTitle : undefined
   const listModesOption = typeof options.listModes === 'function' ? options.listModes : async () => []
-  const appendRunOption = typeof options.appendRun === 'function'
-    ? options.appendRun
-    : (row: unknown): void => { appendRunRecord(runRoot, row) }
   const getSessionController = typeof options.getSessionController === 'function'
     ? options.getSessionController
     : () => undefined
@@ -511,6 +505,5 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     getSessionController,
     openPath: (filePath: string) => openPathOption(filePath),
     ...(typeof options.getSchedulerStatus === 'function' ? { getSchedulerStatus: options.getSchedulerStatus } : {}),
-    appendRun: (row: unknown): void => { appendRunOption(row) },
   }
 }

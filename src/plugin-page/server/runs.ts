@@ -5,7 +5,7 @@
  * Everything derives from records on disk; missing or torn files read as an
  * empty result so the status endpoint is always answerable.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+
 import { join } from 'node:path'
 import { normalizeRunStatus, type RunStatus } from '../../automation/lib/run-status.js'
 import { canonRuns, type CanonRun, type RunLike } from './run-model.js'
@@ -366,14 +366,3 @@ export function summarize(reports: readonly SummaryReport[], runs: unknown, task
   }
 }
 
-/**
- * Append one run record. The store is JSONL so a crash mid-write loses at most
- * the last line, and a reader that hits a partial line skips it.
- */
-export function appendRun(runRoot: string, row: unknown): RunRow {
-  const payload = normalizeRun((row && typeof row === 'object' ? row : {}) as RunLike)
-  const target = join(runRoot, 'runs.jsonl')
-  mkdirSync(runRoot, { recursive: true })
-  appendFileSync(target, JSON.stringify(payload) + '\n', 'utf8')
-  return payload
-}
