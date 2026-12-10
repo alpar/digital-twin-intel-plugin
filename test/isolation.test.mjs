@@ -34,7 +34,7 @@ test('writers have bash for local lint but no web', async () => {
   }
 })
 
-test('leaf roles use the DDI tool guard', async () => {
+test('subagent roles use the DTI tool guard', async () => {
   const text = await readFile(PATCH, 'utf8')
   for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
     const block = blockFor(text, id)

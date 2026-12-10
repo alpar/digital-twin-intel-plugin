@@ -15,7 +15,7 @@ import { roleGuardReasonFor } from '../automation/lib/role-guard.js'
  * ContentBlock prompt, no nested `request`, and — the load-bearing assertion —
  * no preset pointer field), the stop-reason -> runner-status mapping through the
  * `activation.result` close-out, the launcher the runner binds, and the
- * role-guard path that identifies a leaf by its runtime activation name.
+ * role-guard path that identifies a subagent by its runtime activation name.
  */
 
 const PARENT = { id: 'parent-agent' }
@@ -151,7 +151,7 @@ test('createLauncher turns a spawn failure into a failed role result and never t
 
 /* ── role-guard activation-name identity (S3 identity change seam) ───────── */
 
-test('role-guard denies a leaf identified only by its activation name', () => {
+test('role-guard denies a subagent identified only by its activation name', () => {
   const ctx = {
     get: (key) => {
       if (key === 'agentPresets') return { composedPreset: () => 'dsh-dti-intel' } // inherited parent preset
@@ -161,7 +161,7 @@ test('role-guard denies a leaf identified only by its activation name', () => {
   }
   const reason = roleGuardReasonFor(ctx)
   const write = reason({ name: 'write', agent: { ctx: {} } })
-  assert.ok(typeof write === 'string' && write.includes('dti-collector-cn'), 'activation-named leaf must be denied workspace write')
+  assert.ok(typeof write === 'string' && write.includes('dti-collector-cn'), 'activation-named subagent must be denied workspace write')
   const sibling = reason({ name: 'interrupt_agent', agent: { ctx: {} } })
   assert.ok(typeof sibling === 'string' && sibling.includes('dti-collector-cn'))
 })

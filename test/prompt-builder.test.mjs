@@ -128,11 +128,11 @@ test('template preview and task creation produce the same contract', async () =>
   }
 })
 
-// Acceptance signal 2: DDI's own roles, not CapGen's leaked role names.
-test('run rules name DDI roles and bind the three bundled skills', () => {
+// Acceptance signal 2: DTI's own roles, not CapGen's leaked role names.
+test('run rules name DTI roles and bind the three bundled skills', () => {
   const prompt = buildRunPrompt({ instruction: 'x' })
   for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer']) {
-    assert.ok(prompt.includes(role), 'missing DDI role ' + role)
+    assert.ok(prompt.includes(role), 'missing DTI role ' + role)
   }
   for (const skill of ['dti-news-protocol', 'dti-orchestration', 'dti-report-templates']) {
     assert.ok(prompt.includes(skill), 'missing skill binding ' + skill)

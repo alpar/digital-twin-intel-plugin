@@ -78,7 +78,7 @@ export interface LauncherResult {
 export declare function mapStopReason(stopReason: unknown): RoleStatus;
 /**
  * Build the flat (rc.5) SubagentActivationSpec for one role. Pure and exported
- * for tests. Never carries a preset pointer: the leaf inherits the parent's
+ * for tests. Never carries a preset pointer: the subagent inherits the parent's
  * preset, and the role is identified by `name`.
  */
 export declare function buildActivationSpec(role: unknown, context?: ActivationContext): SubagentActivationSpec;

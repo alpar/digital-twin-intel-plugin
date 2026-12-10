@@ -113,7 +113,7 @@ test('template copy stays in the digital-twin domain', async () => {
   for (const term of ['自选股', '个股', '标的', '指数与板块', '外盘与汇率', '公告原文', '行情']) {
     assert.equal(copy.includes(term), false, 'stock-research term leaked into template copy: ' + term)
   }
-  assert.ok(copy.includes('数字孪生'), 'template copy must keep the DDI domain')
+  assert.ok(copy.includes('数字孪生'), 'template copy must keep the DTI domain')
 })
 
 test('builtin templates are agent-driven and declare no runner wave plan', async () => {

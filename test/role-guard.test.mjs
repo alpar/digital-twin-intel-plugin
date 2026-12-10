@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  DTI_ROLE_PRESET_IDS, SIBLING_DENIED_TOOLS, LEAF_WRITE_DENIED_TOOLS,
+  DTI_ROLE_PRESET_IDS, SIBLING_DENIED_TOOLS, SUBAGENT_WRITE_DENIED_TOOLS,
   roleGuardReasonFor, registerRoleGuard,
 } from '../automation/lib/role-guard.js'
 
@@ -32,21 +32,21 @@ test('role ids have one source shared by the roster filter and the guard', async
   assert.equal(DTI_ROLE_PRESET_IDS.length, 6)
 })
 
-test('leaf roles are denied sibling-control and workspace-write tools', () => {
+test('subagent roles are denied sibling-control and workspace-write tools', () => {
   for (const role of DTI_ROLE_PRESET_IDS) {
     const reason = roleGuardReasonFor(ctxFor(role))
     for (const tool of SIBLING_DENIED_TOOLS) {
       const denial = reason({ name: tool, agent: { ctx: {} } })
       assert.ok(typeof denial === 'string' && denial.includes(role), `${role}/${tool} must be denied with identity`)
     }
-    for (const tool of LEAF_WRITE_DENIED_TOOLS) {
+    for (const tool of SUBAGENT_WRITE_DENIED_TOOLS) {
       const denial = reason({ name: tool, agent: { ctx: {} } })
       assert.ok(typeof denial === 'string' && denial.includes(role), `${role}/${tool} must be denied`)
     }
   }
 })
 
-test('non-leaf tools stay allowed for a role', () => {
+test('non-subagent tools stay allowed for a role', () => {
   const reason = roleGuardReasonFor(ctxFor('dti-collector-cn'))
   assert.equal(reason({ name: 'send_message', agent: { ctx: {} } }), undefined)
   assert.equal(reason({ name: 'skill', agent: { ctx: {} } }), undefined)

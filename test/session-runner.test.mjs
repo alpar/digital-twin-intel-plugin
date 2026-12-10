@@ -478,7 +478,7 @@ test('matches a subagent whose parentSession omits the session- prefix', async (
 })
 
 
-test('leaf-role recorded failures are reconciled into the run record', async () => {
+test('subagent-role recorded failures are reconciled into the run record', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-run-rec-'))
   const wsDir = mkdtempSync(join(tmpdir(), 'dti-ws-'))
   const errDir = join(wsDir, '.dsh-run-errors')
@@ -495,7 +495,7 @@ test('leaf-role recorded failures are reconciled into the run record', async () 
       id: 't-rec', title: '周报', instruction: 'x', category: 'weekly',
       workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
     }, { runRoot: root, trigger: 'manual' })
-    assert.ok(record.errors && record.errors.some(e => e.code === 'SSRF_BLOCKED'), 'leaf failure must be merged')
+    assert.ok(record.errors && record.errors.some(e => e.code === 'SSRF_BLOCKED'), 'subagent failure must be merged')
     assert.equal(existsSync(join(errDir, 'kid-1.jsonl')), false, 'merged error file is consumed')
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(wsDir, { recursive: true, force: true }) }
 })

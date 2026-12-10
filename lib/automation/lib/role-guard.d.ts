@@ -2,9 +2,9 @@
  * DTI role tool guard. Fail-open by identity, fail-closed on match.
  *
  * CapGen uses a 690-line policy layer tied to its own family-row tools. DTI
- * needs only the portable core: six leaf roles declared in the preset patch
+ * needs only the portable core: six subagent roles declared in the preset patch
  * each mount `tool-subagent-control` (welding `interrupt_agent`/`list_agents`)
- * and `tool-fs` with write/edit. Persona says "leaf, no downstream, no report
+ * and `tool-fs` with write/edit. Persona says "subagent, no downstream, no report
  * writing" but that is a soft constraint. This guard makes the two dangerous
  * capabilities a hard boundary, matching CapGen's `roleSiblingGuardReasonFor`.
  *
@@ -16,10 +16,10 @@
  */
 export declare const DTI_ROLE_PRESET_IDS: readonly ["dti-collector-cn", "dti-collector-en", "dti-verifier", "dti-analyst", "dti-daily-writer", "dti-research-writer"];
 export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number];
-/** Tools welded by `tool-subagent-control` that a leaf must not use on peers. */
+/** Tools welded by `tool-subagent-control` that a subagent must not use on peers. */
 export declare const SIBLING_DENIED_TOOLS: readonly ["interrupt_agent", "list_agents"];
-/** Filesystem write verbs a leaf report role must not call; it returns JSON via messages. */
-export declare const LEAF_WRITE_DENIED_TOOLS: readonly ["write", "edit"];
+/** Filesystem write verbs a subagent report role must not call; it returns JSON via messages. */
+export declare const SUBAGENT_WRITE_DENIED_TOOLS: readonly ["write", "edit"];
 /** Tools an unattended run may not call at all: nobody is there to answer. */
 export declare const UNATTENDED_BLOCKED_TOOLS: readonly ["ask_user_question"];
 /** Shell-family tools whose escalation arguments are refused unattended. */

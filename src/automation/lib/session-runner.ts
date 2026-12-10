@@ -113,7 +113,7 @@ function normalizeSessionId(value: unknown): string {
  * Create and drive one run. Returns the same record shape as the wave runner.
  * `trigger` is `scheduled` for scheduler runs and `manual` for page actions.
  */
-/** Read failures recorded by leaf roles under <workspace>/.dsh-run-errors and merge them. */
+/** Read failures recorded by subagent roles under <workspace>/.dsh-run-errors and merge them. */
 async function reconcileRecordedErrors(
   errors: RunErrorEntry[],
   workspacePath: string,
@@ -457,7 +457,7 @@ export async function runTaskInNewSession(
       message = 'no turn boundary was recorded'
       addError(message, 'NO_TURN_BOUNDARY')
     }
-    // Reconcile failures recorded by leaf roles: their events may never reach
+    // Reconcile failures recorded by subagent roles: their events may never reach
     // the run-level listener, but the recorder wrote them next to the workspace.
     try {
       await reconcileRecordedErrors(errors, workspace.path, sessionId, startedAt.getTime(), sessionController)

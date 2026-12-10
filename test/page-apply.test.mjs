@@ -93,7 +93,7 @@ test('the mode list drops presets the host marked broken', async () => {
     { id: 'dsh-dti-intel', name: 'DTi 新闻情报站', description: 'ok' },
     { id: 'standard', name: '标准模式' },
     { id: 'ghost', name: '坏掉的预设', broken: 'mount failed' },
-    // Leaf roles and the plugin-authoring mode must not be offered as a task mode.
+    // Subagent roles and the plugin-authoring mode must not be offered as a task mode.
     { id: 'dti-collector-cn', name: '情报站中文采集' },
     { id: 'dti-daily-writer', name: '日报写作' },
     { id: 'cordis', name: '创造模式' },
@@ -118,10 +118,10 @@ test('the mode list drops presets the host marked broken', async () => {
     const body = JSON.parse(response.body)
     const ids = body.modes.map(mode => mode.id)
     // The host's own picker lists every activated preset, including cordis, so
-    // this list must too; only the plugin's leaf roles are dropped.
+    // this list must too; only the plugin's subagent roles are dropped.
     assert.deepEqual(ids, ['dsh-dti-intel', 'standard', 'cordis'], 'the list must mirror the host picker')
     assert.equal(ids.includes('ghost'), false, 'a broken preset must not reach the picker')
-    assert.equal(ids.some(id => id.startsWith('dti-')), false, 'leaf roles cannot schedule a task')
+    assert.equal(ids.some(id => id.startsWith('dti-')), false, 'subagent roles cannot schedule a task')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

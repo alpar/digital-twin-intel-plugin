@@ -2,9 +2,9 @@
  * DTI role tool guard. Fail-open by identity, fail-closed on match.
  *
  * CapGen uses a 690-line policy layer tied to its own family-row tools. DTI
- * needs only the portable core: six leaf roles declared in the preset patch
+ * needs only the portable core: six subagent roles declared in the preset patch
  * each mount `tool-subagent-control` (welding `interrupt_agent`/`list_agents`)
- * and `tool-fs` with write/edit. Persona says "leaf, no downstream, no report
+ * and `tool-fs` with write/edit. Persona says "subagent, no downstream, no report
  * writing" but that is a soft constraint. This guard makes the two dangerous
  * capabilities a hard boundary, matching CapGen's `roleSiblingGuardReasonFor`.
  *
@@ -16,7 +16,7 @@
  */
 
 /**
- * DTI leaf role preset ids. Kept in sync with `src/index.ts#INTERNAL_ROLE_PRESET_IDS`
+ * DTI subagent role preset ids. Kept in sync with `src/index.ts#INTERNAL_ROLE_PRESET_IDS`
  * by test/role-guard.test.mjs (both must list the same six roles).
  */
 import { hasAutomationSession } from './automation-sessions.js'
@@ -32,10 +32,10 @@ export const DTI_ROLE_PRESET_IDS = [
 
 export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number]
 
-/** Tools welded by `tool-subagent-control` that a leaf must not use on peers. */
+/** Tools welded by `tool-subagent-control` that a subagent must not use on peers. */
 export const SIBLING_DENIED_TOOLS = ['interrupt_agent', 'list_agents'] as const
-/** Filesystem write verbs a leaf report role must not call; it returns JSON via messages. */
-export const LEAF_WRITE_DENIED_TOOLS = ['write', 'edit'] as const
+/** Filesystem write verbs a subagent report role must not call; it returns JSON via messages. */
+export const SUBAGENT_WRITE_DENIED_TOOLS = ['write', 'edit'] as const
 
 /** Tools an unattended run may not call at all: nobody is there to answer. */
 export const UNATTENDED_BLOCKED_TOOLS = ['ask_user_question'] as const
@@ -102,14 +102,14 @@ function presetClaim(ctx: GuardContextLike | undefined, agent: unknown): string 
 }
 
 /** Last path segment of a model-facing agent address (`lead/<role>` -> `<role>`). */
-function leafSegment(address: unknown): string | undefined {
+function addressSegment(address: unknown): string | undefined {
   if (typeof address !== 'string' || address.length === 0) return undefined
   const slash = address.lastIndexOf('/')
   return slash === -1 ? address : address.slice(slash + 1)
 }
 
 /**
- * Runtime activation name of a leaf, from `ctx.subagents.namesOf(agent).self`.
+ * Runtime activation name of a subagent, from `ctx.subagents.namesOf(agent).self`.
  * Guarded: a missing service, a non-agent, or a throwing lookup yields undefined
  * so the guard fails open rather than crashing a session.
  */
@@ -128,10 +128,10 @@ function activationClaim(ctx: GuardContextLike | undefined, agent: unknown): str
     return undefined
   }
   const self = isRecord(names) ? names.self : names
-  return leafSegment(self)
+  return addressSegment(self)
 }
 
-/** Resolve the leaf role claim from either identity source; only a known role wins. */
+/** Resolve the subagent role claim from either identity source; only a known role wins. */
 function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): string | undefined {
   const viaPreset = presetClaim(ctx, agent)
   if (viaPreset !== undefined && ROLE_SET.has(viaPreset)) return viaPreset
@@ -187,7 +187,7 @@ export function roleGuardReasonFor(ctx: GuardContextLike | undefined): GuardReas
       return `${name} 不对人设 ${claim} 开放：子 Agent 名单与打断兄弟会话归主 Agent；`
         + '按邻接表直接 send_message 回告主 Agent，不要自己换工具硬做。'
     }
-    if ((LEAF_WRITE_DENIED_TOOLS as readonly string[]).includes(name)) {
+    if ((SUBAGENT_WRITE_DENIED_TOOLS as readonly string[]).includes(name)) {
       return `${name} 不对子 Agent ${claim} 开放：本角色只产出结果并通过 send_message 回传，`
         + '不写工作区文件；报告由主会话统一落盘。'
     }

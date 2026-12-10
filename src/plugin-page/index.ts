@@ -263,7 +263,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
               // to activate, so a task created against it would fail at run time.
               .filter(preset => preset.broken === undefined)
               // Only presets that can run a task belong here. The `dti-` ids are
-              // this plugin's leaf roles — they exist to be spawned by the lead
+              // this plugin's subagent roles — they exist to be spawned by the lead
               // and never schedule anything themselves. Everything else stays,
               // including the host's own modes, so this list matches the host's.
               .filter(preset => {

@@ -108,7 +108,7 @@ export const name = 'dsh-dti-intel'
 
 export function apply(ctx: EffectContextLike): void {
   registerPresetRosterFilter(ctx)
-  // Turn the leaf-role "no siblings / no workspace writes" persona rule into a
+  // Turn the subagent-role "no siblings / no workspace writes" persona rule into a
   // hard boundary. Fail-open when identity is unknown, so the main session and
   // non-DTI presets are untouched.
   registerRoleGuard(ctx)

@@ -1,7 +1,7 @@
 /**
- * Tool guard for DTI leaf-role presets.
+ * Tool guard for DTI subagent-role presets.
  *
- * Agent presets inherit every profile-global tool. Leaf roles should not see
+ * Agent presets inherit every profile-global tool. Subagent roles should not see
  * CodeBuddy, team orchestration, home automation or other unrelated tools;
  * without this guard daily-writer sees `codebuddy_ask` and may hand lint work
  * to CodeBuddy instead of using its own bash tool.

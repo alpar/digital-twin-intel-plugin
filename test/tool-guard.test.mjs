@@ -5,7 +5,7 @@ import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
 process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 
-test('DDI leaf tool guard denies CodeBuddy and team tools but keeps role tools', () => {
+test('DTI subagent tool guard denies CodeBuddy and team tools but keeps role tools', () => {
   const calls = []
   const ctx = {
     tools: {
@@ -30,6 +30,6 @@ test('DDI leaf tool guard denies CodeBuddy and team tools but keeps role tools',
   assert.ok(!calls[0].deny.includes('bash'))
 })
 
-test('DDI leaf tool guard is inert without a tool service', () => {
+test('DTI subagent tool guard is inert without a tool service', () => {
   assert.doesNotThrow(() => apply({}))
 })

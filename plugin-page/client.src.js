@@ -298,7 +298,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       --dti-ok-soft: var(--dsw-alias-state-success-tertiary);
       --dti-surface-sunken: var(--dsw-alias-bg-module-platform);
       --dti-hover: var(--dsw-alias-interactive-bg-hover);
-      /* CapGen semantic roles that DDI was missing. Each keeps a fallback so an
+      /* CapGen semantic roles that DTI was missing. Each keeps a fallback so an
          older host palette still resolves to a sane layer. */
       --dti-card: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
       --dti-line: var(--dsw-alias-border-l3, var(--dsw-alias-border-l1));
@@ -307,7 +307,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       --dti-field: var(--dsw-alias-bg-module-platform);
       --dti-business: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
       --dti-focus: var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
-      /* CapGen role aliases kept alongside the DDI-native names, so the eleven
+      /* CapGen role aliases kept alongside the DTI-native names, so the eleven
          semantic roles read the same as the CapGen token table. */
       --dti-muted: var(--dsw-alias-label-tertiary);
       --dti-success: var(--dsw-alias-state-success-primary);
@@ -347,7 +347,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       /* Glyph colour on a category tile: white reads on every gradient stop. */
       --dti-on-cat: #fff;
     }
-    /* CapGen keys dark mode on a body attribute, DDI on the media query. Support
+    /* CapGen keys dark mode on a body attribute, DTI on the media query. Support
        both, because the host may set the attribute without the media query
        following. This block sits inside the token layer so it may name host
        aliases directly; every rule below still reads --dti-*. */

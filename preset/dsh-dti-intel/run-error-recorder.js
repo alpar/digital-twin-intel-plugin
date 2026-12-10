@@ -3,7 +3,7 @@
  *
  * The run-level listener only sees the run's own Session on some hosts; a
  * subagent's failures never reach it. Because this plugin is composed into each
- * leaf role's own Session context, it observes that role's tool results
+ * subagent role's own Session context, it observes that role's tool results
  * directly and appends failures to <cwd>/.dsh-run-errors/<sessionId>.jsonl.
  * The run reconciles those files at settle (see session-runner), so a failed
  * subagent leaves evidence even when its events never bubble to the parent.
