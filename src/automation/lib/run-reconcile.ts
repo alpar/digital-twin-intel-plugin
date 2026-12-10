@@ -13,7 +13,7 @@
  * workspace, and the board reads that same workspace. A restart therefore only
  * has to settle the record, not move files.
  */
-import { appendFile, readFile, readdir, stat } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /** Statuses that mean "not finished yet"; everything else is terminal. */
@@ -22,9 +22,20 @@ const NON_TERMINAL: ReadonlySet<string> = new Set(['running', 'starting', 'queue
 /** Status written when a run could not prove it finished (turn boundary lost). */
 export const STALE_RUN_STATUS = 'unknown_after_restart'
 
+/**
+ * The domain's `runs` table.
+ *
+ * Run records live only in the storage domain; there is no JSONL file to scan.
+ * The table is the same source the page reads, so a reconcile settles exactly
+ * the rows the user can see.
+ */
+export interface ReconcileRunTable {
+  entries(): IterableIterator<[string, unknown]>
+  put(key: string, value: unknown): Promise<void>
+}
+
 export interface StaleRunReconcileOptions {
-  /** Directory holding `runs.jsonl`. */
-  runRoot: string
+  runTable: ReconcileRunTable
   now?: () => number
   /**
    * Prove a run's outcome from something durable. Returning undefined means the
@@ -44,23 +55,6 @@ export interface StaleRunReconcileResult {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-/** One row per runId, last line wins — the file is append-only. */
-function latestRows(text: string): Record<string, unknown>[] {
-  const byId = new Map<string, Record<string, unknown>>()
-  for (const line of text.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    try {
-      const row = JSON.parse(trimmed)
-      if (!isRecord(row)) continue
-      const id = String(row.runId || '')
-      if (!id) continue
-      byId.set(id, row)
-    } catch { /* one malformed line must not stop the reconcile */ }
-  }
-  return [...byId.values()]
 }
 
 /** Categories whose runs are expected to leave a report behind. */
@@ -114,21 +108,23 @@ function closePhases(row: Record<string, unknown>, status: string): Record<strin
  */
 export async function reconcileStaleRuns(options: StaleRunReconcileOptions): Promise<StaleRunReconcileResult> {
   const result: StaleRunReconcileResult = { reconciled: 0, synced: 0, unknown: 0 }
-  const runRoot = String(options.runRoot || '').trim()
-  if (!runRoot) return result
-  const file = join(runRoot, 'runs.jsonl')
+  const table = options.runTable
+  if (table === undefined || typeof table.entries !== 'function') return result
 
-  let text = ''
-  try {
-    text = await readFile(file, 'utf8')
-  } catch {
-    return result
+  // One row per runId: the table already keys by it, so there is no
+  // append-only log to collapse.
+  const rows: Record<string, unknown>[] = []
+  for (const [key, value] of table.entries()) {
+    if (!isRecord(value)) continue
+    const id = String(value.runId || key || '')
+    if (!id) continue
+    rows.push({ ...value, runId: id })
   }
 
   const now = typeof options.now === 'function' ? options.now() : Date.now()
-  const appended: string[] = []
+  const closed: Record<string, unknown>[] = []
 
-  for (const row of latestRows(text)) {
+  for (const row of rows) {
     if (!NON_TERMINAL.has(String(row.status || '').toLowerCase())) continue
     const startedMs = Date.parse(String(row.startedAt || ''))
 
@@ -185,7 +181,7 @@ export async function reconcileStaleRuns(options: StaleRunReconcileOptions): Pro
       }
     }
 
-    const closed = closePhases({
+    const settledRow = closePhases({
       ...row,
       status: finalStatus,
       finishedAt,
@@ -195,13 +191,13 @@ export async function reconcileStaleRuns(options: StaleRunReconcileOptions): Pro
       ...(finalStatus === 'blocked_requires_user' ? { blockedRequiresUser: true } : {}),
       ...(errors.length > 0 ? { errors } : {}),
     }, finalStatus)
-    appended.push(JSON.stringify(closed))
+    closed.push(settledRow)
     result.reconciled += 1
   }
 
-  if (appended.length > 0) {
+  for (const settledRow of closed) {
     try {
-      await appendFile(file, appended.join('\n') + '\n', 'utf8')
+      await table.put(String(settledRow.runId), settledRow)
     } catch {
       // Nothing was written, so nothing was closed; report it honestly.
       return { reconciled: 0, synced: 0, unknown: result.unknown }

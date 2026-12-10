@@ -5,21 +5,15 @@
  * row, its per-wave progress, and the per-agent detail inside a wave without
  * re-reading the whole history:
  *
- *   run   : <runRoot>/runs.jsonl                    one line per finished run
- *   wave  : <runRoot>/<runId>/waves.jsonl           one line per wave
- *   agent : <runRoot>/<runId>/agents.jsonl          one line per role/agent
+ *   run   : the domain `runs` table, one row per runId
+ *   wave  : the `waves` array inside that row, one entry per wave
+ *   agent : the `agents` array inside that row, one entry per role/agent
  *
- * All three stores are append-only JSONL: a crash mid-write loses at most the
- * last line, and a reader that hits a partial line skips it. The single-writer
- * rule (only the runner calls these) is what prevents two terminal states for
- * one runId — see the risk register "波次状态写入竞态".
- *
- * `runs.jsonl` is the same file plugin-page/data.js already read and the S2
- * runner already appends to, so this module keeps that path stable while adding
- * the wave and agent layers under a per-run directory.
+ * The domain table is the single store. There is no JSONL file and no per-run
+ * directory: the layers are arrays on the row, so one read yields the whole run.
+ * The single-writer rule (only the runner calls these) is what prevents two
+ * terminal states for one runId — see the risk register "波次状态写入竞态".
  */
-import { appendFileSync, mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 import { invalidInput } from './errors.js'
 
 /** Dynamic row accepted by the writers; known fields are normalized below. */
@@ -92,16 +86,17 @@ export interface RunTable {
   entries(): IterableIterator<[string, unknown]>
 }
 
-/** True when the value is a host table rather than a filesystem root. */
+/** True when the value is a host table (the only accepted record store). */
 export function isRunTable(value: unknown): value is RunTable {
   return value !== null && typeof value === 'object'
     && typeof (value as { get?: unknown }).get === 'function'
     && typeof (value as { put?: unknown }).put === 'function'
 }
 
-function appendJsonl(file: string, row: unknown): void {
-  mkdirSync(dirname(file), { recursive: true })
-  appendFileSync(file, JSON.stringify(row) + '\n', 'utf8')
+/** The table is the only record store; anything else is a caller bug. */
+function requireTable(value: unknown): RunTable {
+  if (!isRunTable(value)) throw invalidInput('run-record: a runs table is required')
+  return value
 }
 
 /** Merge one record into the domain row for a run, keeping its nested layers. */
@@ -115,10 +110,9 @@ async function mergeRunRow(table: RunTable, runId: string, patch: Record<string,
 
 /* ── writers ─────────────────────────────────────────────────────────────── */
 
-/** Append one run-level record to <runRoot>/runs.jsonl. */
+/** Merge one run-level record into the domain row for a run. */
 export async function writeRun(runRoot: unknown, record: RunRecordInput = {}): Promise<RunRow> {
-  const root = trim(runRoot)
-  if (!root) throw invalidInput('run-record: runRoot is required')
+  const table = requireTable(runRoot)
   const source: RunRecordInput = record && typeof record === 'object' ? record : {}
   const runId = trim(source.runId)
   if (!runId) throw invalidInput('run-record: run.runId is required')
@@ -132,19 +126,14 @@ export async function writeRun(runRoot: unknown, record: RunRecordInput = {}): P
     durationMs: Number(source.durationMs ?? 0),
     errorCount: Number(source.errorCount ?? 0),
   }
-  if (isRunTable(runRoot)) {
-    await mergeRunRow(runRoot, runId, row as unknown as Record<string, unknown>).catch(() => undefined)
-    return row
-  }
-  appendJsonl(join(root, 'runs.jsonl'), row)
+  await mergeRunRow(table, runId, row as unknown as Record<string, unknown>)
   return row
 }
 
-/** Append one wave-level record to <runRoot>/<runId>/waves.jsonl. */
+/** Append one wave-level record to the run's `waves` array. */
 export async function writeWave(runRoot: unknown, runId: unknown, wave: WaveRecordInput = {}): Promise<WaveRow> {
-  const root = trim(runRoot)
+  const table = requireTable(runRoot)
   const id = trim(runId)
-  if (!root) throw invalidInput('run-record: runRoot is required')
   if (!id) throw invalidInput('run-record: runId is required')
   const source: WaveRecordInput = wave && typeof wave === 'object' ? wave : {}
   const row: WaveRow = {
@@ -153,22 +142,17 @@ export async function writeWave(runRoot: unknown, runId: unknown, wave: WaveReco
     wave: Number(source.wave ?? 1),
     status: String(source.status ?? 'unknown'),
   }
-  if (isRunTable(runRoot)) {
-    const current = (runRoot.get(id) as Record<string, unknown> | undefined) ?? {}
-    const waves = Array.isArray(current.waves) ? current.waves.slice() : []
-    waves.push(row)
-    await runRoot.put(id, { ...current, runId: id, waves }).catch(() => undefined)
-    return row
-  }
-  appendJsonl(join(root, id, 'waves.jsonl'), row)
+  const current = (table.get(id) as Record<string, unknown> | undefined) ?? {}
+  const waves = Array.isArray(current.waves) ? current.waves.slice() : []
+  waves.push(row)
+  await table.put(id, { ...current, runId: id, waves })
   return row
 }
 
-/** Append one agent/role-level record to <runRoot>/<runId>/agents.jsonl. */
+/** Append one agent/role-level record to the run's `agents` array. */
 export async function writeAgent(runRoot: unknown, runId: unknown, agent: AgentRecordInput = {}): Promise<AgentRow> {
-  const root = trim(runRoot)
+  const table = requireTable(runRoot)
   const id = trim(runId)
-  if (!root) throw invalidInput('run-record: runRoot is required')
   if (!id) throw invalidInput('run-record: runId is required')
   const source: AgentRecordInput = agent && typeof agent === 'object' ? agent : {}
   const row: AgentRow = {
@@ -178,13 +162,9 @@ export async function writeAgent(runRoot: unknown, runId: unknown, agent: AgentR
     role: String(source.role ?? source.id ?? ''),
     status: String(source.status ?? 'unknown'),
   }
-  if (isRunTable(runRoot)) {
-    const current = (runRoot.get(id) as Record<string, unknown> | undefined) ?? {}
-    const agents = Array.isArray(current.agents) ? current.agents.slice() : []
-    agents.push(row)
-    await runRoot.put(id, { ...current, runId: id, agents }).catch(() => undefined)
-    return row
-  }
-  appendJsonl(join(root, id, 'agents.jsonl'), row)
+  const current = (table.get(id) as Record<string, unknown> | undefined) ?? {}
+  const agents = Array.isArray(current.agents) ? current.agents.slice() : []
+  agents.push(row)
+  await table.put(id, { ...current, runId: id, agents })
   return row
 }

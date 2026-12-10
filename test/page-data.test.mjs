@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, utimesSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { memoryRunTable } from './helpers/memory-run-table.mjs'
 import {
   toTaskRowDetailed,
   describeTrigger,
@@ -103,15 +104,13 @@ test('filterDdiTasksDetailed keeps the prefix rule and drops foreign tasks', () 
 test('readRunHistory skips malformed lines and returns newest first', () => {
   const { root, done } = workspace()
   try {
-    const runs = join(root, 'runs')
-    mkdirSync(runs, { recursive: true })
-    writeFileSync(join(runs, 'runs.jsonl'), [
-      JSON.stringify({ taskId: 't1', status: 'success', startedAt: '2026-12-01T00:00:00Z' }),
-      'not json at all',
-      JSON.stringify({ taskId: 't1', status: 'failed', startedAt: '2026-12-02T00:00:00Z', errorCount: 2 }),
-      '',
-    ].join('\n'))
-    const rows = readRunHistory(runs, 10)
+    // Rows come from the domain table; a malformed row is skipped, not parsed.
+    const table = memoryRunTable([
+      { runId: 'r1', taskId: 't1', status: 'success', startedAt: '2026-12-01T00:00:00Z' },
+      { taskId: 'no-run-id', status: 'failed' },
+      { runId: 'r2', taskId: 't1', status: 'failed', startedAt: '2026-12-02T00:00:00Z', errorCount: 2 },
+    ])
+    const rows = readRunHistory(table, 10)
     assert.equal(rows.length, 2)
     assert.equal(rows[0].startedAt, '2026-12-02T00:00:00Z')
     assert.equal(rows[0].errorCount, 2)
@@ -122,12 +121,12 @@ test('readRunHistory skips malformed lines and returns newest first', () => {
 test('readRunHistory honours the limit and an absent file', () => {
   const { root, done } = workspace()
   try {
-    assert.deepEqual(readRunHistory(join(root, 'runs'), 5), [])
-    const runs = join(root, 'runs')
-    mkdirSync(runs, { recursive: true })
-    writeFileSync(join(runs, 'runs.jsonl'), Array.from({ length: 30 }, (_, i) =>
-      JSON.stringify({ taskId: 't', startedAt: '2026-12-0' + ((i % 9) + 1) + 'T00:00:00Z' })).join('\n'))
-    assert.equal(readRunHistory(runs, 5).length, 5)
+    // No table at all reads as empty rather than throwing.
+    assert.deepEqual(readRunHistory(undefined, 5), [])
+    const table = memoryRunTable(Array.from({ length: 30 }, (_, i) => ({
+      runId: 'r' + i, taskId: 't', startedAt: '2026-12-0' + ((i % 9) + 1) + 'T00:00:00Z',
+    })))
+    assert.equal(readRunHistory(table, 5).length, 5)
   } finally { done() }
 })
 
@@ -192,15 +191,13 @@ test('summarize derives every counter from the rows it is given', () => {
 test('readRunHistory sorts on the timestamp, not on file order', () => {
   const { root, done } = workspace()
   try {
-    const runs = join(root, 'runs')
-    mkdirSync(runs, { recursive: true })
-    // Deliberately written out of order: a backfill or manual edit looks like this.
-    writeFileSync(join(runs, 'runs.jsonl'), [
-      JSON.stringify({ taskId: 't', startedAt: '2026-12-02T00:00:00Z' }),
-      JSON.stringify({ taskId: 't', startedAt: '2026-12-05T00:00:00Z' }),
-      JSON.stringify({ taskId: 't', startedAt: '2026-12-01T00:00:00Z' }),
-    ].join('\n'))
-    const dates = readRunHistory(runs, 10).map(r => r.startedAt)
+    // Insertion order is not time order: the reader sorts on the timestamp.
+    const table = memoryRunTable([
+      { runId: 'a', taskId: 't', startedAt: '2026-12-02T00:00:00Z' },
+      { runId: 'b', taskId: 't', startedAt: '2026-12-05T00:00:00Z' },
+      { runId: 'c', taskId: 't', startedAt: '2026-12-01T00:00:00Z' },
+    ])
+    const dates = readRunHistory(table, 10).map(r => r.startedAt)
     assert.deepEqual(dates, ['2026-12-05T00:00:00Z', '2026-12-02T00:00:00Z', '2026-12-01T00:00:00Z'])
   } finally { done() }
 })
@@ -847,4 +844,14 @@ test('the list summary comes from the report lead, not the first item', () => {
   assert.ok(summary.includes('全篇结论'), 'summary must use the report lead')
   assert.equal(summary.includes('为何重要'), false, 'an item line must not become the summary')
   assert.equal(reportItemCount(md), 1)
+})
+
+test('the Feishu send script resolves from the plugin, not from a workspace', async () => {
+  // The script is a tool the plugin ships, not a run artifact: a workspace that
+  // never carried a copy must not make the test-send fail with "Cannot find
+  // module". This is what happened after the storage refactor.
+  const { findSendScript } = await import('../lib/plugin-page/service/feishu.js')
+  const resolved = findSendScript('/tmp/a-workspace-with-no-scripts')
+  assert.ok(resolved.endsWith(join('scripts', 'dsh_feishu_send.mjs')), 'it names the script')
+  assert.equal(existsSync(resolved), true, 'and the file it names actually exists')
 })

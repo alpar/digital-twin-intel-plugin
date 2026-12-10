@@ -21,8 +21,6 @@ import type { RunTable as RunTableLike } from './lib/run-record.js'
 import type { TaskService, TaskServiceOptions } from './lib/task-service.js'
 import { createScheduler } from './lib/scheduler.js'
 import type { Scheduler, SchedulerStateInput } from './lib/scheduler.js'
-import { createLauncher } from './lib/subagent-orchestrator.js'
-import { createRunner } from './lib/runner.js'
 import { runTaskInNewSession, isTaskRunning, taskRunState, bindSchedulerState } from './lib/session-runner.js'
 import { runWorkspaceFor } from './lib/session-runner-support.js'
 import type { TaskRecord } from './lib/session-runner.js'
@@ -48,6 +46,13 @@ export interface AutomationRuntime {
   servesDomain: () => boolean
   /** Await the domain open so `servesDomain` reflects the real service. */
   readyDomain: () => Promise<void>
+  /**
+   * The domain's `runs` table.
+   *
+   * Run records have one home now, so callers (startup reconcile, the page)
+   * read and write this table instead of scanning workspaces for JSONL files.
+   */
+  runTable: () => RunTableLike
 }
 
 type AutomationTask = TaskRecord
@@ -140,6 +145,10 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       memoryRuns.delete(key)
     },
     entries: () => (domain.tableNow('runs') as RunTableLike | undefined)?.entries() ?? memoryRuns.entries(),
+  }
+  /** The domain's `scheduler` table: occurrence watermarks and leases. */
+  function schedulerTable(): { get(key: string): unknown; put(key: string, value: unknown): Promise<void> } | undefined {
+    return domain.tableNow('scheduler') as { get(key: string): unknown; put(key: string, value: unknown): Promise<void> } | undefined
   }
   function runTable(): RunTableLike {
     return runTableProxy
@@ -257,39 +266,17 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     if (isObjectLike(sessionController) && typeof sessionController.create === 'function' && typeof sessionController.prompt === 'function') {
       return runTaskInNewSession(ctx, task, {
         runRoot: runTable(),
+        schedulerRoot: schedulerTable(),
         fallbackCwd: resolved.defaultCwd,
         runtime: getRuntimeConfig(),
         trigger: 'scheduled',
         profileName: 'desktop',
       })
     }
-    // Headless/test fallback: keep the old subagent seam when no session
-    // controller is mounted. Real desktop hosts always take the branch above.
-    const list = await templates()
-    const template = list.find(item => item.id === (task.sourceBuiltinId || task.id))
-    const roles = Array.isArray(template?.roles) && template.roles.length > 0
-      ? template.roles
-      : [{ id: 'main', wave: 1 }]
-    const subagents = serviceOf(ctx, 'subagents')
-    if (!isObjectLike(subagents) || typeof subagents.startActivation !== 'function') {
-      throw notConfigured('sessionController or ctx.subagents is required for scheduled runs')
-    }
-    const parent = resolveParentAgent()
-    if (parent === undefined) throw notConfigured('no initiating agent is available for a scheduled run')
-    const launcher = createLauncher({
-      subagents,
-      provider: resolveSubagentProvider(subagents),
-      parent,
-      cwd: resolved.defaultCwd,
-    })
-    const runner = createRunner({ launcher, runsRoot: join(resolved.defaultCwd, 'runs'), ctx: { config: getRuntimeConfig() } })
-    return runner({
-      taskId: task.id,
-      title: task.title,
-      instruction: task.instruction,
-      trigger: task.trigger,
-      roles,
-    })
+    // There is no second execution path. A run needs a Session so its record
+    // lands in the domain where every page reads it; without the controller
+    // there is nothing to run and nothing to record.
+    throw notConfigured('sessionController is required for scheduled runs')
   }
 
   // The task table is host-owned data (storage domain), the single source of
@@ -539,6 +526,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     importSchedulerState,
     servesDomain: () => domain.served,
     readyDomain: () => domain.ready(),
+    runTable,
     deps: {
       t,
       log,

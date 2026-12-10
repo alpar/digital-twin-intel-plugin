@@ -20,5 +20,17 @@ export interface LogFileRow {
  */
 export declare function parseOperationLog(text: unknown): OperationLogEntry[];
 export declare function readOperationLog(logRoot: string): OperationLog;
+/**
+ * Read the operation log across every workspace that owns one.
+ *
+ * The log is a run artifact, so it lives beside the run that wrote it. Merging
+ * by timestamp keeps the page reading as one history instead of one workspace's
+ * slice of it.
+ * @param logRoots - workspace `logs/` directories to read.
+ * @returns merged entries (newest first) and the total bytes read.
+ */
+export declare function readOperationLogAcross(logRoots: readonly string[]): OperationLog;
+/** Collect files in every log directory, newest first. */
+export declare function listLogFilesAcross(logRoots: readonly string[]): LogFileRow[];
 /** Collect files in the log directory with their sizes, newest first. */
 export declare function listLogFiles(logRoot: string): LogFileRow[];

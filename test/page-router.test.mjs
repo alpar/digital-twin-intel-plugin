@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { memoryRunTable } from './helpers/memory-run-table.mjs'
 
 import { BUNDLED_TEMPLATE_DIR, createPageHandler } from '../plugin-page/index.js'
 
@@ -72,12 +73,14 @@ function boardFixture() {
   mkdirSync(join(dir, 'runs'), { recursive: true })
   writeFileSync(join(dir, 'reports/2026-12-05-daily.md'), '# 日报\n\n> 2026-12-05 | 共 6 条\n\n正文内容足够长，用于看板卡片摘要。\n')
   writeFileSync(join(dir, 'reports/2026-12-04-daily.md'), '# 昨日日报\n\n> 2026-12-04 | 共 3 条\n\n另一天的正文内容。\n')
-  writeFileSync(join(dir, 'runs/runs.jsonl'), [
-    JSON.stringify({ runId: 'r1', taskId: 't1', status: 'succeeded', startedAt: '2026-12-05T08:00:00Z', errorCount: 0 }),
-    JSON.stringify({ runId: 'r2', taskId: 't1', status: 'failed', startedAt: '2026-12-04T08:00:00Z', errorCount: 2 }),
-  ].join('\n') + '\n')
+  // Run records come from the domain table, not a file: the fixture carries the
+  // table so the handler reads the same shape the host exposes.
+  const runs = memoryRunTable([
+    { runId: 'r1', taskId: 't1', status: 'succeeded', startedAt: '2026-12-05T08:00:00Z', errorCount: 0 },
+    { runId: 'r2', taskId: 't1', status: 'failed', startedAt: '2026-12-04T08:00:00Z', errorCount: 2 },
+  ])
   writeFileSync(join(dir, 'tasks.json'), JSON.stringify({ schemaVersion: 1, tasks: [taskRow('t1', '日报任务')] }))
-  return dir
+  return { dir, runs }
 }
 
 test('dispatcher returns 404 for unknown routes and 405 for unsupported methods', async () => {
@@ -178,7 +181,7 @@ test('authorizer fails closed and maps 401/403', async () => {
 })
 
 test('opening a report hands the rendered .html to the host opener', async () => {
-  const dir = boardFixture()
+  const { dir, runs } = boardFixture()
   const opened = []
   try {
     const handler = createPageHandler({ workspaceRoot: dir, openPath: path => { opened.push(path) } })
@@ -200,9 +203,9 @@ test('opening a report hands the rendered .html to the host opener', async () =>
 })
 
 test('/board returns the full home-page aggregate in one response', async () => {
-  const dir = boardFixture()
+  const { dir, runs } = boardFixture()
   try {
-    const handler = createPageHandler({ workspaceRoot: dir })
+    const handler = createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const board = await call(handler, 'GET', '/ddi-page/board')
     assert.equal(board.status, 200)
     assert.deepEqual(Object.keys(board.body).sort(), [

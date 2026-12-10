@@ -117,7 +117,12 @@ async function loadAutomation(name: string): Promise<Record<string, AnyFn>> {
  * services lazily; when the host cannot supply them the action reports 503
  * rather than pretending a run started.
  */
-function buildPageRunTask(ctx: PagePluginContext, workspaceRoot: string, explicitProvider: string): (task: ResolvedTask) => Promise<unknown> {
+function buildPageRunTask(
+  ctx: PagePluginContext,
+  workspaceRoot: string,
+  explicitProvider: string,
+  tables: { runTable: unknown; schedulerTable: unknown },
+): (task: ResolvedTask) => Promise<unknown> {
   return async (task: ResolvedTask): Promise<unknown> => {
     let sessionController: unknown
     try { sessionController = ctx.get('sessionController') } catch { sessionController = undefined }
@@ -126,54 +131,19 @@ function buildPageRunTask(ctx: PagePluginContext, workspaceRoot: string, explici
       const mod = await loadAutomation('session-runner')
       const runTaskInNewSession = mod.runTaskInNewSession as AnyFn
       return runTaskInNewSession(ctx, task, {
+        // Without these the record went to a directory the pages never read,
+        // which is why a manually triggered run showed nowhere.
+        runRoot: tables.runTable,
+        schedulerRoot: tables.schedulerTable,
         runtime: getRuntimeConfig(),
         trigger: 'manual',
         profileName: 'desktop',
       })
     }
-    const templates: TemplateRow[] = []
-    for (const row of listMarkdownTemplates(BUNDLED_TEMPLATE_DIR)) {
-      if (!templates.some(existing => existing.id === row.id)) templates.push(row)
-    }
-    const template = templates.find(item => item.id === (task.sourceBuiltinId || task.id)) as (typeof templates[number] & { roles?: unknown }) | undefined
-    const roles = Array.isArray(template?.roles) && template.roles.length > 0
-      ? template.roles
-      : [{ id: 'main', wave: 1 }]
-    let subagents: unknown
-    try { subagents = ctx.get('subagents') } catch { subagents = undefined }
-    const agentService = subagents as { startActivation?: unknown; providers?: unknown } | undefined
-    if (!agentService || typeof agentService.startActivation !== 'function') {
-      throw notConfigured('ctx.subagents.startActivation is required for page-triggered runs')
-    }
-    let provider = explicitProvider
-    const providers = agentService.providers
-    if (!provider && providers instanceof Map && providers.size > 0) provider = String([...providers.keys()][0])
-    if (!provider && providers && typeof providers === 'object') provider = String(Object.keys(providers)[0] || '')
-    if (!provider) throw notConfigured('no subagent provider is registered')
-    let agents: unknown
-    try { agents = ctx.get('agents') } catch { agents = undefined }
-    const agentRegistry = agents as { currentInitiator?: unknown; list?: unknown } | undefined
-    let parent: unknown
-    if (typeof agentRegistry?.currentInitiator === 'function') {
-      try { parent = (agentRegistry.currentInitiator as () => unknown)() } catch { parent = undefined }
-    }
-    if (parent === undefined && typeof agentRegistry?.list === 'function') {
-      try { parent = (agentRegistry.list as () => unknown[])()[0] } catch { parent = undefined }
-    }
-    if (parent === undefined) throw notConfigured('no initiating agent is available for a page-triggered run')
-    const orchestrator = await loadAutomation('subagent-orchestrator')
-    const createLauncher = orchestrator.createLauncher as AnyFn
-    const launcher = createLauncher({ subagents, provider, parent, cwd: workspaceRoot })
-    const runnerModule = await loadAutomation('runner')
-    const createRunner = runnerModule.createRunner as AnyFn
-    const runner = createRunner({ launcher, runsRoot: join(workspaceRoot, 'runs'), ctx: { config: getRuntimeConfig() } })
-    return (runner as (input: unknown) => Promise<unknown>)({
-      taskId: task.id,
-      title: task.title,
-      instruction: task.instruction,
-      trigger: task.trigger,
-      roles,
-    })
+    // There is no second execution path: a run needs a Session so its record
+    // lands in the domain the pages read. Without the controller there is
+    // nothing to run, and saying so is better than writing an invisible record.
+    throw notConfigured('sessionController is required for page-triggered runs')
   }
 }
 
@@ -242,7 +212,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
         profileName: readSetting(settings, 'profileName', 'desktop'),
         authorize,
-        runTask: buildPageRunTask(ctx, workspaceRoot, String(readSetting(settings, 'subagentProvider', ''))),
+        runTask: buildPageRunTask(ctx, workspaceRoot, String(readSetting(settings, 'subagentProvider', '')), { runTable, schedulerTable }),
         getSessionController: () => {
           try { return ctx.get('sessionController') as never } catch { return undefined }
         },

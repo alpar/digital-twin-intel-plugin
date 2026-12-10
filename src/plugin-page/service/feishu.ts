@@ -10,7 +10,11 @@
  * real delivery.
  */
 import { execFile } from 'node:child_process'
-import { join } from 'node:path'
+import { statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { legacyPipelineRoot } from '../../paths.js'
 import { getRuntimeConfig } from '../../config/index.js'
 import { listReports } from '../server/index.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
@@ -50,24 +54,68 @@ function runSendScript(scriptPath: string, args: string[], cwd: string): Promise
   })
 }
 
+/**
+ * Locate the Feishu send script.
+ *
+ * It ships with the plugin: it is a tool, not a run artifact, so it must not
+ * depend on a workspace carrying a copy. A workspace copy still wins when one
+ * exists (a user may have customised it), and the retired pipeline root is the
+ * last resort for an install that has not migrated yet.
+ * @param workspaceRoot - the workspace that produced the report.
+ * @returns an absolute path to the script to run.
+ */
+export function findSendScript(workspaceRoot: string): string {
+  const candidates = [
+    workspaceScript(workspaceRoot),
+    pluginScript(),
+    join(legacyPipelineRoot(), 'scripts', 'dsh_feishu_send.mjs'),
+  ].filter(Boolean) as string[]
+  for (const candidate of candidates) {
+    try { if (statSync(candidate).isFile()) return candidate } catch { /* try the next one */ }
+  }
+  return candidates[0] ?? ''
+}
+
+/** The plugin's own copy, resolved from this module's location in `lib/`. */
+function pluginScript(): string {
+  // lib/plugin-page/service/feishu.js -> <package>/scripts/dsh_feishu_send.mjs
+  return join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'scripts', 'dsh_feishu_send.mjs')
+}
+
+/** A workspace-local override, if the workspace carries one. */
+function workspaceScript(workspaceRoot: string): string {
+  return workspaceRoot ? join(workspaceRoot, 'scripts', 'dsh_feishu_send.mjs') : ''
+}
+
 export function createFeishuHandlers(ctx: PageContext): PageHandlers {
   return {
     async 'feishu.test'(request: PageRequest): Promise<void> {
       const body = await request.body()
-      const workspaceRoot = ctx.workspaceRoot
-      const newest = listReports(ctx.reportRoot)[0]
+      // Reports live in each task's own workspace, so a single directory cannot
+      // describe where they are. Read the index (the same source the board uses)
+      // and open the newest one from the workspace that actually produced it.
+      // Looking only at the page's own root answered "no report" while the run
+      // that just finished had written one.
+      const indexed = await ctx.reportIndex()
+      const newest = indexed[0]
       if (newest === undefined) {
         request.json(400, { ok: false, code: 'NO_REPORT', error: 'NO_REPORT', message: '没有可推送的报告' })
         return
       }
+      const reportRoot = newest.workspacePath ? join(String(newest.workspacePath), 'reports') : ctx.reportRoot
+      const workspaceRoot = newest.workspacePath ? String(newest.workspacePath) : ctx.workspaceRoot
       const args = [
-        '--report', join(ctx.reportRoot, newest.file),
-        '--task', taskIdFor(newest.file, typeof body.taskId === 'string' ? body.taskId : undefined),
+        '--report', join(reportRoot, String(newest.file || '')),
+        '--task', taskIdFor(String(newest.file || ''), typeof body.taskId === 'string' ? body.taskId : undefined),
       ]
       const chat = String(getRuntimeConfig().feishuHomeChatId || '').trim()
       if (chat) args.push('--chat', chat)
       if (body.dryRun === true) args.push('--dry-run')
-      const scriptPath = join(workspaceRoot, 'scripts', 'dsh_feishu_send.mjs')
+      // The send script is not a per-run artifact, so it may live outside the
+      // workspace: an install upgraded from the old fixed root still keeps it
+      // there. Look in the workspace first, then the retired root — a single
+      // hard-coded path answered "Cannot find module" for a healthy install.
+      const scriptPath = findSendScript(workspaceRoot)
       const result = await runSendScript(scriptPath, args, workspaceRoot)
       if (result.ok) {
         request.json(200, result)

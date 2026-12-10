@@ -1,8 +1,18 @@
 /** Status written when a run could not prove it finished (turn boundary lost). */
 export declare const STALE_RUN_STATUS = "unknown_after_restart";
+/**
+ * The domain's `runs` table.
+ *
+ * Run records live only in the storage domain; there is no JSONL file to scan.
+ * The table is the same source the page reads, so a reconcile settles exactly
+ * the rows the user can see.
+ */
+export interface ReconcileRunTable {
+    entries(): IterableIterator<[string, unknown]>;
+    put(key: string, value: unknown): Promise<void>;
+}
 export interface StaleRunReconcileOptions {
-    /** Directory holding `runs.jsonl`. */
-    runRoot: string;
+    runTable: ReconcileRunTable;
     now?: () => number;
     /**
      * Prove a run's outcome from something durable. Returning undefined means the

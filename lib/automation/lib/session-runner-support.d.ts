@@ -65,9 +65,10 @@ export interface DshContext {
 }
 export interface RunTaskOptions {
     [key: string]: unknown;
-    /** The run-record store: the host's `runs` table, or a test fixture path. */
+    /** The run-record store: the host's `runs` table. */
     runRoot?: unknown;
-    pipelineRoot?: string;
+    /** The host's `scheduler` table, where occurrence watermarks live. */
+    schedulerRoot?: unknown;
     fallbackCwd?: string;
     runtime?: RuntimeLike;
     trigger?: unknown;
@@ -169,7 +170,7 @@ export declare function lastTurnEnd(session: SessionLike | undefined): TurnEndEv
  * occurrence: without this, the next scheduler tick still sees the task as due
  * and starts a duplicate independent Session after a restart.
  */
-export declare function markSchedulerFired(runRoot: unknown, taskId: unknown, finishedAt: string): Promise<void>;
+export declare function markSchedulerFired(schedulerTable: unknown, taskId: unknown, finishedAt: string): Promise<void>;
 export declare function makeRunId(taskId: unknown): string;
 export declare function runWorkspaceFor(ctx: DshContext, task: TaskRecord, fallbackPath: string): Promise<WorkspaceInfo>;
 /** Copy this run's workspace artifacts to the canonical pipeline root. */

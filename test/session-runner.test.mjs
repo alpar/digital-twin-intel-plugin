@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { memoryRunTable, memorySchedulerTable } from './helpers/memory-run-table.mjs'
 import { runTaskInNewSession } from '../automation/lib/session-runner.js'
 
 function fakeContext(overrides = {}) {
@@ -46,13 +47,15 @@ function fakeContext(overrides = {}) {
 test('runTaskInNewSession creates a workspace session and records the layered prompt', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ddi-session-run-'))
   try {
+    const runs = memoryRunTable()
+    const scheduler = memorySchedulerTable()
     const { calls, ctx } = fakeContext()
     const record = await runTaskInNewSession(ctx, {
       id: 't1', title: '日报', instruction: '只做当日情报', category: 'daily',
       workspace: 'ws-1', workspaceTitle: '投研工作区',
       trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
       effectiveLimits: { runTimeoutMinutes: 60, idleTimeoutMinutes: 5 },
-    }, { runRoot: root, trigger: 'manual', profileName: 'desktop' })
+    }, { runRoot: runs, trigger: 'manual', profileName: 'desktop', schedulerRoot: scheduler })
     assert.equal(record.status, 'succeeded')
     assert.equal(record.sessionId, 'session-1')
     assert.equal(calls.create[0].workspaceId, 'ws-1')
@@ -63,11 +66,13 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.match(calls.prompt[0].content[0].text, /【DTi 新闻情报站 · 自动任务】/)
     assert.match(calls.prompt[0].content[0].text, /工作区: "投研工作区"/)
     assert.match(calls.prompt[0].content[0].text, /任务指令（唯一可执行指令）:/)
-    const runs = readFileSync(join(root, 'runs.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
-    assert.equal(runs[0].status, 'running', 'the live row is published before the prompt')
-    assert.equal(runs[runs.length - 1].status, 'succeeded')
-    assert.equal(runs[runs.length - 1].workspace, 'ws-1')
-    const schedulerState = JSON.parse(readFileSync(join(root, 'scheduler.json'), 'utf8'))
+    // The run row is written to the domain table, one row per runId: the live
+    // row is replaced by the terminal one, so the final state is what remains.
+    const stored = runs.snapshot()
+    assert.equal(stored.length, 1, 'one row per run')
+    assert.equal(stored[0].status, 'succeeded')
+    assert.equal(stored[0].workspace, 'ws-1')
+    const schedulerState = scheduler.get('state')
     assert.ok(schedulerState.lastFiredAt.t1, 'a manual run must advance the scheduler occurrence clock')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
@@ -192,7 +197,7 @@ test('runs in the task workspace and leaves the report there', async () => {
       // A stored order from an older build may carry that build's fixed root;
       // the run rewrites it onto this run's workspace.
       context: '流水线根目录：/home/u/.dsh/automation/digital-twin-intel-pipeline',
-    }, { trigger: 'manual' })
+    }, { trigger: 'manual', runRoot: memoryRunTable() })
     assert.equal(record.status, 'succeeded')
     assert.equal(calls.create[0].workspaceId, 'ws-user', 'the task workspace must own the session')
     assert.equal(record.workspacePath, userWorkspace)

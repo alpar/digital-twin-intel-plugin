@@ -5,6 +5,7 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { memoryRunTable } from './helpers/memory-run-table.mjs'
 
 import { filterRuns, runCounts, readRunHistory } from '../lib/plugin-page/server/index.js'
 
@@ -60,20 +61,20 @@ test('run detail card is gone; the row summary is not interactive', async () => 
 })
 
 test('run history keeps CapGen error detail fields', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'ddi-runs-normalize-'))
-  try {
-    await writeFile(join(dir, 'runs.jsonl'), JSON.stringify({
+  {
+    // Records come from the domain table; the reader normalizes the error list.
+    const table = memoryRunTable([{
       runId: 'r-rich', taskId: 't-rich', status: 'failed', startedAt: '2026-12-06T00:00:00Z',
       errorCount: 1,
       errors: [{ at: '2026-12-06T00:00:01Z', phase: 'tool', severity: 'warn', code: 'SEARCH_TIMEOUT', message: 'provider timeout', tool: 'web_search', callId: 'call-1' }],
-    }) + '\n')
-    const [row] = readRunHistory(dir, 10)
+    }])
+    const [row] = readRunHistory(table, 10)
     assert.equal(row.errors[0].at, '2026-12-06T00:00:01Z')
     assert.equal(row.errors[0].phase, 'tool')
     assert.equal(row.errors[0].severity, 'warn')
     assert.equal(row.errors[0].tool, 'web_search')
     assert.equal(row.errors[0].callId, 'call-1')
-  } finally { await rm(dir, { recursive: true, force: true }) }
+  }
 })
 
 test('page load error banner can be dismissed and re-arms after recovery', async () => {

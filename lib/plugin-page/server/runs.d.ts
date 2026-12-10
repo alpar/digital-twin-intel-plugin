@@ -93,45 +93,33 @@ export declare function filterRuns(runs: unknown, options?: RunFilterOptions): C
 export declare function runCounts(runs: unknown, options?: RunFilterOptions): RunCounts;
 /** Detail projection for one run: every stored field, normalized once. */
 export declare function runDetail(runs: unknown, key: unknown): CanonRun | undefined;
-export declare function readRunHistory(runRoot: string | {
+/**
+ * Read every run record from the storage-domain `runs` table.
+ *
+ * Run records are persistent data and live only in the domain. This used to
+ * accept a directory and parse `runs.jsonl` as well, which meant two sources of
+ * truth: a scheduled run wrote the table while a manually triggered one wrote
+ * the file, so the page showed only half the history. One source now.
+ * @param runTable - the domain's `runs` table.
+ * @param limit - maximum rows to return, newest first.
+ * @returns normalized rows, newest first.
+ */
+export declare function readRunHistory(runTable: {
     entries(): IterableIterator<[string, unknown]>;
-}, limit?: number): RunRow[];
-/**
- * Wave-level history for one run. The engine records each wave as a line in
- * <runRoot>/<runId>/waves.jsonl (append-only). The page only needs a read path
- * here; the runner owns the writes (see automation/lib/run-record.js).
- *
- * `runKey` may be a runId (the directory name), or a sessionId/taskId that
- * runs.jsonl can resolve back to a runId — the route does not force the caller
- * to know which. Missing, torn or traversal-shaped inputs read as an empty list
- * so the page degrades instead of throwing. Rows come back in wave order, which
- * is the order the runner executes them in.
- */
-/**
- * Run history across every workspace that owns run records.
- *
- * A run writes its `runs.jsonl` into its own workspace, so a single directory
- * can no longer describe the history. Rows are deduplicated by `runId`, newest
- * first, and the caller's limit applies to the merged result rather than to
- * each file separately.
- * @param roots - workspace roots that may hold runs.
- * @param limit - maximum rows to return.
- * @returns merged run rows, newest first.
- */
-export declare function readRunHistoryAcross(roots: readonly string[], limit?: number): RunRow[];
-export declare function readWaveHistory(runRoot: string | {
+} | undefined, limit?: number): RunRow[];
+export declare function readWaveHistory(runTable: {
     get(key: string): unknown;
     entries(): IterableIterator<[string, unknown]>;
-}, runKey: unknown): WaveRow[];
+} | undefined, runKey: unknown): WaveRow[];
 /**
  * Scheduler state the automation plugin persists to <runRoot>/scheduler.json
  * ({ lastFiredAt: {taskId: iso}, leases: {taskId: {runId, startedAt}} }). The
  * page shows this snapshot; it never drives the scheduler. Missing or torn
  * files read as empty maps so the status endpoint is always answerable.
  */
-export declare function readSchedulerState(runRoot: string | {
+export declare function readSchedulerState(schedulerTable: {
     get(key: string): unknown;
-}): SchedulerState;
+} | undefined): SchedulerState;
 /** Dashboard counters for the overview tab; every number is derived, never guessed. */
 export declare function summarize(reports: readonly SummaryReport[], runs: unknown, tasks: readonly SummaryTask[]): RunSummary;
 /**

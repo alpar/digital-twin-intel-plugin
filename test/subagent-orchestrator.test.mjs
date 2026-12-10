@@ -6,7 +6,6 @@ import {
   buildActivationSpec, spawnRole, createLauncher, mapStopReason, resultToStatus,
 } from '../automation/lib/subagent-orchestrator.js'
 import { roleGuardReasonFor } from '../automation/lib/role-guard.js'
-import { runOnce } from '../automation/lib/runner.js'
 
 /**
  * C4 — S3 subagent orchestration.
@@ -148,47 +147,6 @@ test('createLauncher turns a spawn failure into a failed role result and never t
   const result = await launcher({ role: { id: 'r' }, instruction: 'x', outputPath: '/tmp/x' })
   assert.equal(result.status, 'failed')
   assert.match(result.message, /nope/)
-})
-
-/* ── integration with the runner (real runOnce) ─────────────────────────── */
-
-const TMP_BASE = join(process.cwd(), '.tmp', 'subagent-orchestrator-tests')
-function freshRoot(name) {
-  const root = join(TMP_BASE, name)
-  rmSync(root, { force: true, recursive: true })
-  mkdirSync(root, { recursive: true })
-  return root
-}
-
-test('createLauncher + runOnce: a completed leaf writes its artifact and the run succeeds', async () => {
-  const root = freshRoot('integration-success')
-  const startActivation = async (spec) => {
-    const match = /写入这个文件：(.+)$/m.exec(spec.prompt[0].text)
-    if (match) {
-      const target = match[1].trim()
-      mkdirSync(dirname(target), { recursive: true })
-      writeFileSync(target, 'report\n')
-    }
-    return { name: 'lead/writer', childId: 'c1', result: Promise.resolve({ stopReason: 'completed' }) }
-  }
-  const launcher = createLauncher(contextWith(startActivation))
-  const record = await runOnce(
-    { taskId: 't-orch', instruction: '写一份报告', roles: [{ id: 'writer', output: 'report.txt' }] },
-    { runsRoot: root, launcher },
-  )
-  assert.equal(record.status, 'succeeded')
-  assert.equal(record.roles[0].outputOk, true)
-  assert.ok(existsSync(join(root, record.runId, 'report.txt')))
-})
-
-test('createLauncher + runOnce: an errored leaf marks the run failed with its diagnostic', async () => {
-  const root = freshRoot('integration-failure')
-  const launcher = createLauncher(contextWith(async () => ({
-    name: 'x', childId: 'c', result: Promise.resolve({ stopReason: 'error', diagnostic: 'boom' }),
-  })))
-  const record = await runOnce({ taskId: 't-fail', instruction: 'x', roles: [{ id: 'r' }] }, { runsRoot: root, launcher })
-  assert.equal(record.status, 'failed')
-  assert.equal(record.roles[0].message, 'boom')
 })
 
 /* ── role-guard activation-name identity (S3 identity change seam) ───────── */

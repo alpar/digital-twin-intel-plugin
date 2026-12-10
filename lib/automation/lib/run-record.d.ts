@@ -59,11 +59,11 @@ export interface RunTable {
     delete(key: string): Promise<void>;
     entries(): IterableIterator<[string, unknown]>;
 }
-/** True when the value is a host table rather than a filesystem root. */
+/** True when the value is a host table (the only accepted record store). */
 export declare function isRunTable(value: unknown): value is RunTable;
-/** Append one run-level record to <runRoot>/runs.jsonl. */
+/** Merge one run-level record into the domain row for a run. */
 export declare function writeRun(runRoot: unknown, record?: RunRecordInput): Promise<RunRow>;
-/** Append one wave-level record to <runRoot>/<runId>/waves.jsonl. */
+/** Append one wave-level record to the run's `waves` array. */
 export declare function writeWave(runRoot: unknown, runId: unknown, wave?: WaveRecordInput): Promise<WaveRow>;
-/** Append one agent/role-level record to <runRoot>/<runId>/agents.jsonl. */
+/** Append one agent/role-level record to the run's `agents` array. */
 export declare function writeAgent(runRoot: unknown, runId: unknown, agent?: AgentRecordInput): Promise<AgentRow>;

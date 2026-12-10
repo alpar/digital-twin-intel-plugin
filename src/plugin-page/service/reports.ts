@@ -37,20 +37,21 @@ function renderReportHtmlFile(file: string, date: string): { html: string; htmlF
 }
 
 export function createReportsService(ctx: PageContext): PageHandlers {
-  /** Locate one report by date across every workspace that may own it. */
+  /**
+   * Locate one report by date.
+   *
+   * The index is the only source. It records the workspace that produced the
+   * report, so there is nothing left to scan — and scanning was what made the
+   * page answer "not found" for a report that had just been written into a task
+   * workspace the page was not looking at.
+   */
   const findReport = async (date: string): Promise<string | undefined> => {
-    // Resolve through the index so a report is opened from the workspace that
-    // actually produced it, not from a directory that happens to exist.
     for (const row of await ctx.reportIndex()) {
       const key = String(row.key || '')
       if (key !== date && !key.startsWith(date)) continue
       const root = String(row.workspacePath || '')
       const file = String(row.file || '')
       if (root && file) return join(root, 'reports', file)
-    }
-    for (const root of await ctx.reportRoots()) {
-      const file = resolveReportPath(join(root, 'reports'), date)
-      if (file) return file
     }
     return undefined
   }
@@ -80,6 +81,9 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       // made "load more" stop at that cap with no way to reach the rest.
       const page = pageByCursor(filtered, paging, report => String(report.key || report.file || ''))
       request.json(200, {
+        // No single `reportRoot`: reports are owned by the workspace that wrote
+        // them, and the index is what says which one. The field stays for older
+        // clients but carries the index's own notion of "where they live".
         reports: page.items, reportRoot: ctx.reportRoot, total: page.total, limit: paging.limit,
         nextBefore: page.nextBefore,
         hasMore: page.hasMore,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { memoryRunTable } from './helpers/memory-run-table.mjs'
 import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -379,10 +380,11 @@ test('the heatmap endpoint aggregates real runs per day', async () => {
     const nowDate = new Date()
     const pad2 = n => String(n).padStart(2, '0')
     const stamp = hh => nowDate.getFullYear() + '-' + pad2(nowDate.getMonth() + 1) + '-' + pad2(nowDate.getDate()) + 'T' + hh + ':00:00+08:00'
-    writeFileSync(join(dir, 'runs/runs.jsonl'),
-      JSON.stringify({ startedAt: stamp('08'), status: 'success', errorCount: 0 }) + '\n' +
-      JSON.stringify({ startedAt: stamp('09'), status: 'failed', errorCount: 3 }) + '\n')
-    const handler = host.createPageHandler({ workspaceRoot: dir })
+    const runs = memoryRunTable([
+      { runId: 'r1', startedAt: stamp('08'), status: 'success', errorCount: 0 },
+      { runId: 'r2', startedAt: stamp('09'), status: 'failed', errorCount: 3 },
+    ])
+    const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     await handler({ method: 'GET', url: '/ddi-page/heatmap?days=3' }, res)
     assert.equal(res.statusCode, 200)
@@ -494,13 +496,14 @@ test('the notices endpoint returns alerts derived from real records', async () =
   const dir = fixture()
   try {
     mkdirSync(join(dir, 'runs'), { recursive: true })
-    writeFileSync(join(dir, 'runs/runs.jsonl'),
-      JSON.stringify({ taskId: 't1', startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 }) + '\n')
+    const runs = memoryRunTable([
+      { runId: 'r1', taskId: 't1', startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 },
+    ])
     seedTasks(dir, [
       taskRow('t1', '旧任务'),
       taskRow('t2', '新任务'),
     ])
-    const handler = host.createPageHandler({ workspaceRoot: dir })
+    const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const res = await callRoute(handler, 'GET', '/ddi-page/notices')
     assert.equal(res.statusCode, 200)
     const kinds = res.body.notices.map(n => n.kind)
@@ -518,10 +521,11 @@ test('the heatmap accepts a taskId filter', async () => {
     const d = new Date()
     const p2 = n => String(n).padStart(2, '0')
     const at = hh => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + hh + ':00:00+08:00'
-    writeFileSync(join(dir, 'runs/runs.jsonl'),
-      JSON.stringify({ taskId: 'a', startedAt: at('08'), status: 'success', errorCount: 0 }) + '\n' +
-      JSON.stringify({ taskId: 'b', startedAt: at('09'), status: 'failed', errorCount: 1 }) + '\n')
-    const handler = host.createPageHandler({ workspaceRoot: dir })
+    const runs = memoryRunTable([
+      { runId: 'r1', taskId: 'a', startedAt: at('08'), status: 'success', errorCount: 0 },
+      { runId: 'r2', taskId: 'b', startedAt: at('09'), status: 'failed', errorCount: 1 },
+    ])
+    const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     await handler({ method: 'GET', url: '/ddi-page/heatmap?days=2&taskId=a' }, res)
     assert.equal(res.statusCode, 200)
@@ -792,10 +796,11 @@ test('the heatmap endpoint serves a 12-month window with summary and range', asy
     const d = new Date()
     const p2 = n => String(n).padStart(2, '0')
     const at = hh => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + hh + ':00:00+08:00'
-    writeFileSync(join(dir, 'runs/runs.jsonl'),
-      JSON.stringify({ runId: 'r1', startedAt: at('08'), status: 'success', errorCount: 0 }) + '\n' +
-      JSON.stringify({ runId: 'r2', startedAt: at('09'), status: 'failed', errorCount: 2 }) + '\n')
-    const handler = host.createPageHandler({ workspaceRoot: dir })
+    const runs = memoryRunTable([
+      { runId: 'r1', startedAt: at('08'), status: 'success', errorCount: 0 },
+      { runId: 'r2', startedAt: at('09'), status: 'failed', errorCount: 2 },
+    ])
+    const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     await handler({ method: 'GET', url: '/ddi-page/heatmap?months=12' }, res)
     assert.equal(res.statusCode, 200)

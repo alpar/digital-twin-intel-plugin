@@ -1,6 +1,7 @@
 import test from 'node:test'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
+import { memoryRunTable } from './helpers/memory-run-table.mjs'
 process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -582,18 +583,17 @@ test('task rows show the current registry title after a workspace rename', async
 })
 
 test('task rows show the most recent run time from run history', async () => {
-  const { h, dir } = handler()
+  // Run records come from the domain table; the task row reads the newest one.
+  const runs = memoryRunTable([
+    { runId: 'old', taskId: 't-last-run', status: 'succeeded', startedAt: '2026-12-01T01:00:00.000Z', finishedAt: '2026-12-01T01:01:00.000Z' },
+    { runId: 'new', taskId: 't-last-run', status: 'failed', startedAt: '2026-12-04T09:30:00.000Z', finishedAt: '2026-12-04T09:31:00.000Z' },
+    { runId: 'other', taskId: 'another', status: 'succeeded', startedAt: '2026-12-04T10:00:00.000Z' },
+  ])
+  const { h, dir } = handler({ runRoot: runs })
   try {
     seedTasks(dir, [localTask('t-last-run', '日报', 'x', {
       notifications: { inApp: true, onFailure: true, onSuccess: false },
     })])
-    const { mkdirSync } = await import('node:fs')
-    mkdirSync(join(dir, 'runs'), { recursive: true })
-    writeFileSync(join(dir, 'runs', 'runs.jsonl'), [
-      JSON.stringify({ runId: 'old', taskId: 't-last-run', status: 'succeeded', startedAt: '2026-12-01T01:00:00.000Z', finishedAt: '2026-12-01T01:01:00.000Z' }),
-      JSON.stringify({ runId: 'new', taskId: 't-last-run', status: 'failed', startedAt: '2026-12-04T09:30:00.000Z', finishedAt: '2026-12-04T09:31:00.000Z' }),
-      JSON.stringify({ runId: 'other', taskId: 'another', status: 'succeeded', startedAt: '2026-12-04T10:00:00.000Z' }),
-    ].join('\n') + '\n')
     const listed = await call(h, 'GET', '/ddi-page/tasks')
     assert.equal(listed.statusCode, 200)
     const task = listed.body.tasks.find(item => item.id === 't-last-run')

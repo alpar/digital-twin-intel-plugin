@@ -107,12 +107,18 @@ export interface PageContext {
     reportIndex(): Promise<ReportRow[]>;
     /** Await the storage domain before reading run records. */
     readyRuns(): Promise<void>;
-    /** The scheduler-state table (domain), or a directory for a test fixture. */
-    readonly schedulerRoot: unknown;
-    /** Every workspace that may own run records, derived from the task table. */
+    /** The domain's `scheduler` table. */
+    readonly schedulerRoot: {
+        get(key: string): unknown;
+    } | undefined;
+    /** Every workspace that may own a report or a log, derived from the task table. */
     runRoots(): Promise<string[]>;
     readonly logRoot: string;
-    readonly runRoot: string;
+    /** The domain's `runs` table: the only source of run records. */
+    readonly runRoot: {
+        get(key: string): unknown;
+        entries(): IterableIterator<[string, unknown]>;
+    } | undefined;
     readonly templateRoot: string;
     readonly bundledTemplateRoot: string;
     readonly runScanLimit: number;

@@ -4,13 +4,21 @@
  */
 import { stats as dedupStats } from '../../automation/lib/dedup.js'
 import { getRuntimeConfig } from '../../config/index.js'
-import { listLogFiles, listReports, readOperationLog } from '../server/index.js'
+import { listLogFilesAcross, readOperationLogAcross } from '../server/index.js'
+import { join } from 'node:path'
+
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
 export function createSystemService(ctx: PageContext): PageHandlers {
   return {
-    'health'(request: PageRequest): void {
-      request.json(200, { ok: true, workspaceRoot: ctx.workspaceRoot, reportCount: listReports(ctx.reportRoot).length })
+    async 'health'(request: PageRequest): Promise<void> {
+      // Count from the index, not from one directory: reports are spread across
+      // the workspaces that produced them.
+      request.json(200, {
+        ok: true,
+        workspaceRoot: ctx.workspaceRoot,
+        reportCount: (await ctx.reportIndex()).length,
+      })
     },
 
     'system.dedup'(request: PageRequest): void {
@@ -30,9 +38,12 @@ export function createSystemService(ctx: PageContext): PageHandlers {
       request.json(200, { modes: await ctx.listModes() })
     },
 
-    'system.logs'(request: PageRequest): void {
-      const log = readOperationLog(ctx.logRoot)
-      request.json(200, { entries: log.entries, files: listLogFiles(ctx.logRoot), bytes: log.bytes })
+    async 'system.logs'(request: PageRequest): Promise<void> {
+      // Logs are run artifacts: each workspace owns its own. Merge them instead
+      // of reading one directory and reporting an empty history.
+      const logRoots = (await ctx.reportRoots()).map(root => join(root, 'logs'))
+      const log = readOperationLogAcross(logRoots)
+      request.json(200, { entries: log.entries, files: listLogFilesAcross(logRoots), bytes: log.bytes })
     },
   }
 }

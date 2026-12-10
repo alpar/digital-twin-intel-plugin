@@ -5,6 +5,7 @@ import { summarize, buildHeatmap, buildNotices, readRunHistory } from '../plugin
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { memoryRunTable } from './helpers/memory-run-table.mjs'
 
 test('normalizeRunStatus folds every writer spelling into one vocabulary', () => {
   for (const alias of ['success', 'succeeded', 'passed', 'ok', 'done']) {
@@ -50,18 +51,14 @@ test('heatmap buckets passed and succeeded together', () => {
 test('raw storage keeps its status but the dashboard normalizes it', () => {
   // The store is a faithful record: it must not silently rewrite what a writer
   // stored. Normalization happens at the read/aggregate boundary instead.
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-status-'))
-  try {
-    writeFileSync(join(dir, 'runs.jsonl'),
-      JSON.stringify({ status: 'success', startedAt: '2026-12-03T08:00:00Z' }) + '\n' +
-      JSON.stringify({ status: 'passed', startedAt: '2026-12-02T08:00:00Z' }) + '\n', 'utf8')
-    const rows = readRunHistory(dir, 10)
-    assert.deepEqual(rows.map(r => r.status).sort(), ['passed', 'success'], 'storage keeps the raw value')
-    const out = summarize([], rows, [])
-    assert.equal(out.successCount, 2, 'both aliases count as success at the dashboard boundary')
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  const table = memoryRunTable([
+    { runId: 'r1', status: 'success', startedAt: '2026-12-03T08:00:00Z' },
+    { runId: 'r2', status: 'passed', startedAt: '2026-12-02T08:00:00Z' },
+  ])
+  const rows = readRunHistory(table, 10)
+  assert.deepEqual(rows.map(r => r.status).sort(), ['passed', 'success'], 'storage keeps the raw value')
+  const out = summarize([], rows, [])
+  assert.equal(out.successCount, 2, 'both aliases count as success at the dashboard boundary')
 })
 
 test('notices treat a succeeded last run as healthy and a failed one as error', () => {

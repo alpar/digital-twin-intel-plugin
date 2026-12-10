@@ -90,9 +90,10 @@ export interface DshContext {
 
 export interface RunTaskOptions {
   [key: string]: unknown
-  /** The run-record store: the host's `runs` table, or a test fixture path. */
+  /** The run-record store: the host's `runs` table. */
   runRoot?: unknown
-  pipelineRoot?: string
+  /** The host's `scheduler` table, where occurrence watermarks live. */
+  schedulerRoot?: unknown
   fallbackCwd?: string
   runtime?: RuntimeLike
   trigger?: unknown
@@ -280,24 +281,25 @@ export function lastTurnEnd(session: SessionLike | undefined): TurnEndEventLike 
  * occurrence: without this, the next scheduler tick still sees the task as due
  * and starts a duplicate independent Session after a restart.
  */
-export async function markSchedulerFired(runRoot: unknown, taskId: unknown, finishedAt: string): Promise<void> {
-  // Scheduler watermarks live in the storage domain now; only a test fixture
-  // passes a directory here. The live process already records the finish in
-  // `taskRunState.lastFinishedAt`, which is what the next tick reads.
-  if (typeof runRoot !== 'string' || !runRoot) return
-  const file = join(runRoot, 'scheduler.json')
+export async function markSchedulerFired(
+  schedulerTable: unknown,
+  taskId: unknown,
+  finishedAt: string,
+): Promise<void> {
+  // Watermarks live in the domain's `scheduler` table as one `state` document.
+  // This used to accept only a directory path and silently return for anything
+  // else — with the table it was passed, so every manual run skipped the write
+  // and the next tick saw the task as still due.
+  const table = schedulerTable as { get?: (key: string) => unknown; put?: (key: string, value: unknown) => Promise<void> } | undefined
+  if (!table || typeof table.get !== 'function' || typeof table.put !== 'function') return
   try {
-    let state: Record<string, unknown> = {}
-    try {
-      const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
-      state = isObjectLike(parsed) ? parsed : {}
-    } catch { /* first run */ }
+    const current = table.get('state')
+    const state: Record<string, unknown> = isObjectLike(current) ? { ...current } : {}
     if (!isObjectLike(state.lastFiredAt)) state.lastFiredAt = {}
     if (!isObjectLike(state.leases)) state.leases = {}
     ;(state.lastFiredAt as Record<string, unknown>)[String(taskId)] = finishedAt
     delete (state.leases as Record<string, unknown>)[String(taskId)]
-    await mkdir(dirname(file), { recursive: true })
-    await writeFile(file, JSON.stringify(state, null, 2), 'utf8')
+    await table.put('state', state)
   } catch { /* persistence is best-effort; the in-memory merge still holds */ }
 }
 

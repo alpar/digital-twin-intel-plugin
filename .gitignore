@@ -22,3 +22,6 @@ refactor-plan.md
 .idea/
 *.bak*
 *.bak-*
+
+# Per-run error logs are run artifacts, not source.
+.dsh-run-errors/

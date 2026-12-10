@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { memoryRunTable } from './helpers/memory-run-table.mjs'
 import { fileURLToPath } from 'node:url'
 import { buildRunHealth } from '../plugin-page/data.js'
 import { createPageHandler } from '../plugin-page/index.js'
@@ -90,10 +91,14 @@ test('/summary?days narrows the report and run counters to the window', async ()
     putReport('2026-12-05-recent.md', 1 * day)
     putReport('2026-06-01-old.md', 200 * day)
     const iso = msAgo => new Date(now - msAgo).toISOString()
-    writeFileSync(join(dir, 'runs', 'runs.jsonl'),
-      JSON.stringify({ runId: 'r1', startedAt: iso(1 * day), status: 'succeeded', errorCount: 0 }) + '\n' +
-      JSON.stringify({ runId: 'r2', startedAt: iso(200 * day), status: 'failed', errorCount: 3 }) + '\n')
-    const handler = createPageHandler({ workspaceRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
+    const runs = memoryRunTable([
+      { runId: 'r1', startedAt: iso(1 * day), status: 'succeeded', errorCount: 0 },
+      { runId: 'r2', startedAt: iso(200 * day), status: 'failed', errorCount: 3 },
+    ])
+    const handler = createPageHandler({
+      workspaceRoot: dir, runRoot: runs,
+      schedule: () => ({ list: async () => ({ items: [] }) }),
+    })
     const get = async url => { const r = res(); await handler({ method: 'GET', url, headers: {} }, r); return JSON.parse(r.body) }
     const all = await get('/ddi-page/summary')
     assert.equal(all.reportCount, 2, 'all reports counted without a window')

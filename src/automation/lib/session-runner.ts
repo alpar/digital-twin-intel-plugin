@@ -18,7 +18,7 @@ import { buildRunPrompt } from './prompt-builder.js'
 import { normalizePipelinePaths } from '../../paths.js'
 import { outcomeOf } from './run-status.js'
 import { markAutomationSession, unmarkAutomationSession } from './automation-sessions.js'
-import { upstream } from './errors.js'
+import { notConfigured, upstream } from './errors.js'
 import {
   appendError,
   codeOf,
@@ -214,7 +214,11 @@ export async function runTaskInNewSession(
   // an unattended run may never request — so there is no second root to keep
   // in sync, and no artifact copy afterwards.
   const workspace = await runWorkspaceFor(ctx, task, options.fallbackCwd || process.cwd())
-  const runRoot = options.runRoot || join(workspace.path, 'runs')
+  // The record store is the domain's `runs` table, never a directory: a run
+  // written to a file is a run no page can see. Falling back to one here is what
+  // made manually triggered runs invisible.
+  const runRoot = options.runRoot
+  if (runRoot === undefined) throw notConfigured('runTaskInNewSession: runRoot (the runs table) is required')
   const runtime = options.runtime || {}
   const triggerLabel = options.trigger === 'manual' ? 'manual' : 'scheduled'
   // The host `sessionController.prompt(request, signal)` is a Remote method:
@@ -487,7 +491,7 @@ export async function runTaskInNewSession(
     const finishedIso = finishedAt.toISOString()
     taskRunState.lastFinishedAt.set(taskKey, finishedIso)
     if (taskRunState.schedulerState?.lastFiredAt) taskRunState.schedulerState.lastFiredAt[taskKey] = finishedIso
-    await markSchedulerFired(runRoot, taskKey, finishedIso)
+    await markSchedulerFired(options.schedulerRoot, taskKey, finishedIso)
     return record
   } finally {
     taskRunState.active.delete(taskKey)

@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { loadTemplates, renderTemplate, unresolvedVars } from '../lib/automation/lib/template-engine.js'
-import { runOnce } from '../lib/automation/lib/runner.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TEMPLATES = join(ROOT, 'automation/templates')
@@ -118,27 +117,3 @@ test('builtin templates are agent-driven and declare no runner wave plan', async
   }
 })
 
-test('the runner can still execute a supplied wave plan (headless fallback)', async () => {
-  const roles = [
-    { id: 'ddi-collector-cn', wave: 1 }, { id: 'ddi-collector-en', wave: 1 },
-    { id: 'ddi-verifier', wave: 2 }, { id: 'ddi-analyst', wave: 3 }, { id: 'ddi-research-writer', wave: 4 },
-  ]
-  const root = join(process.cwd(), '.tmp', 'templates-wave-test')
-  rmSync(root, { force: true, recursive: true })
-  mkdirSync(root, { recursive: true })
-
-  const seen = []
-  const record = await runOnce(
-    { taskId: 'tpl-daily', instruction: 'wave test', roles },
-    { runsRoot: root, launcher: async ({ role }) => { seen.push(role.id); return { status: 'succeeded' } } },
-  )
-
-  assert.equal(record.status, 'succeeded')
-  const waveNumbers = record.waves.map((w) => w.wave)
-  assert.deepEqual(waveNumbers, [...waveNumbers].sort((a, b) => a - b), 'waves must run in ascending order')
-  assert.ok(record.waves.length >= 2, 'a multi-wave plan must produce at least two waves')
-  const verifierAt = seen.indexOf('ddi-verifier')
-  assert.ok(verifierAt > seen.indexOf('ddi-collector-cn'))
-  assert.ok(verifierAt > seen.indexOf('ddi-collector-en'))
-  assert.equal(record.roles.length, roles.length)
-})

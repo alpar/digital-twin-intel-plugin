@@ -1,3 +1,4 @@
+import type { RunTable as RunTableLike } from './lib/run-record.js';
 import type { AutomationConfig, PluginContext, ToolDeps } from './tools/types.js';
 export interface AutomationRuntime {
     deps: ToolDeps;
@@ -21,5 +22,12 @@ export interface AutomationRuntime {
     servesDomain: () => boolean;
     /** Await the domain open so `servesDomain` reflects the real service. */
     readyDomain: () => Promise<void>;
+    /**
+     * The domain's `runs` table.
+     *
+     * Run records have one home now, so callers (startup reconcile, the page)
+     * read and write this table instead of scanning workspaces for JSONL files.
+     */
+    runTable: () => RunTableLike;
 }
 export declare function createAutomationRuntime(ctx: PluginContext, config: AutomationConfig): AutomationRuntime;

@@ -5,17 +5,20 @@ import { createPageHandler } from '../plugin-page/index.js'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { memoryRunTable, memorySchedulerTable } from './helpers/memory-run-table.mjs'
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-runs-'))
   mkdirSync(join(dir, 'runs'), { recursive: true })
+  // Run records live in the domain table now; each row needs the runId it is
+  // keyed by, which the old JSONL lines could omit.
   const rows = [
-    { taskId: 'a', title: '日报A', status: 'success', startedAt: '2026-12-03T08:00:00Z', steps: 12, toolCalls: 30, sessionId: 's1' },
-    { taskId: 'b', title: '周报B', status: 'failed', startedAt: '2026-12-02T08:00:00Z', errorCount: 2, sessionId: 's2' },
-    { taskId: 'a', title: '日报A', status: 'running', startedAt: '2026-12-03T09:00:00Z', sessionId: 's3' },
+    { runId: 'run-1', taskId: 'a', title: '日报A', status: 'success', startedAt: '2026-12-03T08:00:00Z', steps: 12, toolCalls: 30, sessionId: 's1' },
+    { runId: 'run-2', taskId: 'b', title: '周报B', status: 'failed', startedAt: '2026-12-02T08:00:00Z', errorCount: 2, sessionId: 's2' },
+    { runId: 'run-3', taskId: 'a', title: '日报A', status: 'running', startedAt: '2026-12-03T09:00:00Z', sessionId: 's3' },
   ]
-  writeFileSync(join(dir, 'runs/runs.jsonl'), rows.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8')
-  return dir
+  const runs = memoryRunTable(rows)
+  return { dir, runs }
 }
 
 function res() {
@@ -27,9 +30,10 @@ function res() {
   }
 }
 
-function handlerFor(dir, opts = {}) {
+function handlerFor(dir, opts = {}, runs) {
   return createPageHandler({
     workspaceRoot: dir,
+    ...(runs === undefined ? {} : { runRoot: runs }),
     ...opts,
   })
 }
@@ -61,9 +65,9 @@ test('runDetail finds a run by sessionId or taskId', () => {
 })
 
 test('/runs endpoint applies state/task/day filters', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
-    const h = handlerFor(dir)
+    const h = handlerFor(dir, {}, runs)
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/runs?state=succeeded', headers: {} }, r)
     const data = JSON.parse(r.body)
@@ -73,9 +77,9 @@ test('/runs endpoint applies state/task/day filters', async () => {
 })
 
 test('/run/detail returns a specific run', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
-    const h = handlerFor(dir)
+    const h = handlerFor(dir, {}, runs)
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/run/detail?key=s2', headers: {} }, r)
     const data = JSON.parse(r.body)
@@ -87,7 +91,7 @@ test('/run/detail returns a specific run', async () => {
 })
 
 test('/run/cancel delegates to sessionController.cancel', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   const cancelled = []
   const h = handlerFor(dir, {
     authorize: undefined,
@@ -111,9 +115,9 @@ test('/run/cancel delegates to sessionController.cancel', async () => {
 })
 
 test('/runs pages by cursor, so a new run cannot shift the window', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
-    const h = handlerFor(dir)
+    const h = handlerFor(dir, {}, runs)
     const first = res()
     await h({ method: 'GET', url: '/ddi-page/runs?limit=2', headers: {} }, first)
     const a = JSON.parse(first.body)
@@ -143,9 +147,9 @@ test('the runs page wires paging and the load-more control', async () => {
 })
 
 test('/run/history reads the engine run log for one task', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
-    const h = handlerFor(dir)
+    const h = handlerFor(dir, {}, runs)
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/run/history?id=a&limit=5', headers: {} }, r)
     const data = JSON.parse(r.body)
@@ -157,14 +161,16 @@ test('/run/history reads the engine run log for one task', async () => {
 })
 
 test('/run/history clamps the limit and rejects a missing id', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
     const many = []
     for (let i = 0; i < 150; i += 1) {
-      many.push({ taskId: 'x', status: 'success', startedAt: '2026-12-03T08:' + String(i % 60).padStart(2, '0') + ':00Z' })
+      many.push({
+        runId: 'run-' + i, taskId: 'x', status: 'success',
+        startedAt: '2026-12-03T08:' + String(i % 60).padStart(2, '0') + ':00Z',
+      })
     }
-    writeFileSync(join(dir, 'runs/runs.jsonl'), many.map(row => JSON.stringify(row)).join('\n') + '\n', 'utf8')
-    const h = handlerFor(dir)
+    const h = handlerFor(dir, {}, memoryRunTable(many))
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/run/history?id=x&limit=999', headers: {} }, r)
     assert.equal(JSON.parse(r.body).items.length, 100, 'limit clamps to the local maximum')
@@ -184,14 +190,17 @@ test('the unreachable saved-delivery UI is removed', async () => {
 })
 
 test('/runs/:id/waves serves the wave layer as an array', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
-    mkdirSync(join(dir, 'runs', 'run-1'), { recursive: true })
-    writeFileSync(join(dir, 'runs', 'run-1', 'waves.jsonl'),
-      JSON.stringify({ wave: 1, status: 'running', roles: ['writer'] }) + '\n' +
-      JSON.stringify({ wave: 1, status: 'succeeded', roles: ['writer'] }) + '\n' +
-      JSON.stringify({ wave: 2, status: 'succeeded', roles: ['verifier'] }) + '\n')
-    const h = handlerFor(dir)
+    // Waves ride inside the run's own row, so there is no per-run directory.
+    runs.put('run-1', {
+      runId: 'run-1', taskId: 'a', status: 'succeeded', startedAt: '2026-12-03T08:00:00Z',
+      waves: [
+        { wave: 1, status: 'succeeded', roles: ['writer'] },
+        { wave: 2, status: 'succeeded', roles: ['verifier'] },
+      ],
+    })
+    const h = handlerFor(dir, {}, runs)
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/runs/run-1/waves', headers: {} }, r)
     assert.equal(r.statusCode, 200)
@@ -217,13 +226,14 @@ test('the unreachable wave-detail UI is removed', async () => {
 })
 
 test('/scheduler/status reports the persisted scheduler snapshot', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
-    writeFileSync(join(dir, 'runs', 'scheduler.json'), JSON.stringify({
+    // Watermarks are the domain's `scheduler` table, not a file beside the runs.
+    const scheduler = memorySchedulerTable({
       lastFiredAt: { a: '2026-12-03T08:00:00Z' },
       leases: { a: { runId: 'r1', startedAt: '2026-12-03T08:00:00Z' } },
-    }))
-    const h = handlerFor(dir)
+    })
+    const h = handlerFor(dir, { schedulerRoot: scheduler }, runs)
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/scheduler/status', headers: {} }, r)
     assert.equal(r.statusCode, 200)
@@ -251,8 +261,7 @@ test('the runs page exposes a row summary and a structured error panel, without 
 test('/runs preserves runner execution fields for the expanded view', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ddi-runs-rich-'))
   try {
-    mkdirSync(join(dir, 'runs'), { recursive: true })
-    writeFileSync(join(dir, 'runs/runs.jsonl'), JSON.stringify({
+    const table = memoryRunTable([{
       runId: 'run-1', taskId: 't1', title: '日报', status: 'failed',
       startedAt: '2026-12-03T08:00:00Z', finishedAt: '2026-12-03T08:12:00Z',
       waves: [{ wave: 1, status: 'succeeded' }, { wave: 2, status: 'failed' }],
@@ -260,8 +269,8 @@ test('/runs preserves runner execution fields for the expanded view', async () =
       runtime: { reportLimit: 20, autoPublish: true },
       delivery: { ok: false, code: 'send_failed' },
       errorCount: 1,
-    }) + '\n', 'utf8')
-    const h = handlerFor(dir)
+    }])
+    const h = handlerFor(dir, {}, table)
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/runs', headers: {} }, r)
     const run = JSON.parse(r.body).runs[0]
@@ -281,7 +290,7 @@ test('the runs page differentiates live, failed and succeeded actions', async ()
 })
 
 test('/run/cancel delegates through the injected sessionController accessor', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
     const cancelled = []
     const h = handlerFor(dir, {
@@ -303,9 +312,9 @@ test('/run/cancel delegates through the injected sessionController accessor', as
 
 
 test('/runs returns per-state filter counts over the whole window', async () => {
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
-    const h = handlerFor(dir)
+    const h = handlerFor(dir, {}, runs)
     const r = res()
     await h({ method: 'GET', url: '/ddi-page/runs?limit=1', headers: {} }, r)
     const body = JSON.parse(r.body)
@@ -326,27 +335,25 @@ test('runCounts buckets canonical states', () => {
 })
 
 test('readRunHistory keeps the structured errors array for the expanded view', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-runs-err-'))
-  try {
-    mkdirSync(join(dir, 'runs'), { recursive: true })
-    writeFileSync(join(dir, 'runs/runs.jsonl'), JSON.stringify({
+  {
+    const table = memoryRunTable([{
       runId: 'r1', taskId: 't1', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 2,
       errors: [
         { severity: 'error', message: 'unknown tool "ticker_search"', code: 'UNKNOWN_TOOL' },
         { severity: 'error', message: 'code run failed', code: 'CODE_RUN_FAILED' },
       ],
-    }) + '\n', 'utf8')
-    const rows = readRunHistory(join(dir, 'runs'), 10)
+    }])
+    const rows = readRunHistory(table, 10)
     assert.equal(rows.length, 1)
     assert.equal(rows[0].errors.length, 2)
     assert.equal(rows[0].errors[0].code, 'UNKNOWN_TOOL')
-  } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
 })
 
 test('a standby scheduler is visible through the status endpoint', async () => {
   // With a cross-process lease, a process that did not win fires nothing. If the
   // snapshot hid that, a standby instance would look like a silent outage.
-  const dir = fixture()
+  const { dir, runs } = fixture()
   try {
     const h = handlerFor(dir, {
       getSchedulerStatus: () => ({ mode: 'own', ticking: false, ownerId: 'owner-x', ownerActive: false }),
@@ -369,20 +376,15 @@ test('lifecycle run notices are rendered from their code, not the server wording
   assert.ok(page.includes("t('runErrRecovered', { status:"), 'a recovered run names its settled status')
 })
 
-test('the run history cache still sees a newly appended run', async () => {
-  const { mkdtemp, rm, writeFile, appendFile } = await import('node:fs/promises')
-  const { readRunHistory } = await import('../lib/plugin-page/server/runs.js')
-  const dir = await mkdtemp(join(tmpdir(), 'ddi-runs-cache-'))
-  try {
-    const line = (id, at) => JSON.stringify({ runId: id, status: 'succeeded', startedAt: at }) + '\n'
-    await writeFile(join(dir, 'runs.jsonl'), line('r1', '2026-12-08T00:00:00Z'))
-    assert.equal(readRunHistory(dir, 10).length, 1)
-    // Same content again: served from cache, still correct.
-    assert.equal(readRunHistory(dir, 10).length, 1)
-    // Append bumps size and mtime, so the cache must reparse.
-    await appendFile(join(dir, 'runs.jsonl'), line('r2', '2026-12-08T01:00:00Z'))
-    const after = readRunHistory(dir, 10)
-    assert.equal(after.length, 2, 'a new run must show up')
-    assert.equal(after[0].runId, 'r2', 'newest first')
-  } finally { await rm(dir, { recursive: true, force: true }) }
+test('a run written after a read shows up on the next read', async () => {
+  // The domain table is the source; there is no file mtime to invalidate, so a
+  // newly written row must simply appear.
+  const { readRunHistory: readTable } = await import('../lib/plugin-page/server/runs.js')
+  const table = memoryRunTable([{ runId: 'r1', status: 'succeeded', startedAt: '2026-12-08T00:00:00Z' }])
+  assert.equal(readTable(table, 10).length, 1)
+  assert.equal(readTable(table, 10).length, 1, 'a repeated read is stable')
+  await table.put('r2', { runId: 'r2', status: 'succeeded', startedAt: '2026-12-08T01:00:00Z' })
+  const after = readTable(table, 10)
+  assert.equal(after.length, 2, 'a new run must show up')
+  assert.equal(after[0].runId, 'r2', 'newest first')
 })

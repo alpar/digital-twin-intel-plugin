@@ -80,13 +80,10 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
   // A run interrupted by a restart never reaches its finalize step, so its row
   // stays `running`. Close those rows here, once, without blocking plugin load.
   // There is nothing to copy: each run already wrote into its own workspace.
-  // Reconcile whichever run directories this profile has: the default
-  // workspace's, plus any workspace a task was pinned to. Reading a fixed
-  // pipeline root here would miss every workspace but one.
-  const runRoots = runtime.deps.runRoots ? runtime.deps.runRoots() : []
-  if (runRoots.length > 0) {
-    const reconcile = () => Promise.all(runRoots.map(runRoot => reconcileStaleRuns({
-      runRoot,
+  // Every run record lives in one place — the domain's `runs` table — so there
+  // is nothing to enumerate by workspace and no file to miss.
+  const reconcile = () => reconcileStaleRuns({
+      runTable: runtime.runTable(),
       // Proof first, exactly like the live path: the durable session log still
       // holds the `turn/end` event the interrupted run never got to write down.
       outcomeFor: async row => {
@@ -118,10 +115,9 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
         if (!logged) return undefined
         return { status: statusOf(logged.kind, logged.timeout === true) }
       },
-    }))).catch(() => { /* reconcile is best-effort */ })
-    // Give the host services a moment to come up; a failure here is silent by
-    // design and the next restart retries it.
-    const timer = setTimeout(reconcile, 3_000)
-    if (typeof timer.unref === 'function') timer.unref()
-  }
+    }).catch(() => { /* reconcile is best-effort */ })
+  // Give the host services a moment to come up; a failure here is silent by
+  // design and the next restart retries it.
+  const timer = setTimeout(reconcile, 3_000)
+  if (typeof timer.unref === 'function') timer.unref()
 }
