@@ -63,4 +63,4 @@ npm run rubric         # 质量评分
 
 见 `CONTRIBUTING.md` 第 11 节。改版本走 `package.json` + `package-lock.json` + `README` 当前版本 + `CHANGELOG` 定版，四处一起改。
 
-**GitHub 操作走插件工具**，不用 `gh` 命令行。发版用 `github_release`，PR 用 `github_pr`，issue 用 `github_issue`，查状态用 `github_status`。`gh` 的写操作会触发审批提示，而当前会话常常没有审批通道，命令会被直接拦下；插件通道不受此限。`git add/commit/tag/push` 仍用命令行——那是本地 git，不是 GitHub API。
+**GitHub 操作走 GitHub MCP**，不用命令行。

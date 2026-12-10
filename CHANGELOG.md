@@ -2,6 +2,30 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.0.6] - 2026-12-10
+
+### 命名收口：预设叫「情报专家」，层级说「子节点」
+
+v1.0.5 回退命名空间后，仓库里还留着两类自造词与历史残留，这一版把它们收干净。
+
+- **主预设显示名**：`dsh-dti-intel` 由「DTi 新闻情报站」改为「情报专家」（Intelligence Expert），与插件名区分开；人设首句以「情报专家」自述，并点明它在插件里执行任务
+- **角色称谓**：报错文案与人设里的「叶子角色」「叶子节点」统一为「子 Agent」「子节点」；`LEAF_WRITE_DENIED_TOOLS` 改为 `SUBAGENT_WRITE_DENIED_TOOLS`，`leafSegment()` 改为 `addressSegment()`
+- **DDI 残留**：31 个文件、57 处 `DDI` 改为 `DTI`；全仓源码与文档里的「叶子」「leaf」「DDI」已清零，CHANGELOG 历史记录保留
+- **模板**：12 个模板调整描述文案与调度时间，数字与中文之间补空格；`dti-weekly-research` 升到版本 3；`dti-ai-news` 保留 `category: daily` + `cadence: weekly` 组合，按分类出日报标题、按周执行
+
+### 修复
+
+- **AI 味评分不再对 emoji 扣分**：报告契约要求条目带分类 emoji、标题带 📰，emoji 数量与「是否机器写」无关。删除 emoji 扣分规则、`EMOJI_CAP` 与对应权重，emoji 个数仍统计并打印，只是不参与评分。原实现的手写白名单只覆盖 7 个字符，而契约定义了 15 个分类 emoji 加 2 个标题 emoji，漏掉的 10 个会被重复扣分——实测一份 25 个 emoji 的真实日报评 10 分
+- **看板统计条列数**：`.dti-stats-full` 写的是 `repeat(6)`，但看板只有 5 张统计卡，第六列一直空着；主样式与骨架屏 `.dti-skel-stats` 同步改为 5 列
+
+### 文档
+
+- `AGENTS.md`：GitHub 操作约定改为走 GitHub MCP
+
+### 验证
+
+597 项测试通过；check:compat 8/8；check:pack 205 文件；rubric 100%。
+
 ## [1.0.5] - 2026-12-10
 
 ### 命名空间回退：ddi → dti
