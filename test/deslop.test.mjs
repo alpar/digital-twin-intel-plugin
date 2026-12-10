@@ -150,7 +150,13 @@ test('scanner does not penalize the emoji the report contract requires', () => {
   ].join('\n')
   const out = execFileSync('python3', [SCANNER, '--text', report, '--json'], { cwd: ROOT, encoding: 'utf8' })
   const result = JSON.parse(out)
-  assert.equal(result.structure.emoji, 0, 'contract emoji must not count as decorative')
+  // Emoji are reported but never scored: the same text with every emoji removed
+  // must land on the same score, and the count is still visible for reference.
+  const plain = report.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+  const plainOut = execFileSync('python3', [SCANNER, '--text', plain, '--json'], { cwd: ROOT, encoding: 'utf8' })
+  const plainResult = JSON.parse(plainOut)
+  assert.ok(result.structure.emoji > 0, 'the emoji count is still reported')
+  assert.equal(result.score, plainResult.score, 'emoji must not change the score')
   assert.ok(result.score < 35, 'a contract-compliant report should pass, got ' + result.score)
 })
 

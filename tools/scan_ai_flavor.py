@@ -99,7 +99,6 @@ EN_RULES: list[tuple[str, str, str, int]] = [
 STRUCTURE_WEIGHTS = {
     "emdash": 4,   # per block over the per-block cap
     "bold": 2,     # per block over the bold cap
-    "emoji": 2,    # per block over the emoji cap
 }
 
 # Bold is a density question, not a count: the report contract *asks* writers to
@@ -108,7 +107,6 @@ STRUCTURE_WEIGHTS = {
 # machine-made is bold everywhere — a bold span in most sentences. The cap is
 # therefore bold spans per 1000 characters.
 BOLD_PER_1000_CAP = 12.0
-EMOJI_CAP = 2
 EMDASH_PER_1000_CAP = 6
 
 # Content that must survive analysis untouched.
@@ -219,16 +217,11 @@ def structure_report(text: str, lang: str) -> dict:
     per_1000 = round(dashes / chars * 1000, 2) if chars else 0.0
     bold = len(re.findall(r"\*\*", body)) // 2
 
-    # The report contract *requires* a category emoji on every entry heading
-    # (🏭 🤖 🌍 🔗) and one on the document title. Counting those as "emoji as
-    # bullet points" would flag every valid report, so they are removed first;
-    # only decorative emoji outside that set are counted.
-    #
-    # 🏗 (U+1F3D7) is also tolerated: the Python tools emit it while the TS
-    # contract uses 🏭 (U+1F3ED). The two disagree today, and the scanner must
-    # not turn that disagreement into a style penalty.
-    contract_emoji = "🏭🏗🤖🌍🔗📰📊"
-    emoji = len([c for c in EMOJI_RE.findall(body) if c not in contract_emoji])
+    # Emoji are NOT scored. This plugin's report contract requires a category
+    # emoji on every entry heading and one on the document title (see
+    # `report-contract.ts`), so an emoji count says nothing about whether the
+    # prose reads machine-written. Counting them only punished valid reports.
+    emoji = len(EMOJI_RE.findall(body))
 
     penalty = 0
     notes: list[str] = []
@@ -260,9 +253,6 @@ def structure_report(text: str, lang: str) -> dict:
     if bold > BOLD_PER_1000_CAP:
         penalty += STRUCTURE_WEIGHTS["bold"] * ((bold - BOLD_PER_1000_CAP) // BOLD_PER_1000_CAP + 1)
         notes.append(f"加粗 {bold} 处（超过 {BOLD_PER_1000_CAP}），加粗当排版用")
-    if emoji > EMOJI_CAP:
-        penalty += STRUCTURE_WEIGHTS["emoji"] * (emoji - EMOJI_CAP)
-        notes.append(f"emoji {emoji} 个（超过 {EMOJI_CAP}），emoji 当项目符号用")
 
     return {
         "sentences": sent_stats,

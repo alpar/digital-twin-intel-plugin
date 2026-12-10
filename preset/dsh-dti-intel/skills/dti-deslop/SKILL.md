@@ -114,7 +114,9 @@ python3 tools/scan_ai_flavor.py --report runs/<run_id>/reports/<file>.md
 
 ## 五、扫描脚本
 
-`tools/scan_ai_flavor.py` 只报不改，确定性、离线、不碰文件。它做三件事：命中项计数加权、结构指标（句长/段长/破折号/加粗/emoji）、保护区剥离。
+`tools/scan_ai_flavor.py` 只报不改，确定性、离线、不碰文件。它做三件事：命中项计数加权、结构指标（句长/段长/破折号/加粗）、保护区剥离。
+
+**emoji 不计分**：报告契约要求每条目带分类 emoji、标题带 📰，所以 emoji 数量与「是否机器写」无关。脚本仍会打印 emoji 个数供参考，但不扣分。
 
 ```bash
 # 常规用法
