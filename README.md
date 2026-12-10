@@ -1,6 +1,6 @@
 # DTi 新闻情报站（DTi Intelligence）
 
-DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编排六个子智能体，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
+DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编排六个子 Agent，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
 
 ## 界面
 
@@ -21,7 +21,7 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 - 主 preset：dsh-dti-intel，显示名「情报专家」（Intelligence Expert）
 - 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
 - 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
-- 角色为叶子节点，maxDepth 1，不允许再创建子代理
+- 六个角色都是子 Agent（叶子节点，maxDepth 1），不允许再创建下游子 Agent
 - 自动任务模板：`automation/templates/` 下按领域分组，每个领域一套日/周/月：
   - 数字孪生：`dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`
   - 政策：`dti-policy-daily.md`、`dti-policy-weekly.md`、`dti-policy-monthly.md`

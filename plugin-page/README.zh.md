@@ -12,7 +12,7 @@ DTi 新闻情报站（DTi）是运行在 [DeepSeek Harness](https://github.com/d
 
 ## 情报专家预设
 
-情报专家（Intelligence Expert）是主会话预设，统一编排六个子智能体，产出日报与周期性研究报告：
+情报专家（Intelligence Expert）是主会话预设，统一编排六个子 Agent，产出日报与周期性研究报告：
 
 | 阶段 | 角色 | 职责 |
 |---|---|---|
