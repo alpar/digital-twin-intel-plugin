@@ -402,7 +402,7 @@
     return h('div', { ref: rootRef, className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
   }
 
-  /** Full-width stat strip: six counters spanning the whole board page. */
+  /** Full-width stat strip: five counters spanning the whole board page. */
   function BoardStats({ version, days, onGotoTasks }) {
     // A days window drives the counters; day 0 (all) shares the rail's cache.
     const summaryUrl = '/summary' + (days && days !== '0' ? '?days=' + days : '');

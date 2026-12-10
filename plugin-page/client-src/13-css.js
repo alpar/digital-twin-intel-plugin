@@ -3,7 +3,7 @@
     .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
     .dti-skel-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
       animation: dti-shimmer 1.5s ease-in-out infinite; }
-    .dti-skel-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .dti-skel-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
     .dti-skel-stat { min-height: 64px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel); background: var(--dti-card); }
     .dti-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);

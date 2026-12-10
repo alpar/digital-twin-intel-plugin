@@ -123,10 +123,10 @@
        even on a large window: a fixed 5-up grid wrapped onto a second row. */
     /* 5 stats must stay on one row inside the ~700px main column, so the floor
        is what decides it: 130px x 5 + 4 gaps fits, 150px does not. */
-    /* Six cards now; 126px squeezed every label into two lines. */
+    /* The board strip carries five counters; the rail keeps auto-fit. */
     .dti-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; }
     .dti-stats-full { width: 100%; margin-bottom: 12px;
-      grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      grid-template-columns: repeat(5, minmax(0, 1fr)); }
     @media (max-width: 1100px) { .dti-stats-full { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 640px) { .dti-stats-full { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Report list: aligned columns like the run table, one row per report. */

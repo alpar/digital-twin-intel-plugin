@@ -119,10 +119,10 @@
        even on a large window: a fixed 5-up grid wrapped onto a second row. */
     /* 5 stats must stay on one row inside the ~700px main column, so the floor
        is what decides it: 130px x 5 + 4 gaps fits, 150px does not. */
-    /* Six cards now; 126px squeezed every label into two lines. */
+    /* The board strip carries five counters; the rail keeps auto-fit. */
     .dti-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; }
     .dti-stats-full { width: 100%; margin-bottom: 12px;
-      grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      grid-template-columns: repeat(5, minmax(0, 1fr)); }
     @media (max-width: 1100px) { .dti-stats-full { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 640px) { .dti-stats-full { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Report list: aligned columns like the run table, one row per report. */
@@ -451,7 +451,7 @@
     .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
     .dti-skel-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
       animation: dti-shimmer 1.5s ease-in-out infinite; }
-    .dti-skel-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .dti-skel-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
     .dti-skel-stat { min-height: 64px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel); background: var(--dti-card); }
     .dti-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
