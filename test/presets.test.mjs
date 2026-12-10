@@ -38,13 +38,13 @@ test('every preset has persona and skill rows', async () => {
   }
 })
 
-test('the main preset is named 情报专员 without the 自动模式 suffix', async () => {
+test('the main preset is named 情报专家 without the 自动模式 suffix', async () => {
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
-  assert.match(patch, /id: dsh-dti-intel\n\s+name: 情报专员\n/)
+  assert.match(patch, /id: dsh-dti-intel\n\s+name: 情报专家\n/)
   assert.equal(patch.includes('数字孪生情报·自动模式'), false, 'old suffix still present')
   // The host preset row carries one `name`; the English name lives in the
   // description, which is the only field the picker shows under it.
-  assert.match(patch, /id: dsh-dti-intel\n\s+name: 情报专员\n\s+description: .*Intelligence Specialist/)
+  assert.match(patch, /id: dsh-dti-intel\n\s+name: 情报专家\n\s+description: .*Intelligence Expert/)
 })
 
 test('order does not decide visibility; the roster filter does', async () => {

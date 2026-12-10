@@ -6,13 +6,13 @@ DTi 新闻情报站（DTi）是运行在 [DeepSeek Harness](https://github.com/d
 
 1. 打开「插件」→ **DTi 新闻情报站**；配置卡就在**本文下方**。
 2. 按需填写飞书 App ID 与密钥（可以留空）；密钥只写入 DSH credentials，不回显。
-3. 保存后新建会话，选择 **DTi 新闻情报站**。
+3. 保存后新建会话，在预设里选择 **情报专家**（Intelligence Expert）。
 
 安装与报错排查见 [README 快速上手](../README.md#安装)。
 
-## 自动模式
+## 情报专家预设
 
-自动模式是主会话，统一编排六个子智能体，产出日报与周期性研究报告：
+情报专家（Intelligence Expert）是主会话预设，统一编排六个子智能体，产出日报与周期性研究报告：
 
 | 阶段 | 角色 | 职责 |
 |---|---|---|
@@ -21,7 +21,7 @@ DTi 新闻情报站（DTi）是运行在 [DeepSeek Harness](https://github.com/d
 | 分析 | analyst | 聚类、排序、趋势与反例 |
 | 成稿 | daily-writer / research-writer | 按模板写日报或研究报告 |
 
-自动模式不直接检索、不凑数、不编造、不回灌旧闻；每个结论都要能对回来源与日期。完整架构见 [README](../README.md#架构)。
+情报专家预设不直接检索、不凑数、不编造、不回灌旧闻；每个结论都要能对回来源与日期。完整架构见 [README](../README.md#架构)。
 
 ## 自动化任务
 

@@ -18,7 +18,7 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 
 ## 架构
 
-- 主 preset：dsh-dti-intel（自动模式）
+- 主 preset：dsh-dti-intel，显示名「情报专家」（Intelligence Expert）
 - 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
 - 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
 - 角色为叶子节点，maxDepth 1，不允许再创建子代理
@@ -72,7 +72,7 @@ dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 
 安装目标必须是含 dsh-web-app / agentPresets 服务的 profile（如 web、desktop）。只有 dsh-base 的空 profile 会让七颗 preset 停在 pending。
 
-重启 DSH 后，在预设选择器中选择「DTi 新闻情报站」。
+重启 DSH 后，在预设选择器中选择「情报专家」（Intelligence Expert）。
 
 ## 使用
 

@@ -6,13 +6,13 @@ DTi Intelligence (DTi) runs in [DeepSeek Harness](https://github.com/deepseek-ai
 
 1. Open "Plugins" → **DTi Intelligence**; the config card is **below this article**.
 2. Fill in the Feishu App ID and secret if needed. The secret is written only to DSH credentials and never echoed back.
-3. Save, start a new session, and select **DTi Intelligence**.
+3. Save, start a new session, and pick the **Intelligence Expert** preset.
 
 Install and troubleshooting: [README quick start](../README.md#install).
 
-## Auto mode
+## The Intelligence Expert preset
 
-Auto mode is the main session. It orchestrates six subagents to produce a daily report and periodic research:
+Intelligence Expert is the main-session preset. It orchestrates six subagents to produce a daily report and periodic research:
 
 | Stage | Role | Duty |
 |---|---|---|
@@ -21,7 +21,7 @@ Auto mode is the main session. It orchestrates six subagents to produce a daily 
 | Analyze | analyst | Cluster, rank, and find trends and counterexamples |
 | Write | daily-writer / research-writer | Draft the daily or research report from the template |
 
-Auto mode never searches directly, pads counts, fabricates, or recycles old news. Every claim must trace back to a source and date. Full architecture: [README](../README.md#architecture).
+The Intelligence Expert preset never searches directly, pads counts, fabricates, or recycles old news. Every claim must trace back to a source and date. Full architecture: [README](../README.md#architecture).
 
 ## Automation tasks
 
