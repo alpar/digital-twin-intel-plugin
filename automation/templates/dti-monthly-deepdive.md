@@ -2,10 +2,10 @@
 id: dti-monthly-deepdive
 version: 2
 title: 数字孪生月度深潜
-description: 每月 1 日北京时间 10:00 生成数字孪生月度趋势与数据质量审计
+description: 每月生成数字孪生月度趋势与数据质量审计
 category: monthly
 cadence: monthly
-time: "10:00"
+time: "12:00"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{month}}-deepdive.md

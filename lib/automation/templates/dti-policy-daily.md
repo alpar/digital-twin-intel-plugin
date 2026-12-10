@@ -2,11 +2,11 @@
 id: dti-policy-daily
 version: 1
 title: 政策情报日报
-description: 每个运行日北京时间 08:30 生成 15-25 条政策领域新闻情报
+description: 每天生成 15-25 条政策领域新闻情报
 domain: policy
 category: daily
 cadence: daily
-time: "08:30"
+time: "16:30"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{date}}-policy-news.md

@@ -2,11 +2,11 @@
 id: dti-health-weekly
 version: 1
 title: 医疗健康周报
-description: 每周一北京时间 09:45 生成 3-5 个医疗健康领域深度主题研究
+description: 每周生成 3-5 个医疗健康领域深度主题研究
 domain: health
 category: weekly
 cadence: weekly
-time: "09:45"
+time: "07:00"
 timezone: Asia/Shanghai
 weekdays: [1]
 output: reports/{{week}}-health-research.md

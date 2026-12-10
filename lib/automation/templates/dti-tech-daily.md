@@ -2,11 +2,11 @@
 id: dti-tech-daily
 version: 1
 title: 科技情报日报
-description: 每个运行日北京时间 08:15 生成 15-25 条科技领域新闻情报
+description: 每天生成 15-25 条科技领域新闻情报
 domain: tech
 category: daily
 cadence: daily
-time: "08:15"
+time: "20:15"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{date}}-tech-news.md

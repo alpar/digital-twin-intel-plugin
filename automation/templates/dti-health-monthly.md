@@ -2,7 +2,7 @@
 id: dti-health-monthly
 version: 1
 title: 医疗健康月报
-description: 每月 1 日北京时间 10:45 生成医疗健康领域月度趋势与数据质量审计
+description: 每月生成医疗健康领域月度趋势与数据质量审计
 domain: health
 category: monthly
 cadence: monthly

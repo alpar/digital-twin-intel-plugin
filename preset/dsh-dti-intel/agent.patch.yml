@@ -492,8 +492,8 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dsh-dti-intel
-        name: DTi 新闻情报站
-        description: DTi 新闻情报站主模式：编排六个角色，产出日报与研究报告。
+        name: 情报专员
+        description: 情报专员（Intelligence Specialist）主模式：编排六个角色，产出日报与研究报告。
         order: -1
         plugins:
           - id: persona

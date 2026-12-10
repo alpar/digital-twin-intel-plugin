@@ -47,8 +47,13 @@ test('the page catalog keys every template by its task category, not a display l
   for (const row of rows) {
     assert.ok(['daily', 'weekly', 'monthly'].includes(row.category),
       row.id + ' must carry a category key, got ' + JSON.stringify(row.category))
-    assert.equal(row.category, row.cadence, row.id + ' category must agree with its cadence')
   }
+  // Category and cadence are allowed to differ: category names what the report
+  // IS (its title period and colour), cadence names when it runs. A daily-format
+  // report may be scheduled weekly — dti-ai-news does exactly that.
+  const mismatch = rows.filter(row => row.category !== row.cadence)
+  assert.ok(mismatch.every(row => row.id === 'dti-ai-news'),
+    'only the reviewed exception may differ: ' + mismatch.map(row => row.id).join(', '))
   assert.equal(taskCategoryKey('日报', 'weekly'), 'weekly', 'a display label falls back to the cadence')
   assert.equal(taskCategoryKey('research', 'weekly'), 'research', 'an explicit key wins over the cadence')
   assert.equal(taskCategoryKey(undefined, undefined), 'daily')

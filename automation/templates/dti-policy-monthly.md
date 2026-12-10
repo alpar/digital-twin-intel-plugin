@@ -2,11 +2,11 @@
 id: dti-policy-monthly
 version: 1
 title: 政策情报月报
-description: 每月 1 日北京时间 10:30 生成政策领域月度趋势与数据质量审计
+description: 每月生成政策领域月度趋势与数据质量审计
 domain: policy
 category: monthly
 cadence: monthly
-time: "10:30"
+time: "15:30"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{month}}-policy-deepdive.md

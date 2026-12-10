@@ -1,11 +1,11 @@
 ---
 id: dti-weekly-research
-version: 2
+version: 3
 title: 数字孪生周度研究
-description: 每周一北京时间 09:00 生成 3-5 个数字孪生深度主题研究
+description: 每周生成 3-5 个数字孪生深度主题研究
 category: weekly
 cadence: weekly
-time: "09:00"
+time: "19:00"
 timezone: Asia/Shanghai
 weekdays: [1]
 output: reports/{{week}}-research-brief.md

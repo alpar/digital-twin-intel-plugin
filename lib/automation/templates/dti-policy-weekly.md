@@ -2,11 +2,11 @@
 id: dti-policy-weekly
 version: 1
 title: 政策情报周报
-description: 每周一北京时间 09:30 生成 3-5 个政策领域深度主题研究
+description: 每周一生成 3-5 个政策领域深度主题研究
 domain: policy
 category: weekly
 cadence: weekly
-time: "09:30"
+time: "18:30"
 timezone: Asia/Shanghai
 weekdays: [1]
 output: reports/{{week}}-policy-research.md

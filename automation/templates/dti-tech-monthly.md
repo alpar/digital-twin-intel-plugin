@@ -2,11 +2,11 @@
 id: dti-tech-monthly
 version: 1
 title: 科技情报月报
-description: 每月 1 日北京时间 10:15 生成科技领域月度趋势与数据质量审计
+description: 每月生成科技领域月度趋势与数据质量审计
 domain: tech
 category: monthly
 cadence: monthly
-time: "10:15"
+time: "18:15"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{month}}-tech-deepdive.md
