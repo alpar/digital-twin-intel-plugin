@@ -242,59 +242,59 @@
         [t('maxSteps'), maxSteps, setMaxSteps, 100, 2000],
         [t('maxToolCalls'), maxToolCalls, setMaxToolCalls, 100, 5000],
       ];
-      const inputs = fields.map(([label, value, setter, min, max]) => h('label', { className: 'ddi-field' },
-        h('span', { className: 'ddi-field-label' }, label,
-          h('span', { className: 'ddi-count' }, min + '–' + max)),
-        h('input', { className: 'ddi-input', type: 'number', value, min, max,
+      const inputs = fields.map(([label, value, setter, min, max]) => h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, label,
+          h('span', { className: 'dti-count' }, min + '–' + max)),
+        h('input', { className: 'dti-input', type: 'number', value, min, max,
           onChange: event => { setter(event.target.value); schedule(); } })));
-      return h('details', { className: 'ddi-advanced' },
-        h('summary', { className: 'ddi-field-label' }, t('advanced')),
-        h('div', { className: 'ddi-limit-grid' }, inputs));
+      return h('details', { className: 'dti-advanced' },
+        h('summary', { className: 'dti-field-label' }, t('advanced')),
+        h('div', { className: 'dti-limit-grid' }, inputs));
     };
 
     // Header row: title beside category. The description runs full width; the
     // instruction keeps the wide column and the execution controls sit in a card
     // on the right, matching the CapGen config pane.
-    const titleField = h('label', { className: 'ddi-field' },
-      h('span', { className: 'ddi-field-label' },
+    const titleField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' },
         t('taskTitle'),
-        h('span', { className: 'ddi-count' }, String(title.length) + '/120')),
-      h('input', { className: 'ddi-input', value: title, maxLength: 120,
+        h('span', { className: 'dti-count' }, String(title.length) + '/120')),
+      h('input', { className: 'dti-input', value: title, maxLength: 120,
         'aria-invalid': errorFor('title') ? 'true' : undefined,
         onChange: event => { setTitle(event.target.value); schedule(); },
         onBlur: () => touch('title') }),
-      errorFor('title') ? h('span', { className: 'ddi-field-error', role: 'alert' }, errorFor('title')) : null,
-      builtin ? h('span', { className: 'ddi-field-note' }, t('builtinNote')) : null);
+      errorFor('title') ? h('span', { className: 'dti-field-error', role: 'alert' }, errorFor('title')) : null,
+      builtin ? h('span', { className: 'dti-field-note' }, t('builtinNote')) : null);
 
-    const categoryField = h('label', { className: 'ddi-field' },
-      h('span', { className: 'ddi-field-label' }, t('categoryField')),
+    const categoryField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' }, t('categoryField')),
       builtin
-        ? h('select', { className: 'ddi-select ddi-select-block', value: category, disabled: true },
+        ? h('select', { className: 'dti-select dti-select-block', value: category, disabled: true },
             h('option', { value: category }, cats[category] || category))
-        : h('select', { className: 'ddi-select ddi-select-block', value: category,
+        : h('select', { className: 'dti-select dti-select-block', value: category,
             onChange: event => { setCategory(event.target.value); schedule(); } },
             Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))));
 
-    const descriptionField = h('label', { className: 'ddi-field' },
-      h('span', { className: 'ddi-field-label' },
+    const descriptionField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' },
         t('taskDescription'),
-        h('span', { className: 'ddi-count' }, String(description.length) + '/500')),
-      h('textarea', { className: 'ddi-textarea ddi-textarea-sm', rows: 1, value: description,
+        h('span', { className: 'dti-count' }, String(description.length) + '/500')),
+      h('textarea', { className: 'dti-textarea dti-textarea-sm', rows: 1, value: description,
         placeholder: t('descriptionPlaceholder'), maxLength: 500,
         onChange: event => { setDescription(event.target.value); schedule(); } }));
 
-    const promptField = h('div', { className: 'ddi-field ddi-field-grow' },
-      h('span', { className: 'ddi-field-label' }, t('taskPrompt')),
+    const promptField = h('div', { className: 'dti-field dti-field-grow' },
+      h('span', { className: 'dti-field-label' }, t('taskPrompt')),
       // CapGen parity: a promptbox shell around the PlainTextEditor component
       // (contenteditable), not a bare styled textarea.
-      h('div', { className: 'ddi-promptbox', 'data-invalid': errorFor('instruction') ? 'true' : undefined },
-        h(PlainTextEditor, { className: 'ddi-prompt-editor', value: prompt,
+      h('div', { className: 'dti-promptbox', 'data-invalid': errorFor('instruction') ? 'true' : undefined },
+        h(PlainTextEditor, { className: 'dti-prompt-editor', value: prompt,
           placeholder: t('instructionPlaceholder'),
           ariaLabel: t('taskPrompt'),
           invalid: errorFor('instruction') ? true : undefined,
           onChange: next => { setPrompt(next); schedule(); },
           onBlur: () => touch('instruction') })),
-      errorFor('instruction') ? h('span', { className: 'ddi-field-error', role: 'alert' }, errorFor('instruction')) : null);
+      errorFor('instruction') ? h('span', { className: 'dti-field-error', role: 'alert' }, errorFor('instruction')) : null);
 
     // Workspace + mode card, then the trigger card: when and where it runs.
     const workspaceRows = workspacesState.data && Array.isArray(workspacesState.data.workspaces)
@@ -316,11 +316,11 @@
     if (!modeOptions.some(row => String(row.id) === String(mode)) && mode) {
       modeOptions.push({ id: mode, title: mode });
     }
-    const workspaceFields = h('div', { className: 'ddi-field-row' },
-      h('label', { className: 'ddi-field' },
-        h('span', { className: 'ddi-field-label' }, t('workspace')),
+    const workspaceFields = h('div', { className: 'dti-field-row' },
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('workspace')),
         h('select', {
-          className: 'ddi-select ddi-select-block', value: workspace,
+          className: 'dti-select dti-select-block', value: workspace,
           onChange: event => {
             const selected = workspaceOptions.find(row => String(row.id) === event.target.value);
             workspaceTouched.current = true;
@@ -332,9 +332,9 @@
           h('option', { value: '' }, t('followDefault')),
           workspaceOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
             workspaceOptionLabel(row))))),
-      h('label', { className: 'ddi-field' },
-        h('span', { className: 'ddi-field-label' }, t('mode')),
-        h('select', { className: 'ddi-select ddi-select-block', value: mode,
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('mode')),
+        h('select', { className: 'dti-select dti-select-block', value: mode,
           onChange: event => { setMode(event.target.value); schedule(); } },
           modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
             modeTitle(row.id, row.title))))));
@@ -349,49 +349,49 @@
       if (partial.dayOfMonth !== undefined) setDayOfMonth(partial.dayOfMonth);
       schedule();
     };
-    const triggerCard = h('div', { className: 'ddi-form-card' },
-      h('div', { className: 'ddi-field' },
-        h('span', { className: 'ddi-field-label' }, t('trigger')),
+    const triggerCard = h('div', { className: 'dti-form-card' },
+      h('div', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('trigger')),
         h(TriggerEditor, { freq, time, timeZone, weekdays, dayOfMonth, patch: patchTrigger })));
 
     // Notification rows read as label-left, switch-right, one per line.
     const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
       ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-      h('div', { key, className: 'ddi-notify-row' },
-        h('span', { className: 'ddi-notify-label' }, label),
+      h('div', { key, className: 'dti-notify-row' },
+        h('span', { className: 'dti-notify-label' }, label),
         h(Switch, { checked: notify[key] === true, onChange: () => toggleNotify(key), label })));
 
-    return h('div', { className: 'ddi-form' },
-      h('div', { className: 'ddi-form-grid' },
-        h('div', { className: 'ddi-form-headrow' }, titleField, categoryField),
-        h('div', { className: 'ddi-form-span' }, descriptionField),
-        h('div', { className: 'ddi-form-split' },
+    return h('div', { className: 'dti-form' },
+      h('div', { className: 'dti-form-grid' },
+        h('div', { className: 'dti-form-headrow' }, titleField, categoryField),
+        h('div', { className: 'dti-form-span' }, descriptionField),
+        h('div', { className: 'dti-form-split' },
           promptField,
-          h('div', { className: 'ddi-form-side' }, workspaceFields, triggerCard)),
-        h('div', { className: 'ddi-form-span' }, renderLimits())),
-      h('div', { className: 'ddi-form-section' },
-        h('div', { className: 'ddi-section-label' }, t('notifySection')),
+          h('div', { className: 'dti-form-side' }, workspaceFields, triggerCard)),
+        h('div', { className: 'dti-form-span' }, renderLimits())),
+      h('div', { className: 'dti-form-section' },
+        h('div', { className: 'dti-section-label' }, t('notifySection')),
         notifyRows,
-        notify.feishu ? h('div', { className: 'ddi-form-note' }, t('notifyFeishuHint')) : null,
-        h('div', { className: 'ddi-form-actions' },
-          h(UiButton, { className: 'ddi-btn ddi-btn-sm', type: 'button',
+        notify.feishu ? h('div', { className: 'dti-form-note' }, t('notifyFeishuHint')) : null,
+        h('div', { className: 'dti-form-actions' },
+          h(UiButton, { className: 'dti-btn dti-btn-sm', type: 'button',
             disabled: feishuState === 'testing',
             onClick: testFeishu }, feishuState === 'testing' ? t('testing') : t('testFeishu')),
-          feishuState === 'ok' ? h('span', { className: 'ddi-form-ok' }, t('feishuOk')) : null,
-          feishuState === 'fail' ? h('span', { className: 'ddi-action-error' }, feishuMessage) : null),
-        notifyError ? h('span', { className: 'ddi-action-error' }, notifyError) : null),
-      h('div', { className: 'ddi-form-foot' },
-        h('span', { className: 'ddi-card-meta' }, t('autosaveHint')),
-        saveState === 'pending' ? h('span', { className: 'ddi-card-meta' }, t('autosavePending')) : null,
-        saveState === 'saving' ? h('span', { className: 'ddi-card-meta' }, t('autosaving')) : null,
-        saveState === 'saved' ? h('span', { className: 'ddi-form-ok' }, t('autosaveSaved')) : null,
-        saveState === 'invalid' ? h('span', { className: 'ddi-action-error' }, t('autosaveInvalid')) : null,
+          feishuState === 'ok' ? h('span', { className: 'dti-form-ok' }, t('feishuOk')) : null,
+          feishuState === 'fail' ? h('span', { className: 'dti-action-error' }, feishuMessage) : null),
+        notifyError ? h('span', { className: 'dti-action-error' }, notifyError) : null),
+      h('div', { className: 'dti-form-foot' },
+        h('span', { className: 'dti-card-meta' }, t('autosaveHint')),
+        saveState === 'pending' ? h('span', { className: 'dti-card-meta' }, t('autosavePending')) : null,
+        saveState === 'saving' ? h('span', { className: 'dti-card-meta' }, t('autosaving')) : null,
+        saveState === 'saved' ? h('span', { className: 'dti-form-ok' }, t('autosaveSaved')) : null,
+        saveState === 'invalid' ? h('span', { className: 'dti-action-error' }, t('autosaveInvalid')) : null,
         saveState === 'error'
-          ? h('span', { className: 'ddi-action-error', role: 'alert', title: saveError },
+          ? h('span', { className: 'dti-action-error', role: 'alert', title: saveError },
               saveError ? t('autosaveFailed') + '：' + saveError : t('autosaveFailed'))
           : null,
         saveState === 'error'
-          ? h(UiButton, { type: 'button', className: 'ddi-btn ddi-btn-sm', onClick: retry }, t('autosaveRetry'))
+          ? h(UiButton, { type: 'button', className: 'dti-btn dti-btn-sm', onClick: retry }, t('autosaveRetry'))
           : null)
     );
   }

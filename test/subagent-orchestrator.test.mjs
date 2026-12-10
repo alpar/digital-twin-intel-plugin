@@ -155,15 +155,15 @@ test('role-guard denies a leaf identified only by its activation name', () => {
   const ctx = {
     get: (key) => {
       if (key === 'agentPresets') return { composedPreset: () => 'dsh-dti-intel' } // inherited parent preset
-      if (key === 'subagents') return { namesOf: () => ({ self: 'lead/ddi-collector-cn', parent: 'lead' }) }
+      if (key === 'subagents') return { namesOf: () => ({ self: 'lead/dti-collector-cn', parent: 'lead' }) }
       return undefined
     },
   }
   const reason = roleGuardReasonFor(ctx)
   const write = reason({ name: 'write', agent: { ctx: {} } })
-  assert.ok(typeof write === 'string' && write.includes('ddi-collector-cn'), 'activation-named leaf must be denied workspace write')
+  assert.ok(typeof write === 'string' && write.includes('dti-collector-cn'), 'activation-named leaf must be denied workspace write')
   const sibling = reason({ name: 'interrupt_agent', agent: { ctx: {} } })
-  assert.ok(typeof sibling === 'string' && sibling.includes('ddi-collector-cn'))
+  assert.ok(typeof sibling === 'string' && sibling.includes('dti-collector-cn'))
 })
 
 test('role-guard lets the root (self = lead) keep its tools', () => {

@@ -2,6 +2,49 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.0.5] - 2026-12-10
+
+### 命名空间回退：ddi → dti
+
+把 0.29.0 的改名整体回退，插件的内部标识重新回到 `dti`。改动覆盖代码、配置与已存数据三层。
+
+- **内部标识**：CSS 类与变量由 `ddi-*` / `--ddi-*` 改回 `dti-*` / `--dti-*`；组件与类型名 `Ddi*` 改回 `Dti*`；本地存储命名空间由 `ddi.*` 改回 `dti.*`
+- **工具名**：`ddi_task_create` / `ddi_task_list` / `ddi_template_list` / `ddi_template_preview` / `ddi_secret_*` / `ddi_scheduler_migrate` 统一改回 `dti_` 前缀
+- **路由与配置入口**：页面路由 `/ddi-page` 改回 `/dti-page`；配置行 id `ddi-config` / `ddi-config-ui` 改回 `dti-config` / `dti-config-ui`
+- **角色 preset 与技能**：角色 id 与 spawn 工具改回 `dti-*` / `subagent_dti_*`；`preset/.../skills/ddi-*` 目录改回 `dti-*`
+- **任务 ID 与历史数据**：任务 id 前缀 `ddi_` 改回 `dti_`；调度键前缀 `ddi:` 改回 `dti:`
+- **内置任务 id**：`dti_builtin_<模板id>` 去掉命名空间前缀，改为 `builtin_<模板id>`；普通任务仍是 `dti_` 开头
+- **profile**：`ddi-web` / `ddi-dev` 目录与包名改回 `dti-web` / `dti-dev`
+- **保持不变**：npm 包名 `@alpar/dsh-dti-intel`、预设 id `dsh-dti-intel`、模板 ID `dti-` 前缀、显示名「DTi 新闻情报站」
+
+### 数据迁移
+
+新增 `automation/lib/namespace-migration.ts`：插件启动、domain 打开之前，把 `ddi_automation.json` 搬到 `dti_automation.json`，递归改写表键与记录里的旧前缀，写前留备份。
+
+- 只命中带分隔符的形式（`ddi_` / `ddi-` / `ddi:` / `ddi.`），`reddit`、`additional` 这类词不受影响
+- 幂等：目标已存在时只清理“新旧同键并存”的旧键，第二次启动即空转
+- 内置 id 迁移只改任务键、行内 `id`、运行记录 `taskId` 与调度水位的键和 `lastHandled` 值；运行的 `runId` 是记录主键，保持原样
+- 启动期的 `tasks.json` 导入同步改写 id，避免同一任务占两个键
+- 实测迁移 13 个任务、46 条运行记录、25 条报告索引与 1 份调度状态；探针实例截图确认看板与任务页正常
+
+### 工作区迁移
+
+工作区从 `~/.dsh/Digital-twin-intel-workspace` 迁到 `~/.dsh/.dsh-dti-intel_workspace`。
+
+- 新增 `automation/lib/workspace-migration.ts`：报告索引与运行记录的 `workspacePath` 换成新目录；任务的工作区 id 按宿主的 `workspaceRegistry` 映射到新注册项
+- 迁移在第一次页面请求时执行，此时 `workspaceRegistry` 已挂载；automation 启动时也跑同一逻辑，两处幂等
+- 只改指向，不搬文件；持久化数据全部经 storageDomain 接口读写，不直接改 `~/.dsh/storages/*.json`
+- 实测 25 条报告索引、47 条运行记录、4 个任务的工作区指向已切换，报告正文 25/25 可打开
+
+### 修复
+
+- **报告标题周期**：标题周期改为按任务分类 `category` 取，触发器 `cadence` 只作回退。分类为日报、频率选每周的任务不再生成 `2026-W50` 这类周标签标题。
+- **大写 DDI 残留**：31 个文件、57 处 `DDI` 改为 `DTI`，含配置卡工具描述与运行标题前缀 `[DTI]`。
+
+### 验证
+
+596 项测试通过；check:compat 8/8；check:pack 203 文件；rubric 100%；`dti-web` 独立实例启动成功。
+
 ## [1.0.4] - 2026-12-10
 
 ### 清理：删掉没有写入方的去重库

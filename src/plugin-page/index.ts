@@ -15,6 +15,7 @@ import { openDomainAccess } from '../automation/lib/domain-access.js'
 import { getRuntimeConfig } from '../config/index.js'
 import { PANEL_ID, PAGE_ROUTE, PLUGIN_NAME } from './contract.js'
 import { createDispatcher, makeAuthorize } from './dispatcher.js'
+import { migrateWorkspaceRecords } from '../automation/lib/workspace-migration.js'
 import { createBoardService } from './service/board.js'
 import { createPageContext, type PageHandlerOptions, type PageHandlers } from './service/context.js'
 import { createFeishuHandlers } from './service/feishu.js'
@@ -51,6 +52,9 @@ export const Config = z.object({
   defaultWorkspacePath: z.string().default('').volatile(),
   /** Older build's `tasks.json`, imported once on upgrade. Empty means none. */
   legacyTaskFile: z.string().default('').volatile(),
+  /** One-time workspace move: records at `from` are repointed to `to`. */
+  workspaceMigrationFrom: z.string().default('').volatile(),
+  workspaceMigrationTo: z.string().default('').volatile(),
 })
 
 /** .volatile() fields resolve to a wrapper with get(); a bare read yields the wrapper itself. */
@@ -192,15 +196,49 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
   const reportTable = tableProxy('reports')
   const schedulerTable = tableProxy('scheduler')
   const taskTable = tableProxy('tasks')
+  /**
+   * 工作区迁移只跑一次。
+   *
+   * 放在第一次页面请求里而不是 `apply()` 里：`apply()` 执行时服务图还没挂完，
+   * `workspaceRegistry` 此时读不到，任务的工作区 id 就换不了。请求到达时
+   * 服务已经就绪。失败时清掉缓存，下一次请求再试。
+   */
+  let workspaceMigration: Promise<number> | undefined
+  function runWorkspaceMigration(): Promise<number> {
+    if (workspaceMigration !== undefined) return workspaceMigration
+    const run = (async () => {
+      await domain.ready()
+      return await migrateWorkspaceRecords({
+        from: String(readSetting(settings, 'workspaceMigrationFrom', '')),
+        to: String(readSetting(settings, 'workspaceMigrationTo', '')),
+        tableNow: name => domain.tableNow(name),
+        registry: lookupWorkspaceRegistry(),
+        log: (_level, message) => ctx.logger?.info?.('dti-daily-page: ' + message),
+      })
+    })()
+    workspaceMigration = run.catch(error => {
+      workspaceMigration = undefined
+      throw error
+    })
+    return workspaceMigration
+  }
+  /** The host's workspace registry, or undefined when this host has none. */
+  function lookupWorkspaceRegistry(): { list?: () => Array<{ id?: string; path?: string; title?: string }> } | undefined {
+    try {
+      const value = ctx.get('workspaceRegistry')
+      return value !== null && typeof value === 'object'
+        ? value as { list?: () => Array<{ id?: string; path?: string; title?: string }> }
+        : undefined
+    } catch {
+      return undefined
+    }
+  }
   // The domain handle lives as long as this plugin's registration; the host
   // closes it when the plugin unloads, so no explicit dispose call is needed
   // here. `dispose()` stays available for tests that open one directly.
   ctx.inject(['webServer'], injected => {
     const webCtx = injected as WebContext
-    const register = (): unknown => webCtx.webServer.register({
-      kind: 'prefix',
-      path: PAGE_ROUTE,
-      handler: createPageHandler({
+    const pageHandler = createPageHandler({
         workspaceRoot,
         taskTable,
         taskReady: () => domain.ready(),
@@ -224,13 +262,13 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
               // The host's own picker drops a row carrying `broken`: it failed
               // to activate, so a task created against it would fail at run time.
               .filter(preset => preset.broken === undefined)
-              // Only presets that can run a task belong here. The `ddi-` ids are
+              // Only presets that can run a task belong here. The `dti-` ids are
               // this plugin's leaf roles — they exist to be spawned by the lead
               // and never schedule anything themselves. Everything else stays,
               // including the host's own modes, so this list matches the host's.
               .filter(preset => {
                 const id = String(preset.id || '')
-                return id !== '' && !id.startsWith('ddi-')
+                return id !== '' && !id.startsWith('dti-')
               })
               .map(preset => ({
                 id: String(preset.id || ''),
@@ -260,10 +298,15 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
             return scheduler && typeof scheduler.status === 'function' ? scheduler.status() : undefined
           } catch { return undefined }
         },
-      }),
     })
-    if (typeof webCtx.effect === 'function') webCtx.effect(register, 'ddi-daily-page: report data route')
+    const register = (): unknown => webCtx.webServer.register({
+      kind: 'prefix',
+      path: PAGE_ROUTE,
+      // 第一次请求等迁移完成再放行；之后直接进 dispatcher。
+      handler: (req: never, res: never) => runWorkspaceMigration().catch(() => 0).then(() => pageHandler(req, res)),
+    })
+    if (typeof webCtx.effect === 'function') webCtx.effect(register, 'dti-daily-page: report data route')
     else register()
   })
-  ctx.logger?.info?.('ddi-daily-page: host route active at ' + PAGE_ROUTE)
+  ctx.logger?.info?.('dti-daily-page: host route active at ' + PAGE_ROUTE)
 }

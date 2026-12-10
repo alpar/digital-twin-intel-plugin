@@ -15,7 +15,7 @@ import type { PluginContext, ToolDeps } from './types.js'
 
 export function registerSchedulerTools(ctx: PluginContext, deps: ToolDeps): void {
   ctx.tools.register(defineTool({
-    name: 'ddi_scheduler_migrate',
+    name: 'dti_scheduler_migrate',
     description: deps.t('tools.schedulerMigrate'),
     parameters: {
       apply: {

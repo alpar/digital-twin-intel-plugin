@@ -73,7 +73,7 @@ test('the template body carries only the scaffolding the runner cannot infer', a
 
 test('a JSON template carries the same fields as a markdown one', async () => {
   const { listTemplates, describeCadence } = await import('../lib/plugin-page/server/templates.js')
-  const dir = join(tmpdir(), 'ddi-json-tpl-' + process.pid)
+  const dir = join(tmpdir(), 'dti-json-tpl-' + process.pid)
   mkdirSync(dir, { recursive: true })
   try {
     writeFileSync(join(dir, 'my.json'), JSON.stringify({

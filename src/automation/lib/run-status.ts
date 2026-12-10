@@ -1,8 +1,8 @@
 /**
- * DDI run status model. Pure functions, no DSH imports.
+ * DTI run status model. Pure functions, no DSH imports.
  *
  * CapGen settles a run from the agent's turn-boundary reason via `outcomeOf`.
- * DDI's execution lives in the host schedule service, so the plugin cannot see
+ * DTI's execution lives in the host schedule service, so the plugin cannot see
  * the raw turn event. What it can own is the *outcome vocabulary* and the rules
  * that map an observed signal to a terminal status, plus the idempotency key
  * that stops a late duplicate delivery from second-settling a run.
@@ -45,7 +45,7 @@ export interface OutcomeSignal {
 
 /**
  * Map an observed turn-end signal to a terminal status (CapGen `outcomeOf`
- * parity, trimmed to signals a DDI pipeline can actually observe).
+ * parity, trimmed to signals a DTI pipeline can actually observe).
  */
 export function outcomeOf(signal: OutcomeSignal | null | undefined = {}): TerminalStatus {
   const s: OutcomeSignal = signal && typeof signal === 'object' ? signal : {}

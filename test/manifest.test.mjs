@@ -33,7 +33,7 @@ test('bundle declares host config row and config entry exists', async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
   assert.ok(pkg.dsh.bundle.patch.includes('./cordis.patch.yml'))
   const patch = await readFile(join(ROOT, 'cordis.patch.yml'), 'utf8')
-  assert.ok(patch.includes('ddi-config'))
+  assert.ok(patch.includes('dti-config'))
   await access(join(ROOT, 'config/index.js'))
   await access(join(ROOT, 'config/plugin-config.schema.json'))
 })

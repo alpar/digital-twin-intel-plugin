@@ -1,5 +1,5 @@
 ---
-name: ddi-orchestration
+name: dti-orchestration
 description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本、结算对账、发布顺序。
 ---
 

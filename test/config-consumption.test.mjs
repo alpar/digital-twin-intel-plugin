@@ -8,10 +8,10 @@ import { buildRunPrompt, PUSH_GATE_LINE } from '../automation/lib/prompt-builder
 import { resolveTask } from '../automation/lib/task-model.js'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 
 function tempRoot() {
-  return mkdtempSync(join(tmpdir(), 'ddi-config-'))
+  return mkdtempSync(join(tmpdir(), 'dti-config-'))
 }
 
 test('config.apply publishes the settings snapshot for execution consumers', () => {

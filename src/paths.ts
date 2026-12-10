@@ -13,7 +13,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, normalize, resolve, sep } from 'node:path'
 
 export const PIPELINE_DIRNAME = 'digital-twin-intel-pipeline'
-export const ROOT_ENV = 'DDI_PIPELINE_ROOT'
+export const ROOT_ENV = 'DTI_PIPELINE_ROOT'
 export const LEGACY_ROOT_ENV = 'HERMES_HOME'
 
 /** Marker used in shipped docs and templates; never a real filesystem path. */

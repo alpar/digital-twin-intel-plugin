@@ -1,7 +1,7 @@
 /**
  * Credential status/write/clear tools.
  *
- * Secrets are write-only: `ddi_secret_set` only ever returns a mask, and the
+ * Secrets are write-only: `dti_secret_set` only ever returns a mask, and the
  * host credentials service owns the encrypted storage.
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -11,7 +11,7 @@ import type { PluginContext, ToolDeps } from './types.js'
 
 export function registerSecretTools(ctx: PluginContext, deps: ToolDeps): void {
   ctx.tools.register(defineTool({
-    name: 'ddi_secret_status',
+    name: 'dti_secret_status',
     description: deps.t('tools.secretStatus'),
     parameters: {
       ref: { type: 'string', description: deps.t('params.ref') },
@@ -37,7 +37,7 @@ export function registerSecretTools(ctx: PluginContext, deps: ToolDeps): void {
   }))
 
   ctx.tools.register(defineTool({
-    name: 'ddi_secret_set',
+    name: 'dti_secret_set',
     description: deps.t('tools.secretSet'),
     parameters: {
       value: { type: 'string', required: true, description: deps.t('params.secretValue') },
@@ -72,7 +72,7 @@ export function registerSecretTools(ctx: PluginContext, deps: ToolDeps): void {
   }))
 
   ctx.tools.register(defineTool({
-    name: 'ddi_secret_clear',
+    name: 'dti_secret_clear',
     description: deps.t('tools.secretClear'),
     parameters: {
       ref: { type: 'string', description: deps.t('params.ref') },

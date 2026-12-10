@@ -18,6 +18,11 @@ export interface AutomationRuntime {
         skipped: string[];
         source: string;
     }>;
+    /**
+     * One-time workspace move: repoint records from the configured old path to
+     * the new one. Idempotent; returns how many records changed.
+     */
+    migrateWorkspace: () => Promise<number>;
     /** Whether this host serves the storage domain the import would write into. */
     servesDomain: () => boolean;
     /** Await the domain open so `servesDomain` reflects the real service. */

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { memoryRunTable, memorySchedulerTable } from './helpers/memory-run-table.mjs'
 
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-runs-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-'))
   mkdirSync(join(dir, 'runs'), { recursive: true })
   // Run records live in the domain table now; each row needs the runId it is
   // keyed by, which the old JSONL lines could omit.
@@ -69,7 +69,7 @@ test('/runs endpoint applies state/task/day filters', async () => {
   try {
     const h = handlerFor(dir, {}, runs)
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/runs?state=succeeded', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/runs?state=succeeded', headers: {} }, r)
     const data = JSON.parse(r.body)
     assert.equal(data.total, 1)
     assert.equal(data.runs[0].taskId, 'a')
@@ -81,11 +81,11 @@ test('/run/detail returns a specific run', async () => {
   try {
     const h = handlerFor(dir, {}, runs)
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/run/detail?key=s2', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/run/detail?key=s2', headers: {} }, r)
     const data = JSON.parse(r.body)
     assert.equal(data.run.taskId, 'b')
     const missing = res()
-    await h({ method: 'GET', url: '/ddi-page/run/detail?key=none', headers: {} }, missing)
+    await h({ method: 'GET', url: '/dti-page/run/detail?key=none', headers: {} }, missing)
     assert.equal(missing.statusCode, 404)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -103,7 +103,7 @@ test('/run/cancel delegates to sessionController.cancel', async () => {
   const r = res()
   const body = JSON.stringify({ sessionId: 's1' })
   const req = {
-    method: 'POST', url: '/ddi-page/run/cancel',
+    method: 'POST', url: '/dti-page/run/cancel',
     headers: { 'content-length': String(body.length) },
     on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn() },
   }
@@ -119,7 +119,7 @@ test('/runs pages by cursor, so a new run cannot shift the window', async () => 
   try {
     const h = handlerFor(dir, {}, runs)
     const first = res()
-    await h({ method: 'GET', url: '/ddi-page/runs?limit=2', headers: {} }, first)
+    await h({ method: 'GET', url: '/dti-page/runs?limit=2', headers: {} }, first)
     const a = JSON.parse(first.body)
     assert.equal(a.runs.length, 2)
     assert.equal(a.total, 3)
@@ -129,7 +129,7 @@ test('/runs pages by cursor, so a new run cannot shift the window', async () => 
     // A new run arrives at the top between the pages; the cursor must still
     // land on the row after the last one already shown.
     const second = res()
-    await h({ method: 'GET', url: '/ddi-page/runs?limit=2&before=' + encodeURIComponent(a.nextBefore), headers: {} }, second)
+    await h({ method: 'GET', url: '/dti-page/runs?limit=2&before=' + encodeURIComponent(a.nextBefore), headers: {} }, second)
     const b = JSON.parse(second.body)
     assert.equal(b.runs.length, 1)
     assert.equal(b.hasMore, false)
@@ -141,7 +141,7 @@ test('/runs pages by cursor, so a new run cannot shift the window', async () => 
 test('the runs page wires paging and the load-more control', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const marker of ['usePagedList', 'loadMore', 'ddi-pager', 'hasMore']) {
+  for (const marker of ['usePagedList', 'loadMore', 'dti-pager', 'hasMore']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
 })
@@ -151,7 +151,7 @@ test('/run/history reads the engine run log for one task', async () => {
   try {
     const h = handlerFor(dir, {}, runs)
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/run/history?id=a&limit=5', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/run/history?id=a&limit=5', headers: {} }, r)
     const data = JSON.parse(r.body)
     assert.equal(r.statusCode, 200)
     assert.equal(data.items.length, 2, 'only the two runs for task a')
@@ -172,11 +172,11 @@ test('/run/history clamps the limit and rejects a missing id', async () => {
     }
     const h = handlerFor(dir, {}, memoryRunTable(many))
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/run/history?id=x&limit=999', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/run/history?id=x&limit=999', headers: {} }, r)
     assert.equal(JSON.parse(r.body).items.length, 100, 'limit clamps to the local maximum')
 
     const missing = res()
-    await h({ method: 'GET', url: '/ddi-page/run/history', headers: {} }, missing)
+    await h({ method: 'GET', url: '/dti-page/run/history', headers: {} }, missing)
     assert.equal(missing.statusCode, 400)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -184,7 +184,7 @@ test('/run/history clamps the limit and rejects a missing id', async () => {
 test('the unreachable saved-delivery UI is removed', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const gone of ['DeliveryHistory', 'ddi-delivery-prompt', 'deliveryHistory']) {
+  for (const gone of ['DeliveryHistory', 'dti-delivery-prompt', 'deliveryHistory']) {
     assert.equal(client.includes(gone), false, 'dead delivery UI still present: ' + gone)
   }
 })
@@ -202,7 +202,7 @@ test('/runs/:id/waves serves the wave layer as an array', async () => {
     })
     const h = handlerFor(dir, {}, runs)
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/runs/run-1/waves', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/runs/run-1/waves', headers: {} }, r)
     assert.equal(r.statusCode, 200)
     const data = JSON.parse(r.body)
     assert.ok(Array.isArray(data.waves), 'waves must be an array')
@@ -211,7 +211,7 @@ test('/runs/:id/waves serves the wave layer as an array', async () => {
     assert.equal(data.waves[0].status, 'succeeded')
     assert.equal(data.total, 2)
     const miss = res()
-    await h({ method: 'GET', url: '/ddi-page/runs/nope/waves', headers: {} }, miss)
+    await h({ method: 'GET', url: '/dti-page/runs/nope/waves', headers: {} }, miss)
     assert.equal(miss.statusCode, 200)
     assert.deepEqual(JSON.parse(miss.body).waves, [], 'an unknown run still yields an array')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -220,7 +220,7 @@ test('/runs/:id/waves serves the wave layer as an array', async () => {
 test('the unreachable wave-detail UI is removed', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const gone of ['function RunWaves', 'RunWaves', 'runWaves', 'ddi-wave']) {
+  for (const gone of ['function RunWaves', 'RunWaves', 'runWaves', 'dti-wave']) {
     assert.equal(client.includes(gone), false, 'dead wave UI still present: ' + gone)
   }
 })
@@ -235,7 +235,7 @@ test('/scheduler/status reports the persisted scheduler snapshot', async () => {
     })
     const h = handlerFor(dir, { schedulerRoot: scheduler }, runs)
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/scheduler/status', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/scheduler/status', headers: {} }, r)
     assert.equal(r.statusCode, 200)
     const data = JSON.parse(r.body)
     for (const field of ['mode', 'running', 'ticking', 'intervalMs', 'leaseMs', 'taskCount', 'activeCount', 'pausedCount', 'nextRunAt', 'lastFiredAt', 'leases', 'generatedAt']) {
@@ -250,16 +250,16 @@ test('/scheduler/status reports the persisted scheduler snapshot', async () => {
 test('the runs page exposes a row summary and a structured error panel, without a detail card', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const marker of ['ddi-run-summary', 'ddi-run-statusdot', 'ddi-run-errorbadge', 'ddi-run-errors', 'ddi-run-errorcode']) {
+  for (const marker of ['dti-run-summary', 'dti-run-statusdot', 'dti-run-errorbadge', 'dti-run-errors', 'dti-run-errorcode']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
-  for (const removed of ["className: 'ddi-run-facts'", "className: 'ddi-run-detail'", "className: 'ddi-run-message'", "className: 'ddi-run-actions'"]) {
+  for (const removed of ["className: 'dti-run-facts'", "className: 'dti-run-detail'", "className: 'dti-run-message'", "className: 'dti-run-actions'"]) {
     assert.equal(client.includes(removed), false, 'detail UI should be gone: ' + removed)
   }
 })
 
 test('/runs preserves runner execution fields for the expanded view', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-runs-rich-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-rich-'))
   try {
     const table = memoryRunTable([{
       runId: 'run-1', taskId: 't1', title: '日报', status: 'failed',
@@ -272,7 +272,7 @@ test('/runs preserves runner execution fields for the expanded view', async () =
     }])
     const h = handlerFor(dir, {}, table)
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/runs', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/runs', headers: {} }, r)
     const run = JSON.parse(r.body).runs[0]
     assert.equal(run.waves.length, 2)
     assert.equal(run.roles.length, 1)
@@ -284,7 +284,7 @@ test('/runs preserves runner execution fields for the expanded view', async () =
 test('the runs page differentiates live, failed and succeeded actions', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
-  for (const marker of ['isLive', 'isFailure', "t('runCancel')", "t('openSession')", 'ddi-run-errorbadge']) {
+  for (const marker of ['isLive', 'isFailure', "t('runCancel')", "t('openSession')", 'dti-run-errorbadge']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
 })
@@ -300,7 +300,7 @@ test('/run/cancel delegates through the injected sessionController accessor', as
     const r = res()
     const body = JSON.stringify({ sessionId: 's1' })
     const req = {
-      method: 'POST', url: '/ddi-page/run/cancel',
+      method: 'POST', url: '/dti-page/run/cancel',
       headers: { 'content-length': String(body.length) },
       on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn() },
     }
@@ -316,7 +316,7 @@ test('/runs returns per-state filter counts over the whole window', async () => 
   try {
     const h = handlerFor(dir, {}, runs)
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/runs?limit=1', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/runs?limit=1', headers: {} }, r)
     const body = JSON.parse(r.body)
     assert.deepEqual(body.counts, { all: 3, active: 1, succeeded: 1, failed: 1 })
     assert.equal(body.runs.length, 1, 'counts are over all runs, not the page')
@@ -359,7 +359,7 @@ test('a standby scheduler is visible through the status endpoint', async () => {
       getSchedulerStatus: () => ({ mode: 'own', ticking: false, ownerId: 'owner-x', ownerActive: false }),
     })
     const r = res()
-    await h({ method: 'GET', url: '/ddi-page/scheduler/status', headers: {} }, r)
+    await h({ method: 'GET', url: '/dti-page/scheduler/status', headers: {} }, r)
     const data = JSON.parse(r.body)
     assert.equal(data.ownerId, 'owner-x')
     assert.equal(data.ownerActive, false, 'standby must be readable, not implied')

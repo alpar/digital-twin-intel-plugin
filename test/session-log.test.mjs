@@ -17,7 +17,7 @@ test('the log reader returns the last turn end, not the first', (t) => {
   const probe = spawnSync('zstd', ['--version'], { encoding: 'utf8' })
   if (probe.status !== 0) { t.skip('zstd is not installed here'); return }
 
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-session-log-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-session-log-'))
   try {
     const sessions = join(dir, 'sessions')
     const target = join(sessions, 'project-a', 'session-x')

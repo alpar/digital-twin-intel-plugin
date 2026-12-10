@@ -23,9 +23,9 @@ import type { PageContext, PageHandlers, PageRequest } from './context.js'
 function taskIdFor(file: string, explicit?: string): string {
   if (typeof explicit === 'string' && explicit.trim()) return explicit.trim()
   const lower = String(file || '').toLowerCase()
-  if (/research-brief|weekly/.test(lower)) return 'ddi_builtin_dti-weekly-research'
-  if (/deepdive|monthly/.test(lower)) return 'ddi_builtin_dti-monthly-deepdive'
-  return 'ddi_builtin_dti-daily-news'
+  if (/research-brief|weekly/.test(lower)) return 'builtin_dti-weekly-research'
+  if (/deepdive|monthly/.test(lower)) return 'builtin_dti-monthly-deepdive'
+  return 'builtin_dti-daily-news'
 }
 
 /** Run the legacy script and resolve its parsed JSON verdict. */

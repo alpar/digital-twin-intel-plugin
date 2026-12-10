@@ -34,10 +34,10 @@ test('config card has push and components tabs with the push gate first', async 
   assert.ok(source.includes('tabPush'), 'push tab copy missing')
   assert.ok(source.includes('componentsTitle'), 'components tab copy missing')
   assert.equal(source.includes("panel('quiet'"), false, 'quiet hours must not have its own tab')
-  assert.ok(source.includes('.ddi-config-panel[hidden]'), 'hidden tab panels must actually hide')
+  assert.ok(source.includes('.dti-config-panel[hidden]'), 'hidden tab panels must actually hide')
   assert.ok(source.includes('const persist ='), 'every field must auto-save through one path')
   assert.equal(source.includes('h(SettingsForm,'), false, 'no host SettingsForm save button')
-  assert.equal(source.includes('ddi-config-save'), false, 'no manual save button')
+  assert.equal(source.includes('dti-config-save'), false, 'no manual save button')
 })
 
 test('the push gate is the first control in the push panel', async () => {
@@ -69,7 +69,7 @@ test('connection section detects feishu-im and keeps the chat id', async () => {
   assert.ok(source.includes('pluginRecheck'), 'must offer a recheck action')
   assert.ok(source.includes('onChatIdChange'), 'chat id must stay editable')
   const panel = source.slice(source.indexOf("panel('push'"))
-  for (const removed of ["feishuApi('/feishu/connect'", "feishuApi('/feishu/test'", 'SettingsSecretField', 'ddi-feishu-secret']) {
+  for (const removed of ["feishuApi('/feishu/connect'", "feishuApi('/feishu/test'", 'SettingsSecretField', 'dti-feishu-secret']) {
     assert.equal(panel.includes(removed), false, 'obsolete Feishu config remains in UI: ' + removed)
   }
 })
@@ -98,7 +98,7 @@ test('connection copy is bilingual', async () => {
 
 test('push switch auto-saves and the components tab bridges the host rows', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  assert.ok(source.includes("'data-ddi-config-tab': tab"), 'card must expose the active tab for the host-rows rule')
+  assert.ok(source.includes("'data-dti-config-tab': tab"), 'card must expose the active tab for the host-rows rule')
   assert.ok(source.includes("panel('components'"), 'components panel missing')
   assert.ok(source.includes('bundleRowCount'), 'component count reader missing')
   // Every field now shares one debounced path, the push switch included.

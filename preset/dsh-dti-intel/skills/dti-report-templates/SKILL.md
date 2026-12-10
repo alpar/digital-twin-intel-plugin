@@ -1,5 +1,5 @@
 ---
-name: ddi-report-templates
+name: dti-report-templates
 description: DTi 新闻情报站报告模板：日报格式、研究报告格式、格式 lint 规则。
 ---
 
@@ -9,7 +9,7 @@ description: DTi 新闻情报站报告模板：日报格式、研究报告格式
 
 ## 0. 写作声线（去 AI 味）
 
-写报告前先读本节与 `ddi-deslop` 技能。本节只列报告场景的速查线，完整规则、三遍法与扫描脚本用法见 `ddi-deslop`；两者冲突时以 `ddi-deslop` 为准。
+写报告前先读本节与 `dti-deslop` 技能。本节只列报告场景的速查线，完整规则、三遍法与扫描脚本用法见 `dti-deslop`；两者冲突时以 `dti-deslop` 为准。
 
 目标是让文字像行业研究员写的简报，不像模型生成的通稿。
 

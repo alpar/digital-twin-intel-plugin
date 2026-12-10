@@ -1,5 +1,5 @@
 ---
-name: ddi-pipeline-roots
+name: dti-pipeline-roots
 description: DTi 新闻情报站的工作区与工具定位约定：一切读写都落在任务会话自己的工作区内，禁止为数据找外部根目录，禁止提权。
 ---
 

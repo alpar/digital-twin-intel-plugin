@@ -18,8 +18,8 @@
 
 | 位置 | 写什么 | 判定 |
 | :-- | :-- | :-- |
-| `automation/lib/owner-lease.ts` | 跨进程租约 `owner.json` | 合理。落在 `~/.dsh/storages/ddi_automation-locks/`，不在工作区。租约需要真实目录做原子 rename，domain 表给不了 |
-| `automation/lib/json-domain.ts` | 宿主没挂 domain 时的兜底 | 合理。写的就是 `~/.dsh/storages/ddi_automation.json`，与宿主同布局，后续宿主能直接接管 |
+| `automation/lib/owner-lease.ts` | 跨进程租约 `owner.json` | 合理。落在 `~/.dsh/storages/dti_automation-locks/`，不在工作区。租约需要真实目录做原子 rename，domain 表给不了 |
+| `automation/lib/json-domain.ts` | 宿主没挂 domain 时的兜底 | 合理。写的就是 `~/.dsh/storages/dti_automation.json`，与宿主同布局，后续宿主能直接接管 |
 | `plugin-page/service/reports.ts` | 报告渲染出的 `.html` | 合理。是报告正文的派生产物，与 `.md` 同属那一轮运行的产物 |
 
 读文件 23 处，按用途分：

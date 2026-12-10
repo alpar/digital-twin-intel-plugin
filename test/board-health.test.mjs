@@ -49,7 +49,7 @@ test('buildRunHealth lists recent issues and next runs', () => {
 test('buildRunHealth ignores failures from tasks that no longer exist', () => {
   const health = buildRunHealth(
     [{ taskId: 'schedule-demo-1', title: '旧演示任务', status: 'failed', startedAt: '2026-12-03T10:00:00Z', errorCount: 3 }],
-    [{ id: 'ddi_builtin_daily-news', title: '数字孪生情报日报', status: 'paused' }],
+    [{ id: 'builtin_daily-news', title: '数字孪生情报日报', status: 'paused' }],
   )
   assert.deepEqual(health.recentIssues, [], 'orphan run must not keep the banner alive')
 })
@@ -64,11 +64,11 @@ test('buildRunHealth is empty-safe', () => {
 
 test('/summary returns health and cards in one aggregate', async () => {
   const h = createPageHandler({
-    workspaceRoot: '/tmp/ddi-summary-test',
+    workspaceRoot: '/tmp/dti-summary-test',
     schedule: () => ({ list: async () => ({ items: [] }) }),
   })
   const r = res()
-  await h({ method: 'GET', url: '/ddi-page/summary', headers: {} }, r)
+  await h({ method: 'GET', url: '/dti-page/summary', headers: {} }, r)
   const data = JSON.parse(r.body)
   assert.ok(data.health && typeof data.health === 'object', 'health aggregate present')
   assert.ok(Array.isArray(data.cards), 'cards aggregate present')
@@ -76,7 +76,7 @@ test('/summary returns health and cards in one aggregate', async () => {
 })
 
 test('/summary?days narrows the report and run counters to the window', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-sum-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-sum-'))
   try {
     mkdirSync(join(dir, 'reports'), { recursive: true })
     mkdirSync(join(dir, 'runs'), { recursive: true })
@@ -100,11 +100,11 @@ test('/summary?days narrows the report and run counters to the window', async ()
       schedule: () => ({ list: async () => ({ items: [] }) }),
     })
     const get = async url => { const r = res(); await handler({ method: 'GET', url, headers: {} }, r); return JSON.parse(r.body) }
-    const all = await get('/ddi-page/summary')
+    const all = await get('/dti-page/summary')
     assert.equal(all.reportCount, 2, 'all reports counted without a window')
     assert.equal(all.runCount, 2)
     assert.equal(all.failureCount, 1)
-    const win = await get('/ddi-page/summary?days=7')
+    const win = await get('/dti-page/summary?days=7')
     assert.equal(win.reportCount, 1, 'only the recent report counts in the window')
     assert.equal(win.runCount, 1, 'only the recent run counts in the window')
     assert.equal(win.failureCount, 0, 'the old failed run falls outside the window')
@@ -113,7 +113,7 @@ test('/summary?days narrows the report and run counters to the window', async ()
 
 test('the board wires the health panel and skeleton loading', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  for (const marker of ['RunHealthPanel', 'ddi-health-chips', 'ddi-skeleton', 'runHealth', 'recentIssues', 'nextRuns']) {
+  for (const marker of ['RunHealthPanel', 'dti-health-chips', 'dti-skeleton', 'runHealth', 'recentIssues', 'nextRuns']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })
@@ -135,14 +135,14 @@ test('every notice carries the taskId so the detail pane can match exactly', asy
 })
 
 test('/report/html renders HTML and prefers a sibling .html file', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-html-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-html-'))
   try {
     mkdirSync(join(dir, 'reports'), { recursive: true })
     writeFileSync(join(dir, 'reports', '2026-12-05-demo.md'),
       '# 数字孪生情报\n\n> 2026-12-05 | 共 1 条\n\n### 1. 某平台发布 🏗️\n- **来源：** 媒体 A · 2026-12-05\n摘要正文。\n')
     const handler = createPageHandler({ workspaceRoot: dir, schedule: () => ({ list: async () => ({ items: [] }) }) })
     const a = res()
-    await handler({ method: 'GET', url: '/ddi-page/report/html?date=2026-12-05-demo', headers: {} }, a)
+    await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-demo', headers: {} }, a)
     assert.equal(a.statusCode, 200)
     assert.match(String(a.body), /<article class="report">/)
     assert.match(String(a.body), /数字孪生/)
@@ -151,13 +151,13 @@ test('/report/html renders HTML and prefers a sibling .html file', async () => {
     const stale = join(dir, 'reports', '2026-12-05-demo.html')
     writeFileSync(stale, '<!doctype html><h1>SIBLING-MARK</h1>')
     const b = res()
-    await handler({ method: 'GET', url: '/ddi-page/report/html?date=2026-12-05-demo', headers: {} }, b)
+    await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-demo', headers: {} }, b)
     assert.equal(b.statusCode, 200)
     assert.equal(String(b.body).includes('SIBLING-MARK'), false, 'stale sibling html must not be served')
     assert.match(String(b.body), /<article class="report">/)
     assert.equal(readFileSync(stale, 'utf8').includes('SIBLING-MARK'), false, 'the stale file is rewritten')
     const c = res()
-    await handler({ method: 'GET', url: '/ddi-page/report/html?date=1999-01-01', headers: {} }, c)
+    await handler({ method: 'GET', url: '/dti-page/report/html?date=1999-01-01', headers: {} }, c)
     assert.equal(c.statusCode, 404)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

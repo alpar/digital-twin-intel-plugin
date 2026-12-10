@@ -379,7 +379,7 @@ export function markdownToHtml(markdown: unknown): string {
 
 /**
  * Report stylesheet. Token names, the type scale and the muted greys mirror
- * answer-me-with-html so a DDI report and an am page read as one product:
+ * answer-me-with-html so a DTI report and an am page read as one product:
  * label 11 / small 12 / text 13 / body 14 / heading 15 / title 24, ink-1..3
  * for emphasis levels, and one accent per semantic role.
  */

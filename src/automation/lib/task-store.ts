@@ -1,8 +1,8 @@
 /**
- * DDI task store.
+ * DTI task store.
  *
  * The task table is **host-owned data**, exactly as in CapGen: it lives in the
- * `ddi_automation` storage domain (`~/.dsh/storages/ddi_automation.json`), not
+ * `dti_automation` storage domain (`~/.dsh/storages/dti_automation.json`), not
  * in a file the plugin picks. Two reasons, both learned the hard way:
  *
  *   1. A task table under a directory of our own meant the table sat outside
@@ -24,6 +24,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CATEGORIES, ORIGINS, STATES, LIMIT_DEFAULTS, LIMIT_BOUNDS, clamp, resolveTask } from './task-model.js'
+import { rewriteNamespaceText, stripBuiltinPrefix } from './namespace-migration.js'
 import type { LimitKey, ResolvedTask, TaskSettings } from './task-model.js'
 import { invalidInput } from './errors.js'
 
@@ -268,8 +269,13 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
     let written = 0
     for (const raw of imported) {
       const task = repairTask(raw)
-      if (!task.id || rows.has(String(task.id))) continue
-      rows.set(String(task.id), task)
+      if (!task.id) continue
+      // 命名空间回退：旧 tasks.json 里的 id 仍带 `ddi_` 前缀，导入时一并改成
+      // `dti_`。否则同一任务会在表里占两个键（迁移来的新键 + 原样导入的旧键）。
+      const id = stripBuiltinPrefix(rewriteNamespaceText(String(task.id)))
+      task.id = id
+      if (rows.has(id)) continue
+      rows.set(id, task)
       await flushRow(task)
       written += 1
     }

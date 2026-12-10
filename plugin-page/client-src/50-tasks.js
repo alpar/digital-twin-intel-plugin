@@ -10,7 +10,7 @@
   };
 
   function MenuGlyph({ name }) {
-    return h('span', { className: 'ddi-menu-icon', 'aria-hidden': 'true' },
+    return h('span', { className: 'dti-menu-icon', 'aria-hidden': 'true' },
       h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
         h('path', { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })));
   }
@@ -44,12 +44,12 @@
     };
     const item = (glyph, label, onClick, extraClass) => h('button', {
       type: 'button',
-      className: 'ddi-menu-item' + (extraClass ? ' ' + extraClass : ''),
+      className: 'dti-menu-item' + (extraClass ? ' ' + extraClass : ''),
       onClick,
     }, h(MenuGlyph, { name: glyph }), h('span', null, label));
     const parts = [
       h('button', {
-        className: 'ddi-menu-btn', type: 'button', title: t('more'),
+        className: 'dti-menu-btn', type: 'button', title: t('more'),
         'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
         onClick: event => { event.stopPropagation(); setOpen(v => !v); },
       }, busy || '⋯'),
@@ -63,20 +63,20 @@
         item('copy', t('duplicate'), () => act('duplicate')),
       ];
       if (task.origin === 'builtin') {
-        menuItems.push(h('div', { key: 'sep', className: 'ddi-menu-sep' }));
+        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
         menuItems.push(item('sync', t('syncTemplate'), () => act('sync')));
         menuItems.push(item('hibernate', t('hibernate'), () => act('hibernate')));
       } else {
-        menuItems.push(h('div', { key: 'sep', className: 'ddi-menu-sep' }));
+        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
         menuItems.push(item('trash', t('deleteTask'), () => {
           if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
           act('delete', '…');
-        }, 'ddi-menu-danger'));
+        }, 'dti-menu-danger'));
       }
-      parts.push(h('div', { className: 'ddi-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
+      parts.push(h('div', { className: 'dti-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
     }
-    if (error) parts.push(h('span', { className: 'ddi-action-error' }, error));
-    return h('div', { className: 'ddi-menu-wrap' }, parts);
+    if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
+    return h('div', { className: 'dti-menu-wrap' }, parts);
   }
 
   /**
@@ -92,32 +92,32 @@
   /** One task row: the six columns the list needs, plus an inline action menu. */
   function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
-    const pillClass = task.status === 'active' ? ' ddi-pill-ok' : task.status === 'ended' ? ' ddi-pill-err' : '';
+    const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
     const open = () => onOpen(task);
-    return h('div', { className: 'ddi-task-row' + (picked ? ' ddi-row-picked' : '') },
+    return h('div', { className: 'dti-task-row' + (picked ? ' dti-row-picked' : '') },
       h('input', {
-        className: 'ddi-pick', type: 'checkbox', checked: picked === true,
+        className: 'dti-pick', type: 'checkbox', checked: picked === true,
         'aria-label': task.title || task.id,
         onChange: () => onPick && onPick(),
         onClick: event => event.stopPropagation(),
       }),
-      h('div', { className: 'ddi-task-iconcell' }, h(KindIcon, { category: taskCategory(task) })),
-      h('div', { className: 'ddi-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
+      h('div', { className: 'dti-task-iconcell' }, h(KindIcon, { category: taskCategory(task) })),
+      h('div', { className: 'dti-task-titleblock', role: 'button', tabIndex: 0, onClick: open,
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } },
-        h('div', { className: 'ddi-task-namerow' },
-          h('span', { className: 'ddi-card-title' }, task.title || task.id),
-          h('span', { className: 'ddi-cat ddi-cat-' + taskCategory(task) },
+        h('div', { className: 'dti-task-namerow' },
+          h('span', { className: 'dti-card-title' }, task.title || task.id),
+          h('span', { className: 'dti-cat dti-cat-' + taskCategory(task) },
             (COPY[locale()].categories || {})[taskCategory(task)] || taskCategory(task)),
-          task.origin === 'builtin' ? h('span', { className: 'ddi-tag' }, t('builtin')) : null),
-        task.description ? h('div', { className: 'ddi-task-desc' }, task.description) : null),
-      h('div', { className: 'ddi-task-sched' },
-        h('div', { className: 'ddi-task-sched-trigger' }, scheduleLine(task) || '—'),
-        task.timeZone ? h('div', { className: 'ddi-task-sched-zone' }, task.timeZone) : null),
-      h('div', { className: 'ddi-task-next' },
-        h('div', { className: 'ddi-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
-        task.nextRunAt ? h('div', { className: 'ddi-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
-      h('div', { className: 'ddi-task-statuscell' },
-        h(Pill, { className: 'ddi-pill' + pillClass }, statusLabel),
+          task.origin === 'builtin' ? h('span', { className: 'dti-tag' }, t('builtin')) : null),
+        task.description ? h('div', { className: 'dti-task-desc' }, task.description) : null),
+      h('div', { className: 'dti-task-sched' },
+        h('div', { className: 'dti-task-sched-trigger' }, scheduleLine(task) || '—'),
+        task.timeZone ? h('div', { className: 'dti-task-sched-zone' }, task.timeZone) : null),
+      h('div', { className: 'dti-task-next' },
+        h('div', { className: 'dti-task-next-at' }, task.nextRunAt ? formatTime(task.nextRunAt) : '—'),
+        task.nextRunAt ? h('div', { className: 'dti-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
+      h('div', { className: 'dti-task-statuscell' },
+        h(Pill, { className: 'dti-pill' + pillClass }, statusLabel),
         h(TaskRowMenu, { task, onOpen, onRefresh })));
   }
 
@@ -247,34 +247,34 @@
 
   /** CapGen-style overview: stat strip, recent runs, then execution environment. */
   function DetailOverview({ stats, runs, runsLabel, emptyRunsLabel, onOpenRuns, onOpenSession, onCancelRun, exec, tech }) {
-    return h('div', { className: 'ddi-overview' },
-      h('div', { className: 'ddi-stats' }, (stats || []).map((item, index) =>
+    return h('div', { className: 'dti-overview' },
+      h('div', { className: 'dti-stats' }, (stats || []).map((item, index) =>
         h(Stat, { key: String(index), label: item.label, value: item.value, hint: item.hint, tone: item.tone, size: item.size }))),
-      h('div', { className: 'ddi-panel' },
-        h('div', { className: 'ddi-panel-head' },
-          h('div', { className: 'ddi-panel-title' }, runsLabel),
-          onOpenRuns ? h('button', { type: 'button', className: 'ddi-linkbtn', onClick: onOpenRuns }, t('fullRecord') + ' ›') : null),
+      h('div', { className: 'dti-panel' },
+        h('div', { className: 'dti-panel-head' },
+          h('div', { className: 'dti-panel-title' }, runsLabel),
+          onOpenRuns ? h('button', { type: 'button', className: 'dti-linkbtn', onClick: onOpenRuns }, t('fullRecord') + ' ›') : null),
         Array.isArray(runs) && runs.length > 0
-          ? h('div', { className: 'ddi-page-body ddi-recent-runs' }, runs.map((run, index) =>
+          ? h('div', { className: 'dti-page-body dti-recent-runs' }, runs.map((run, index) =>
               h(RunRow, {
                 key: String(run.runId || run.sessionId || index), run,
                 onCancel: onCancelRun, onOpenSession: onOpenSession,
               })))
-          : h('div', { className: 'ddi-panel-empty' }, emptyRunsLabel)),
-      h('div', { className: 'ddi-panel' },
-        h('div', { className: 'ddi-panel-title' }, t('execEnv')),
-        h('div', { className: 'ddi-env-grid' }, (exec || []).map((item, index) =>
-          h('div', { key: String(index), className: 'ddi-env-item' },
-            h('div', { className: 'ddi-env-label' }, item.label),
-            h('div', { className: 'ddi-env-value' }, item.value || '—')))),
+          : h('div', { className: 'dti-panel-empty' }, emptyRunsLabel)),
+      h('div', { className: 'dti-panel' },
+        h('div', { className: 'dti-panel-title' }, t('execEnv')),
+        h('div', { className: 'dti-env-grid' }, (exec || []).map((item, index) =>
+          h('div', { key: String(index), className: 'dti-env-item' },
+            h('div', { className: 'dti-env-label' }, item.label),
+            h('div', { className: 'dti-env-value' }, item.value || '—')))),
         Array.isArray(tech) && tech.length > 0
-          ? h('div', { className: 'ddi-tech-block' },
-              h('div', { className: 'ddi-panel-divider' }),
-              h('div', { className: 'ddi-panel-subtitle' }, t('techInfo')),
+          ? h('div', { className: 'dti-tech-block' },
+              h('div', { className: 'dti-panel-divider' }),
+              h('div', { className: 'dti-panel-subtitle' }, t('techInfo')),
               tech.map((row, index) =>
-                h('div', { key: String(index), className: 'ddi-kv' },
-                  h('span', { className: 'ddi-k' }, row.label),
-                  h('span', { className: 'ddi-v' }, row.value || '—'))))
+                h('div', { key: String(index), className: 'dti-kv' },
+                  h('span', { className: 'dti-k' }, row.label),
+                  h('span', { className: 'dti-v' }, row.value || '—'))))
           : null));
   }
   function TaskDetail({ task, onBack, version, onChanged, onOpenSession }) {
@@ -304,12 +304,12 @@
         // match would leak another task's alerts into this pane.
         const mine = all.filter(item => String(item.taskId || '') === String(task.id || ''));
         if (mine.length === 0) return h(Empty, { title: t('noticesEmpty') });
-        const tone = level => (level === 'error' ? ' ddi-pill-err' : level === 'warn' ? ' ddi-pill-warn' : '');
-        return h('div', { className: 'ddi-detail-pane' }, mine.map((item, index) =>
-          h('div', { key: String(index), className: 'ddi-notice-row' },
-            h(Pill, { className: 'ddi-pill' + tone(item.level) }, item.level),
-            h('span', { className: 'ddi-notice-title' }, item.title),
-            h('span', { className: 'ddi-card-meta' }, item.detail))));
+        const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
+        return h('div', { className: 'dti-detail-pane' }, mine.map((item, index) =>
+          h('div', { key: String(index), className: 'dti-notice-row' },
+            h(Pill, { className: 'dti-pill' + tone(item.level) }, item.level),
+            h('span', { className: 'dti-notice-title' }, item.title),
+            h('span', { className: 'dti-card-meta' }, item.detail))));
       });
     } else if (pane === 'runs') {
       const paged = runsPaged.state;
@@ -317,15 +317,15 @@
       if (paged.status === 'loading' && runs.length === 0) {
         body = h(DetailSkeleton);
       } else if (paged.status === 'error' && runs.length === 0) {
-        body = h('div', { className: 'ddi-error' },
-          h('div', { className: 'ddi-error-text' }, t('loadFailed', { message: paged.error })),
-          h(UiButton, { className: 'ddi-btn', type: 'button', onClick: () => runsPaged.reload() }, t('retry')));
+        body = h('div', { className: 'dti-error' },
+          h('div', { className: 'dti-error-text' }, t('loadFailed', { message: paged.error })),
+          h(UiButton, { className: 'dti-btn', type: 'button', onClick: () => runsPaged.reload() }, t('retry')));
       } else if (runs.length === 0) {
         body = h(Empty, { title: t('noRunRecord') });
       } else {
         body = h('div', null,
           paged.status === 'error' ? h(ErrorBanner, { message: paged.error, code: paged.code, onRetry: () => runsPaged.reload() }) : null,
-          h('div', { className: 'ddi-run-flat' }, runs.map((run, index) =>
+          h('div', { className: 'dti-run-flat' }, runs.map((run, index) =>
             h(RunRow, {
               key: String(run.runId || run.sessionId || index), run,
               onCancel: onChanged, onOpenSession: onOpenSession,
@@ -380,19 +380,19 @@
         ].filter(Boolean),
       });
     }
-    return h('div', { className: 'ddi-detail' },
-      h('div', null, h(UiButton, { className: 'ddi-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
-      h('div', { className: 'ddi-detail-head' },
-        h('div', { className: 'ddi-detail-titlerow' },
-          h('div', { className: 'ddi-detail-identity' },
+    return h('div', { className: 'dti-detail' },
+      h('div', null, h(UiButton, { className: 'dti-btn', type: 'button', onClick: onBack }, '← ' + t('back'))),
+      h('div', { className: 'dti-detail-head' },
+        h('div', { className: 'dti-detail-titlerow' },
+          h('div', { className: 'dti-detail-identity' },
             h(KindIcon, { category: taskCategory(task), size: 'lg' }),
-            h('div', { className: 'ddi-detail-heading' },
-              h('div', { className: 'ddi-detail-namerow' },
-                h('h2', { className: 'ddi-detail-title' }, task.title || task.id),
-                h(Pill, { className: 'ddi-pill ' + (task.state === 'dormant' ? 'ddi-pill-warn' : task.status === 'active' ? 'ddi-pill-ok' : task.status === 'ended' ? 'ddi-pill-err' : 'ddi-pill-warn') },
+            h('div', { className: 'dti-detail-heading' },
+              h('div', { className: 'dti-detail-namerow' },
+                h('h2', { className: 'dti-detail-title' }, task.title || task.id),
+                h(Pill, { className: 'dti-pill ' + (task.state === 'dormant' ? 'dti-pill-warn' : task.status === 'active' ? 'dti-pill-ok' : task.status === 'ended' ? 'dti-pill-err' : 'dti-pill-warn') },
                   task.state === 'dormant' ? t('notAdded') : task.status === 'active' ? t('enabled') : task.status === 'ended' ? t('ended') : t('paused'))),
-              task.description ? h('div', { className: 'ddi-detail-sub' }, task.description) : null)),
-          h('div', { className: 'ddi-row-gap' },
+              task.description ? h('div', { className: 'dti-detail-sub' }, task.description) : null)),
+          h('div', { className: 'dti-row-gap' },
             task.state === 'dormant'
               ? h(ActionButton, { label: t('addTemplate'), primary: true, busyLabel: '…',
                   onClick: async () => {
@@ -436,7 +436,7 @@
                 onBack && onBack();
                 onChanged && onChanged();
               } }))),
-        h('div', { className: 'ddi-card-meta' }, scheduleLine(task))),
-      h(SegmentedControl, { id: 'ddi-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'ddi-segmented', onChange: setPane }),
+        h('div', { className: 'dti-card-meta' }, scheduleLine(task))),
+      h(SegmentedControl, { id: 'dti-task-panes', value: pane, options: panes, label: t('overview'), disabled: false, className: 'dti-segmented', onChange: setPane }),
       body);
   }

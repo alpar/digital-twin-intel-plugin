@@ -7,7 +7,7 @@ import { memoryRunTable } from './helpers/memory-run-table.mjs'
 import {
   toTaskRowDetailed,
   describeTrigger,
-  filterDdiTasksDetailed,
+  filterDtiTasksDetailed,
   readRunHistory,
   readReport,
   listReports,
@@ -34,7 +34,7 @@ import {
 } from '../plugin-page/data.js'
 
 function workspace() {
-  const root = mkdtempSync(join(tmpdir(), 'ddi-page-'))
+  const root = mkdtempSync(join(tmpdir(), 'dti-page-'))
   return { root, done: () => rmSync(root, { recursive: true, force: true }) }
 }
 
@@ -77,7 +77,7 @@ test('a monthly day reads as a phrase, including the last day', () => {
 test('toTaskRowDetailed surfaces the fields the detail panes read', () => {
   const row = toTaskRowDetailed({
     id: 'schedule-1',
-    title: '[DDI] 日报',
+    title: '[DTI] 日报',
     status: 'active',
     kind: 'daily',
     time: '08:00',
@@ -91,11 +91,11 @@ test('toTaskRowDetailed surfaces the fields the detail panes read', () => {
   assert.equal(row.lastDelivery.deliveredAt, '2026-12-03T00:00:00Z')
 })
 
-test('filterDdiTasksDetailed keeps the prefix rule and drops foreign tasks', () => {
-  const rows = filterDdiTasksDetailed([
-    { id: 'a', title: '[DDI] 日报', status: 'active', kind: 'daily', time: '08:00' },
+test('filterDtiTasksDetailed keeps the prefix rule and drops foreign tasks', () => {
+  const rows = filterDtiTasksDetailed([
+    { id: 'a', title: '[DTI] 日报', status: 'active', kind: 'daily', time: '08:00' },
     { id: 'b', title: 'CapGen 周报', status: 'active', kind: 'daily' },
-    { id: 'c', title: '[DDI] 研究', status: 'paused', kind: 'weekly', weekdays: [1] },
+    { id: 'c', title: '[DTI] 研究', status: 'paused', kind: 'weekly', weekdays: [1] },
   ])
   assert.deepEqual(rows.map(r => r.id), ['a', 'c'])
   assert.equal(rows[1].enabled, false)
@@ -219,7 +219,7 @@ test('describeTrigger never leaks milliseconds into the UI', () => {
 
 test('a task row never repeats the time zone', () => {
   const row = toTaskRowDetailed({
-    id: 'x', title: '[DDI] t', status: 'active', kind: 'daily',
+    id: 'x', title: '[DTI] t', status: 'active', kind: 'daily',
     time: '08:00:00.000', timeZone: 'Asia/Shanghai',
   })
   // describeTrigger already carries the zone; the row must expose it once.
@@ -322,7 +322,7 @@ test('buildHeatmap filters to one task without changing the window', () => {
 test('buildNotices reports a failed last run as an error', () => {
   const notices = buildNotices(
     [{ taskId: 'a', startedAt: '2026-12-03T08:00:00+08:00', status: 'failed', errorCount: 2 }],
-    [{ id: 'a', title: '[DDI] 日报', status: 'active' }],
+    [{ id: 'a', title: '[DTI] 日报', status: 'active' }],
     { now: new Date('2026-12-03T09:00:00+08:00') },
   )
   assert.equal(notices.length, 1)
@@ -334,7 +334,7 @@ test('buildNotices reports a failed last run as an error', () => {
 test('buildNotices flags a task that stopped running', () => {
   const notices = buildNotices(
     [{ taskId: 'a', startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 }],
-    [{ id: 'a', title: '[DDI] 日报', status: 'active' }],
+    [{ id: 'a', title: '[DTI] 日报', status: 'active' }],
     { now: new Date('2026-12-03T12:00:00+08:00'), staleHours: 48 },
   )
   assert.equal(notices.length, 1)
@@ -344,7 +344,7 @@ test('buildNotices flags a task that stopped running', () => {
 test('buildNotices separates never-run from stopped-running', () => {
   const notices = buildNotices(
     [],
-    [{ id: 'b', title: '[DDI] 新建任务', status: 'active' }],
+    [{ id: 'b', title: '[DTI] 新建任务', status: 'active' }],
     { now: new Date('2026-12-03T12:00:00+08:00') },
   )
   assert.equal(notices.length, 1)
@@ -354,7 +354,7 @@ test('buildNotices separates never-run from stopped-running', () => {
 test('buildNotices is empty when everything is healthy', () => {
   const notices = buildNotices(
     [{ taskId: 'a', startedAt: '2026-12-03T08:00:00+08:00', status: 'success', errorCount: 0 }],
-    [{ id: 'a', title: '[DDI] 日报', status: 'active' }],
+    [{ id: 'a', title: '[DTI] 日报', status: 'active' }],
     { now: new Date('2026-12-03T09:00:00+08:00') },
   )
   assert.deepEqual(notices, [])
@@ -447,7 +447,7 @@ test('readReport resolves the same dated files listReports shows', () => {
 })
 
 test('listReports enriches rows with category, digest and mtime', () => {
-  const root = mkdtempSync(join(tmpdir(), 'ddi-report-cards-'))
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-cards-'))
   try {
     mkdirSync(join(root, 'reports'), { recursive: true })
     writeFileSync(join(root, 'reports', '2026-12-05-weekly-research.md'),
@@ -491,7 +491,7 @@ test('reportSummary produces a 150-200 character digest from highlights', () => 
 })
 
 test('listReports includes weekly and monthly report kinds with openable keys', () => {
-  const root = mkdtempSync(join(tmpdir(), 'ddi-report-kinds-'))
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-kinds-'))
   try {
     mkdirSync(join(root, 'reports'), { recursive: true })
     for (const [name, body] of [
@@ -514,7 +514,7 @@ test('listReports includes weekly and monthly report kinds with openable keys', 
 })
 
 test('listReports orders by generation time, not by filename period', () => {
-  const root = mkdtempSync(join(tmpdir(), 'ddi-report-order-'))
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-order-'))
   try {
     mkdirSync(join(root, 'reports'), { recursive: true })
     // A weekly brief carries a January period but is the newest file; a daily

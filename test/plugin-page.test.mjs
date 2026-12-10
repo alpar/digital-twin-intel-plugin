@@ -13,7 +13,7 @@ const data = await import(join(ROOT, 'plugin-page/data.js'))
 const host = await import(join(ROOT, 'plugin-page/index.js'))
 
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-page-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-page-'))
   mkdirSync(join(dir, 'reports'), { recursive: true })
   mkdirSync(join(dir, 'logs'), { recursive: true })
   writeFileSync(join(dir, 'reports/2026-12-03-digital-twin-intel.md'),
@@ -110,11 +110,11 @@ test('parseOperationLog splits headings into entries, newest first', () => {
   assert.deepEqual(entries[1].details, ['one', 'two'])
 })
 
-test('filterDdiTasks keeps only plugin-owned tasks', () => {
-  const rows = data.filterDdiTasks([
-    { id: '1', title: '[DDI] daily', status: 'active' },
+test('filterDtiTasks keeps only plugin-owned tasks', () => {
+  const rows = data.filterDtiTasks([
+    { id: '1', title: '[DTI] daily', status: 'active' },
     { id: '2', title: 'unrelated', status: 'active' },
-    { id: '3', title: '[DDI] weekly' },
+    { id: '3', title: '[DTI] weekly' },
   ])
   assert.equal(rows.length, 2)
   assert.equal(rows[0].id, '1')
@@ -130,18 +130,18 @@ test('the route serves reports, a single report and logs', async () => {
       await handler({ method: 'GET', url }, res)
       return res
     }
-    const list = await call('/ddi-page/reports')
+    const list = await call('/dti-page/reports')
     assert.equal(list.statusCode, 200)
     assert.equal(list.body.reports.length, 2)
 
-    const one = await call('/ddi-page/report?date=2026-12-03')
+    const one = await call('/dti-page/report?date=2026-12-03')
     assert.equal(one.statusCode, 200)
     assert.ok(one.body.markdown.includes('16 条'))
 
-    const missing = await call('/ddi-page/report?date=1999-01-01')
+    const missing = await call('/dti-page/report?date=1999-01-01')
     assert.equal(missing.statusCode, 404)
 
-    const logs = await call('/ddi-page/logs')
+    const logs = await call('/dti-page/logs')
     assert.equal(logs.statusCode, 200)
     assert.equal(logs.body.entries.length, 2)
     assert.equal(logs.body.files.length, 2)
@@ -154,23 +154,23 @@ test('the route accepts GET and POST, and rejects everything else', async () => 
     const handler = host.createPageHandler({ workspaceRoot: dir })
     // A read endpoint still answers a GET.
     const get = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/reports' }, get)
+    await handler({ method: 'GET', url: '/dti-page/reports' }, get)
     assert.equal(get.statusCode, 200)
 
     // POST is admitted by the method gate; a read-only path has no POST branch,
     // so it falls through to 404 rather than 405. What matters is that the gate
     // no longer refuses POST outright.
     const post = { statusCode: 0, body: null, headers: {}, on() {}, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'POST', url: '/ddi-page/reports' }, post)
+    await handler({ method: 'POST', url: '/dti-page/reports' }, post)
     assert.notEqual(post.statusCode, 405)
 
     // A method the route never serves is still refused.
     const put = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'PUT', url: '/ddi-page/reports' }, put)
+    await handler({ method: 'PUT', url: '/dti-page/reports' }, put)
     assert.equal(put.statusCode, 405)
 
     const unknown = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/nope' }, unknown)
+    await handler({ method: 'GET', url: '/dti-page/nope' }, unknown)
     assert.equal(unknown.statusCode, 404)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -179,7 +179,7 @@ test('a write endpoint reports 404 for an unknown local task', async () => {
   const dir = fixture()
   try {
     const handler = host.createPageHandler({ workspaceRoot: dir })
-    const res = await callRoute(handler, 'POST', '/ddi-page/task/action', { id: 'missing', action: 'pause' })
+    const res = await callRoute(handler, 'POST', '/dti-page/task/action', { id: 'missing', action: 'pause' })
     assert.equal(res.statusCode, 404)
     assert.equal(res.body.error, 'NOT_FOUND')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -191,7 +191,7 @@ test('a write endpoint refuses an oversized body before buffering it', async () 
     const handler = host.createPageHandler({ workspaceRoot: dir })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
     // The declared length lives on the request; that is what the guard reads.
-    const req = { method: 'POST', url: '/ddi-page/task/save', headers: { 'content-length': String(200 * 1024) }, on() {} }
+    const req = { method: 'POST', url: '/dti-page/task/save', headers: { 'content-length': String(200 * 1024) }, on() {} }
     await handler(req, res)
     assert.equal(res.statusCode, 413)
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -202,15 +202,15 @@ test('an authorizer that throws fails closed as 401', async () => {
   try {
     const handler = host.createPageHandler({ workspaceRoot: dir, authorize: () => { throw new Error('boom') } })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/reports' }, res)
+    await handler({ method: 'GET', url: '/dti-page/reports' }, res)
     assert.equal(res.statusCode, 401)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('client and host agree on the route prefix', async () => {
   const client = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(client.includes("const PAGE_ROUTE = '/ddi-page'"), 'client route drifted')
-  assert.equal(host.PAGE_ROUTE, '/ddi-page')
+  assert.ok(client.includes("const PAGE_ROUTE = '/dti-page'"), 'client route drifted')
+  assert.equal(host.PAGE_ROUTE, '/dti-page')
 })
 
 test('clicking a report opens a dedicated HTML detail page', async () => {
@@ -250,7 +250,7 @@ test('volatile settings are unwrapped before use', async () => {
 test('the settings card injects one stylesheet built from host tokens', async () => {
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(client.includes("document.createElement('style')"), 'stylesheet must be injected')
-  assert.ok(client.includes('ddi-config-style'), 'style tag needs a stable id to stay single')
+  assert.ok(client.includes('dti-config-style'), 'style tag needs a stable id to stay single')
   // Every colour must come from a host token, never a literal: a hardcoded hex
   // breaks the light/dark switch and the theme check.
   const css = client.slice(client.indexOf('const CSS ='), client.indexOf('function ensureStyle'))
@@ -274,20 +274,20 @@ test('settings card reuses host primitives for DSH-native styling', async () => 
 test('short numeric fields sit in an auto-fit grid', async () => {
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(/repeat\(auto-fit, minmax\(1\d\dpx, 1fr\)\)/.test(client), 'numeric grid missing')
-  assert.ok(client.includes("className: 'ddi-grid'"), 'grid class not used')
+  assert.ok(client.includes("className: 'dti-grid'"), 'grid class not used')
 })
 
 test('the page reuses the same design tokens as the settings card', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
-  // The page now routes every colour through a --ddi-* semantic layer, so the
+  // The page now routes every colour through a --dti-* semantic layer, so the
   // host tokens are required in the token definitions rather than in each rule.
   // The intent (no hard-coded colour, host palette only) is unchanged and
   // stricter: a rule that skips the layer would still be caught by the
   // "no raw --dsw-alias outside the layer" check below.
   // The layer spans the light definitions plus the dark override block, so the
   // slice runs to the end of the media query that re-points the tokens.
-  const layerStart = css.indexOf('--ddi-surface')
+  const layerStart = css.indexOf('--dti-surface')
   const mediaStart = css.indexOf('@media (prefers-color-scheme')
   const mediaEnd = css.indexOf('}', css.indexOf('}', mediaStart) + 1) + 1
   const tokenBlock = css.slice(layerStart, mediaEnd)
@@ -296,11 +296,11 @@ test('the page reuses the same design tokens as the settings card', async () => 
   }
   const outsideLayer = css.replace(tokenBlock, '')
   // Literal colours belong to the token layer only: a category hue is a brand
-  // colour with no host alias, so it is declared once as --ddi-cat-* and every
+  // colour with no host alias, so it is declared once as --dti-cat-* and every
   // rule below reads the variable. Rules outside the layer must stay colourless.
   assert.equal(/#[0-9a-fA-F]{3,6}/.test(outsideLayer), false, 'literal hex colour outside the token layer')
   const rawUses = outsideLayer.match(/var\(--dsw-alias-[a-z0-9-]+\)/g) || []
-  assert.deepEqual(rawUses, [], 'rules must use --ddi-* tokens, not raw host aliases')
+  assert.deepEqual(rawUses, [], 'rules must use --dti-* tokens, not raw host aliases')
   assert.ok(page.includes('SegmentedControl'), 'page tabs should reuse the host SegmentedControl')
 })
 
@@ -308,15 +308,15 @@ test('a failed heatmap day keeps its volume ramp and adds the fail ring', async 
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // The level class is always present by volume, and a failed day adds the fail
   // class on top, so it shows both how busy it was and that it failed.
-  assert.ok(page.includes("'ddi-heat-cell ddi-heat-l' + level(cell.total)"), 'cells ride the level ramp by volume')
-  assert.ok(page.includes("(cell.failed > 0 ? ' ddi-heat-fail' : '')"), 'failed cells add the fail ring over the ramp')
+  assert.ok(page.includes("'dti-heat-cell dti-heat-l' + level(cell.total)"), 'cells ride the level ramp by volume')
+  assert.ok(page.includes("(cell.failed > 0 ? ' dti-heat-fail' : '')"), 'failed cells add the fail ring over the ramp')
 })
 
 test('the settings card hides the host rows it replaces', async () => {
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   // Without this the profile rows render under our card and the page shows each field twice.
   assert.ok(client.includes('section[data-plugin-rows]'), 'host rows must be hidden')
-  assert.ok(client.includes(':has(.ddi-config-card'), 'hide rule must key on our card')
+  assert.ok(client.includes(':has(.dti-config-card'), 'hide rule must key on our card')
 })
 
 test('report HTML is escaped on the server, never injected by the client', async () => {
@@ -386,7 +386,7 @@ test('the heatmap endpoint aggregates real runs per day', async () => {
     ])
     const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/heatmap?days=3' }, res)
+    await handler({ method: 'GET', url: '/dti-page/heatmap?days=3' }, res)
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.cells.length, 3)
     const today = res.body.cells[res.body.cells.length - 1]
@@ -406,15 +406,15 @@ test('a template is turned into a local task with derived timing', async () => {
       prompt: '生成周度深度研究报告',
     }))
     const handler = host.createPageHandler({ workspaceRoot: dir })
-    const res = await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: 'weekly' })
+    const res = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: 'weekly' })
     assert.equal(res.statusCode, 200)
     const created = res.body.result
-    assert.equal(created.id, 'ddi_builtin_weekly')
+    assert.equal(created.id, 'builtin_weekly')
     assert.equal(created.title, '周度研究')
     assert.equal(created.trigger.cadence, 'weekly')
     assert.deepEqual(created.trigger.weekdays, [1])
     // The stored order survives and the contract class follows the rule.
-    const prompt = await callRoute(handler, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.id))
+    const prompt = await callRoute(handler, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.id))
     assert.equal(prompt.statusCode, 200)
     assert.ok(prompt.body.assembled.includes('生成周度深度研究报告'), 'the real prompt must survive')
     assert.ok(prompt.body.assembled.includes('任务指令（唯一可执行指令）'), 'the order must be labelled')
@@ -430,13 +430,13 @@ test('a JSON template keeps summary as the description and prompt as the order',
       title: '周度研究', summary: '每周一汇总要点', prompt: '生成周度深度研究报告', trigger: '每周一 09:00', builtin: true,
     }))
     const handler = host.createPageHandler({ workspaceRoot: dir })
-    const res = await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: 'weekly' })
+    const res = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: 'weekly' })
     assert.equal(res.statusCode, 200)
-    const tasks = await callRoute(handler, 'GET', '/ddi-page/tasks')
+    const tasks = await callRoute(handler, 'GET', '/dti-page/tasks')
     const row = tasks.body.tasks[0]
     assert.equal(row.description, '每周一汇总要点', 'summary is the short description')
     assert.equal(row.instruction, '生成周度深度研究报告', 'prompt is the executable order')
-    const prompt = await callRoute(handler, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(row.id))
+    const prompt = await callRoute(handler, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(row.id))
     assert.ok(prompt.body.assembled.includes('生成周度深度研究报告'), 'the order reaches the prompt')
     assert.equal(prompt.body.assembled.includes('核验上下文'), false, 'a JSON prompt must not be dumped into background context')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -446,7 +446,7 @@ test('creating from an unknown template is a 404, not a silent success', async (
   const dir = fixture()
   try {
     const handler = host.createPageHandler({ workspaceRoot: dir })
-    const res = await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: 'missing' })
+    const res = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: 'missing' })
     assert.equal(res.statusCode, 404)
     assert.equal(res.body.error, 'template_not_found')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -461,18 +461,18 @@ test('the template catalog is the dormant slice of the task table', async () => 
     writeFileSync(join(dir, 'templates/daily.json'), JSON.stringify({ title: '日报', prompt: '生成当日日报', trigger: '每天 08:00', builtin: true }))
     const handler = host.createPageHandler({ workspaceRoot: dir })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/templates' }, res)
+    await handler({ method: 'GET', url: '/dti-page/templates' }, res)
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.templates.length, 1)
     const tpl = res.body.templates[0]
     assert.equal(tpl.state, 'dormant', 'a catalog entry is a dormant record')
     assert.ok(tpl.trigger, 'the catalog row carries a schedule headline')
 
-    const activated = await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: tpl.sourceBuiltinId })
+    const activated = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: tpl.sourceBuiltinId })
     assert.equal(activated.statusCode, 200)
-    const after = await callRoute(handler, 'GET', '/ddi-page/templates')
+    const after = await callRoute(handler, 'GET', '/dti-page/templates')
     assert.equal(after.body.templates.length, 0, 'adding a template removes it from the catalog')
-    const tasks = await callRoute(handler, 'GET', '/ddi-page/tasks')
+    const tasks = await callRoute(handler, 'GET', '/dti-page/tasks')
     assert.equal(tasks.body.total, 1, 'the activated record is now a task')
     assert.equal(tasks.body.tasks[0].id, tpl.id, 'activation reuses the same record')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -483,12 +483,12 @@ test('the detail page exposes delete, and the endpoint supports it', async () =>
   assert.ok(client.includes('deleteConfirm'), 'delete must ask before running')
   const dir = fixture()
   try {
-    seedTasks(dir, [taskRow('ddi_task_1', '可删除任务')])
+    seedTasks(dir, [taskRow('dti_task_1', '可删除任务')])
     const handler = host.createPageHandler({ workspaceRoot: dir })
-    const deleted = await callRoute(handler, 'POST', '/ddi-page/task/action', { id: 'ddi_task_1', action: 'delete' })
+    const deleted = await callRoute(handler, 'POST', '/dti-page/task/action', { id: 'dti_task_1', action: 'delete' })
     assert.equal(deleted.statusCode, 200)
     assert.equal(deleted.body.result, true)
-    const listed = await callRoute(handler, 'GET', '/ddi-page/tasks')
+    const listed = await callRoute(handler, 'GET', '/dti-page/tasks')
     assert.equal(listed.body.total, 0)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -504,7 +504,7 @@ test('the notices endpoint returns alerts derived from real records', async () =
       taskRow('t2', '新任务'),
     ])
     const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
-    const res = await callRoute(handler, 'GET', '/ddi-page/notices')
+    const res = await callRoute(handler, 'GET', '/dti-page/notices')
     assert.equal(res.statusCode, 200)
     const kinds = res.body.notices.map(n => n.kind)
     assert.ok(kinds.includes('stale'), 'a task that stopped running must be flagged')
@@ -527,7 +527,7 @@ test('the heatmap accepts a taskId filter', async () => {
     ])
     const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/heatmap?days=2&taskId=a' }, res)
+    await handler({ method: 'GET', url: '/dti-page/heatmap?days=2&taskId=a' }, res)
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.taskId, 'a')
     const today = res.body.cells[res.body.cells.length - 1]
@@ -554,11 +554,11 @@ test('creating from a markdown template renders its variables', async () => {
       'run_id：{{runId}}',
     ].join('\n'))
     const handler = host.createPageHandler({ workspaceRoot: dir, bundledTemplateRoot: tplDir })
-    const res = await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: 'daily-news' })
+    const res = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
     assert.equal(res.statusCode, 200)
     assert.deepEqual(res.body.unresolved, [])
     const created = res.body.result
-    const prompt = await callRoute(handler, 'GET', '/ddi-page/task/prompt?id=' + encodeURIComponent(created.id))
+    const prompt = await callRoute(handler, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.id))
     assert.equal(prompt.statusCode, 200)
     const text = prompt.body.assembled
     assert.ok(!text.includes('{{'), 'no placeholder may survive into the prompt')
@@ -578,7 +578,7 @@ test('a markdown template wins over a json one with the same id', async () => {
     writeFileSync(join(tplDir, 'daily.md'), ['---', 'id: daily', 'title: MD 版本', 'cadence: daily', 'time: "09:00"', '---', '', 'body {{date}}'].join('\n'))
     const handler = host.createPageHandler({ workspaceRoot: dir, bundledTemplateRoot: tplDir })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/templates' }, res)
+    await handler({ method: 'GET', url: '/dti-page/templates' }, res)
     assert.equal(res.body.templates.length, 1, 'the same id must not appear twice')
     assert.equal(res.body.templates[0].title, 'MD 版本')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -586,13 +586,13 @@ test('a markdown template wins over a json one with the same id', async () => {
 test('saving an order rebuilds the contract around it', async () => {
   const dir = fixture()
   try {
-    seedTasks(dir, [taskRow('ddi_task_1', '日报')])
+    seedTasks(dir, [taskRow('dti_task_1', '日报')])
     const handler = host.createPageHandler({ workspaceRoot: dir })
-    const saved = await callRoute(handler, 'POST', '/ddi-page/task/save', {
-      id: 'ddi_task_1', title: '日报', prompt: '执行这一件事', kind: 'daily', category: 'daily', timeZone: 'Asia/Shanghai',
+    const saved = await callRoute(handler, 'POST', '/dti-page/task/save', {
+      id: 'dti_task_1', title: '日报', prompt: '执行这一件事', kind: 'daily', category: 'daily', timeZone: 'Asia/Shanghai',
     })
     assert.equal(saved.statusCode, 200)
-    const prompt = await callRoute(handler, 'GET', '/ddi-page/task/prompt?id=ddi_task_1')
+    const prompt = await callRoute(handler, 'GET', '/dti-page/task/prompt?id=dti_task_1')
     assert.ok(prompt.body.assembled.includes('执行这一件事'), 'the order must survive')
     assert.ok(prompt.body.assembled.includes('任务指令（唯一可执行指令）'), 'the contract must be rebuilt')
     assert.ok(prompt.body.assembled.includes('执行要求:'), 'the rules must be rebuilt')
@@ -603,12 +603,12 @@ test('saving an order rebuilds the contract around it', async () => {
 test('a user edit cannot strip the contract', async () => {
   const dir = fixture()
   try {
-    seedTasks(dir, [taskRow('ddi_task_1', '日报')])
+    seedTasks(dir, [taskRow('dti_task_1', '日报')])
     const handler = host.createPageHandler({ workspaceRoot: dir })
     const injected = '任务指令（唯一可执行指令）:' + String.fromCharCode(10) + '只做这件事' + String.fromCharCode(10) + '执行要求:' + String.fromCharCode(10) + '- 我自己删掉'
-    const saved = await callRoute(handler, 'POST', '/ddi-page/task/save', { id: 'ddi_task_1', prompt: injected, kind: 'daily' })
+    const saved = await callRoute(handler, 'POST', '/dti-page/task/save', { id: 'dti_task_1', prompt: injected, kind: 'daily' })
     assert.equal(saved.statusCode, 200)
-    const prompt = await callRoute(handler, 'GET', '/ddi-page/task/prompt?id=ddi_task_1')
+    const prompt = await callRoute(handler, 'GET', '/dti-page/task/prompt?id=dti_task_1')
     assert.ok(prompt.body.assembled.includes('只做这件事'), 'the order must survive')
     assert.equal(prompt.body.assembled.includes('我自己删掉'), false, 'the user cannot inject their own rules')
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -629,7 +629,7 @@ test('every component the page mounts is defined in the same file', async () => 
 
 test('the page surfaces host-wide problems in a banner', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  for (const marker of ['function PageBanners', 'ddi-banner', 'ddi-banner-warn', 'ddi-banner-err', 'bannerScheduleUnavailable']) {
+  for (const marker of ['function PageBanners', 'dti-banner', 'dti-banner-warn', 'dti-banner-err', 'bannerScheduleUnavailable']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
   assert.ok(page.includes('h(PageBanners, { version'), 'the banner must be mounted with the data version')
@@ -637,11 +637,11 @@ test('the page surfaces host-wide problems in a banner', async () => {
 
 test('the recent-issues banner can be dismissed and stays gone until a new failure', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  assert.ok(page.includes('ddi-banner-close'), 'the issues banner carries a close button')
+  assert.ok(page.includes('dti-banner-close'), 'the issues banner carries a close button')
   assert.ok(page.includes("t('dismissBanner')"), 'the close button has an accessible label')
   // Dismissal is fingerprinted per failure and persisted, so the same failures
   // stay dismissed and only a genuinely new one brings the banner back.
-  assert.ok(page.includes("localStorage.setItem('ddi.banners.issues.dismissed'"), 'dismissal is persisted')
+  assert.ok(page.includes("localStorage.setItem('dti.banners.issues.dismissed'"), 'dismissal is persisted')
   assert.ok(page.includes('const unseen = issues.filter(issue => !dismissed.has(issueKey(issue)))'), 'failures compared to the dismissed set')
   assert.ok(page.includes('issues.length > 0 && unseen.length > 0'), 'banner shows only when an unseen failure exists')
 })
@@ -675,15 +675,15 @@ test('both dark tracks re-point the same token set', async () => {
     const i = page.indexOf(start)
     assert.ok(i > 0, 'missing dark track: ' + start)
     const body = page.slice(i, page.indexOf('}', i))
-    return new Set([...body.matchAll(/(--ddi-[a-z-]+)\s*:/g)].map(m => m[1]))
+    return new Set([...body.matchAll(/(--dti-[a-z-]+)\s*:/g)].map(m => m[1]))
   }
-  const hostTrack = grab('body[data-ds-dark-theme] .ddi-root')
+  const hostTrack = grab('body[data-ds-dark-theme] .dti-root')
   const mediaTrack = grab('@media (prefers-color-scheme: dark)')
   const onlyHost = [...hostTrack].filter(t => !mediaTrack.has(t)).sort()
   const onlyMedia = [...mediaTrack].filter(t => !hostTrack.has(t)).sort()
   assert.deepEqual(onlyHost, [], 'tokens only in the host dark track: ' + onlyHost.join(', '))
   assert.deepEqual(onlyMedia, [], 'tokens only in the media dark track: ' + onlyMedia.join(', '))
-  assert.ok(hostTrack.has('--ddi-line'), 'the strong rule token must be re-pointed in dark')
+  assert.ok(hostTrack.has('--dti-line'), 'the strong rule token must be re-pointed in dark')
 })
 
 test('narrow screens get layout rules, not just a narrower page', async () => {
@@ -693,8 +693,8 @@ test('narrow screens get layout rules, not just a narrower page', async () => {
   // phone; the breakpoint has to exist and actually change them.
   assert.ok(css.includes('@media (max-width: 760px)'), 'task rows need a narrow breakpoint')
   const narrow = css.slice(css.indexOf('@media (max-width: 760px)'))
-  assert.ok(narrow.includes('.ddi-task-row {'), 'the row grid must be redefined')
-  assert.ok(narrow.includes('.ddi-kv {'), 'the key/value row must stack')
+  assert.ok(narrow.includes('.dti-task-row {'), 'the row grid must be redefined')
+  assert.ok(narrow.includes('.dti-kv {'), 'the key/value row must stack')
   assert.ok(narrow.includes('display: none'), 'the time and status columns must be dropped')
 })
 
@@ -706,11 +706,11 @@ test('stat cards share the panel family rule, radius and padding', async () => {
     assert.ok(i > 0, 'missing rule: ' + name)
     return css.slice(i, css.indexOf('}', i))
   }
-  const stat = rule('ddi-stat')
-  const panel = rule('ddi-health')
+  const stat = rule('dti-stat')
+  const panel = rule('dti-health')
   // The complaint was that the stat boxes looked unlike every other panel, so
   // pin the three properties that define the family.
-  for (const prop of ['border: 0.5px solid var(--ddi-line-soft)', 'border-radius: var(--ddi-radius-panel)', 'background: var(--ddi-card)']) {
+  for (const prop of ['border: 0.5px solid var(--dti-line-soft)', 'border-radius: var(--dti-radius-panel)', 'background: var(--dti-card)']) {
     assert.ok(stat.includes(prop), 'stat must match the panel family: ' + prop)
     assert.ok(panel.includes(prop), 'panel rule drifted: ' + prop)
   }
@@ -720,19 +720,19 @@ test('stat cards share the panel family rule, radius and padding', async () => {
 test('the heatmap is a full-width year calendar with a CapGen-style grid', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
-  const grid = css.slice(css.indexOf('.ddi-heat-grid {'), css.indexOf('}', css.indexOf('.ddi-heat-grid {')))
+  const grid = css.slice(css.indexOf('.dti-heat-grid {'), css.indexOf('}', css.indexOf('.dti-heat-grid {')))
   assert.ok(!grid.includes('grid-auto-flow'), 'cells are placed by explicit grid track, not auto-flow')
   assert.ok(grid.includes('grid-template-rows: repeat(7, auto)'), 'seven weekday rows')
-  const gutter = css.slice(css.indexOf('.ddi-heat-weekdays {'), css.indexOf('}', css.indexOf('.ddi-heat-weekdays {')))
+  const gutter = css.slice(css.indexOf('.dti-heat-weekdays {'), css.indexOf('}', css.indexOf('.dti-heat-weekdays {')))
   assert.ok(gutter.includes('grid-template-rows: repeat(7, 1fr)'), 'weekday gutter has seven rows')
   assert.ok(page.includes("gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))'"), 'week columns fill the width')
   // Square cells that grow with the column, so the grid reads as a calendar.
-  const cell = css.slice(css.indexOf('.ddi-heat-cell {'), css.indexOf('}', css.indexOf('.ddi-heat-cell {')))
+  const cell = css.slice(css.indexOf('.dti-heat-cell {'), css.indexOf('}', css.indexOf('.dti-heat-cell {')))
   assert.ok(cell.includes('aspect-ratio: 1 / 1'), 'cells are square')
   assert.ok(page.includes("useEndpoint('/heatmap?year=1'"), 'heatmap must request the full year')
   // A failed day keeps its volume fill and only gains a red inset ring.
-  const fail = css.slice(css.indexOf('.ddi-heat-fail {'), css.indexOf('}', css.indexOf('.ddi-heat-fail {')))
-  assert.ok(fail.includes('inset 0 0 0 1.5px var(--ddi-err)'), 'fail day draws a red ring')
+  const fail = css.slice(css.indexOf('.dti-heat-fail {'), css.indexOf('}', css.indexOf('.dti-heat-fail {')))
+  assert.ok(fail.includes('inset 0 0 0 1.5px var(--dti-err)'), 'fail day draws a red ring')
   assert.ok(!fail.includes('background'), 'fail day must not flood the cell red')
   // Absolute intensity levels so a single run is visibly green.
   assert.ok(page.includes('const level = total => (total <= 0 ? 0 : total === 1 ? 1'), 'intensity uses absolute thresholds, not a share of the peak')
@@ -749,7 +749,7 @@ test('heatmap days are hover-only, not clickable, with a stat tooltip', async ()
   assert.equal(/role: onPick \? 'button'/.test(page), false, 'heatmap cells must not be ARIA buttons')
   assert.equal(page.includes('onPick: day => setPickedDay'), false, 'the heatmap must not wire the picked day')
   // Hover shows CapGen-style date + run summary, and clears when the pointer leaves.
-  assert.ok(page.includes("className: 'ddi-heat-tip'"), 'a hover tooltip is rendered')
+  assert.ok(page.includes("className: 'dti-heat-tip'"), 'a hover tooltip is rendered')
   assert.ok(page.includes('tipDate(tip.cell)') && page.includes('tipMeta(tip.cell)'), 'tooltip shows a date line and stats')
   assert.ok(page.includes('onMouseEnter: event => showTip(cell, event)'), 'cells fill the tooltip on hover')
   assert.ok(page.includes('onMouseLeave: () => setTip(null)'), 'the tooltip clears when the pointer leaves')
@@ -765,7 +765,7 @@ test('the heatmap is built in the page render, not handed up by the board', asyn
   const parentStart = page.indexOf('const onHeatmap = () =>')
   assert.ok(parentStart > 0, 'the page must build the heatmap node itself')
   const parentBlock = page.slice(parentStart, page.indexOf('const mainRow =', parentStart))
-  assert.ok(parentBlock.includes("id: 'ddi-anchor-heatmap'"), 'the node is built in the page render body')
+  assert.ok(parentBlock.includes("id: 'dti-anchor-heatmap'"), 'the node is built in the page render body')
   // The heatmap now lives on the Runs page, handed to RunsView as a node.
   assert.ok(page.includes('h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession })'), 'the runs page receives the heatmap node')
   // Exactly one heatmap is rendered, or two pages would each show one.
@@ -802,7 +802,7 @@ test('the heatmap endpoint serves a 12-month window with summary and range', asy
     ])
     const handler = host.createPageHandler({ workspaceRoot: dir, runRoot: runs })
     const res = { statusCode: 0, body: null, setHeader() {}, end(b) { this.body = JSON.parse(b) } }
-    await handler({ method: 'GET', url: '/ddi-page/heatmap?months=12' }, res)
+    await handler({ method: 'GET', url: '/dti-page/heatmap?months=12' }, res)
     assert.equal(res.statusCode, 200)
     assert.ok(res.body.cells.length >= 360, 'a full year should hold at least 360 day cells')
     assert.equal(res.body.summary.total, 2)
@@ -822,24 +822,24 @@ test('a dormant template keeps its edits, then returns to factory on hibernate',
     writeFileSync(join(dir, 'templates/daily.json'), JSON.stringify({ title: '日报', prompt: '生成当日日报', trigger: '每天 08:00', builtin: true }))
     const handler = host.createPageHandler({ workspaceRoot: dir })
 
-    const first = await callRoute(handler, 'GET', '/ddi-page/templates')
-    const second = await callRoute(handler, 'GET', '/ddi-page/templates')
+    const first = await callRoute(handler, 'GET', '/dti-page/templates')
+    const second = await callRoute(handler, 'GET', '/dti-page/templates')
     assert.equal(first.body.templates.length, 1)
     assert.equal(second.body.templates.length, 1, 'seeding is idempotent')
     const id = first.body.templates[0].id
 
-    const saved = await callRoute(handler, 'POST', '/ddi-page/task/save', { id, title: '我的日报', prompt: '生成当日日报' })
+    const saved = await callRoute(handler, 'POST', '/dti-page/task/save', { id, title: '我的日报', prompt: '生成当日日报' })
     assert.equal(saved.statusCode, 200)
-    const stillTemplate = await callRoute(handler, 'GET', '/ddi-page/templates')
+    const stillTemplate = await callRoute(handler, 'GET', '/dti-page/templates')
     assert.equal(stillTemplate.body.templates[0].title, '我的日报', '编辑留在同一记录上')
 
-    await callRoute(handler, 'POST', '/ddi-page/task/from-template', { templateId: 'daily', title: '我的日报', instruction: '生成当日日报' })
-    const asTask = await callRoute(handler, 'GET', '/ddi-page/tasks')
+    await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: 'daily', title: '我的日报', instruction: '生成当日日报' })
+    const asTask = await callRoute(handler, 'GET', '/dti-page/tasks')
     assert.equal(asTask.body.tasks[0].id, id, '激活复用同一条记录')
     assert.equal(asTask.body.tasks[0].title, '我的日报')
 
-    await callRoute(handler, 'POST', '/ddi-page/task/hibernate', { id })
-    const back = await callRoute(handler, 'GET', '/ddi-page/templates')
+    await callRoute(handler, 'POST', '/dti-page/task/hibernate', { id })
+    const back = await callRoute(handler, 'GET', '/dti-page/templates')
     assert.equal(back.body.templates.length, 1, '休眠退回模板区')
     assert.equal(back.body.templates[0].title, '日报', '休眠清空覆盖，回到出厂定义')
   } finally { rmSync(dir, { recursive: true, force: true }) }

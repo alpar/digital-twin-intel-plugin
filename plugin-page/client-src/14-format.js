@@ -92,6 +92,6 @@
   }
 
   /** Sidebar glyph. Must be the row's direct icon child: a wrapper lifts it above the label. */
-  function DdiPanelIcon({ size }) {
+  function DtiPanelIcon({ size }) {
     return h(IconClockOutlineRegular, { size });
   }

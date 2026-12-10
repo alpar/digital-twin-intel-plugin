@@ -20,7 +20,7 @@
 import { z } from 'zod'
 
 /** Domain name. Storage keys are `<name>` under the host's storages directory. */
-export const DOMAIN_NAME = 'ddi_automation'
+export const DOMAIN_NAME = 'dti_automation'
 
 /** Domain revision; bump when a stored record's meaning changes incompatibly. */
 export const DOMAIN_VERSION = 1

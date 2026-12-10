@@ -69,16 +69,16 @@ export function toTaskRow(entry: ScheduleEntry | null | undefined): TaskRow {
 }
 
 /** Keep only tasks this plugin created; the title prefix is the only marker we own. */
-export const TASK_PREFIX = '[DDI] '
+export const TASK_PREFIX = '[DTI] '
 
-export function filterDdiTasks(items: unknown): TaskRow[] {
+export function filterDtiTasks(items: unknown): TaskRow[] {
   const rows = (Array.isArray(items) ? items : []) as ScheduleEntry[]
   return rows
     .filter(item => String(item?.title ?? '').startsWith(TASK_PREFIX))
     .map(toTaskRow)
 }
 
-/** Weekday labels indexed by the DDI convention: 1 = Monday … 7 = Sunday. */
+/** Weekday labels indexed by the DTI convention: 1 = Monday … 7 = Sunday. */
 const WEEKDAY_LABELS: Record<number, string> = {
   1: '周一', 2: '周二', 3: '周三', 4: '周四', 5: '周五', 6: '周六', 7: '周日',
 }
@@ -196,7 +196,7 @@ export function toTaskRowDetailed(entry: ScheduleEntry | null | undefined): Task
 }
 
 /** Same filter, richer rows. */
-export function filterDdiTasksDetailed(items: unknown): TaskRowDetailed[] {
+export function filterDtiTasksDetailed(items: unknown): TaskRowDetailed[] {
   const rows = (Array.isArray(items) ? items : []) as ScheduleEntry[]
   return rows
     .filter(item => String(item?.title ?? '').startsWith(TASK_PREFIX))

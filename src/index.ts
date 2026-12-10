@@ -12,12 +12,12 @@
  * changes the roster contract degrades to "roles visible" rather than breaking.
  */
 
-import { DDI_ROLE_PRESET_IDS, registerRoleGuard } from './automation/lib/role-guard.js'
+import { DTI_ROLE_PRESET_IDS, registerRoleGuard } from './automation/lib/role-guard.js'
 
 /** Presets reachable only through the main preset's spawn tools. The list is
  *  single-sourced in role-guard.ts so the roster filter and the tool guard can
  *  never drift apart. */
-export const INTERNAL_ROLE_PRESET_IDS: readonly string[] = DDI_ROLE_PRESET_IDS
+export const INTERNAL_ROLE_PRESET_IDS: readonly string[] = DTI_ROLE_PRESET_IDS
 
 const INTERNAL: ReadonlySet<string> = new Set(INTERNAL_ROLE_PRESET_IDS)
 
@@ -92,7 +92,7 @@ export function installPresetRosterFilter(service: unknown, ctx: EffectContextLi
   } catch {
     return false
   }
-  if (typeof ctx?.effect === 'function') ctx.effect(() => restore, 'ddi-preset-roster-filter')
+  if (typeof ctx?.effect === 'function') ctx.effect(() => restore, 'dti-preset-roster-filter')
   return true
 }
 
@@ -110,6 +110,6 @@ export function apply(ctx: EffectContextLike): void {
   registerPresetRosterFilter(ctx)
   // Turn the leaf-role "no siblings / no workspace writes" persona rule into a
   // hard boundary. Fail-open when identity is unknown, so the main session and
-  // non-DDI presets are untouched.
+  // non-DTI presets are untouched.
   registerRoleGuard(ctx)
 }

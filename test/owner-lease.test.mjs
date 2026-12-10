@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createOwnerLease } from '../lib/automation/lib/owner-lease.js'
 
 test('only one process owns the schedule, and an expired lease can be taken over', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-owner-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-owner-'))
   let clock = 1_000
   const now = () => clock
   try {

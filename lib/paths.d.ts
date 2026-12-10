@@ -1,5 +1,5 @@
 export declare const PIPELINE_DIRNAME = "digital-twin-intel-pipeline";
-export declare const ROOT_ENV = "DDI_PIPELINE_ROOT";
+export declare const ROOT_ENV = "DTI_PIPELINE_ROOT";
 export declare const LEGACY_ROOT_ENV = "HERMES_HOME";
 /** Marker used in shipped docs and templates; never a real filesystem path. */
 export declare const ROOT_PLACEHOLDER = "<PIPELINE_ROOT>";

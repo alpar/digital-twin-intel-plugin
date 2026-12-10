@@ -12,4 +12,4 @@ export type {
   PageRequest,
   PageTaskRow,
 } from '../plugin-page/service/context.js'
-export type { DdiRuntimeConfig } from '../config/index.js'
+export type { DtiRuntimeConfig } from '../config/index.js'

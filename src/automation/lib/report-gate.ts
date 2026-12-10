@@ -90,7 +90,7 @@ export interface NumberedEntryBlock {
 }
 
 /**
- * Numbered headings are the structured report shape used by the DDI templates:
+ * Numbered headings are the structured report shape used by the DTI templates:
  * `### 12. title` followed by source and link bullets. Return each entry block
  * so the gate can validate the block as a unit instead of mistaking every
  * `- **来源：**` line for an unsourced bullet.

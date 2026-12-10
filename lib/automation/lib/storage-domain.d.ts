@@ -19,7 +19,7 @@
  */
 import { z } from 'zod';
 /** Domain name. Storage keys are `<name>` under the host's storages directory. */
-export declare const DOMAIN_NAME = "ddi_automation";
+export declare const DOMAIN_NAME = "dti_automation";
 /** Domain revision; bump when a stored record's meaning changes incompatibly. */
 export declare const DOMAIN_VERSION = 1;
 /**
@@ -73,7 +73,7 @@ export declare const ReportRecordSchema: z.ZodObject<{
 }, z.core.$loose>;
 /** Domain declaration: the tables this plugin owns. */
 export declare const domainSpec: {
-    readonly name: "ddi_automation";
+    readonly name: "dti_automation";
     readonly version: 1;
     readonly layout: "single";
     readonly tables: {

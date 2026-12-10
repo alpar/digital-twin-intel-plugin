@@ -38,7 +38,7 @@ export function fakeStorageDomain() {
       if (opened) throw new Error('already-open')
       opened = true
       return {
-        name: 'ddi_automation',
+        name: 'dti_automation',
         tables,
         async close() { opened = false },
       }

@@ -13,29 +13,29 @@ export const ErrorCode = {
   UPSTREAM: 'UPSTREAM',
 } as const
 
-/** The error every DDI module throws; `code` is one of `ErrorCode`. */
-export class DdiError extends Error {
+/** The error every DTI module throws; `code` is one of `ErrorCode`. */
+export class DtiError extends Error {
   code: string
   detail?: unknown
 
   constructor(code: string, message: string, detail?: unknown) {
     super(message)
-    this.name = 'DdiError'
+    this.name = 'DtiError'
     this.code = code
     if (detail !== undefined) this.detail = detail
   }
 }
 
-export function invalidInput(message: string, detail?: unknown): DdiError {
-  return new DdiError(ErrorCode.INVALID_INPUT, message, detail)
+export function invalidInput(message: string, detail?: unknown): DtiError {
+  return new DtiError(ErrorCode.INVALID_INPUT, message, detail)
 }
 
-export function notConfigured(message: string, detail?: unknown): DdiError {
-  return new DdiError(ErrorCode.NOT_CONFIGURED, message, detail)
+export function notConfigured(message: string, detail?: unknown): DtiError {
+  return new DtiError(ErrorCode.NOT_CONFIGURED, message, detail)
 }
 
-export function upstream(message: string, detail?: unknown): DdiError {
-  return new DdiError(ErrorCode.UPSTREAM, message, detail)
+export function upstream(message: string, detail?: unknown): DtiError {
+  return new DtiError(ErrorCode.UPSTREAM, message, detail)
 }
 
 /** Best-effort message of an arbitrary thrown value, matching JS property coercion. */
@@ -52,7 +52,7 @@ export async function guardUpstream<T>(label: string, run: () => T | Promise<T>)
   try {
     return await run()
   } catch (error) {
-    if (error instanceof DdiError) throw error
+    if (error instanceof DtiError) throw error
     throw upstream(label + ' failed: ' + messageOf(error))
   }
 }

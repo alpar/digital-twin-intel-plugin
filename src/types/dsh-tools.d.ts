@@ -2,7 +2,7 @@
  * Minimal ambient declaration for @deepseek-ai/dsh-tools.
  *
  * The shipped package declares `types` in its manifest but does not publish the
- * `lib/types` directory, so TypeScript cannot resolve it. Only the surface DDI
+ * `lib/types` directory, so TypeScript cannot resolve it. Only the surface DTI
  * uses is declared here; the runtime behaviour is unchanged.
  */
 declare module '@deepseek-ai/dsh-tools' {

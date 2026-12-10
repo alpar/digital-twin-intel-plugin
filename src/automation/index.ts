@@ -27,7 +27,7 @@ export type {
   ToolRegistryLike,
 } from './tools/types.js'
 
-export const name = 'ddi-automation'
+export const name = 'dti-automation'
 
 export const inject = ['tools', 'schedule', 'credentials', 'storageDomain']
 
@@ -53,6 +53,14 @@ export const Config = z.object({
   // Optional explicit subagent provider for scheduled runs; empty = first
   // provider registered in this host.
   subagentProvider: z.string().default(''),
+  /**
+   * One-time workspace move. When both are absolute paths and differ, the
+   * plugin repoints task, run and report records from the old workspace to the
+   * new one once on startup. Idempotent: after the move nothing matches, so a
+   * restart is a no-op. Empty means no migration.
+   */
+  workspaceMigrationFrom: z.string().default(''),
+  workspaceMigrationTo: z.string().default(''),
 })
 
 /**
@@ -69,6 +77,9 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
   // live install's file there would hand it production data.
   void (async () => {
     await runtime.readyDomain()
+    // A workspace move runs first: it only repoints records, and it is
+    // idempotent, so running it before the legacy import cannot double-write.
+    await runtime.migrateWorkspace().catch(() => 0)
     if (!runtime.servesDomain()) return
     await runtime.importLegacyTasks()
   })().catch(() => { /* the old table stays readable */ })

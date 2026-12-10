@@ -44,11 +44,11 @@ export function PUSH_GATE_LINE(enabled: boolean, taskFeishu: boolean = true): st
 }
 
 /**
- * DDI's own delegated roles, wired through the preset patch. These replace the
+ * DTI's own delegated roles, wired through the preset patch. These replace the
  * CapGen role names (data_collector / web_retriever / data_junior) that used to
  * be copied verbatim and pointed at presets this plugin never ships.
  */
-export const ROLE_LINE = '- 使用当前角色可见的工具面；编排遵循 ddi-orchestration 协议，按 ddi-collector-cn、ddi-collector-en、ddi-verifier、ddi-analyst、ddi-daily-writer、ddi-research-writer 分工；采集与验收遵循 ddi-news-protocol，报告格式与格式 lint 遵循 ddi-report-templates；路径解析遵循 ddi-pipeline-roots，一律用会话工作区内的相对路径，禁止照抄历史绝对路径、禁止为找外部根目录提权。'
+export const ROLE_LINE = '- 使用当前角色可见的工具面；编排遵循 dti-orchestration 协议，按 dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer 分工；采集与验收遵循 dti-news-protocol，报告格式与格式 lint 遵循 dti-report-templates；路径解析遵循 dti-pipeline-roots，一律用会话工作区内的相对路径，禁止照抄历史绝对路径、禁止为找外部根目录提权。'
 
 /** Dynamic input accepted by the prompt builder; every field is normalized below. */
 export interface RunPromptInput {
@@ -193,8 +193,12 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
     for (const [key, val] of Object.entries(runVars)) if (val) out = out.split('{{' + key + '}}').join(val)
     return out
   }
-  const reportName = String(task.title || '').replace(/^\[DDI\]\s*/, '').replace(/[\r\n\u2028\u2029]+/g, ' ').trim() || '情报报告'
-  const reportH2 = '## ' + buildReportTitle(reportName, reportTitlePeriod(task.cadence, localDate[0], localDate[1], localDate[2]))
+  const reportName = String(task.title || '').replace(/^\[DTI\]\s*/, '').replace(/[\r\n\u2028\u2029]+/g, ' ').trim() || '情报报告'
+  // The report's period format follows the task *category* (daily / weekly /
+  // monthly), not its trigger cadence: a daily-category task may run on a
+  // weekly schedule, and its title must still read as a date. Cadence is the
+  // fallback for rows that never had a category.
+  const reportH2 = '## ' + buildReportTitle(reportName, reportTitlePeriod(task.category ?? task.cadence, localDate[0], localDate[1], localDate[2]))
 
   const lines = ['【DTi 新闻情报站 · 自动任务】']
   if (task.runId) lines.push('运行: ' + String(task.runId))

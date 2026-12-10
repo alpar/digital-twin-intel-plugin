@@ -14,7 +14,7 @@
 ~~~bash
 DTI_PIPELINE_ROOT=~/.dsh/automation/digital-twin-intel-pipeline \
   node "/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js" \
-  --profile ddi-web --host 127.0.0.1 --port 51290 --no-open
+  --profile dti-web --host 127.0.0.1 --port 51290 --no-open
 # 输出形如 http://127.0.0.1:51290/?token=...
 ~~~
 
@@ -48,7 +48,7 @@ await p.screenshot({ path: '.tmp/shots/tasks.png' });
 
 包装思路：调用点只写"这是什么操作"，由 `UiButton` / `Pill` 两个包装映射到宿主属性。这样映射只在一处。
 
-宿主没有危险变体，`ddi-btn-danger` 一条样式保留，只给"取消运行"留红色。
+宿主没有危险变体，`dti-btn-danger` 一条样式保留，只给"取消运行"留红色。
 
 ## 四、多语言：界面文案一律走词条
 

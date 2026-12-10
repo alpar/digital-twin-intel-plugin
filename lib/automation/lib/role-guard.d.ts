@@ -1,7 +1,7 @@
 /**
- * DDI role tool guard. Fail-open by identity, fail-closed on match.
+ * DTI role tool guard. Fail-open by identity, fail-closed on match.
  *
- * CapGen uses a 690-line policy layer tied to its own family-row tools. DDI
+ * CapGen uses a 690-line policy layer tied to its own family-row tools. DTI
  * needs only the portable core: six leaf roles declared in the preset patch
  * each mount `tool-subagent-control` (welding `interrupt_agent`/`list_agents`)
  * and `tool-fs` with write/edit. Persona says "leaf, no downstream, no report
@@ -14,8 +14,8 @@
  * If neither source can be read, the guard returns undefined (allow) so it
  * never breaks an unrecognized session.
  */
-export declare const DDI_ROLE_PRESET_IDS: readonly ["ddi-collector-cn", "ddi-collector-en", "ddi-verifier", "ddi-analyst", "ddi-daily-writer", "ddi-research-writer"];
-export type DdiRolePresetId = (typeof DDI_ROLE_PRESET_IDS)[number];
+export declare const DTI_ROLE_PRESET_IDS: readonly ["dti-collector-cn", "dti-collector-en", "dti-verifier", "dti-analyst", "dti-daily-writer", "dti-research-writer"];
+export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number];
 /** Tools welded by `tool-subagent-control` that a leaf must not use on peers. */
 export declare const SIBLING_DENIED_TOOLS: readonly ["interrupt_agent", "list_agents"];
 /** Filesystem write verbs a leaf report role must not call; it returns JSON via messages. */

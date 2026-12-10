@@ -12,7 +12,7 @@
 
 ## 七条先记住的约定
 
-- **改完必须看渲染产物。** 用 `dsh --profile ddi-web` 起独立实例，`playwright-core` + 系统 Chrome 截图；测试全绿不代表页面能看。
+- **改完必须看渲染产物。** 用 `dsh --profile dti-web` 起独立实例，`playwright-core` + 系统 Chrome 截图；测试全绿不代表页面能看。
 - **hook 不能写在提前 `return null` 之后。** 会让整页黑屏，有测试守。
 - **界面文案一律走词条。** 客户端除 `10-constants.js` 外不得有中文字面量（有测试守）；服务端只返回结构化字段，不返回整句。
 - **分页只有一套：游标。** 服务端 `server/paging.ts`，客户端 `usePagedList` + `Pager`。任务列表例外（全量后前端分页）。

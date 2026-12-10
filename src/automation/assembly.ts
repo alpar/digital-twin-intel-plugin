@@ -12,6 +12,7 @@ import { legacyPipelineRoot } from '../paths.js'
 import { loadTemplates } from './lib/template-engine.js'
 import type { Template } from './lib/template-engine.js'
 import { createTaskStore } from './lib/task-store.js'
+import { migrateWorkspaceRecords } from './lib/workspace-migration.js'
 import type { TaskTable } from './lib/task-store.js'
 import { openDomainAccess } from './lib/domain-access.js'
 import { createTaskService } from './lib/task-service.js'
@@ -42,6 +43,11 @@ export interface AutomationRuntime {
   importLegacyTasks: () => Promise<number>
   /** Migrate retired scheduler watermarks on request; never runs on its own. */
   importSchedulerState: (options?: { dryRun?: boolean }) => Promise<{ imported: string[]; skipped: string[]; source: string }>
+  /**
+   * One-time workspace move: repoint records from the configured old path to
+   * the new one. Idempotent; returns how many records changed.
+   */
+  migrateWorkspace: () => Promise<number>
   /** Whether this host serves the storage domain the import would write into. */
   servesDomain: () => boolean
   /** Await the domain open so `servesDomain` reflects the real service. */
@@ -116,7 +122,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   function pluginStateDir(): string {
     const home = String(process.env.DSH_HOME || '').trim()
     const base = home.length > 0 ? home : join(homedir(), '.dsh')
-    return join(base, 'storages', 'ddi_automation-locks')
+    return join(base, 'storages', 'dti_automation-locks')
   }
 
   /**
@@ -220,7 +226,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   }
 
   // A scheduler tick runs outside any tool call, so remember the latest
-  // initiating Agent from DDI tool executions; the registry is the fallback.
+  // initiating Agent from DTI tool executions; the registry is the fallback.
   let initiatingAgent: unknown
   function captureAgent(exec: unknown): void {
     if (isObjectLike(exec) && exec.agent && typeof exec.agent === 'object') initiatingAgent = exec.agent
@@ -348,6 +354,33 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   }
   bindSchedulerState(schedulerState)
   let schedulerHydrated = false
+  /**
+   * One-time workspace move; the work lives in {@link migrateWorkspaceRecords}.
+   *
+   * Awaits the domain open first, because the table must exist before rows are
+   * read. Empty paths (the default) make it a no-op.
+   */
+  async function migrateWorkspacePointers(): Promise<number> {
+    await domain.ready()
+    return migrateWorkspaceRecords({
+      from: String(resolved.workspaceMigrationFrom || '').trim(),
+      to: String(resolved.workspaceMigrationTo || '').trim(),
+      tableNow: name => domain.tableNow(name),
+      registry: getWorkspaceRegistry(),
+      log,
+    })
+  }
+
+  /** The host's workspace registry, or undefined when this host has none. */
+  function getWorkspaceRegistry(): { list?: () => Array<{ id?: string; path?: string; title?: string }> } | undefined {
+    try {
+      const value = ctx.get?.('workspaceRegistry')
+      return isObjectLike(value) ? value as { list?: () => Array<{ id?: string; path?: string; title?: string }> } : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   async function hydrateSchedulerState(): Promise<void> {
     if (schedulerHydrated) return
     schedulerHydrated = true
@@ -475,7 +508,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     intervalMs: resolved.schedulerIntervalMs,
     leaseMs: resolved.schedulerLeaseMs,
     ownership: ownerLease,
-    keyPrefix: 'ddi',
+    keyPrefix: 'dti',
     // A scheduled run needs the session controller; ticking before it exists
     // would burn the occurrence instead of retrying it on the next tick.
     isReady: () => {
@@ -524,6 +557,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   return {
     importLegacyTasks: () => store.importLegacy(),
     importSchedulerState,
+    migrateWorkspace: () => migrateWorkspacePointers(),
     servesDomain: () => domain.served,
     readyDomain: () => domain.ready(),
     runTable,

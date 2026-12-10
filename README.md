@@ -19,8 +19,8 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 ## 架构
 
 - 主 preset：dsh-dti-intel（自动模式）
-- 角色 preset：ddi-collector-cn、ddi-collector-en、ddi-verifier、ddi-analyst、ddi-daily-writer、ddi-research-writer
-- 主 preset 挂六个专用 spawn 工具：subagent_ddi_collector_cn 等
+- 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
+- 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
 - 角色为叶子节点，maxDepth 1，不允许再创建子代理
 - 自动任务模板：`automation/templates/` 下按领域分组，每个领域一套日/周/月：
   - 数字孪生：`dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`
@@ -28,7 +28,7 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
   - 科技：`dti-tech-daily.md`、`dti-tech-weekly.md`、`dti-tech-monthly.md`
   - 医疗健康：`dti-health-daily.md`、`dti-health-weekly.md`、`dti-health-monthly.md`
   - AI 新闻：`dti-ai-news.md`（每日AI新闻，关注 AI coding 与具身智能）
-- 模板工具：ddi_template_list、ddi_template_preview、ddi_task_create、ddi_task_list
+- 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
 
 ## 工程结构（3.1 重构后）
 
@@ -79,25 +79,25 @@ dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 列出模板：
 
 ~~~text
-ddi_template_list
+dti_template_list
 ~~~
 
 预览日报模板：
 
 ~~~text
-ddi_template_preview({ id: "dti-daily-news", date: "2026-12-04" })
+dti_template_preview({ id: "dti-daily-news", date: "2026-12-04" })
 ~~~
 
 创建每天 08:00 的日报任务：
 
 ~~~text
-ddi_task_create({ id: "dti-daily-news", date: "2026-12-04" })
+dti_task_create({ id: "dti-daily-news", date: "2026-12-04" })
 ~~~
 
 创建每周一 09:00 的研究任务：
 
 ~~~text
-ddi_task_create({ id: "dti-weekly-research" })
+dti_task_create({ id: "dti-weekly-research" })
 ~~~
 
 ## 目录
@@ -155,7 +155,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 故障排查
 
 - 模板预览出现 {{...}}：模板变量未声明或未传值。
-- ddi_task_create 失败：检查 schedule 服务是否可用、agentPreset 是否已注册。
+- dti_task_create 失败：检查 schedule 服务是否可用、agentPreset 是否已注册。
 - 角色找不到：检查 preset 是否被 DSH 版本兼容加载，跑 npm test 的 presets 测试。
 - 采集脚本路径错误：修改 config/default.json 的 pipelineRoot。
 
@@ -179,7 +179,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.0.4。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.0.5。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

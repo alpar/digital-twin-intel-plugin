@@ -7,12 +7,12 @@ import { join } from 'node:path'
 import { apply } from '../plugin-page/index.js'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 
 /**
  * Cordis throws on direct context-property reads that were not declared with
  * `inject`, e.g. `ctx.credentials`. The page row must probe with `ctx.get()`
- * only; a direct read took the whole row down and left every /ddi-page request
+ * only; a direct read took the whole row down and left every /dti-page request
  * at 404.
  */
 function guardedContext() {
@@ -31,7 +31,7 @@ function guardedContext() {
         webServer: {
           register: options => {
             assert.equal(options.kind, 'prefix')
-            assert.equal(options.path, '/ddi-page')
+            assert.equal(options.path, '/dti-page')
             assert.equal(typeof options.handler, 'function')
             return { dispose() {} }
           },
@@ -54,7 +54,7 @@ function guardedContext() {
 }
 
 test('apply never reads inject-gated context properties', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-page-apply-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-page-apply-'))
   try {
     assert.doesNotThrow(() => apply(guardedContext(), { workspaceRoot: dir }))
   } finally {
@@ -62,8 +62,8 @@ test('apply never reads inject-gated context properties', () => {
   }
 })
 
-test('apply registers the /ddi-page prefix exactly once', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-page-apply-'))
+test('apply registers the /dti-page prefix exactly once', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-page-apply-'))
   let registrations = 0
   const ctx = {
     get: () => undefined,
@@ -87,15 +87,15 @@ test('the mode list drops presets the host marked broken', async () => {
   // The host's own picker filters `preset.broken === undefined`; a broken row
   // failed to activate. Listing it here let a task be created against a preset
   // that cannot run, which the run then failed on much later.
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-page-modes-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-page-modes-'))
   let handler
   const presets = [
     { id: 'dsh-dti-intel', name: 'DTi 新闻情报站', description: 'ok' },
     { id: 'standard', name: '标准模式' },
     { id: 'ghost', name: '坏掉的预设', broken: 'mount failed' },
     // Leaf roles and the plugin-authoring mode must not be offered as a task mode.
-    { id: 'ddi-collector-cn', name: '情报站中文采集' },
-    { id: 'ddi-daily-writer', name: '日报写作' },
+    { id: 'dti-collector-cn', name: '情报站中文采集' },
+    { id: 'dti-daily-writer', name: '日报写作' },
     { id: 'cordis', name: '创造模式' },
   ]
   const ctx = {
@@ -114,14 +114,14 @@ test('the mode list drops presets the host marked broken', async () => {
     apply(ctx, { workspaceRoot: dir })
     assert.equal(typeof handler, 'function', 'the page handler must be registered')
     const response = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v }, end(body) { this.body = body } }
-    await handler({ method: 'GET', url: '/ddi-page/modes', headers: {}, on() {} }, response)
+    await handler({ method: 'GET', url: '/dti-page/modes', headers: {}, on() {} }, response)
     const body = JSON.parse(response.body)
     const ids = body.modes.map(mode => mode.id)
     // The host's own picker lists every activated preset, including cordis, so
     // this list must too; only the plugin's leaf roles are dropped.
     assert.deepEqual(ids, ['dsh-dti-intel', 'standard', 'cordis'], 'the list must mirror the host picker')
     assert.equal(ids.includes('ghost'), false, 'a broken preset must not reach the picker')
-    assert.equal(ids.some(id => id.startsWith('ddi-')), false, 'leaf roles cannot schedule a task')
+    assert.equal(ids.some(id => id.startsWith('dti-')), false, 'leaf roles cannot schedule a task')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

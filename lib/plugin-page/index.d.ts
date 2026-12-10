@@ -2,7 +2,7 @@ import { PANEL_ID, PAGE_ROUTE } from './contract.js';
 import { createDispatcher } from './dispatcher.js';
 import { type PageHandlerOptions } from './service/context.js';
 export { PANEL_ID, PAGE_ROUTE };
-export declare const name = "ddi-daily-page";
+export declare const name = "dti-daily-page";
 /**
  * `storageDomain` is the plugin's own data plane (task table, run records,
  * report index). Declaring it makes the host resolve the service before this

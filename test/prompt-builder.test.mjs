@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -20,7 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const config = {
   templateDir: join(ROOT, 'automation/templates'),
   // Isolated per test process: parallel test files must not share the task table.
-  workspaceRoot: join(tmpdir(), 'ddi-prompt-builder-test-' + process.pid),
+  workspaceRoot: join(tmpdir(), 'dti-prompt-builder-test-' + process.pid),
   defaultCwd: '/tmp/work',
   timezone: 'Asia/Shanghai',
 }
@@ -46,12 +46,12 @@ function fakeCtx() {
 }
 
 // Acceptance signal 1: automation tools and the page share ONE builder. The
-// task created by ddi_task_create stores the rendered order; composing that
+// task created by dti_task_create stores the rendered order; composing that
 // order through buildRunPrompt must yield the canonical layered contract.
-test('ddi_task_create stores the canonical layered contract inputs', async () => {
+test('dti_task_create stores the canonical layered contract inputs', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
-  const create = ctx.registered.find(t => t.name === 'ddi_task_create')
+  const create = ctx.registered.find(t => t.name === 'dti_task_create')
   const created = await create.execute({ id: 'dti-daily-news', date: '2026-12-04' }, {})
 
   const row = ctx.domain.tables.tasks.snapshot().find(task => task.id === created.id)
@@ -70,7 +70,7 @@ test('ddi_task_create stores the canonical layered contract inputs', async () =>
 
   const stored = buildRunPrompt({
     id: 'dti-daily-news',
-    title: '[DDI] 数字孪生情报日报',
+    title: '[DTI] 数字孪生情报日报',
     description: '内置日报',
     instruction: template.instruction,
     context: template.body,
@@ -97,15 +97,15 @@ test('ddi_task_create stores the canonical layered contract inputs', async () =>
 test('template preview and task creation produce the same contract', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
-  const preview = ctx.registered.find(t => t.name === 'ddi_template_preview')
-  const create = ctx.registered.find(t => t.name === 'ddi_task_create')
+  const preview = ctx.registered.find(t => t.name === 'dti_template_preview')
+  const create = ctx.registered.find(t => t.name === 'dti_task_create')
   const args = { id: 'dti-weekly-research', date: '2026-12-04', week: '2026-W49' }
   const shown = await preview.execute(args, {})
   const created = await create.execute(args, {})
   const row = ctx.domain.tables.tasks.snapshot().find(task => task.id === created.id)
   const stored = buildRunPrompt({
     id: 'dti-weekly-research',
-    title: '[DDI] 数字孪生情报周报',
+    title: '[DTI] 数字孪生情报周报',
     instruction: row.overrides?.instruction,
     category: row.category,
     runId: '2026-12-04-0800',
@@ -131,16 +131,16 @@ test('template preview and task creation produce the same contract', async () =>
 // Acceptance signal 2: DDI's own roles, not CapGen's leaked role names.
 test('run rules name DDI roles and bind the three bundled skills', () => {
   const prompt = buildRunPrompt({ instruction: 'x' })
-  for (const role of ['ddi-collector-cn', 'ddi-collector-en', 'ddi-verifier', 'ddi-analyst', 'ddi-daily-writer', 'ddi-research-writer']) {
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer']) {
     assert.ok(prompt.includes(role), 'missing DDI role ' + role)
   }
-  for (const skill of ['ddi-news-protocol', 'ddi-orchestration', 'ddi-report-templates']) {
+  for (const skill of ['dti-news-protocol', 'dti-orchestration', 'dti-report-templates']) {
     assert.ok(prompt.includes(skill), 'missing skill binding ' + skill)
   }
   assert.ok(!prompt.includes('data_collector'), 'no CapGen collector role leak')
   assert.ok(!prompt.includes('web_retriever'), 'no CapGen retriever role leak')
   assert.ok(!prompt.includes('data_junior'), 'no CapGen junior role leak')
-  assert.ok(ROLE_LINE.includes('ddi-orchestration') || ROLE_LINE.includes('orchestration'))
+  assert.ok(ROLE_LINE.includes('dti-orchestration') || ROLE_LINE.includes('orchestration'))
 })
 
 // Acceptance signal 3: metadata cannot forge a section header, even when the
@@ -210,4 +210,23 @@ test('a stored background block is retargeted to this run, not its origin run', 
   assert.ok(prompt.includes('run_id：2026-12-10-0750'))
   assert.ok(prompt.includes('runs/2026-12-10-0750/'), 'run directories point at this run')
   assert.ok(prompt.includes('reports/2026-12-10-x.md'), 'deliverable paths point at this run')
+})
+
+test('report title follows the task category, not the trigger cadence', () => {
+  const prompt = buildRunPrompt({
+    id: 'dti-policy-daily',
+    title: '[DTI] 政策情报日报',
+    category: 'daily',
+    cadence: 'weekly',
+    runId: '2026-12-10-1630',
+    occurrence: '2026-12-10-1630',
+    trigger: 'scheduled',
+    profileName: 'desktop',
+    now: Date.parse('2026-12-10T16:30:00+08:00'),
+    timeZone: 'Asia/Shanghai',
+    timeoutMinutes: 60,
+    idleMinutes: 5,
+  })
+  assert.ok(prompt.includes('## 📰 政策情报日报 2026-12-10'), 'daily category must format as a date')
+  assert.equal(prompt.includes('2026-W50'), false, 'weekly cadence must not override the daily category')
 })

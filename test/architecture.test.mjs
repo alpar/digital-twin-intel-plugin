@@ -111,7 +111,7 @@ test('nothing writes the host storages directory directly', async () => {
       /writeFileSync\([^)]*storages[^)]*\)/s,
       /writeFile\([^)]*storages[^)]*\)/s,
       /renameSync\([^)]*storages[^)]*\)/s,
-      /writeFileSync\([^)]*ddi_automation\.json/s,
+      /writeFileSync\([^)]*dti_automation\.json/s,
     ]
     for (const pattern of suspicious) {
       if (pattern.test(text)) offenders.push(relative(ROOT, file) + ' :: ' + pattern.source)

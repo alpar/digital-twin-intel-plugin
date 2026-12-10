@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -83,7 +83,7 @@ test('an older tasks.json is imported once, explicitly', async () => {
   // Repair-on-read fixes values; a migration fixes shape. The import is the one
   // path that still reads a file, and it must be idempotent: a second run cannot
   // clobber a row edited after the first.
-  const dir = await mkdtemp(join(tmpdir(), 'ddi-store-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dti-store-'))
   try {
     const file = join(dir, 'tasks.json')
     await writeFile(file, JSON.stringify({

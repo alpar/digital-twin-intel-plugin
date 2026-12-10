@@ -31,7 +31,7 @@ function loadFactory(file) {
 import { readFileSync } from 'node:fs'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 
 const stubComponent = () => null
 const primitives = new Proxy({}, { get: () => stubComponent })
@@ -52,8 +52,8 @@ test('plugin-page client factory loads and exports its components', () => {
   assert.equal(descriptor.id, '@alpar/dsh-dti-intel-page')
   const mod = runFactory(descriptor)
   assert.equal(typeof mod.apply, 'function')
-  assert.equal(typeof mod.DdiDailyPage, 'function')
-  assert.equal(typeof mod.DdiPanelIcon, 'function')
+  assert.equal(typeof mod.DtiDailyPage, 'function')
+  assert.equal(typeof mod.DtiPanelIcon, 'function')
   const injected = Array.from(mod.inject)
   assert.ok(injected.includes('slots'), 'page must inject slots')
   assert.ok(injected.includes('locale'), 'page must follow the host locale channel')
@@ -96,7 +96,7 @@ test('page follows the host locale channel', async () => {
   }
   mod.apply(ctx)
   assert.equal(registered.length, 1)
-  assert.equal(registered[0][0], 'ddi.page')
+  assert.equal(registered[0][0], 'dti.page')
   assert.deepEqual(registered[0][1], ['zh', 'en'])
   assert.equal(typeof listeners['locale/change'], 'function')
 })
@@ -104,9 +104,9 @@ test('page follows the host locale channel', async () => {
 test('rewritten task and board code is present in the client source', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   for (const marker of [
-    'filterAll', 'searchPlaceholder', 'ddi-filter-row', 'noMatch',
-    'ddi-anchor-notices', 'ddi-anchor-heatmap', 'ddi-anchor-reports',
-    'jumpTo', 'onGotoTasks', 'ddi-stat-btn', 'copyMine', 'hibernate',
+    'filterAll', 'searchPlaceholder', 'dti-filter-row', 'noMatch',
+    'dti-anchor-notices', 'dti-anchor-heatmap', 'dti-anchor-reports',
+    'jumpTo', 'onGotoTasks', 'dti-stat-btn', 'copyMine', 'hibernate',
     'taskDescription', 'categoryField', 'autosaveHint',
   ]) {
     assert.ok(page.includes(marker), 'client source missing ' + marker)

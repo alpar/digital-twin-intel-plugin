@@ -9,11 +9,11 @@ export declare const POLICY_ID = "automation-v1";
  */
 export declare function PUSH_GATE_LINE(enabled: boolean, taskFeishu?: boolean): string;
 /**
- * DDI's own delegated roles, wired through the preset patch. These replace the
+ * DTI's own delegated roles, wired through the preset patch. These replace the
  * CapGen role names (data_collector / web_retriever / data_junior) that used to
  * be copied verbatim and pointed at presets this plugin never ships.
  */
-export declare const ROLE_LINE = "- \u4F7F\u7528\u5F53\u524D\u89D2\u8272\u53EF\u89C1\u7684\u5DE5\u5177\u9762\uFF1B\u7F16\u6392\u9075\u5FAA ddi-orchestration \u534F\u8BAE\uFF0C\u6309 ddi-collector-cn\u3001ddi-collector-en\u3001ddi-verifier\u3001ddi-analyst\u3001ddi-daily-writer\u3001ddi-research-writer \u5206\u5DE5\uFF1B\u91C7\u96C6\u4E0E\u9A8C\u6536\u9075\u5FAA ddi-news-protocol\uFF0C\u62A5\u544A\u683C\u5F0F\u4E0E\u683C\u5F0F lint \u9075\u5FAA ddi-report-templates\uFF1B\u8DEF\u5F84\u89E3\u6790\u9075\u5FAA ddi-pipeline-roots\uFF0C\u4E00\u5F8B\u7528\u4F1A\u8BDD\u5DE5\u4F5C\u533A\u5185\u7684\u76F8\u5BF9\u8DEF\u5F84\uFF0C\u7981\u6B62\u7167\u6284\u5386\u53F2\u7EDD\u5BF9\u8DEF\u5F84\u3001\u7981\u6B62\u4E3A\u627E\u5916\u90E8\u6839\u76EE\u5F55\u63D0\u6743\u3002";
+export declare const ROLE_LINE = "- \u4F7F\u7528\u5F53\u524D\u89D2\u8272\u53EF\u89C1\u7684\u5DE5\u5177\u9762\uFF1B\u7F16\u6392\u9075\u5FAA dti-orchestration \u534F\u8BAE\uFF0C\u6309 dti-collector-cn\u3001dti-collector-en\u3001dti-verifier\u3001dti-analyst\u3001dti-daily-writer\u3001dti-research-writer \u5206\u5DE5\uFF1B\u91C7\u96C6\u4E0E\u9A8C\u6536\u9075\u5FAA dti-news-protocol\uFF0C\u62A5\u544A\u683C\u5F0F\u4E0E\u683C\u5F0F lint \u9075\u5FAA dti-report-templates\uFF1B\u8DEF\u5F84\u89E3\u6790\u9075\u5FAA dti-pipeline-roots\uFF0C\u4E00\u5F8B\u7528\u4F1A\u8BDD\u5DE5\u4F5C\u533A\u5185\u7684\u76F8\u5BF9\u8DEF\u5F84\uFF0C\u7981\u6B62\u7167\u6284\u5386\u53F2\u7EDD\u5BF9\u8DEF\u5F84\u3001\u7981\u6B62\u4E3A\u627E\u5916\u90E8\u6839\u76EE\u5F55\u63D0\u6743\u3002";
 /** Dynamic input accepted by the prompt builder; every field is normalized below. */
 export interface RunPromptInput {
     [key: string]: unknown;

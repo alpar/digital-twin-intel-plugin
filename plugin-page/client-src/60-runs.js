@@ -21,21 +21,21 @@
     const [open, setOpen] = React.useState(false)
     const message = runErrorText(item)
     const long = message.length > 160 || message.includes('\n')
-    return h('div', { className: 'ddi-run-error', 'data-severity': item.severity || 'error' },
-      h('span', { className: 'ddi-run-errordot', 'aria-hidden': 'true' }),
-      h('span', { className: 'ddi-run-errorbody' },
-        h('span', { className: 'ddi-run-errorhead' },
-          item.tool ? h('span', { className: 'ddi-run-errortool' }, item.tool) : null,
-          item.call ? h('span', { className: 'ddi-run-errorcall', title: item.call }, item.call) : null),
+    return h('div', { className: 'dti-run-error', 'data-severity': item.severity || 'error' },
+      h('span', { className: 'dti-run-errordot', 'aria-hidden': 'true' }),
+      h('span', { className: 'dti-run-errorbody' },
+        h('span', { className: 'dti-run-errorhead' },
+          item.tool ? h('span', { className: 'dti-run-errortool' }, item.tool) : null,
+          item.call ? h('span', { className: 'dti-run-errorcall', title: item.call }, item.call) : null),
         h('span', {
-          className: 'ddi-run-errormessage' + (long && !open ? ' ddi-clamped' : ''),
+          className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
           onClick: long ? () => setOpen(value => !value) : undefined,
           title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
         }, message),
         long ? h('button', {
-          className: 'ddi-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
+          className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
         }, open ? t('collapseError') : t('expandError')) : null),
-      item.code ? h('code', { className: 'ddi-run-errorcode', title: item.code }, item.code) : null)
+      item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
   }
 
   function RunRow({ run, onCancel, onOpenSession }) {
@@ -69,38 +69,38 @@
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
     const errorBadge = errorCount > 0 ? h('button', {
-      type: 'button', className: 'ddi-run-errorbadge', 'data-tone': isFailure ? 'error' : 'warn',
+      type: 'button', className: 'dti-run-errorbadge', 'data-tone': isFailure ? 'error' : 'warn',
       'aria-expanded': errorsOpen ? 'true' : 'false',
       title: errorsOpen ? t('hideErrorDetails') : t('showErrorDetails'),
       onClick: toggleErrors,
-    }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'ddi-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
+    }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'dti-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
     const actionButton = isLive && run.sessionId
       ? h(UiButton, {
-          className: 'ddi-btn ddi-btn-sm ddi-btn-danger', type: 'button', disabled: busy,
+          className: 'dti-btn dti-btn-sm dti-btn-danger', type: 'button', disabled: busy,
           onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
         }, busy ? '…' : t('runCancel'))
       : (run.sessionId && onOpenSession
         ? h(UiButton, {
-            className: 'ddi-btn ddi-btn-primary ddi-btn-sm', type: 'button',
+            className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
             onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
           }, '↗ ' + t('openSession'))
         : null);
-    return h('div', { className: 'ddi-card ddi-run-row' },
-      h('div', { className: 'ddi-run-summary' },
-        h('div', { className: 'ddi-run-main' },
-          h('div', { className: 'ddi-run-titleline' },
-            h('span', { className: 'ddi-card-title' }, run.title || run.taskId || '—'),
-            h('span', { className: 'ddi-run-status', 'data-status': status },
-              h('span', { className: 'ddi-run-statusdot', 'aria-hidden': 'true' }), statusLabel)),
-          h('div', { className: 'ddi-run-metaline' },
-            h('span', { className: 'ddi-run-meta' }, formatRunTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
-            h('span', { className: 'ddi-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
-            h('span', { className: 'ddi-run-meta' }, t('steps') + ' ' + (run.steps || 0) + ' · ' + t('toolCalls') + ' ' + (run.toolCalls || 0)),
+    return h('div', { className: 'dti-card dti-run-row' },
+      h('div', { className: 'dti-run-summary' },
+        h('div', { className: 'dti-run-main' },
+          h('div', { className: 'dti-run-titleline' },
+            h('span', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
+            h('span', { className: 'dti-run-status', 'data-status': status },
+              h('span', { className: 'dti-run-statusdot', 'aria-hidden': 'true' }), statusLabel)),
+          h('div', { className: 'dti-run-metaline' },
+            h('span', { className: 'dti-run-meta' }, formatRunTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
+            h('span', { className: 'dti-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
+            h('span', { className: 'dti-run-meta' }, t('steps') + ' ' + (run.steps || 0) + ' · ' + t('toolCalls') + ' ' + (run.toolCalls || 0)),
             errorBadge)),
-        h('div', { className: 'ddi-run-headactions' }, actionButton)),
-      errorsOpen && errorList.length > 0 ? h('div', { className: 'ddi-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
+        h('div', { className: 'dti-run-headactions' }, actionButton)),
+      errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
         errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
-      error ? h('div', { className: 'ddi-action-error' }, error) : null);
+      error ? h('div', { className: 'dti-action-error' }, error) : null);
   }
 
   /**
@@ -220,17 +220,17 @@
     if (heatmap) parts.push(heatmap);
     // Header: title + hint on the left, the status filter as counted chips on the
     // right (CapGen's RunsPage), then a secondary task/time row beneath it.
-    parts.push(h('div', { className: 'ddi-runs-head' },
-      h('div', { className: 'ddi-runs-headtext' },
-        h('h2', { className: 'ddi-runs-title' }, t('runsTitle')),
-        h('span', { className: 'ddi-runs-hint' }, t('runsHint'))),
-      h('div', { className: 'ddi-run-filters', role: 'group', 'aria-label': t('runFilterLabel') },
+    parts.push(h('div', { className: 'dti-runs-head' },
+      h('div', { className: 'dti-runs-headtext' },
+        h('h2', { className: 'dti-runs-title' }, t('runsTitle')),
+        h('span', { className: 'dti-runs-hint' }, t('runsHint'))),
+      h('div', { className: 'dti-run-filters', role: 'group', 'aria-label': t('runFilterLabel') },
         filters.map(([id, label, count]) => h('button', {
-          key: id, type: 'button', className: 'ddi-run-filter',
+          key: id, type: 'button', className: 'dti-run-filter',
           'aria-pressed': status === id ? 'true' : 'false',
           onClick: () => setStatus(id),
-        }, h('span', { className: 'ddi-run-filterlabel' }, label),
-          count > 0 ? h('span', { className: 'ddi-run-filtercount' }, String(count)) : null)))));
+        }, h('span', { className: 'dti-run-filterlabel' }, label),
+          count > 0 ? h('span', { className: 'dti-run-filtercount' }, String(count)) : null)))));
     if (state.status === 'loading') parts.push(h(RunsSkeleton));
     else {
       if (state.status === 'error') {
@@ -243,9 +243,9 @@
           key: String(run.runId || run.sessionId || index), run,
           onCancel: reload, onOpenSession,
         }));
-        parts.push(h('div', { className: 'ddi-run-flat' }, rows));
+        parts.push(h('div', { className: 'dti-run-flat' }, rows));
         parts.push(h(Pager, { shown: state.items.length, total: state.total, hasMore: state.hasMore, onMore: loadMore, busy: loadingMore }));
       }
     }
-    return h('div', { className: 'ddi-runs-page' }, parts);
+    return h('div', { className: 'dti-runs-page' }, parts);
   }

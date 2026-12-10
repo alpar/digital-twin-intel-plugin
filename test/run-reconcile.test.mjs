@@ -83,7 +83,7 @@ test('a recovered success must still show its report, else NO_ARTIFACT', async (
   const table = seed([{
     runId: 'run-d', status: 'running', startedAt: new Date().toISOString(), category: 'monthly',
   }])
-  const pipeline = mkdtempSync(join(tmpdir(), 'ddi-pipe-'))
+  const pipeline = mkdtempSync(join(tmpdir(), 'dti-pipe-'))
   try {
     await reconcileStaleRuns({
       runTable: table,
@@ -99,7 +99,7 @@ test('a recovered success must still show its report, else NO_ARTIFACT', async (
 test('a recovered success with a fresh report raises no artifact warning', async () => {
   const startedAt = new Date().toISOString()
   // The report lives in the workspace the run used, so the row names it.
-  const workspace = mkdtempSync(join(tmpdir(), 'ddi-ws-'))
+  const workspace = mkdtempSync(join(tmpdir(), 'dti-ws-'))
   const table = seed([{
     runId: 'run-e', status: 'running', startedAt, category: 'monthly',
     workspacePath: workspace,
@@ -120,7 +120,7 @@ test('a recovered success with a fresh report raises no artifact warning', async
 
 test('a recovered failure always counts at least one error', async () => {
   const table = seed([{ runId: 'run-f', status: 'running', startedAt: new Date().toISOString() }])
-  const pipeline = mkdtempSync(join(tmpdir(), 'ddi-pipe-'))
+  const pipeline = mkdtempSync(join(tmpdir(), 'dti-pipe-'))
   try {
     await reconcileStaleRuns({
       runTable: table,

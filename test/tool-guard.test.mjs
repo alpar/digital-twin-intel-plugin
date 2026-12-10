@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { apply } from '../preset/dsh-dti-intel/tool-guard.js'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 
 test('DDI leaf tool guard denies CodeBuddy and team tools but keeps role tools', () => {
   const calls = []

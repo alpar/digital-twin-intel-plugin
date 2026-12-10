@@ -3,7 +3,7 @@
  *
  * The shipped package declares `types` in its manifest but does not publish the
  * `lib/types` directory, so TypeScript cannot resolve it. Only the fluent
- * surface DDI uses is declared here; the runtime behaviour is unchanged.
+ * surface DTI uses is declared here; the runtime behaviour is unchanged.
  */
 declare module '@deepseek-ai/schemastery' {
   export interface Schema<T = unknown> {

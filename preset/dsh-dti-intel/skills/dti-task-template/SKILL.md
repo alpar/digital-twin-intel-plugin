@@ -1,11 +1,11 @@
 ---
-name: ddi-task-template
-description: DTi 新闻情报站（DDI）任务模板创建指引：在对话里快速产出一个可被插件列出、可从「从模板创建」添加并运行的模板文件。含两种模板格式、字段语义（简介 vs 指令）、占位符、校验与常见错误。
+name: dti-task-template
+description: DTi 新闻情报站（DTI）任务模板创建指引：在对话里快速产出一个可被插件列出、可从「从模板创建」添加并运行的模板文件。含两种模板格式、字段语义（简介 vs 指令）、占位符、校验与常见错误。
 ---
 
-# DDI 任务模板创建
+# DTI 任务模板创建
 
-本 skill 用于「通过对话快速创建一个 DDI 任务模板」。目标：产出一个格式正确、通过校验、能在看板「从模板创建」里出现并被添加成定时任务的文件。
+本 skill 用于「通过对话快速创建一个 DTI 任务模板」。目标：产出一个格式正确、通过校验、能在看板「从模板创建」里出现并被添加成定时任务的文件。
 
 模板本质是「一个任务等待被创建」：有对应任务后模板从列表消失，删除该任务后模板重新出现。
 
@@ -16,7 +16,7 @@ description: DTi 新闻情报站（DDI）任务模板创建指引：在对话里
 - **简介（description / JSON 的 summary）**：一句短描述，卡片和任务说明栏显示。
 - **指令（instruction）**：完整可执行指令，是「任务指令（唯一可执行指令）」；运行时再由 `buildRunPrompt` 拼装身份、时间、预算、分类输出要求等，模板本身不写这些。
 
-模板从来不声明「角色 / 波次」。协作由主 Agent 用预设里的 `subagent_ddi_*` 工具按 `ddi-orchestration` 的波次自行编排，runner 只等整棵子代理树；只有在没有 sessionController 的 headless 兜底时才由 runner 跑内联 roles 计划。
+模板从来不声明「角色 / 波次」。协作由主 Agent 用预设里的 `subagent_dti_*` 工具按 `dti-orchestration` 的波次自行编排，runner 只等整棵子代理树；只有在没有 sessionController 的 headless 兜底时才由 runner 跑内联 roles 计划。
 
 ## 1. 两种模板
 

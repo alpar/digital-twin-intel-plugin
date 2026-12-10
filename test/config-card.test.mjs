@@ -10,7 +10,7 @@ test('config card entry, package key and slot stay aligned', async () => {
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   const config = await readFile(join(ROOT, 'src/config/fields.ts'), 'utf8')
   const patch = await readFile(join(ROOT, 'cordis.patch.yml'), 'utf8')
-  assert.match(client, /const\s+ENTRY_ID\s*=\s*'ddi-config'/)
+  assert.match(client, /const\s+ENTRY_ID\s*=\s*'dti-config'/)
   assert.match(client, /const\s+BUNDLE_NAME\s*=\s*'@alpar\/dsh-dti-intel'/)
   assert.match(client, /name:\s*'plugins\.bundle\.config'/)
   const code = config
@@ -21,8 +21,8 @@ test('config card entry, package key and slot stay aligned', async () => {
   const volatile = (code.match(/\.volatile\(\)/g) || []).length
   assert.equal(volatile, fields, 'every Config field needs .volatile()')
   assert.equal(volatile, 8)
-  assert.ok(patch.includes('id: ddi-config'))
-  assert.ok(patch.includes('id: ddi-config-ui'))
+  assert.ok(patch.includes('id: dti-config'))
+  assert.ok(patch.includes('id: dti-config-ui'))
 })
 
 test('every config field stays registered so the settings panel is not empty', async () => {

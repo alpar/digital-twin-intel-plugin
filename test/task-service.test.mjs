@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -21,7 +21,7 @@ const BUILTIN = {
 }
 
 async function harness(options = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'ddi-service-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dti-service-'))
   const store = createTaskStore({ table: () => memoryTaskTable() })
   const runCalls = []
   const svc = createTaskService({
@@ -48,7 +48,7 @@ test('create writes a custom task to the local table with a scheduler trigger', 
   assert.equal(task.origin, 'custom')
   assert.equal(task.state, 'active')
   assert.equal(task.category, 'research')
-  assert.ok(task.id.startsWith('ddi_'))
+  assert.ok(task.id.startsWith('dti_'))
   const row = await h.store.get(task.id)
   assert.equal(row.carrierId, undefined, 'no host carrier id is written anymore')
   assert.equal(row.ownSchedule, true)
@@ -240,7 +240,7 @@ test('sync and hibernate keep the workspace choice', async () => {
 })
 
 test('a copy carries the background scaffolding and the deliverable path', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'ddi-copy-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dti-copy-'))
   const store = createTaskStore({ table: () => memoryTaskTable() })
   const svc = createTaskService({
     store,

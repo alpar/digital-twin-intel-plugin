@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')
-const DESLOP_SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/ddi-deslop/SKILL.md')
-const TEMPLATE_SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/ddi-report-templates/SKILL.md')
+const DESLOP_SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/dti-deslop/SKILL.md')
+const TEMPLATE_SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/dti-report-templates/SKILL.md')
 const SCANNER = join(ROOT, 'tools/scan_ai_flavor.py')
 
 /** Slice one preset block out of the patch so a marker in another role cannot pass. */
@@ -37,10 +37,10 @@ function scoreText(text, extra = []) {
   }
 }
 
-test('ddi-deslop skill exists and carries the three-part protocol', async () => {
+test('dti-deslop skill exists and carries the three-part protocol', async () => {
   const skill = await readFile(DESLOP_SKILL, 'utf8')
   for (const marker of [
-    'name: ddi-deslop',
+    'name: dti-deslop',
     '语料层',
     '翻案腔',
     '三遍法',
@@ -54,12 +54,12 @@ test('ddi-deslop skill exists and carries the three-part protocol', async () => 
   assert.ok(/数字、日期、链接、代码/.test(skill), 'skill must protect facts and markup')
 })
 
-test('writers must load ddi-deslop and self-check with the scanner', async () => {
+test('writers must load dti-deslop and self-check with the scanner', async () => {
   const text = await readFile(PATCH, 'utf8')
-  for (const id of ['ddi-daily-writer', 'ddi-research-writer']) {
+  for (const id of ['dti-daily-writer', 'dti-research-writer']) {
     const block = blockFor(text, id)
     assert.ok(block.includes('# DESLOP'), id + ' missing # DESLOP section')
-    assert.ok(block.includes('ddi-deslop'), id + ' must reference the ddi-deslop skill')
+    assert.ok(block.includes('dti-deslop'), id + ' must reference the dti-deslop skill')
     assert.ok(block.includes('scan_ai_flavor.py'), id + ' must reference the scanner')
     assert.ok(block.includes('--report'), id + ' must show the scanner invocation')
   }
@@ -67,7 +67,7 @@ test('writers must load ddi-deslop and self-check with the scanner', async () =>
 
 test('verifier treats the scan as a reference item, not a rejection ground', async () => {
   const text = await readFile(PATCH, 'utf8')
-  const block = blockFor(text, 'ddi-verifier')
+  const block = blockFor(text, 'dti-verifier')
   assert.ok(block.includes('# DESLOP'), 'verifier missing # DESLOP section')
   assert.ok(/参考项/.test(block), 'verifier must label the scan as a reference item')
   assert.ok(/不作为拒稿依据|不进入你的失败判定/.test(block), 'verifier must not reject on style alone')
@@ -81,9 +81,9 @@ test('lead gates publication on the score without overriding factual checks', as
   assert.ok(/事实/.test(block), 'lead must keep the factual veto intact')
 })
 
-test('template skill defers to ddi-deslop instead of duplicating rules', async () => {
+test('template skill defers to dti-deslop instead of duplicating rules', async () => {
   const skill = await readFile(TEMPLATE_SKILL, 'utf8')
-  assert.ok(skill.includes('ddi-deslop'), 'template skill must point at ddi-deslop')
+  assert.ok(skill.includes('dti-deslop'), 'template skill must point at dti-deslop')
   assert.ok(skill.includes('scan_ai_flavor.py'), 'template skill must reference the scanner')
 })
 

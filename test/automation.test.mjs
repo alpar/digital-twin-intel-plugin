@@ -8,7 +8,7 @@ import { apply } from '../automation/index.js'
 import { fakeStorageDomain } from './helpers/memory-task-table.mjs'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -31,7 +31,7 @@ function fakeCtx() {
       },
       list: async () => {
         calls.list++
-        return { items: [{ title: '[DDI] 数字孪生情报日报' }, { title: 'other task' }], total: 2, shown: 2, limit: 100, offset: 0 }
+        return { items: [{ title: '[DTI] 数字孪生情报日报' }, { title: 'other task' }], total: 2, shown: 2, limit: 100, offset: 0 }
       },
     },
     calls,
@@ -43,7 +43,7 @@ const config = {
   templateDir: join(ROOT, 'automation/templates'),
   // Isolated per test process: the task table is a real file now, so sharing
   // one root across parallel test files corrupts it via the atomic-write tmp.
-  workspaceRoot: join(tmpdir(), 'ddi-automation-test-' + process.pid),
+  workspaceRoot: join(tmpdir(), 'dti-automation-test-' + process.pid),
   defaultCwd: '/tmp/work',
   timezone: 'Asia/Shanghai',
 }
@@ -52,16 +52,16 @@ test('registers the automation tools', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
   const names = ctx.registered.map(t => t.name).sort()
-  assert.deepEqual(names, ['ddi_scheduler_migrate','ddi_secret_clear','ddi_secret_set','ddi_secret_status','ddi_task_create','ddi_task_list','ddi_template_list','ddi_template_preview'])
+  assert.deepEqual(names, ['dti_scheduler_migrate','dti_secret_clear','dti_secret_set','dti_secret_status','dti_task_create','dti_task_list','dti_template_list','dti_template_preview'])
 })
 
 test('lists and previews templates', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
-  const listTool = ctx.registered.find(t => t.name === 'ddi_template_list')
+  const listTool = ctx.registered.find(t => t.name === 'dti_template_list')
   const listed = await listTool.execute({}, {})
   assert.equal(listed.total, 13)
-  const previewTool = ctx.registered.find(t => t.name === 'ddi_template_preview')
+  const previewTool = ctx.registered.find(t => t.name === 'dti_template_preview')
   const preview = await previewTool.execute({ id: 'dti-daily-news', date: '2026-12-04' }, {})
   assert.equal(preview.unresolved.length, 0)
   assert.ok(preview.prompt.includes('2026-12-04'))
@@ -70,9 +70,9 @@ test('lists and previews templates', async () => {
 test('creates a task in the local table without touching the host schedule', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
-  const createTool = ctx.registered.find(t => t.name === 'ddi_task_create')
+  const createTool = ctx.registered.find(t => t.name === 'dti_task_create')
   const result = await createTool.execute({ id: 'dti-daily-news', date: '2026-12-04' }, {})
-  assert.equal(result.id, 'ddi_builtin_dti-daily-news')
+  assert.equal(result.id, 'builtin_dti-daily-news')
   assert.equal(result.title, '数字孪生日报')
   assert.equal(result.status, 'active')
   assert.ok(result.scheduledAt, 'next fire is derived from the local trigger')
@@ -82,17 +82,17 @@ test('creates a task in the local table without touching the host schedule', asy
 })
 
 test('secret is write-only and masked', async () => {
-  const file = join(tmpdir(), 'ddi-secret-test-' + process.pid + '.json')
-  process.env.DDI_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
-  process.env.DDI_SECRET_FILE = file
+  const file = join(tmpdir(), 'dti-secret-test-' + process.pid + '.json')
+  process.env.DTI_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
+  process.env.DTI_SECRET_FILE = file
   const ctx = fakeCtx()
   apply(ctx, config)
-  const statusTool = ctx.registered.find(t => t.name === 'ddi_secret_status')
+  const statusTool = ctx.registered.find(t => t.name === 'dti_secret_status')
   const before = await statusTool.execute({}, {})
   assert.equal(before.configured, false)
   assert.equal(before.mask, '••••••••')
 
-  const setTool = ctx.registered.find(t => t.name === 'ddi_secret_set')
+  const setTool = ctx.registered.find(t => t.name === 'dti_secret_set')
   const setResult = await setTool.execute({ value: 'test-secret-123' }, {})
   assert.equal(setResult.configured, true)
   assert.equal(setResult.mask, '••••••••')
@@ -101,25 +101,25 @@ test('secret is write-only and masked', async () => {
   const after = await statusTool.execute({}, {})
   assert.equal(after.configured, true)
 
-  const clearTool = ctx.registered.find(t => t.name === 'ddi_secret_clear')
+  const clearTool = ctx.registered.find(t => t.name === 'dti_secret_clear')
   await clearTool.execute({}, {})
   const cleared = await statusTool.execute({}, {})
   assert.equal(cleared.configured, false)
-  delete process.env.DDI_MASTER_KEY
-  delete process.env.DDI_SECRET_FILE
+  delete process.env.DTI_MASTER_KEY
+  delete process.env.DTI_SECRET_FILE
   await rm(file, { force: true })
 })
 
 test('lists tasks from the local table', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
-  const createTool = ctx.registered.find(t => t.name === 'ddi_task_create')
+  const createTool = ctx.registered.find(t => t.name === 'dti_task_create')
   await createTool.execute({ id: 'dti-daily-news', date: '2026-12-04' }, {})
-  const listTool = ctx.registered.find(t => t.name === 'ddi_task_list')
+  const listTool = ctx.registered.find(t => t.name === 'dti_task_list')
   const result = await listTool.execute({}, {})
   assert.equal(result.total, 1)
-  assert.equal(result.tasks[0].id, 'ddi_builtin_dti-daily-news')
-  assert.ok(result.tasks[0].title.startsWith('[DDI] ') || result.tasks[0].title === '数字孪生日报')
+  assert.equal(result.tasks[0].id, 'builtin_dti-daily-news')
+  assert.ok(result.tasks[0].title.startsWith('[DTI] ') || result.tasks[0].title === '数字孪生日报')
   assert.equal(ctx.calls.list, 0, 'the host schedule must not be listed')
 })
 

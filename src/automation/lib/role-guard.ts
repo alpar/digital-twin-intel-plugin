@@ -1,7 +1,7 @@
 /**
- * DDI role tool guard. Fail-open by identity, fail-closed on match.
+ * DTI role tool guard. Fail-open by identity, fail-closed on match.
  *
- * CapGen uses a 690-line policy layer tied to its own family-row tools. DDI
+ * CapGen uses a 690-line policy layer tied to its own family-row tools. DTI
  * needs only the portable core: six leaf roles declared in the preset patch
  * each mount `tool-subagent-control` (welding `interrupt_agent`/`list_agents`)
  * and `tool-fs` with write/edit. Persona says "leaf, no downstream, no report
@@ -16,21 +16,21 @@
  */
 
 /**
- * DDI leaf role preset ids. Kept in sync with `src/index.ts#INTERNAL_ROLE_PRESET_IDS`
+ * DTI leaf role preset ids. Kept in sync with `src/index.ts#INTERNAL_ROLE_PRESET_IDS`
  * by test/role-guard.test.mjs (both must list the same six roles).
  */
 import { hasAutomationSession } from './automation-sessions.js'
 
-export const DDI_ROLE_PRESET_IDS = [
-  'ddi-collector-cn',
-  'ddi-collector-en',
-  'ddi-verifier',
-  'ddi-analyst',
-  'ddi-daily-writer',
-  'ddi-research-writer',
+export const DTI_ROLE_PRESET_IDS = [
+  'dti-collector-cn',
+  'dti-collector-en',
+  'dti-verifier',
+  'dti-analyst',
+  'dti-daily-writer',
+  'dti-research-writer',
 ] as const
 
-export type DdiRolePresetId = (typeof DDI_ROLE_PRESET_IDS)[number]
+export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number]
 
 /** Tools welded by `tool-subagent-control` that a leaf must not use on peers. */
 export const SIBLING_DENIED_TOOLS = ['interrupt_agent', 'list_agents'] as const
@@ -42,7 +42,7 @@ export const UNATTENDED_BLOCKED_TOOLS = ['ask_user_question'] as const
 /** Shell-family tools whose escalation arguments are refused unattended. */
 export const UNATTENDED_SHELL_TOOLS = ['bash', 'pwsh', 'run_code'] as const
 
-const ROLE_SET: ReadonlySet<string> = new Set(DDI_ROLE_PRESET_IDS)
+const ROLE_SET: ReadonlySet<string> = new Set(DTI_ROLE_PRESET_IDS)
 const installedRoots = new WeakSet<object>()
 
 interface RecordLike {
@@ -226,7 +226,7 @@ export function registerRoleGuard(ctx: GuardContextLike | undefined): boolean {
           installedRoots.delete(root)
         }
       }
-    }, 'ddi-role-guard')
+    }, 'dti-role-guard')
     return true
   }
   install()

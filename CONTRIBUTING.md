@@ -109,7 +109,7 @@ test/                    node:test 用例
 
 1. 常量放 `report-contract.ts`
 2. 若涉及渲染，改 `reports.ts` 的 `markdownToHtml` 或样式
-3. 同步 `preset/.../skills/ddi-report-templates/SKILL.md` 与写作人设
+3. 同步 `preset/.../skills/dti-report-templates/SKILL.md` 与写作人设
 4. 验收闸门 `report-gate.ts` 加可观测检查
 5. 三处必须一致——过去排版反复返工，根因就是规则散落多处
 
@@ -130,7 +130,7 @@ test/                    node:test 用例
 | 用户 JSON 模板 | `<pipelineRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
 | 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是，需更新测试期望的内置 id |
 
-自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_ddi_*` 工具按 `ddi-orchestration` 的波次自行编排，模板不再声明 roles/波次。
+自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_dti_*` 工具按 `dti-orchestration` 的波次自行编排，模板不再声明 roles/波次。
 
 ### 字段语义：简介 / 指令 / 背景段
 
@@ -187,13 +187,13 @@ variables: [week, runId, pipelineRoot]
 - 解析与渲染：`src/automation/lib/template-engine.ts`（`loadTemplates`、`renderTemplate`、`unresolvedVars`、`nextStart`、`buildRrule`、`defaultVars`）
 - 列表合并：`src/plugin-page/service/context.ts`
 - 模板工具：`src/automation/tools/template.ts`
-- 写作指引：`preset/dsh-dti-intel/skills/ddi-task-template/SKILL.md`（完整字段与示例）
+- 写作指引：`preset/dsh-dti-intel/skills/dti-task-template/SKILL.md`（完整字段与示例）
 
 ## 7. 数据与存储
 
 数据分两处，判据是「要不要跨运行查询」。
 
-**插件记录 → 宿主 `storageDomain`**（落在 `~/.dsh/storages/ddi_automation.json`）：
+**插件记录 → 宿主 `storageDomain`**（落在 `~/.dsh/storages/dti_automation.json`）：
 
 ~~~text
 tasks       任务表，键为任务 id
@@ -220,7 +220,7 @@ reports     报告索引，键为报告 key（正文不在这里）
 要改数据，走这些路径：
 
 - 插件运行时：`domain.tableNow(name).put(key, value)` / `.delete(key)`
-- 任务与调度：`createTaskService(...)` 的方法，或页面 `/ddi-page/*` 接口
+- 任务与调度：`createTaskService(...)` 的方法，或页面 `/dti-page/*` 接口
 - 一次性迁移：写成插件启动时执行的显式迁移代码，要求幂等、只补缺口、写日志
 
 只读排查是允许的（`cat`、`jq` 读取看状态）；**修复必须走接口**。
@@ -250,10 +250,10 @@ reports     报告索引，键为报告 key（正文不在这里）
 自建一个页面实例（不干扰正在用的 DSH）：
 
 ~~~bash
-DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile ddi-web --host 127.0.0.1 --port 51290 --no-open
+DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile dti-web --host 127.0.0.1 --port 51290 --no-open
 ~~~
 
-拿到带 token 的地址后，用 curl 带 cookie 访问 `/ddi-page/*`；页面交互用 playwright-core 走真实浏览器更可靠（`plugin-page` 的 iframe、懒加载都不是纯 DOM 能覆盖的）。
+拿到带 token 的地址后，用 curl 带 cookie 访问 `/dti-page/*`；页面交互用 playwright-core 走真实浏览器更可靠（`plugin-page` 的 iframe、懒加载都不是纯 DOM 能覆盖的）。
 
 截图的最小脚本（`playwright-core` 在 desktop profile 的 `node_modules` 下，浏览器用系统 Chrome）：
 
@@ -282,8 +282,8 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 | 会话日志被直接改写 | 日志追加式且被宿主持有，写入会丢事件 |
 | 需要审批的命令失败 | 无审批通道时不要反复重试，改为告知用户 |
 | hook 写在提前 `return null` 之后 | 两态 hook 数不同，React 抛错、整页黑屏；hook 上移，有测试守 |
-| 用宿主 `Modal` 做弹框 | 在插件页 iframe 里渲染成整屏白板；保留自写 `ddi-modal` 外壳 |
-| 换 `Tag` 后提示行丢色 | `:has(.ddi-pill-warn)` 改成 `:has([data-tone=warning])` |
+| 用宿主 `Modal` 做弹框 | 在插件页 iframe 里渲染成整屏白板；保留自写 `dti-modal` 外壳 |
+| 换 `Tag` 后提示行丢色 | `:has(.dti-pill-warn)` 改成 `:has([data-tone=warning])` |
 | 删「未使用」词条 | 先查 `COPY[locale()].x` 这类动态取值，曾误删 `weekdayShort` |
 | offset 分页翻页重复一行 | 新记录从顶部插入会平移窗口；用 `before` 游标 |
 | claim-first 前没过就绪门 | 宿主未就绪时想跑会浪费一个调度点且不重试 |

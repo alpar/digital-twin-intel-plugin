@@ -8,7 +8,7 @@
 
 ## 一、格式契约
 
-`src/automation/lib/report-contract.ts` 是格式规则的唯一来源。验收闸门（`report-gate.ts`）、HTML 渲染器（`plugin-page/server/reports.ts`）与写作技能（`preset/.../ddi-report-templates/SKILL.md`）都从这里取值。
+`src/automation/lib/report-contract.ts` 是格式规则的唯一来源。验收闸门（`report-gate.ts`）、HTML 渲染器（`plugin-page/server/reports.ts`）与写作技能（`preset/.../dti-report-templates/SKILL.md`）都从这里取值。
 
 修改一条规则，只应改这一个文件。
 
@@ -98,7 +98,7 @@ emoji 在最前。写成末尾也能渲染，渲染器会把它移到最前（`n
 
 | 部件 | 位置 | 职责 |
 | :-- | :-- | :-- |
-| 规范 | `preset/dsh-dti-intel/skills/ddi-deslop/SKILL.md` | 语料层词表、结构病、报告体裁硬伤、三遍法、自检清单 |
+| 规范 | `preset/dsh-dti-intel/skills/dti-deslop/SKILL.md` | 语料层词表、结构病、报告体裁硬伤、三遍法、自检清单 |
 | 扫描器 | `tools/scan_ai_flavor.py` | 确定性打分，只报不改，离线运行 |
 | 接线 | `agent.patch.yml` 的 `# DESLOP` 段 | 两个 writer 强制自检、verifier 记录、lead 决定是否退回 |
 
@@ -282,7 +282,7 @@ npm run backfill:runs            # 写入
 
 1. 改 `report-contract.ts` 的常量
 2. 若涉及渲染，改 `reports.ts`
-3. 同步 `ddi-report-templates/SKILL.md` 与写作人设
+3. 同步 `dti-report-templates/SKILL.md` 与写作人设
 4. 补或改测试（`test/page-data.test.mjs`、`test/report-gate.test.mjs`、`test/report-style-prompt.test.mjs`）
 5. `npm run build && npm test`
 

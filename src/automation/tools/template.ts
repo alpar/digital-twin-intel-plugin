@@ -15,7 +15,7 @@ import type { PluginContext, ToolDeps } from './types.js'
 
 export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void {
   ctx.tools.register(defineTool({
-    name: 'ddi_template_list',
+    name: 'dti_template_list',
     description: deps.t('tools.templateList'),
     parameters: {},
     output: {
@@ -43,7 +43,7 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
   }))
 
   ctx.tools.register(defineTool({
-    name: 'ddi_template_preview',
+    name: 'dti_template_preview',
     description: deps.t('tools.templatePreview'),
     parameters: {
       id: { type: 'string', required: true, description: deps.t('params.templateId') },
@@ -82,7 +82,7 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
       // contract, not the bare template body. One builder for every surface.
       const prompt = buildRunPrompt({
         id: template.id,
-        title: '[' + 'DDI] ' + template.title,
+        title: '[' + 'DTI] ' + template.title,
         description: template.description,
         instruction: template.instruction.trim(),
         context: template.body.trim(),

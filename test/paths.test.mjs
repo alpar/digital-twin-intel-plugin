@@ -14,21 +14,21 @@ import {
 } from '../lib/paths.js'
 
 const HOME = '/home/tester'
-const FRESH = { DDI_PIPELINE_ROOT: '', HERMES_HOME: '' }
+const FRESH = { DTI_PIPELINE_ROOT: '', HERMES_HOME: '' }
 
 test('no root is assumed unless the deployment names one', () => {
   // A run's files belong to its workspace. Inventing a deployment-wide root is
   // what put every run outside its own sandbox boundary.
   assert.equal(explicitPipelineRoot(FRESH, HOME), '', 'no env means no configured root')
-  assert.equal(explicitPipelineRoot({ DDI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
+  assert.equal(explicitPipelineRoot({ DTI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
   assert.equal(explicitPipelineRoot({ HERMES_HOME: '/opt/hermes' }, HOME), '/opt/hermes')
-  assert.equal(explicitPipelineRoot({ DDI_PIPELINE_ROOT: '~/work/dti' }, HOME), `${HOME}/work/dti`)
+  assert.equal(explicitPipelineRoot({ DTI_PIPELINE_ROOT: '~/work/dti' }, HOME), `${HOME}/work/dti`)
 })
 
 test('the fixed legacy root stays available for migration only', () => {
   assert.equal(legacyPipelineRoot(FRESH, HOME), `${HOME}/.dsh/automation/digital-twin-intel-pipeline`)
   // Migration reads whatever the install already had; nothing is written there.
-  assert.equal(migrationRoot({ DDI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
+  assert.equal(migrationRoot({ DTI_PIPELINE_ROOT: '/srv/dti' }, HOME), '/srv/dti')
 })
 
 test('expand home only for tilde prefixes', () => {

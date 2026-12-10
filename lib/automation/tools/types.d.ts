@@ -46,6 +46,13 @@ export interface AutomationConfig {
     schedulerIntervalMs?: number;
     schedulerLeaseMs?: number;
     subagentProvider?: string;
+    /**
+     * One-time workspace move: records pointing at this path are repointed to
+     * `workspaceMigrationTo`. Empty means no migration. Paths are absolute.
+     */
+    workspaceMigrationFrom?: string;
+    /** Destination of the one-time workspace move. */
+    workspaceMigrationTo?: string;
 }
 /** Config slice the tools read (preview timezone only). */
 export interface ToolConfig {

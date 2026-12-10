@@ -17,17 +17,17 @@ function blockFor(text, id) {
 
 test('only collectors have web tools', async () => {
   const text = await readFile(PATCH, 'utf8')
-  const ids = ['ddi-collector-cn','ddi-collector-en','ddi-verifier','ddi-analyst','ddi-daily-writer','ddi-research-writer']
+  const ids = ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']
   for (const id of ids) {
     const block = blockFor(text, id)
     const hasWeb = block.includes("name: '@deepseek-ai/dsh-tool-web'")
-    assert.equal(hasWeb, id.startsWith('ddi-collector-'), 'web tool policy mismatch for ' + id)
+    assert.equal(hasWeb, id.startsWith('dti-collector-'), 'web tool policy mismatch for ' + id)
   }
 })
 
 test('writers have bash for local lint but no web', async () => {
   const text = await readFile(PATCH, 'utf8')
-  for (const id of ['ddi-daily-writer','ddi-research-writer']) {
+  for (const id of ['dti-daily-writer','dti-research-writer']) {
     const block = blockFor(text, id)
     assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-bash'"), true, id + ' needs bash for local lint')
     assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-web'"), false, id + ' must not have web')
@@ -36,7 +36,7 @@ test('writers have bash for local lint but no web', async () => {
 
 test('leaf roles use the DDI tool guard', async () => {
   const text = await readFile(PATCH, 'utf8')
-  for (const id of ['ddi-collector-cn','ddi-collector-en','ddi-verifier','ddi-analyst','ddi-daily-writer','ddi-research-writer']) {
+  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
     const block = blockFor(text, id)
     assert.equal(block.includes("name: '@alpar/dsh-dti-intel/tool-guard'"), true, id + ' must guard inherited global tools')
   }

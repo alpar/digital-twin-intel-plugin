@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
-process.env.DDI_STORAGE_DIR = _join(_tmp(), 'ddi-test-storages-' + process.pid)
+process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -68,7 +68,7 @@ function taskRow(id, title) {
 }
 
 function boardFixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   mkdirSync(join(dir, 'reports'), { recursive: true })
   mkdirSync(join(dir, 'runs'), { recursive: true })
   writeFileSync(join(dir, 'reports/2026-12-05-daily.md'), '# 日报\n\n> 2026-12-05 | 共 6 条\n\n正文内容足够长，用于看板卡片摘要。\n')
@@ -84,34 +84,34 @@ function boardFixture() {
 }
 
 test('dispatcher returns 404 for unknown routes and 405 for unsupported methods', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const handler = createPageHandler({ workspaceRoot: dir })
-    const unknown = await call(handler, 'GET', '/ddi-page/nope')
+    const unknown = await call(handler, 'GET', '/dti-page/nope')
     assert.equal(unknown.status, 404)
-    assert.deepEqual(unknown.body, { error: 'not_found', path: '/ddi-page/nope' })
+    assert.deepEqual(unknown.body, { error: 'not_found', path: '/dti-page/nope' })
 
-    const put = await call(handler, 'PUT', '/ddi-page/reports')
+    const put = await call(handler, 'PUT', '/dti-page/reports')
     assert.equal(put.status, 405)
     assert.deepEqual(put.body, { error: 'method_not_allowed' })
 
     // A read route has no POST branch: the legacy contract is 404, not 405.
-    const postToRead = await call(handler, 'POST', '/ddi-page/reports')
+    const postToRead = await call(handler, 'POST', '/dti-page/reports')
     assert.equal(postToRead.status, 404)
 
-    const getToWrite = await call(handler, 'GET', '/ddi-page/task/save')
+    const getToWrite = await call(handler, 'GET', '/dti-page/task/save')
     assert.equal(getToWrite.status, 404)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('dispatcher refuses an oversized body before buffering it', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const handler = createPageHandler({ workspaceRoot: dir })
     let readStarted = false
     const oversized = {
       method: 'POST',
-      url: '/ddi-page/task/save',
+      url: '/dti-page/task/save',
       headers: { 'content-length': String(200 * 1024) },
       on() { readStarted = true },
     }
@@ -126,56 +126,56 @@ test('dispatcher refuses an oversized body before buffering it', async () => {
 })
 
 test('dispatcher maps invalid JSON and domain errors to stable codes', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const handler = createPageHandler({ workspaceRoot: dir })
-    const badJson = await call(handler, 'POST', '/ddi-page/task/create', '{not json')
+    const badJson = await call(handler, 'POST', '/dti-page/task/create', '{not json')
     assert.equal(badJson.status, 400)
     assert.equal(badJson.body.error, 'invalid_json')
 
-    const missingReport = await call(handler, 'GET', '/ddi-page/report?date=1999-01-01')
+    const missingReport = await call(handler, 'GET', '/dti-page/report?date=1999-01-01')
     assert.equal(missingReport.status, 404)
     assert.equal(missingReport.body.error, 'report_not_found')
     assert.equal(missingReport.body.date, '1999-01-01')
 
-    const noKey = await call(handler, 'GET', '/ddi-page/run/detail')
+    const noKey = await call(handler, 'GET', '/dti-page/run/detail')
     assert.equal(noKey.status, 400)
     assert.equal(noKey.body.error, 'invalid_request')
     assert.equal(noKey.body.reason, 'key is required')
 
-    const badDate = await call(handler, 'GET', '/ddi-page/report/verify?date=12-05')
+    const badDate = await call(handler, 'GET', '/dti-page/report/verify?date=12-05')
     assert.equal(badDate.status, 400)
     assert.equal(badDate.body.error, 'invalid_request')
 
-    const missingTask = await call(handler, 'GET', '/ddi-page/task/prompt?id=missing')
+    const missingTask = await call(handler, 'GET', '/dti-page/task/prompt?id=missing')
     assert.equal(missingTask.status, 404)
     assert.equal(missingTask.body.error, 'task_not_found')
 
-    const unknownAction = await call(handler, 'POST', '/ddi-page/task/action', { id: 'x', action: 'nonsense' })
+    const unknownAction = await call(handler, 'POST', '/dti-page/task/action', { id: 'x', action: 'nonsense' })
     assert.equal(unknownAction.status, 400)
     assert.equal(unknownAction.body.error, 'unknown_action')
 
-    const missingActionId = await call(handler, 'POST', '/ddi-page/task/action', { action: 'pause' })
+    const missingActionId = await call(handler, 'POST', '/dti-page/task/action', { action: 'pause' })
     assert.equal(missingActionId.status, 400)
     assert.equal(missingActionId.body.error, 'invalid_request')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('authorizer fails closed and maps 401/403', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const throwing = createPageHandler({ workspaceRoot: dir, authorize: () => { throw new Error('boom') } })
-    const unauthorized = await call(throwing, 'GET', '/ddi-page/reports')
+    const unauthorized = await call(throwing, 'GET', '/dti-page/reports')
     assert.equal(unauthorized.status, 401)
     assert.deepEqual(unauthorized.body, { error: 'unauthorized' })
 
     const forbidding = createPageHandler({ workspaceRoot: dir, authorize: () => 403 })
-    const forbidden = await call(forbidding, 'GET', '/ddi-page/reports')
+    const forbidden = await call(forbidding, 'GET', '/dti-page/reports')
     assert.equal(forbidden.status, 403)
     assert.deepEqual(forbidden.body, { error: 'forbidden' })
 
     const open = createPageHandler({ workspaceRoot: dir })
-    const allowed = await call(open, 'GET', '/ddi-page/reports')
+    const allowed = await call(open, 'GET', '/dti-page/reports')
     assert.equal(allowed.status, 200)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -185,7 +185,7 @@ test('opening a report hands the rendered .html to the host opener', async () =>
   const opened = []
   try {
     const handler = createPageHandler({ workspaceRoot: dir, openPath: path => { opened.push(path) } })
-    const openedRes = await call(handler, 'POST', '/ddi-page/report/open', { date: '2026-12-05' })
+    const openedRes = await call(handler, 'POST', '/dti-page/report/open', { date: '2026-12-05' })
     assert.equal(openedRes.status, 200)
     assert.equal(openedRes.body.ok, true)
     assert.ok(openedRes.body.path.endsWith('2026-12-05-daily.html'), openedRes.body.path)
@@ -193,11 +193,11 @@ test('opening a report hands the rendered .html to the host opener', async () =>
     assert.ok(existsSync(openedRes.body.path), 'the rendered html file must exist')
     assert.ok(readFileSync(openedRes.body.path, 'utf8').includes('<html'), 'the opened file is an html document')
 
-    const missing = await call(handler, 'POST', '/ddi-page/report/open', { date: '1999-01-01' })
+    const missing = await call(handler, 'POST', '/dti-page/report/open', { date: '1999-01-01' })
     assert.equal(missing.status, 404)
     assert.equal(missing.body.error, 'report_not_found')
 
-    const wrongMethod = await call(handler, 'GET', '/ddi-page/report/open?date=2026-12-05')
+    const wrongMethod = await call(handler, 'GET', '/dti-page/report/open?date=2026-12-05')
     assert.equal(wrongMethod.status, 404)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -206,7 +206,7 @@ test('/board returns the full home-page aggregate in one response', async () => 
   const { dir, runs } = boardFixture()
   try {
     const handler = createPageHandler({ workspaceRoot: dir, runRoot: runs })
-    const board = await call(handler, 'GET', '/ddi-page/board')
+    const board = await call(handler, 'GET', '/dti-page/board')
     assert.equal(board.status, 200)
     assert.deepEqual(Object.keys(board.body).sort(), [
       'cards', 'generatedAt', 'health', 'notices', 'ok', 'reports', 'runs', 'summary', 'tasks',
@@ -214,7 +214,7 @@ test('/board returns the full home-page aggregate in one response', async () => 
     assert.equal(board.body.ok, true)
     assert.equal(Number.isNaN(Date.parse(board.body.generatedAt)), false, 'generatedAt must be ISO')
 
-    const summary = await call(handler, 'GET', '/ddi-page/summary')
+    const summary = await call(handler, 'GET', '/dti-page/summary')
     assert.equal(summary.status, 200)
     const { health, cards, notices, ...summaryCounts } = summary.body
     assert.deepEqual(board.body.summary, summaryCounts, 'board.summary must equal the old /summary counts')
@@ -237,10 +237,10 @@ test('/board returns the full home-page aggregate in one response', async () => 
 })
 
 test('/board is empty-safe on a fresh pipeline root', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const handler = createPageHandler({ workspaceRoot: dir })
-    const board = await call(handler, 'GET', '/ddi-page/board')
+    const board = await call(handler, 'GET', '/dti-page/board')
     assert.equal(board.status, 200)
     assert.equal(board.body.ok, true)
     assert.equal(board.body.summary.reportCount, 0)
@@ -251,11 +251,11 @@ test('/board is empty-safe on a fresh pipeline root', async () => {
 })
 
 test('feishu test route reports NO_REPORT when no report exists', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ddi-router-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const handler = createPageHandler({ workspaceRoot: dir })
     const response = res()
-    await handler(req('POST', '/ddi-page/feishu/test', {}), response)
+    await handler(req('POST', '/dti-page/feishu/test', {}), response)
     assert.equal(response.statusCode, 400)
     const body = JSON.parse(response.body)
     assert.equal(body.code, 'NO_REPORT')
@@ -269,9 +269,9 @@ test('the bundled template directory resolves next to the compiled host', () => 
 
 test('apply keeps name/apply exports and registers the page prefix', async () => {
   const host = await import('../plugin-page/index.js')
-  assert.equal(host.name, 'ddi-daily-page')
-  assert.equal(host.PANEL_ID, 'ddi-daily')
-  assert.equal(host.PAGE_ROUTE, '/ddi-page')
+  assert.equal(host.name, 'dti-daily-page')
+  assert.equal(host.PANEL_ID, 'dti-daily')
+  assert.equal(host.PAGE_ROUTE, '/dti-page')
   assert.equal(typeof host.apply, 'function')
 
   let registration
@@ -290,10 +290,10 @@ test('apply keeps name/apply exports and registers the page prefix', async () =>
     },
     logger: { info() {} },
   }
-  host.apply(ctx, { workspaceRoot: '/tmp/ddi-apply-test' })
+  host.apply(ctx, { workspaceRoot: '/tmp/dti-apply-test' })
   assert.equal(registration.kind, 'prefix')
-  assert.equal(registration.path, '/ddi-page')
+  assert.equal(registration.path, '/dti-page')
   const response = res()
-  await registration.handler({ method: 'GET', url: '/ddi-page/reports', headers: {} }, response)
+  await registration.handler({ method: 'GET', url: '/dti-page/reports', headers: {} }, response)
   assert.equal(response.statusCode, 200)
 })

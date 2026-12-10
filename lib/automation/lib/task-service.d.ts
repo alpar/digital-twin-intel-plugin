@@ -1,6 +1,6 @@
 import type { ResolvedTask } from './task-model.js';
 import type { TaskStore } from './task-store.js';
-export declare const TASK_PREFIX = "[DDI] ";
+export declare const TASK_PREFIX = "[DTI] ";
 /** Options accepted by the task service; the store is the only hard dependency. */
 export interface TaskServiceOptions {
     store: TaskStore;
@@ -37,6 +37,6 @@ export interface TaskService {
     promptFor(resolved: ResolvedTask, runId?: string): Promise<string>;
     carrierPrefix: string;
 }
-/** Strip the DDI prefix for display, without mutating the stored title. */
+/** Strip the DTI prefix for display, without mutating the stored title. */
 export declare function displayTitle(carrier: unknown): string;
 export declare function createTaskService(options: TaskServiceOptions): TaskService;

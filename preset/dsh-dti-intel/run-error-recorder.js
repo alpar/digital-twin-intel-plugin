@@ -11,7 +11,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const name = 'ddi-run-error-recorder'
+export const name = 'dti-run-error-recorder'
 export const inject = []
 
 /** Mirror of inferToolFailure: classify a result that the host returned as success. */
@@ -88,6 +88,6 @@ export function apply(ctx) {
   }
   const stop = ctx.on('session/event', handle)
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => () => { try { if (typeof stop === 'function') stop() } catch { /* ignore */ } }, 'ddi-run-error-recorder')
+    ctx.effect(() => () => { try { if (typeof stop === 'function') stop() } catch { /* ignore */ } }, 'dti-run-error-recorder')
   }
 }

@@ -8,7 +8,7 @@
  * backend would: `{ unit, global, tables }` under `<dsh-home>/storages/`.
  *
  * That is deliberately the same layout, so a later host build that opens
- * `ddi_automation` finds the data where it expects it instead of starting empty.
+ * `dti_automation` finds the data where it expects it instead of starting empty.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -38,8 +38,9 @@ interface Document {
 /** The host's storages directory, honouring `DSH_HOME` the way the host does. */
 export function storagesDir(env: NodeJS.ProcessEnv = process.env): string {
   // Tests point this at a scratch directory: the plugin's real records must not
-  // leak into an isolated run.
-  const explicit = String(env.DDI_STORAGE_DIR || '').trim()
+  // leak into an isolated run. The old `DTI_` name stays readable so a launcher
+  // that still exports it keeps its scratch directory instead of the real one.
+  const explicit = String(env.DTI_STORAGE_DIR || env.DTI_STORAGE_DIR || '').trim()
   if (explicit.length > 0) return explicit
   const home = String(env.DSH_HOME || '').trim()
   return join(home.length > 0 ? home : join(homedir(), '.dsh'), 'storages')

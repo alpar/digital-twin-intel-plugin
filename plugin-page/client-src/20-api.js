@@ -9,7 +9,7 @@
   const PAGE_CACHE = new Map(); // path -> { data, status, updatedAt }
   const IN_FLIGHT = new Map(); // in-flight request per path (dedupe)
   const SNAPSHOT_VERSION = 1;
-  const SNAPSHOT_KEY_PREFIX = 'ddi.page.snapshot.v1';
+  const SNAPSHOT_KEY_PREFIX = 'dti.page.snapshot.v1';
   const SNAPSHOT_TTL_MS = 10 * 60 * 1000; // 10 minutes
   const SNAPSHOT_MAX_BYTES = 200 * 1024; // one snapshot entry, serialised length
   // Snapshot only carries display fields: never tokens, prompts, HTML or raw text.
@@ -131,7 +131,7 @@
         const keys = [];
         for (let i = 0; i < localStorage.length; i += 1) {
           const key = localStorage.key(i);
-          if (key && key.indexOf('ddi.') === 0) keys.push(key);
+          if (key && key.indexOf('dti.') === 0) keys.push(key);
         }
         keys.forEach(key => localStorage.removeItem(key));
       }
@@ -141,7 +141,7 @@
         const keys = [];
         for (let i = 0; i < sessionStorage.length; i += 1) {
           const key = sessionStorage.key(i);
-          if (key && key.indexOf('ddi.') === 0) keys.push(key);
+          if (key && key.indexOf('dti.') === 0) keys.push(key);
         }
         keys.forEach(key => sessionStorage.removeItem(key));
       }
@@ -154,7 +154,7 @@
     } catch {}
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('__ddi_reload', String(Date.now()));
+      url.searchParams.set('__dti_reload', String(Date.now()));
       window.location.replace(url.toString());
     } catch {
       try { window.location.reload(); } catch {}

@@ -16,6 +16,12 @@
  */
 import { DOMAIN_NAME, domainSpec } from './storage-domain.js'
 import { openJsonDomain, type JsonDomain } from './json-domain.js'
+import {
+  LEGACY_DOMAIN_NAME,
+  migrateBuiltinIds,
+  migrateLockDirectory,
+  migrateNamespaceDocument,
+} from './namespace-migration.js'
 
 /** The structural slice of a host table this plugin uses. */
 export interface DomainTable {
@@ -110,6 +116,21 @@ export function openDomainAccess(ctx: DomainHostContext): DomainAccess {
   const start = (): void => {
     if (started || disposed) return
     started = true
+    // 命名空间回退（ddi → dti）：先把旧文档搬到新名字下再打开，否则打开的人
+    // 会看到一张空表，而真实记录还躺在旧文件里。幂等，第二次启动即空转。
+    const migration = migrateNamespaceDocument(DOMAIN_NAME)
+    if (migration.migrated) {
+      ctx.logger?.warn?.(`dti: storage domain migrated from '${LEGACY_DOMAIN_NAME}' to '${DOMAIN_NAME}'`)
+    } else if (migration.reason === 'failed') {
+      ctx.logger?.warn?.(`dti: storage domain migration failed: ${migration.message ?? 'unknown'}`)
+    }
+    // 内置任务 id 去掉命名空间前缀：`dti_builtin_x` → `builtin_x`。同样在
+    // 打开之前完成，并按 tasks / runs / scheduler 三处精确改写，不动 runId。
+    const builtin = migrateBuiltinIds(DOMAIN_NAME)
+    if (builtin.changed) {
+      ctx.logger?.warn?.(`dti: builtin task ids migrated (${builtin.tasks} task keys, ${builtin.runs} runs, ${builtin.scheduler} scheduler entries)`)
+    }
+    migrateLockDirectory(DOMAIN_NAME)
     const facility = lookup(ctx)
     hostServed = facility !== undefined
     if (facility === undefined) {
@@ -129,7 +150,7 @@ export function openDomainAccess(ctx: DomainHostContext): DomainAccess {
           entry.handle = await facility.open(domainSpec) as unknown as DomainHandle
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
-          ctx.logger?.warn?.(`ddi: storage domain '${DOMAIN_NAME}' unavailable: ${message}`)
+          ctx.logger?.warn?.(`dti: storage domain '${DOMAIN_NAME}' unavailable: ${message}`)
           entry.handle = undefined
         }
       })()

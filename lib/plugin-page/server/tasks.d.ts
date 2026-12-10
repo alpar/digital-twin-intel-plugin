@@ -56,8 +56,8 @@ export interface TaskRowDetailed extends TaskRow {
 /** Map a host schedule entry to the row shape the page renders. */
 export declare function toTaskRow(entry: ScheduleEntry | null | undefined): TaskRow;
 /** Keep only tasks this plugin created; the title prefix is the only marker we own. */
-export declare const TASK_PREFIX = "[DDI] ";
-export declare function filterDdiTasks(items: unknown): TaskRow[];
+export declare const TASK_PREFIX = "[DTI] ";
+export declare function filterDtiTasks(items: unknown): TaskRow[];
 /**
  * Say a weekday set the way CapGen's picker summarizes it.
  *
@@ -81,4 +81,4 @@ export declare function describeTrigger(entry: ScheduleEntry | null | undefined)
 /** Full row for the task list: the host entry carries far more than the five fields the first version rendered. */
 export declare function toTaskRowDetailed(entry: ScheduleEntry | null | undefined): TaskRowDetailed;
 /** Same filter, richer rows. */
-export declare function filterDdiTasksDetailed(items: unknown): TaskRowDetailed[];
+export declare function filterDtiTasksDetailed(items: unknown): TaskRowDetailed[];

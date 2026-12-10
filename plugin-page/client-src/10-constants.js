@@ -1,8 +1,8 @@
   /** Sidebar row id and main-panel id must agree, or clicking the icon opens nothing. */
-  const PANEL_ID = 'ddi-daily';
+  const PANEL_ID = 'dti-daily';
   /** Must match PAGE_ROUTE in plugin-page/index.js; drift = the page never loads. */
-  const PAGE_ROUTE = '/ddi-page';
-  const STYLE_ID = 'ddi-page-style'
+  const PAGE_ROUTE = '/dti-page';
+  const STYLE_ID = 'dti-page-style'
   /**
    * The stored prompt carries the runtime contract; the form must show only the
    * order. Kept in step with extractInstruction in plugin-page/prompt.js.
@@ -34,7 +34,7 @@
       loadFailed: '读取失败：{message}',
       retry: '重试',
       listEmpty: '还没有生成过日报',
-      listHint: '在「任务」标签里创建定时任务，或让主会话调用 ddi_task_create。',
+      listHint: '在「任务」标签里创建定时任务，或让主会话调用 dti_task_create。',
       tasksEmpty: '还没有定时任务',
       
       logsHint: '流水线每次运行都会在这里留下记录。',
@@ -131,7 +131,7 @@
       loadFailed: 'Failed to load: {message}',
       retry: 'Retry',
       listEmpty: 'No report has been generated yet',
-      listHint: 'Create a scheduled task in Tasks, or call ddi_task_create from the main session.',
+      listHint: 'Create a scheduled task in Tasks, or call dti_task_create from the main session.',
       tasksEmpty: 'No scheduled task yet',
       
       logsHint: 'Every pipeline run leaves a record here.',
@@ -247,7 +247,7 @@
   /** The single icon renderer for every category surface. */
   function KindIcon({ category, size }) {
     const kind = Object.prototype.hasOwnProperty.call(KIND_GLYPHS, category) ? category : 'daily';
-    const cls = 'ddi-kind-icon ' + kind + (size ? ' ' + size : '');
+    const cls = 'dti-kind-icon ' + kind + (size ? ' ' + size : '');
     return h('span', { className: cls, 'aria-hidden': 'true' },
       h('svg', { viewBox: '0 0 22 22', fill: 'none', stroke: 'currentColor',
         'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },

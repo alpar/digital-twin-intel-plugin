@@ -11,18 +11,18 @@ async function readPatch() { return await readFile(PATCH, 'utf8') }
 
 test('declares seven presets', async () => {
   const text = await readPatch()
-  const ids = [...text.matchAll(/^        id: (ddi-[a-z-]+|dsh-dti-intel)$/gm)].map(m => m[1])
+  const ids = [...text.matchAll(/^        id: (dti-[a-z-]+|dsh-dti-intel)$/gm)].map(m => m[1])
   assert.equal(new Set(ids).size, 7)
-  for (const id of ['dsh-dti-intel','ddi-collector-cn','ddi-collector-en','ddi-verifier','ddi-analyst','ddi-daily-writer','ddi-research-writer']) {
+  for (const id of ['dsh-dti-intel','dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
     assert.ok(ids.includes(id), 'missing preset ' + id)
   }
 })
 
 test('main preset has six dedicated spawn tools', async () => {
   const text = await readPatch()
-  const tools = [...text.matchAll(/toolName: (subagent_ddi_[a-z_]+)/g)].map(m => m[1])
+  const tools = [...text.matchAll(/toolName: (subagent_dti_[a-z_]+)/g)].map(m => m[1])
   assert.equal(new Set(tools).size, 6)
-  for (const tool of ['subagent_ddi_collector_cn','subagent_ddi_collector_en','subagent_ddi_verifier','subagent_ddi_analyst','subagent_ddi_daily_writer','subagent_ddi_research_writer']) {
+  for (const tool of ['subagent_dti_collector_cn','subagent_dti_collector_en','subagent_dti_verifier','subagent_dti_analyst','subagent_dti_daily_writer','subagent_dti_research_writer']) {
     assert.ok(tools.includes(tool), 'missing spawn tool ' + tool)
   }
 })
@@ -51,7 +51,7 @@ test('order does not decide visibility; the roster filter does', async () => {
   // positive orders are listed normally. Visibility comes from the roster
   // filter in lib/index.js, so that is what this test pins.
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
-  const rows = [...patch.matchAll(/id: (ddi-[\w-]+)\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/g)]
+  const rows = [...patch.matchAll(/id: (dti-[\w-]+)\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/g)]
   assert.equal(rows.length, 6, 'expected six internal roles, got ' + rows.length)
   for (const [, id] of rows) {
     assert.ok(patch.includes('id: ' + id + '\n'), id + ' must stay declared so spawn resolves it')
@@ -66,7 +66,7 @@ test('every internal role is still reachable through an agentPreset pointer', as
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   // A role that is registered but never pointed at is dead weight; one that is
   // pointed at but not registered fails at spawn time.
-  for (const id of ['ddi-collector-cn','ddi-collector-en','ddi-verifier','ddi-analyst','ddi-daily-writer','ddi-research-writer']) {
+  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
     assert.ok(patch.includes('id: ' + id), 'role not registered: ' + id)
     assert.ok(patch.includes('agentPreset: ' + id), 'role not wired to a spawn tool: ' + id)
   }
@@ -91,7 +91,7 @@ test('every internal role documents that it is delegated, not hand-picked', asyn
   // ("tool-subagent: persona is no longer supported"), so a role must stay a
   // registered preset. The description is the only place left to tell the user
   // they should not open it by hand.
-  for (const id of ['ddi-collector-cn','ddi-collector-en','ddi-verifier','ddi-analyst','ddi-daily-writer','ddi-research-writer']) {
+  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
     const block = new RegExp('id: ' + id + '\\n\\s+name: [^\\n]+\\n\\s+description: ([^\\n]+)').exec(patch)
     assert.ok(block, 'role description missing: ' + id)
     assert.ok(/委派|由.*调用|内部/.test(block[1]), id + ' description must say it is delegated: ' + block[1])
@@ -119,7 +119,7 @@ test('roster filter passes unknown shapes through untouched', async () => {
   const { filterPresetRoster } = await import('../lib/index.js')
   // A future host may change the roster contract; degrade to "roles visible"
   // rather than throwing inside the registry.
-  assert.deepEqual(filterPresetRoster([{ id: 'ddi-verifier' }]), [])
+  assert.deepEqual(filterPresetRoster([{ id: 'dti-verifier' }]), [])
   assert.equal(filterPresetRoster(null), null)
   assert.deepEqual(filterPresetRoster({ other: 1 }), { other: 1 })
   assert.deepEqual(filterPresetRoster('nope'), 'nope')
@@ -149,11 +149,11 @@ test('patch JS expressions evaluate without a require binding', async () => {
     assert.doesNotThrow(evaluate, 'expression failed: ' + expression)
     evaluate()
   }
-  const rootExpr = expressions.find(e => e.includes('DDI_PIPELINE_ROOT'))
+  const rootExpr = expressions.find(e => e.includes('DTI_PIPELINE_ROOT'))
   assert.ok(rootExpr, 'the default cwd must be derived at load time')
   assert.equal(rootExpr.includes('require('), false, 'must not use require in patch expressions')
   const value = new Function('process', 'baseUrl', 'return (' + rootExpr + ')')(
-    { ...process, env: { DDI_PIPELINE_ROOT: '', HERMES_HOME: '' }, cwd: () => '/tmp/fallback' },
+    { ...process, env: { DTI_PIPELINE_ROOT: '', HERMES_HOME: '' }, cwd: () => '/tmp/fallback' },
     baseUrl,
   )
   // No plugin-wide data root: with no explicit override the fallback is the
@@ -161,7 +161,7 @@ test('patch JS expressions evaluate without a require binding', async () => {
   assert.equal(value, '/tmp/fallback', 'no fixed pipeline root is assumed')
   // An explicit override still wins: existing installs keep their data.
   const overridden = new Function('process', 'baseUrl', 'return (' + rootExpr + ')')(
-    { ...process, env: { DDI_PIPELINE_ROOT: '/srv/dti', HERMES_HOME: '' } },
+    { ...process, env: { DTI_PIPELINE_ROOT: '/srv/dti', HERMES_HOME: '' } },
     baseUrl,
   )
   assert.equal(overridden, '/srv/dti')

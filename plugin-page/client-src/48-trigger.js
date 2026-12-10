@@ -17,21 +17,21 @@
         });
     const selected = options.filter(option => option.checked === true).map(option => String(option.value));
     const selection = multiple ? { selectedIds: selected } : { selectedId: selected[0] };
-    return h('div', { className: 'ddi-trig-field' },
-      h('span', { className: 'ddi-trig-label' }, label),
+    return h('div', { className: 'dti-trig-field' },
+      h('span', { className: 'dti-trig-label' }, label),
       h(Menu, {
         open,
         anchor: h('button', {
           type: 'button',
-          className: 'ddi-trig-btn',
+          className: 'dti-trig-btn',
           'aria-haspopup': 'menu',
           'aria-expanded': open === true ? 'true' : 'false',
           'aria-label': label + '：' + display,
           title: display,
           onClick: () => setOpen(current => !current),
         },
-        h('span', { className: 'ddi-trig-value' }, display),
-        h('span', { className: 'ddi-trig-caret' }, '▾')),
+        h('span', { className: 'dti-trig-value' }, display),
+        h('span', { className: 'dti-trig-caret' }, '▾')),
         items,
         ...selection,
         onSelect: id => { onPick(id); if (!multiple) setOpen(false); },
@@ -117,21 +117,21 @@
       },
     });
 
-    return h('div', { className: 'ddi-trig-card' + (disabled === true ? ' ddi-trig-card-off' : '') },
-      h('div', { className: 'ddi-trig-row' },
-        h('div', { className: 'ddi-trig-pair' },
+    return h('div', { className: 'dti-trig-card' + (disabled === true ? ' dti-trig-card-off' : '') },
+      h('div', { className: 'dti-trig-row' },
+        h('div', { className: 'dti-trig-pair' },
           freqMenu,
           freq === 'weekly' ? weekMenu : null,
           freq === 'monthly' ? dayMenu : null),
-        h('div', { className: 'ddi-trig-clock' },
-          h('div', { className: 'ddi-trig-field' },
-            h('span', { className: 'ddi-trig-label' }, t('timeLabel')),
+        h('div', { className: 'dti-trig-clock' },
+          h('div', { className: 'dti-trig-field' },
+            h('span', { className: 'dti-trig-label' }, t('timeLabel')),
             h('input', {
-              className: 'ddi-input ddi-input-time ddi-trig-time', type: 'time', value: time,
+              className: 'dti-input dti-input-time dti-trig-time', type: 'time', value: time,
               disabled: disabled === true,
               onChange: event => patch({ time: event.target.value }),
             })))),
-      h('div', { className: 'ddi-trig-row' },
+      h('div', { className: 'dti-trig-row' },
         h(TriggerMenu, {
           label: t('timeZone'),
           display: timeZone,

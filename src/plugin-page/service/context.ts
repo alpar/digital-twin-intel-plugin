@@ -181,7 +181,7 @@ function triggerText(trigger: unknown): string {
   }) || '—'
 }
 
-/** Convert the page's host timing union back into a DDI trigger. */
+/** Convert the page's host timing union back into a DTI trigger. */
 function convertTriggerFromTiming(timing: unknown, fallbackZone?: string): TaskTrigger | undefined {
   const t = timing && typeof timing === 'object' ? (timing as Record<string, unknown>) : undefined
   if (t === undefined) return undefined
