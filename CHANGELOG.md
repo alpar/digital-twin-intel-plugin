@@ -2,6 +2,35 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.0.3] - 2026-12-10
+
+### 重构：运行记录收敛为单一路径
+
+插件里并存着两套运行器，记录分叉成两份：
+
+- `session-runner`（新）：创建独立 Session，写 storageDomain。调度器走这条。
+- `runner.ts`（旧）：subagent launcher，写 `runs.jsonl` 文件。只在「没有 sessionController」时作为 fallback。
+
+手动触发的任务走的是旧那条，记录写进文件；页面读 domain，所以列表里看不见。这轮把它彻底收敛：
+
+- 删 `runner.ts` 与两个 fallback 分支，改为明确报错（真实宿主一定有 `sessionController`，那条路永远走不到）
+- `server/runs.ts` 的 `readRunHistory` / `readWaveHistory` / `readSchedulerState` 只接受 domain 表，删掉 JSONL 解析与 mtime 缓存
+- 删 `readRunHistoryAcross`（表本身就是全集，不需要跨目录合并）
+- `run-reconcile` 改为遍历 runs 表；`run-record` 只写表，删文件分支
+- `markSchedulerFired` 改写 scheduler 表。此前它只认目录路径，传表时静默返回，导致手动运行不推进水位——这是之前「月报误触发」的同源问题
+- 删 `DEFAULT_RUNS_ROOT`、`DDI_RUNS_ROOT`、`RunTaskOptions.pipelineRoot`
+
+### 其他
+
+- 飞书发送脚本搬进插件 `scripts/`，查找顺序为插件自带 → 工作区覆盖 → 旧目录兜底
+- `.dsh-run-errors/` 加入 .gitignore（运行产物，不入库）
+
+### 验证
+
+- 598 项测试通过（删除验证旧 runner 的失效用例，新增内存表 helper）
+- 兼容 8/8，打包 203 文件 0 违禁，评分 111/111
+- 实测：运行记录 46 条、调度水位 5 个，均从 domain 表读出
+
 ## [1.0.2] - 2026-12-10
 
 ### 修复：飞书推送开关开着，运行却提示「本轮未推送飞书」
