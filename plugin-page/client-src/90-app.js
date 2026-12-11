@@ -143,7 +143,7 @@
             onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); setOpenTaskRequest(null); },
           })),
         h('div', { className: 'dti-page-actions' },
-          h(UiButton, { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
+          h(UiButton, { className: 'dti-btn dti-btn-primary dti-btn-native', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h('div', { className: 'dti-page-scroll' },
         h('div', { className: 'dti-page-inner' },

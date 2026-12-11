@@ -167,8 +167,11 @@
     .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
     .dti-detail-spacer { flex: 1 1 auto; min-width: 0; }
     .dti-report-frame-page { height: calc(100vh - 150px); }
+    /* border-box explicitly: the live card is a <button> (border-box by UA
+       default), and the skeleton reuses this class on a <div>. Without it the
+       placeholder's padding adds to its 100% width and it overhangs the rail. */
     .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
-      padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
+      box-sizing: border-box; padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
       background: var(--dti-card); transition: border-color .15s, background .15s, transform .15s; }
     .dti-brief-card:hover { background: var(--dti-hover); border-color: var(--dti-line); transform: translateY(-1px); }
@@ -412,8 +415,68 @@
     .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
     .dti-run-errormore { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
-    .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
+    /* Button language, taken from CapGen's .capital-automation-btn and applied
+       through the host Button: one pill shape for every size, a secondary label
+       at rest, an accent or danger fill for the loud ones. The host still owns
+       height, padding, focus and semantics; dti-btn is the hook this sheet
+       paints, which is why it survives as a class. */
+    /* No .dti-btn base rule on purpose: the host keeps height, padding and
+       border-box, and the guard test in tasks-page keeps a local base rule out.
+       Only the paint and the pill radius land on the three variants below. */
+    .dti-root .dti-btn:disabled { opacity: .42; cursor: not-allowed; }
+    /* The quiet variant: a transparent pill with a hairline, labelled in the
+       secondary tone. The host's outline variant paints a near-black label,
+       which reads as loud as the primary action beside it. */
+    .dti-root .dti-btn:not(.dti-btn-primary):not(.dti-btn-danger) {
+      border: .5px solid var(--dti-line-soft);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--dti-text-dim);
+    }
+    .dti-root .dti-btn:not(.dti-btn-primary):not(.dti-btn-danger):hover:not(:disabled) {
+      background: var(--dti-hover);
+      border-color: var(--dti-line);
+      color: var(--dti-text);
+    }
+    /* Danger is a fill, not a red label: CapGen draws destructive actions as a
+       solid block so a mis-click reads before it lands. */
+    .dti-root .dti-btn.dti-btn-danger {
+      border-radius: 999px;
+      border-color: transparent;
+      background: var(--dti-err);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(0, 0, 0, .16);
+      color: var(--dti-surface);
+    }
+    .dti-root .dti-btn.dti-btn-danger:hover:not(:disabled) {
+      background: var(--dti-err);
+      color: var(--dti-surface);
+      filter: brightness(1.08);
+    }
+    .dti-root .dti-btn.dti-btn-danger:active:not(:disabled) { filter: brightness(.96); }
+    /* Modelled on CapGen's primary button
+       (.capital-automation-btn[data-variant="primary"]): a solid accent fill,
+       the page base colour as its label, and a lifted top edge plus a soft drop
+       shadow. Hover brightens the fill instead of swapping the colour, so the
+       accent stays the same hue across states. The runs filter's active count
+       badge uses the same fill, which is where this page's accent block comes
+       from. The host still owns size, radius, focus and semantics; only the
+       paint moves here, which is why dti-btn-primary survives as a class. The
+       doubled class outranks the host's own primary and primary:hover rules, so
+       a hover cannot fall back to the near-black fill. */
+    .dti-root .dti-btn.dti-btn-primary {
+      border-radius: 999px;
+      background: var(--dti-business);
+      border-color: transparent;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(0, 0, 0, .16);
+      color: var(--dti-surface);
+    }
+    .dti-root .dti-btn.dti-btn-primary:hover:not(:disabled) {
+      background: var(--dti-business);
+      color: var(--dti-surface);
+      filter: brightness(1.08);
+    }
+    .dti-root .dti-btn.dti-btn-primary:active:not(:disabled) { filter: brightness(.96); }
+    .dti-root .dti-btn.dti-btn-primary:disabled { opacity: .42; }
     /* The live strip: one soft panel, one row per running task. The tint is a
        wash of the accent rather than a warning border — a run in progress is a
        normal state, not a problem to flag. */
@@ -465,7 +528,10 @@
     .dti-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
       background: var(--dti-card); }
-    .dti-skeleton-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
+    /* Same rule as the page skeletons: the placeholder needs a colour that is
+       not the card background, or it reads as an empty panel. */
+    .dti-skeleton-bar { height: 10px; border-radius: 4px;
+      background: var(--dsw-alias-bg-skeleton, rgba(127, 127, 127, 0.16));
       animation: dti-shimmer 1.5s ease-in-out infinite; }
     .dti-skeleton-lg { width: 42%; }
     .dti-skeleton-sm { width: 68%; height: 8px; }

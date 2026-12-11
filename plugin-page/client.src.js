@@ -438,8 +438,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
     .dti-detail-spacer { flex: 1 1 auto; min-width: 0; }
     .dti-report-frame-page { height: calc(100vh - 150px); }
+    /* border-box explicitly: the live card is a <button> (border-box by UA
+       default), and the skeleton reuses this class on a <div>. Without it the
+       placeholder's padding adds to its 100% width and it overhangs the rail. */
     .dti-brief-card { display: flex; flex-direction: column; gap: 8px; width: 100%;
-      padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
+      box-sizing: border-box; padding: 12px 14px 14px; text-align: left; font: inherit; cursor: pointer;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
       background: var(--dti-card); transition: border-color .15s, background .15s, transform .15s; }
     .dti-brief-card:hover { background: var(--dti-hover); border-color: var(--dti-line); transform: translateY(-1px); }
@@ -683,8 +686,68 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
     .dti-run-errormore { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
-    .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
+    /* Button language, taken from CapGen's .capital-automation-btn and applied
+       through the host Button: one pill shape for every size, a secondary label
+       at rest, an accent or danger fill for the loud ones. The host still owns
+       height, padding, focus and semantics; dti-btn is the hook this sheet
+       paints, which is why it survives as a class. */
+    /* No .dti-btn base rule on purpose: the host keeps height, padding and
+       border-box, and the guard test in tasks-page keeps a local base rule out.
+       Only the paint and the pill radius land on the three variants below. */
+    .dti-root .dti-btn:disabled { opacity: .42; cursor: not-allowed; }
+    /* The quiet variant: a transparent pill with a hairline, labelled in the
+       secondary tone. The host's outline variant paints a near-black label,
+       which reads as loud as the primary action beside it. */
+    .dti-root .dti-btn:not(.dti-btn-primary):not(.dti-btn-danger) {
+      border: .5px solid var(--dti-line-soft);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--dti-text-dim);
+    }
+    .dti-root .dti-btn:not(.dti-btn-primary):not(.dti-btn-danger):hover:not(:disabled) {
+      background: var(--dti-hover);
+      border-color: var(--dti-line);
+      color: var(--dti-text);
+    }
+    /* Danger is a fill, not a red label: CapGen draws destructive actions as a
+       solid block so a mis-click reads before it lands. */
+    .dti-root .dti-btn.dti-btn-danger {
+      border-radius: 999px;
+      border-color: transparent;
+      background: var(--dti-err);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(0, 0, 0, .16);
+      color: var(--dti-surface);
+    }
+    .dti-root .dti-btn.dti-btn-danger:hover:not(:disabled) {
+      background: var(--dti-err);
+      color: var(--dti-surface);
+      filter: brightness(1.08);
+    }
+    .dti-root .dti-btn.dti-btn-danger:active:not(:disabled) { filter: brightness(.96); }
+    /* Modelled on CapGen's primary button
+       (.capital-automation-btn[data-variant="primary"]): a solid accent fill,
+       the page base colour as its label, and a lifted top edge plus a soft drop
+       shadow. Hover brightens the fill instead of swapping the colour, so the
+       accent stays the same hue across states. The runs filter's active count
+       badge uses the same fill, which is where this page's accent block comes
+       from. The host still owns size, radius, focus and semantics; only the
+       paint moves here, which is why dti-btn-primary survives as a class. The
+       doubled class outranks the host's own primary and primary:hover rules, so
+       a hover cannot fall back to the near-black fill. */
+    .dti-root .dti-btn.dti-btn-primary {
+      border-radius: 999px;
+      background: var(--dti-business);
+      border-color: transparent;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(0, 0, 0, .16);
+      color: var(--dti-surface);
+    }
+    .dti-root .dti-btn.dti-btn-primary:hover:not(:disabled) {
+      background: var(--dti-business);
+      color: var(--dti-surface);
+      filter: brightness(1.08);
+    }
+    .dti-root .dti-btn.dti-btn-primary:active:not(:disabled) { filter: brightness(.96); }
+    .dti-root .dti-btn.dti-btn-primary:disabled { opacity: .42; }
     /* The live strip: one soft panel, one row per running task. The tint is a
        wash of the accent rather than a warning border — a run in progress is a
        normal state, not a problem to flag. */
@@ -736,51 +799,51 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);
       background: var(--dti-card); }
-    .dti-skeleton-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
+    /* Same rule as the page skeletons: the placeholder needs a colour that is
+       not the card background, or it reads as an empty panel. */
+    .dti-skeleton-bar { height: 10px; border-radius: 4px;
+      background: var(--dsw-alias-bg-skeleton, rgba(127, 127, 127, 0.16));
       animation: dti-shimmer 1.5s ease-in-out infinite; }
     .dti-skeleton-lg { width: 42%; }
     .dti-skeleton-sm { width: 68%; height: 8px; }
     @keyframes dti-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
 
-    /* P6 page skeletons: full-layout placeholders painted synchronously before
-       the first fetch resolves. The base Skeleton above remains the small atom. */
-    .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
-    .dti-skel-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
-      animation: dti-shimmer 1.5s ease-in-out infinite; }
-    .dti-skel-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-    .dti-skel-stat { min-height: 64px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel); background: var(--dti-card); }
-    .dti-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
-      gap: 20px; align-items: start; }
-    .dti-skel-main, .dti-skel-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-    .dti-skel-card { padding: 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-card-head { display: flex; align-items: center; gap: 8px; }
-    .dti-skel-chip { width: 42px; height: 14px; border-radius: 999px; background: var(--dti-surface-alt); flex: none; }
-    .dti-skel-filters { display: flex; align-items: center; gap: 8px; }
-    .dti-skel-filter { width: 64px; height: 26px; border-radius: 999px; background: var(--dti-surface-alt); }
-    .dti-skel-search { flex: 1; max-width: 260px; height: 26px; border-radius: 8px; background: var(--dti-surface-alt); }
-    .dti-skel-thead { height: 30px; border-radius: 6px; background: var(--dti-surface-alt); }
-    .dti-skel-trow { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,0.8fr);
-      gap: 10px; align-items: center; padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
+    /* Page skeletons: full-layout placeholders painted synchronously, before the
+       first fetch resolves. Geometry is borrowed from the real classes (a
+       placeholder row carries .dti-task-row or .dti-brief-card); only the paint
+       lives here.
+       The colour is the host's skeleton token on purpose: --dti-surface-alt
+       equals the card background on both themes, so the old flat blocks read as
+       a blank white panel instead of "content is coming". */
+    .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0;
+      --dti-skel-bg: var(--dsw-alias-bg-skeleton, rgba(127, 127, 127, 0.16)); }
+    .dti-skel-block { flex: none; max-width: 100%; height: 10px; border-radius: 4px;
+      background: var(--dti-skel-bg); animation: dti-breathe 1.8s ease-in-out infinite; }
+    /* One polite status for the whole page; the blocks are decorative and carry
+       aria-hidden, so this label is the only thing assistive tech reads. */
+    .dti-skel-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    @keyframes dti-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
+    /* A placeholder row keeps the real row's grid and height, and drops the
+       affordances that would invite a click on nothing. */
+    /* A placeholder row can reuse a class written for a <button>, whose UA
+       default is border-box; a <div> is content-box and would overhang its
+       column. */
+    .dti-skel-row { box-sizing: border-box; cursor: default; pointer-events: none; }
+    .dti-skel-row:hover, .dti-skel-row:focus-within { background: transparent; transform: none; }
+    .dti-skel-lines { display: flex; flex-direction: column; gap: 10px; }
+    .dti-skel-article { display: flex; flex-direction: column; gap: 16px; padding-top: 10px; }
+    /* The report frame's own height, so replacing the placeholder never jumps.
+       border-box, or the padding would push the placeholder 44px past the frame
+       it stands in for. */
+    .dti-skel-frame { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
+      box-sizing: border-box; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-heat { height: 180px; border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-skel-run { padding: 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-detail-head { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; }
-    .dti-skel-body { gap: 12px; }
-    .dti-skel-line-row { display: flex; align-items: center; gap: 14px; }
-    .dti-skel-article { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-article-body { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
     .dti-state-with-error { display: flex; flex-direction: column; gap: 12px; }
-    /* Motion preference is global: every shimmer/pulse stops, not just the base
-       skeleton, otherwise the newer page skeletons would still animate. */
+    /* Motion preference is global: every placeholder stops breathing, including
+       blocks a later layout adds, so nothing shimmers after the user asks it not to. */
     @media (prefers-reduced-motion: reduce) {
-      .dti-skel-bar, [class*="dti-skel"] .dti-skel-bar, .dti-skeleton-bar,
-      .dti-skel-chip, .dti-skel-filter, .dti-skel-search, .dti-skel-thead,
-      .dti-live-dot { animation: none !important; }
+      .dti-skel-block, .dti-skeleton-bar, .dti-live-dot { animation: none !important; }
     }
     .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; position: relative;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
@@ -1215,11 +1278,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     /* Host SegmentedControl exposes no size prop and draws a rounded-rect container
        with no border. Align to CapGen's pill (999px) + hairline border through
        className + structural selectors. The sliding indicator's 4px inset is tied
-       to the host's 4px container padding, so that padding stays untouched and the
-       selected-state colour remains host-controlled. */
+       to the host's 4px container padding, so that padding stays untouched. */
     .dti-root .dti-segmented { border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-pill); }
     .dti-segmented [role="tab"] { border-radius: var(--dti-radius-pill); padding: 0 14px; font-size: 12.5px; }
-    .dti-segmented > span[aria-hidden="true"] { border-radius: var(--dti-radius-pill); }
+    /* The selected tab takes the host's inverse fill: the label colour as the
+       surface, the base colour as its own label — the same pair the host's
+       primary button uses, so the nav and the header action read as one family.
+       Both tokens flip with the theme, so dark mode gets a light block rather
+       than a black one on a black page. The host keeps the slide geometry. */
+    .dti-segmented > span[aria-hidden="true"] {
+      border-radius: var(--dti-radius-pill);
+      background: var(--dti-text);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .03), 0 0 24px rgba(0, 0, 0, .03);
+    }
+    .dti-segmented [role="tab"][aria-selected="true"],
+    .dti-segmented [role="tab"][aria-selected="true"]:hover { color: var(--dti-surface); }
     .dti-empty-title { font-size: 13px; font-weight: 500; color: var(--dti-text-dim); }
     .dti-empty-hint { font-size: 12px; line-height: 18px; color: var(--dti-text-mute); max-width: 420px; }
     .dti-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 14px;
@@ -1627,7 +1700,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const size = cls.includes('dti-btn-sm') ? 'sm' : undefined;
     const rest = { ...props };
     delete rest.className;
-    const keep = cls.split(/\s+/).filter(name => name && !name.startsWith('dti-btn') ).concat(
+    // A call site can opt out of this sheet's paint and keep the host's own
+    // primary look (dti-btn-native). Nothing of ours is appended then, so the
+    // host's fill, radius and states apply untouched.
+    const native = cls.includes('dti-btn-native');
+    const keep = native ? '' : cls.split(/\s+/).filter(name => name && !name.startsWith('dti-btn') ).concat(
+      // `dti-btn` is the page's one stable hook: the stylesheet owns the paint
+      // (pill shape, quiet label, solid accent/danger fill), the host keeps the
+      // structure, size and semantics. That is why these classes survive even
+      // though `variant` already carries the intent.
+      ['dti-btn'],
+      variant === 'primary' ? ['dti-btn-primary'] : [],
       cls.includes('dti-btn-danger') ? ['dti-btn-danger'] : [],
     ).join(' ');
     return h(Button, {
@@ -1806,7 +1889,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     return t('status');
   }
 
-  /** Skeleton placeholder so a slow endpoint does not show an empty page. */
+  /** Small placeholder used by panels that are not a whole page. */
   function Skeleton({ rows }) {
     const count = Number(rows) || 3;
     const parts = [];
@@ -1815,127 +1898,223 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         h('div', { className: 'dti-skeleton-bar dti-skeleton-lg' }),
         h('div', { className: 'dti-skeleton-bar dti-skeleton-sm' })));
     }
-    return h('div', { className: 'dti-skeleton' }, parts);
+    return h('div', { className: 'dti-skeleton', 'aria-hidden': 'true' }, parts);
   }
 
   // ---------------------------------------------------------------------------
-  // P6 page skeletons. Each mirrors the layout it replaces, so the first paint
-  // (synchronous, before any fetch resolves) already has the page's shape.
-  // The base Skeleton above stays as the low-level atom used by small panels.
+  // Page skeletons. Each one mirrors the layout it stands in for by reusing the
+  // real row and panel classes, so a change to a row's padding, grid or height
+  // moves the placeholder with it instead of leaving a stale copy down here.
+  // Only the paint and the dropped interaction affordances are ours.
+  //
+  // The colour is the host's skeleton token: `--dti-surface-alt` equals the card
+  // background on both themes, which is why the old flat blocks read as a blank
+  // white panel instead of "content is coming".
   // ---------------------------------------------------------------------------
-  function SkeletonBar({ width, height }) {
+
+  /** One placeholder bar. Size goes inline; the colour belongs to the theme. */
+  function SkeletonBlock({ width, height, radius, className }) {
     const style = {};
-    if (width) style.width = width;
-    if (height) style.height = height;
-    return h('div', { className: 'dti-skel-bar', style: Object.keys(style).length ? style : undefined });
+    if (width != null) style.width = width;
+    if (height != null) style.height = height;
+    if (radius != null) style.borderRadius = radius;
+    return h('div', {
+      className: 'dti-skel-block' + (className ? ' ' + className : ''),
+      style: Object.keys(style).length ? style : undefined,
+    });
+  }
+
+  /**
+   * Wraps a page skeleton: `aria-busy` marks the region and one polite status
+   * announces loading, while the placeholder blocks stay out of the accessibility
+   * tree instead of reading as a run of empty divs.
+   */
+  function LoadingSkeleton({ children }) {
+    return h('div', { className: 'dti-skel', 'aria-busy': 'true' },
+      h('span', { className: 'dti-skel-label', role: 'status', 'aria-live': 'polite' }, t('loading')),
+      children);
+  }
+
+  /** A placeholder row: real row class for geometry, no pointer affordance. */
+  function SkeletonRow({ className, children }) {
+    return h('div', { className: className + ' dti-skel-row', 'aria-hidden': 'true' }, children);
+  }
+
+  /** Brief card shape, shared by the board page and the report list. */
+  function SkeletonBriefCards({ count }) {
+    const cards = [];
+    for (let index = 0; index < count; index += 1) {
+      cards.push(h(SkeletonRow, { key: 'brief' + index, className: 'dti-brief-card' },
+        h('span', { className: 'dti-brief-top' },
+          h(SkeletonBlock, { width: 22, height: 22, radius: 6 }),
+          h(SkeletonBlock, { width: 52, height: 18, radius: 999 }),
+          h(SkeletonBlock, { width: 44, height: 12 }),
+          h('span', { className: 'dti-brief-spacer' }),
+          h(SkeletonBlock, { width: 48, height: 12 })),
+        h(SkeletonBlock, { width: '62%', height: 16 }),
+        h(SkeletonBlock, { width: '92%', height: 12 }),
+        h(SkeletonBlock, { width: '76%', height: 12 })));
+    }
+    return h('div', { className: 'dti-brief-list' }, cards);
   }
 
   function BoardSkeleton() {
+    // Same three bands as the real board: the filter row over the stat strip,
+    // then the reading column beside the rail.
+    const filters = h('div', { className: 'dti-filter-row dti-board-filter', 'aria-hidden': 'true' },
+      [0, 1, 2].map(index => h(SkeletonBlock, { key: 'filter' + index, width: 62, height: 26, radius: 999 })),
+      h(SkeletonBlock, { width: 92, height: 26, radius: 999 }));
     const stats = [];
-    for (let index = 0; index < 6; index += 1) {
-      stats.push(h('div', { key: 'stat' + index, className: 'dti-skel-stat' },
-        h(SkeletonBar, { width: '44%' }),
-        h(SkeletonBar, { width: '70%', height: 8 })));
+    for (let index = 0; index < 5; index += 1) {
+      // Five counters: the strip is laid out for five, a sixth wrapped alone.
+      stats.push(h('div', { key: 'stat' + index, className: 'dti-stat dti-skel-row', 'aria-hidden': 'true' },
+        h(SkeletonBlock, { width: '46%', height: 11 }),
+        h(SkeletonBlock, { width: '68%', height: 22 }),
+        h(SkeletonBlock, { width: '58%', height: 11 })));
     }
-    const cards = [];
-    for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'card' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
-          h(SkeletonBar, { width: '28%', height: 8 })),
-        h(SkeletonBar, { width: '74%' }),
-        h(SkeletonBar, { width: '94%', height: 8 })));
-    }
-    const side = [];
+    const railChips = [];
     for (let index = 0; index < 3; index += 1) {
-      side.push(h('div', { key: 'side' + index, className: 'dti-skel-card' },
-        h(SkeletonBar, { width: '54%' }),
-        h(SkeletonBar, { width: '82%', height: 8 }),
-        h(SkeletonBar, { width: '66%', height: 8 })));
+      railChips.push(h(SkeletonBlock, { key: 'chip' + index, width: 72, height: 24, radius: 999 }));
     }
-    return h('div', { className: 'dti-skel dti-board-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-stats' }, stats),
-      h('div', { className: 'dti-skel-split' },
-        h('div', { className: 'dti-skel-main' }, cards),
-        h('div', { className: 'dti-skel-side' }, side)));
+    // The rail stacks three panels (health, recent problems, notices). A single
+    // short block left it looking like an empty column next to a full list.
+    const railRows = (prefix, count) => {
+      const rows = [];
+      for (let index = 0; index < count; index += 1) {
+        rows.push(h('div', { key: prefix + index, className: 'dti-health-row' },
+          h(SkeletonBlock, { width: '56%', height: 11 }),
+          h(SkeletonBlock, { width: 44, height: 10, className: 'dti-card-meta' })));
+      }
+      return rows;
+    };
+    const rail = h('aside', { className: 'dti-rail', 'aria-hidden': 'true' },
+      h('div', { className: 'dti-rail-head' },
+        h(SkeletonBlock, { width: 70, height: 12 }),
+        h(SkeletonBlock, { width: 16, height: 12 })),
+      h('div', { className: 'dti-rail-chips' }, railChips),
+      h('div', { className: 'dti-rail-block' },
+        h(SkeletonBlock, { width: '42%', height: 12 }),
+        railRows('issue', 3)),
+      h('div', { className: 'dti-rail-block' },
+        h(SkeletonBlock, { width: '36%', height: 12 }),
+        railRows('next', 3)),
+      h('div', { className: 'dti-rail-block' },
+        h(SkeletonBlock, { width: '32%', height: 12 }),
+        railRows('notice', 2)));
+
+    return h(LoadingSkeleton, null,
+      h('div', { className: 'dti-board-head' },
+        filters,
+        h('div', { className: 'dti-stats dti-stats-full', 'aria-hidden': 'true' }, stats)),
+      h('div', { className: 'dti-split' },
+        h('div', { className: 'dti-split-main' },
+          h('div', { className: 'dti-reports-page' },
+            h('div', { 'aria-hidden': 'true' }, h(SkeletonBriefCards, { count: 5 })))),
+        h('div', { className: 'dti-split-rail' }, rail)));
   }
 
   function TasksSkeleton() {
-    const filters = h('div', { className: 'dti-skel-filters' },
-      [0, 1, 2].map(index => h('span', { key: 'f' + index, className: 'dti-skel-filter' })),
-      h('span', { className: 'dti-skel-search' }));
+    // The real list is a bordered table: one header band, then task rows whose
+    // grid comes from .dti-task-row, the same class the live rows use.
     const rows = [];
     for (let index = 0; index < 6; index += 1) {
-      rows.push(h('div', { key: 'row' + index, className: 'dti-skel-trow' },
-        h('span', { className: 'dti-skel-chip' }),
-        h('span', { className: 'dti-skel-chip' }),
-        h(SkeletonBar, { width: '82%' }),
-        h(SkeletonBar, { width: '64%', height: 8 }),
-        h(SkeletonBar, { width: '58%', height: 8 }),
-        h('span', { className: 'dti-skel-chip' })));
+      rows.push(h(SkeletonRow, { key: 'row' + index, className: 'dti-task-row' },
+        h(SkeletonBlock, { width: 16, height: 16, radius: 4 }),
+        h(SkeletonBlock, { width: 32, height: 32, radius: 8 }),
+        h(SkeletonBlock, { width: '78%', height: 13 }),
+        h(SkeletonBlock, { width: '64%', height: 11 }),
+        h(SkeletonBlock, { width: '56%', height: 11 }),
+        h(SkeletonBlock, { width: 56, height: 22, radius: 999 })));
     }
-    return h('div', { className: 'dti-skel dti-tasks-skeleton', role: 'status', 'aria-label': t('loading') },
-      filters,
-      h('div', { className: 'dti-skel-thead' }),
-      rows);
+    return h(LoadingSkeleton, null,
+      h('div', { className: 'dti-page-body' },
+        h('div', { className: 'dti-filter-row', 'aria-hidden': 'true' },
+          [0, 1, 2].map(index => h(SkeletonBlock, { key: 'chip' + index, width: 58, height: 26, radius: 999 })),
+          h(SkeletonBlock, { width: 220, height: 26, radius: 8 })),
+        h('div', { className: 'dti-table' },
+          // Six cells, like the live header: the grid it sits in has six tracks,
+          // so four blocks would leave the last two columns empty.
+          h('div', { className: 'dti-table-head', 'aria-hidden': 'true' },
+            h(SkeletonBlock, { width: 14, height: 14, radius: 4 }),
+            h(SkeletonBlock, { width: 24, height: 12 }),
+            h(SkeletonBlock, { width: '70%', height: 11 }),
+            h(SkeletonBlock, { width: '64%', height: 11 }),
+            h(SkeletonBlock, { width: '58%', height: 11 }),
+            h(SkeletonBlock, { width: 44, height: 11 })),
+          rows)));
+  }
+
+  /**
+   * One run row placeholder. It mirrors RunRow's own nesting — .dti-run-summary
+   * carries the padding, .dti-run-main holds the title and meta lines — because
+   * .dti-card.dti-run-row sets padding: 0 for the live row's inner layout.
+   */
+  function SkeletonRunRow() {
+    return h(SkeletonRow, { className: 'dti-card dti-run-row' },
+      h('div', { className: 'dti-run-summary' },
+        h('div', { className: 'dti-run-main' },
+          h('div', { className: 'dti-run-titleline' },
+            h(SkeletonBlock, { width: 168, height: 12 }),
+            h(SkeletonBlock, { width: 52, height: 16, radius: 999 })),
+          h('div', { className: 'dti-run-metaline' },
+            h(SkeletonBlock, { width: 86, height: 10 }),
+            h(SkeletonBlock, { width: 58, height: 10 }),
+            h(SkeletonBlock, { width: 104, height: 10 }))),
+        h('div', { className: 'dti-run-headactions' },
+          h(SkeletonBlock, { width: 64, height: 26, radius: 999 }))));
   }
 
   function RunsSkeleton() {
-    const rows = [];
+    // Only the run list is placeholder. The calendar and the filter chips above
+    // read their own endpoints and are already painted, so a placeholder for
+    // them would paint a second, fake copy underneath the real thing.
+    const runRows = [];
     for (let index = 0; index < 5; index += 1) {
-      rows.push(h('div', { key: 'run' + index, className: 'dti-skel-run' },
-        h('div', { className: 'dti-skel-card-head' },
-          h(SkeletonBar, { width: '26%' }),
-          h('span', { className: 'dti-skel-chip' })),
-        h(SkeletonBar, { width: '88%', height: 8 })));
+      runRows.push(h(SkeletonRunRow, { key: 'run' + index }));
     }
-    return h('div', { className: 'dti-skel dti-runs-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-heat' }),
-      rows);
+    return h(LoadingSkeleton, null,
+      h('div', { className: 'dti-run-flat', 'aria-hidden': 'true' }, runRows));
   }
 
   function ReportsSkeleton() {
-    const cards = [];
-    for (let index = 0; index < 4; index += 1) {
-      cards.push(h('div', { key: 'report' + index, className: 'dti-skel-card' },
-        h('div', { className: 'dti-skel-card-head' },
-          h('span', { className: 'dti-skel-chip' }),
-          h(SkeletonBar, { width: '22%', height: 8 })),
-        h(SkeletonBar, { width: '68%', height: 12 }),
-        h(SkeletonBar, { width: '96%', height: 8 }),
-        h(SkeletonBar, { width: '84%', height: 8 })));
-    }
-    return h('div', { className: 'dti-skel dti-reports-skeleton', role: 'status', 'aria-label': t('loading') }, cards);
+    return h(LoadingSkeleton, null,
+      h('div', { className: 'dti-reports-page' },
+        h('div', { 'aria-hidden': 'true' }, h(SkeletonBriefCards, { count: 4 }))));
   }
 
   function DetailSkeleton() {
-    const lines = [];
+    // Serves both detail panes: the runs tab lists run rows, the notices tab
+    // lists notice rows under the same short head.
+    const rows = [];
     for (let index = 0; index < 4; index += 1) {
-      lines.push(h('div', { key: 'line' + index, className: 'dti-skel-line-row' },
-        h(SkeletonBar, { width: '18%', height: 8 }),
-        h(SkeletonBar, { width: index % 2 === 0 ? '72%' : '58%', height: 8 })));
+      rows.push(h(SkeletonRunRow, { key: 'line' + index }));
     }
-    return h('div', { className: 'dti-skel dti-detail-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-detail-head' },
-        h(SkeletonBar, { width: '16%', height: 8 }),
-        h(SkeletonBar, { width: '48%', height: 16 }),
-        h(SkeletonBar, { width: '64%', height: 8 })),
-      h('div', { className: 'dti-skel-card dti-skel-body' }, lines));
+    return h(LoadingSkeleton, null, h('div', { className: 'dti-detail-pane' }, rows));
   }
 
   function ReportViewSkeleton() {
-    const lines = [];
-    const widths = ['96%', '92%', '88%', '94%', '70%', '90%', '54%'];
-    for (let index = 0; index < widths.length; index += 1) {
-      lines.push(h(SkeletonBar, { key: 'p' + index, width: widths[index], height: 9 }));
-    }
-    return h('div', { className: 'dti-skel dti-reportview-skeleton', role: 'status', 'aria-label': t('loading') },
-      h('div', { className: 'dti-skel-article' },
-        h(SkeletonBar, { width: '58%', height: 18 }),
-        h(SkeletonBar, { width: '28%', height: 8 }),
-        h('div', { className: 'dti-skel-article-body' }, lines)));
+    // Holds the frame's own height so the page does not jump when the report
+    // document replaces the placeholder.
+    // Paragraphs, not one block of bars: a tall panel with a few lines pinned to
+    // the top reads as a rendering bug, and a reader expects prose to fill it.
+    const paragraphs = [
+      ['96%', '92%', '88%', '94%', '70%'],
+      ['93%', '78%', '91%', '88%', '62%'],
+      ['94%', '84%', '90%', '72%', '95%', '68%'],
+      ['92%', '86%', '94%', '58%'],
+      ['90%', '96%', '82%', '93%', '66%'],
+      ['94%', '88%', '60%'],
+    ];
+    const groups = paragraphs.map((widths, group) =>
+      h('div', { key: 'para' + group, className: 'dti-skel-lines' },
+        widths.map((width, index) =>
+          h(SkeletonBlock, { key: 'p' + group + '-' + index, width, height: 9 }))));
+    return h(LoadingSkeleton, null,
+      h('div', { className: 'dti-report-frame dti-report-frame-page dti-skel-frame', 'aria-hidden': 'true' },
+        h(SkeletonBlock, { width: '46%', height: 20 }),
+        h(SkeletonBlock, { width: '24%', height: 8 }),
+        h('div', { className: 'dti-skel-article' }, groups)));
   }
-
   /**
    * Plain-text editor matching CapGen's PlainTextEditor: a contenteditable that
    * syncs from `value` when not focused, enforces maxLength, pastes as plain
@@ -4462,7 +4641,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); setOpenTaskRequest(null); },
           })),
         h('div', { className: 'dti-page-actions' },
-          h(UiButton, { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
+          h(UiButton, { className: 'dti-btn dti-btn-primary dti-btn-native', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h('div', { className: 'dti-page-scroll' },
         h('div', { className: 'dti-page-inner' },

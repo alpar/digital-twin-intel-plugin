@@ -14,6 +14,16 @@ import { toTaskRowDetailed } from '../plugin-page/data.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
+/**
+ * The live table header, not the skeleton that mirrors it. The page skeleton
+ * reuses `dti-table-head` on purpose (that is what keeps its geometry honest),
+ * so the live header is the last occurrence before the row loop it labels.
+ */
+function liveHead(page) {
+  const loopIdx = page.indexOf('for (const task of tasks.slice(0, shown))')
+  return page.slice(page.lastIndexOf("className: 'dti-table-head'", loopIdx), loopIdx)
+}
+
 function res() {
   return { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v }, end(b) { this.body = b } }
 }
@@ -215,7 +225,7 @@ test('the bulk bar only renders when something is selected', async () => {
 
 test('the table header lines up with the five row columns', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks.slice(0, shown))'))
+  const head = liveHead(page)
   // The row grid reserves a 24px pick column first; the header needs the same
   // empty cell or every label sits one column left of its data.
   const cells = (head.match(/h\('span'/g) || []).length
@@ -736,7 +746,7 @@ test('task row menu is an icon menu and the row has no inline pause button', asy
 
 test('task list mirrors the reference columns: task, schedule, next run, status', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const head = page.slice(page.indexOf("className: 'dti-table-head'"), page.indexOf('for (const task of tasks.slice(0, shown))'))
+  const head = liveHead(page)
   assert.ok(head.includes("t('taskCol')") && head.includes("t('scheduleCol')") && head.includes("t('nextRunCol')") && head.includes("t('status')"),
     'header must label task / schedule / next run / status')
   assert.ok(page.includes("className: 'dti-task-iconcell'"), 'each row leads with a category icon tile')

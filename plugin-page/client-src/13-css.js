@@ -1,42 +1,39 @@
-    /* P6 page skeletons: full-layout placeholders painted synchronously before
-       the first fetch resolves. The base Skeleton above remains the small atom. */
-    .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
-    .dti-skel-bar { height: 10px; border-radius: 4px; background: var(--dti-surface-alt);
-      animation: dti-shimmer 1.5s ease-in-out infinite; }
-    .dti-skel-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-    .dti-skel-stat { min-height: 64px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel); background: var(--dti-card); }
-    .dti-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
-      gap: 20px; align-items: start; }
-    .dti-skel-main, .dti-skel-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-    .dti-skel-card { padding: 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-card-head { display: flex; align-items: center; gap: 8px; }
-    .dti-skel-chip { width: 42px; height: 14px; border-radius: 999px; background: var(--dti-surface-alt); flex: none; }
-    .dti-skel-filters { display: flex; align-items: center; gap: 8px; }
-    .dti-skel-filter { width: 64px; height: 26px; border-radius: 999px; background: var(--dti-surface-alt); }
-    .dti-skel-search { flex: 1; max-width: 260px; height: 26px; border-radius: 8px; background: var(--dti-surface-alt); }
-    .dti-skel-thead { height: 30px; border-radius: 6px; background: var(--dti-surface-alt); }
-    .dti-skel-trow { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,0.8fr);
-      gap: 10px; align-items: center; padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
+    /* Page skeletons: full-layout placeholders painted synchronously, before the
+       first fetch resolves. Geometry is borrowed from the real classes (a
+       placeholder row carries .dti-task-row or .dti-brief-card); only the paint
+       lives here.
+       The colour is the host's skeleton token on purpose: --dti-surface-alt
+       equals the card background on both themes, so the old flat blocks read as
+       a blank white panel instead of "content is coming". */
+    .dti-skel { display: flex; flex-direction: column; gap: 14px; padding: 6px 0;
+      --dti-skel-bg: var(--dsw-alias-bg-skeleton, rgba(127, 127, 127, 0.16)); }
+    .dti-skel-block { flex: none; max-width: 100%; height: 10px; border-radius: 4px;
+      background: var(--dti-skel-bg); animation: dti-breathe 1.8s ease-in-out infinite; }
+    /* One polite status for the whole page; the blocks are decorative and carry
+       aria-hidden, so this label is the only thing assistive tech reads. */
+    .dti-skel-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    @keyframes dti-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
+    /* A placeholder row keeps the real row's grid and height, and drops the
+       affordances that would invite a click on nothing. */
+    /* A placeholder row can reuse a class written for a <button>, whose UA
+       default is border-box; a <div> is content-box and would overhang its
+       column. */
+    .dti-skel-row { box-sizing: border-box; cursor: default; pointer-events: none; }
+    .dti-skel-row:hover, .dti-skel-row:focus-within { background: transparent; transform: none; }
+    .dti-skel-lines { display: flex; flex-direction: column; gap: 10px; }
+    .dti-skel-article { display: flex; flex-direction: column; gap: 16px; padding-top: 10px; }
+    /* The report frame's own height, so replacing the placeholder never jumps.
+       border-box, or the padding would push the placeholder 44px past the frame
+       it stands in for. */
+    .dti-skel-frame { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
+      box-sizing: border-box; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-heat { height: 180px; border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); }
-    .dti-skel-run { padding: 14px; display: flex; flex-direction: column; gap: 9px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-detail-head { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; }
-    .dti-skel-body { gap: 12px; }
-    .dti-skel-line-row { display: flex; align-items: center; gap: 14px; }
-    .dti-skel-article { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
-    .dti-skel-article-body { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
     .dti-state-with-error { display: flex; flex-direction: column; gap: 12px; }
-    /* Motion preference is global: every shimmer/pulse stops, not just the base
-       skeleton, otherwise the newer page skeletons would still animate. */
+    /* Motion preference is global: every placeholder stops breathing, including
+       blocks a later layout adds, so nothing shimmers after the user asks it not to. */
     @media (prefers-reduced-motion: reduce) {
-      .dti-skel-bar, [class*="dti-skel"] .dti-skel-bar, .dti-skeleton-bar,
-      .dti-skel-chip, .dti-skel-filter, .dti-skel-search, .dti-skel-thead,
-      .dti-live-dot { animation: none !important; }
+      .dti-skel-block, .dti-skeleton-bar, .dti-live-dot { animation: none !important; }
     }
     .dti-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; position: relative;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
@@ -471,11 +468,21 @@
     /* Host SegmentedControl exposes no size prop and draws a rounded-rect container
        with no border. Align to CapGen's pill (999px) + hairline border through
        className + structural selectors. The sliding indicator's 4px inset is tied
-       to the host's 4px container padding, so that padding stays untouched and the
-       selected-state colour remains host-controlled. */
+       to the host's 4px container padding, so that padding stays untouched. */
     .dti-root .dti-segmented { border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-pill); }
     .dti-segmented [role="tab"] { border-radius: var(--dti-radius-pill); padding: 0 14px; font-size: 12.5px; }
-    .dti-segmented > span[aria-hidden="true"] { border-radius: var(--dti-radius-pill); }
+    /* The selected tab takes the host's inverse fill: the label colour as the
+       surface, the base colour as its own label — the same pair the host's
+       primary button uses, so the nav and the header action read as one family.
+       Both tokens flip with the theme, so dark mode gets a light block rather
+       than a black one on a black page. The host keeps the slide geometry. */
+    .dti-segmented > span[aria-hidden="true"] {
+      border-radius: var(--dti-radius-pill);
+      background: var(--dti-text);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .03), 0 0 24px rgba(0, 0, 0, .03);
+    }
+    .dti-segmented [role="tab"][aria-selected="true"],
+    .dti-segmented [role="tab"][aria-selected="true"]:hover { color: var(--dti-surface); }
     .dti-empty-title { font-size: 13px; font-weight: 500; color: var(--dti-text-dim); }
     .dti-empty-hint { font-size: 12px; line-height: 18px; color: var(--dti-text-mute); max-width: 420px; }
     .dti-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 14px;

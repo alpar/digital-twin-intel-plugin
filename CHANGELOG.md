@@ -2,6 +2,39 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.1.0] - 2026-12-11
+
+### 骨架屏重构：白板占位块改为可见的布局镜像
+
+慢接口下整屏是一块白板：占位块取了与卡片同色的 `--dti-surface-alt`（暗色下等于页面底色），只有 10px 细条带动画，chip、表头、日历块全是静止平涂。改法对齐 CapGen 的 `SkeletonBlock` + `LoadingSkeleton`。
+
+- **统一颜色与动效**：新增 `.dti-skel-block`，底色取宿主 `--dsw-alias-bg-skeleton`（亮 4% 黑／暗 8% 白），全部块 1.8s 呼吸，不再只有细条在动；小面板的 `.dti-skeleton-bar` 同步改色
+- **骨架行复用真实行类**：任务行用 `.dti-task-row`、简报卡用 `.dti-brief-card`、统计卡用 `.dti-stat`、运行行用 `.dti-run-row` + `.dti-run-summary`、页面分栏用 `.dti-split`，几何随真实组件走，不再手抄网格；实测任务骨架行 79–80px、运行行 57px，与真实行一致
+- **删掉手抄副本**：`.dti-skel-trow`、`-chip`、`-thead`、`-heat`、`-article` 等 18 条样式与对应结构下线
+- **修统计条多渲染一块**：原来 6 块，真实只有 5 张卡，第 6 块换行成孤块
+- **运行页不再画假日历**：日历与筛选各自渲染，骨架只补运行行；原先骨架又画了一份日历，还把网格撑成整屏
+- **无障碍**：容器 `aria-busy`，一条视觉隐藏的 `role=status` 播报加载，装饰块统一 `aria-hidden`
+- **报告阅读页**：骨架按 `calc(100vh - 150px)` 占位（带 border-box），带边框卡片与分段正文，切换 iframe 时不再跳高
+- **修占位卡溢出压到侧栏**：`.dti-brief-card` 原本只给 `<button>` 用（UA 默认 border-box），骨架拿 `<div>` 复用后 100% 宽度算上 padding 多出 30px，盖住右侧栏。给该类显式声明 `box-sizing: border-box`，`.dti-skel-row` 另加兜底
+- **侧栏骨架补足三段**：原来只有一个短块（133px），改成健康/最近问题/通知三组，接近真实栏高
+
+### 按钮体系对齐 CapGen 的 .capital-automation-btn
+
+宿主 Button 的 primary 是近黑实心（`rgb(15,17,21)`），outline 的次要按钮用近黑字，危险按钮是描边红字；与筛选胶囊放在一起是两套语言。按 CapGen 的按钮规则统一。
+
+- **主按钮取筛选组件的深色块**：`background: var(--dti-business)` + 字色 `var(--dti-surface)`，与运行列表选中态的计数徽章同款；hover 用 `filter: brightness(1.08)` 提亮而不换色，并带 CapGen 那层 `inset 0 1px 0 rgba(255,255,255,.16)` 顶部高光与投影
+- **胶囊化**：全部按钮统一 `border-radius: 999px`，与筛选胶囊、Tag 同一形状语言。高度与内边距仍归宿主（36/28px），避免布局跳动
+- **次要按钮降为安静态**：透明底 + `.5px` 发丝边框 + `--dti-text-dim` 字，hover 才用 `--dti-hover` 底与正文色。宿主 outline 的近黑字与主按钮抢注意力
+- **危险按钮改实心**：`--dti-err` 填充 + 底色字 + 同款高光，hover `brightness(1.08)`。原来只是红字描边，误点前没有视觉门槛
+- **禁用态**：`opacity: .42`，与 CapGen 一致
+- **`dti-btn` 成为稳定钩子**：`UiButton` 不再把所有 `dti-btn*` 类剥掉，保留 `dti-btn` 供样式表着色；变体语义仍由宿主 `variant` 承载。不新增 `.dti-btn` 基类规则（该守卫测试仍守着「宿主管结构」这条）
+- **页头主 CTA 走宿主原生**：`UiButton` 增加 `dti-btn-native` 开关，命中时不追加任何本页的类，宿主 primary 的填充、圆角与状态原样生效。右上角「新建任务」用它，回到宿主的近黑实心 `rgb(15,17,21)` + 12px 圆角；模板卡「+ 添加」、运行行「打开 session」等仍是品牌蓝胶囊
+- **顶部导航选中项改反色填充**：宿主 SegmentedControl 的滑块是白底（暗色为深灰底），选中文字近黑，与页头近黑主按钮不是一套。改为 `background: var(--dti-text)` + 选中字 `var(--dti-surface)`，即 label 色作底、底色作字，与宿主 primary 同一对 token；亮色得黑底白字，暗色自动反成白底深字。滑块几何与滑动动画仍由宿主控制
+
+实测：主按钮 `rgb(65,118,230)`、hover `filter: brightness(1.08)`；次要按钮 `rgb(97,102,107)` + 透明底；两者圆角均为 999px。682 项测试通过，评分 111/111。
+
+测试：682 通过；`tasks-page` 的表头切片改锚到真实表头（骨架复用同名类）。评分 111/111。
+
 ## [1.0.7] - 2026-12-11
 
 ### 核验脚本去重：双向误判改为三档判定
