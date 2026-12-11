@@ -1,12 +1,34 @@
   /**
    * One recorded failure. A message long enough to explain the failure is worth
-   * showing in full, but it must not push the list apart: it collapses to two
-   * lines and expands on click. The call target names what the run tried to do.
+   * showing in full, but it must not push the list apart: it collapses to one
+   * line, with the expand control on that same line, and expands on click. The
+   * call target names what the run tried to do.
    */
   /**
    * Lifecycle notes are ours, so we say them in the reader's language. A tool
    * failure keeps its technical message: it names the command or path that broke.
    */
+  /**
+   * Records written before the digest dropped its header still start with a
+   * bracketed count and section labels. The list folds the message to one line,
+   * so those labels would be the only thing the reader sees: drop them here so
+   * old runs read the same as new ones.
+   */
+  function stripLegacyDigest(text) {
+    const lines = text.split('\n');
+    const legacy = lines.some(line => /^\s*〔.*〕\s*$/.test(line));
+    if (!legacy) return text;
+    const kept = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^〔.*〕$/.test(trimmed)) continue;
+      if (/^(关键行|开头|末尾)：$/.test(trimmed)) continue;
+      kept.push(trimmed.replace(/^·\s*/, ''));
+    }
+    const out = kept.join('\n').trim();
+    return out || text;
+  }
+
   function runErrorText(item) {
     const code = String((item && item.code) || '');
     if (code === 'NO_ARTIFACT') return t('runErrNoArtifact');
@@ -14,7 +36,7 @@
     if (code === 'unknown_after_restart') return t('runErrUnknownRestart');
     if (code === 'recovered_after_restart') return t('runErrRecovered', { status: String((item && item.status) || '') });
     if (code === 'SKIPPED_OVERLAP') return t('runErrSkippedOverlap');
-    return String((item && item.message) || '');
+    return stripLegacyDigest(String((item && item.message) || ''));
   }
 
   function ErrorRow({ item }) {
@@ -27,14 +49,15 @@
         h('span', { className: 'dti-run-errorhead' },
           item.tool ? h('span', { className: 'dti-run-errortool' }, item.tool) : null,
           item.call ? h('span', { className: 'dti-run-errorcall', title: item.call }, item.call) : null),
-        h('span', {
-          className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
-          onClick: long ? () => setOpen(value => !value) : undefined,
-          title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
-        }, message),
-        long ? h('button', {
-          className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
-        }, open ? t('collapseError') : t('expandError')) : null),
+        h('span', { className: 'dti-run-errorline' },
+          h('span', {
+            className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
+            onClick: long ? () => setOpen(value => !value) : undefined,
+            title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
+          }, message),
+          long ? h('button', {
+            className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
+          }, open ? t('collapseError') : t('expandError')) : null)),
       item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
   }
 

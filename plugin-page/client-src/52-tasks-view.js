@@ -34,14 +34,21 @@
         setError(e && e.message ? e.message : t('cancelFailed'));
       } finally { setBusy(false); }
     };
+    // The board shows the same strip but has no task-detail pane of its own:
+    // without a handler the name is text and the detail action is omitted,
+    // instead of painting a button that goes nowhere.
+    const open = typeof onOpen === 'function' ? onOpen : null;
+    const title = task.title || task.id;
     return h('div', { className: 'dti-running-row' },
       h('span', { className: 'dti-running-live' },
         h('span', { className: 'dti-live-dot', 'aria-hidden': 'true' }),
         t('runningNow')),
-      h('button', {
-        type: 'button', className: 'dti-running-title',
-        onClick: () => { onOpen && onOpen(); },
-      }, task.title || task.id),
+      open
+        ? h('button', {
+            type: 'button', className: 'dti-running-title',
+            onClick: () => { open(); },
+          }, title)
+        : h('span', { className: 'dti-running-title dti-running-title-static' }, title),
       meta ? h('span', { className: 'dti-running-meta' }, meta) : null,
       h('div', { className: 'dti-running-actions' },
         h(UiButton, {
@@ -49,13 +56,66 @@
           disabled: busy || sessionId.length === 0,
           onClick: cancel,
         }, busy ? '…' : t('runCancel')),
-        h(UiButton, {
+        open ? h(UiButton, {
           className: 'dti-btn dti-btn-sm', type: 'button',
-          onClick: event => { if (event) event.stopPropagation(); onOpen && onOpen(); },
-        }, t('detail'))));
+          onClick: event => { if (event) event.stopPropagation(); open(); },
+        }, t('detail')) : null));
   }
 
-  function TasksView({ version, onRefresh, onOpenSession }) {
+  /**
+   * The live-task strip: one row per running task, shared by the tasks page and
+   * the board.
+   *
+   * The caller owns the data. The tasks page already holds the full task list,
+   * so it passes it in; the board mounts `RunningTasksPanel`, which reads the
+   * same cached `/tasks` endpoint — one contract, one cancel action, and no
+   * second definition of "running" to drift out of sync.
+   */
+  function RunningTasksList({ tasks, onOpen, onRefresh }) {
+    const running = (Array.isArray(tasks) ? tasks : []).filter(task => task && task.running);
+    if (running.length === 0) return null;
+    // No heading: the live rows already say "running" in the badge, and a
+    // heading spent a line of vertical space above every list.
+    return h('div', { className: 'dti-running-panel' },
+      h('div', { className: 'dti-running-list' },
+        running.map(task => h(RunningTaskRow, {
+          key: task.id,
+          task,
+          onCancel: () => { onRefresh && onRefresh(); },
+          onOpen: typeof onOpen === 'function' ? () => onOpen(task) : undefined,
+        }))));
+  }
+
+  /**
+   * The page-level live strip.
+   *
+   * `/tasks` is the same key the tasks page reads, so the browser cache serves
+   * it once. Two things move the strip without a page-level version bump: a
+   * cancel (local tick) and a run starting anywhere else — scheduler, another
+   * tab, or the "run now" action. The second is why this polls: a run that
+   * starts while the user is looking at the page must appear on its own, not
+   * only after a tab switch. A hidden page skips the request; in-flight
+   * dedupe in `fetchPage` keeps this from doubling the tasks page's own read.
+   */
+  function RunningTasksPanel({ version, onOpen }) {
+    const [tick, setTick] = React.useState(0);
+    React.useEffect(() => {
+      const timer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        setTick(value => value + 1);
+      }, 5000);
+      return () => clearInterval(timer);
+    }, []);
+    const state = useEndpoint('/tasks', Number(version || 0) + tick);
+    const tasks = Array.isArray(state.data && state.data.tasks) ? state.data.tasks : [];
+    return h(RunningTasksList, {
+      tasks,
+      onOpen,
+      onRefresh: () => setTick(value => value + 1),
+    });
+  }
+
+  function TasksView({ version, onRefresh, onOpenSession, openTaskRequest }) {
     const state = useEndpoint('/tasks', version);
     // The open detail keeps only the id it was opened from, plus the row as it
     // looked then. Holding the row alone froze a snapshot: autosave bumps
@@ -91,6 +151,20 @@
     };
     // Any change to what is visible starts again from the first page.
     React.useEffect(() => { setShown(pageSize); }, [filter, query, sortBy]);
+    // The live strip lives in the page shell, so opening a task from it is a
+    // page-level request. Each request carries its own stamp: consume it once,
+    // so a refetch cannot reopen the task, yet clicking details again does.
+    const handledRequest = React.useRef(0);
+    React.useEffect(() => {
+      const request = openTaskRequest;
+      const at = Number(request && request.at || 0);
+      if (!request || !at || handledRequest.current === at) return;
+      const rows = Array.isArray(state.data?.tasks) ? state.data.tasks : [];
+      const found = rows.find(row => String(row.id) === String(request.id));
+      if (!found) return;
+      handledRequest.current = at;
+      setOpen(found);
+    }, [openTaskRequest, state.data]);
     if (open) {
       // Resolve the row from the freshest list the view already holds, so an
       // autosave that bumps `version` reaches the detail too. The copied row
@@ -111,20 +185,7 @@
       h(StateBlock, { state, onRetry: () => location.reload(), skeleton: h(TasksSkeleton) }, data => {
         if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
         const all = Array.isArray(data.tasks) ? data.tasks : [];
-        const running = all.filter(task => task.running);
         const bodyParts = [];
-        if (running.length > 0) {
-          // One row per live task, each carrying its own actions. A single
-          // joined sentence told the user a run was happening but left no way
-          // to act on it; the run page had cancel, this list did not.
-          bodyParts.push(h('div', { className: 'dti-running-list' },
-            running.map(task => h(RunningTaskRow, {
-              key: task.id,
-              task,
-              onCancel: () => { onRefresh && onRefresh(); },
-              onOpen: () => setOpen(task),
-            }))));
-        }
         if (all.length === 0) {
           // Graded empty state: a first-time user needs a next step, not a
           // sentence. Templates below are the fastest path; otherwise create.

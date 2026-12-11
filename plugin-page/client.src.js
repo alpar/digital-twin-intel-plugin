@@ -370,13 +370,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
         --dti-field: var(--dsw-alias-bg-layer-1); }
     }
-    .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; min-height: 0; box-sizing: border-box;
-      width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 0; }
+    /* CapGen's split: the page box spans the window so the scrollbar sits at
+       the screen edge, while the head and the content keep a centred 1080px
+       column. The report detail is the exception — it reads as one document,
+       so its scroll stays on the narrow column (see .dti-page-narrow). */
+    .dti-page { display: flex; flex-direction: column; gap: 0; height: 100%; min-height: 0; box-sizing: border-box; width: 100%; }
     /* Title + nav header stays put; only the body beneath it scrolls. */
-    .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column;
-      gap: 18px; padding-bottom: 72px; scrollbar-width: none; -ms-overflow-style: none; }
-    .dti-page-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    .dti-page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
+    .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+      scrollbar-width: thin; overscroll-behavior: contain; }
+    .dti-page-inner { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
+      padding: 18px clamp(20px, 3vw, 36px) 72px; display: flex; flex-direction: column; gap: 18px; }
+    /* Report detail keeps its scrollbar on the reading column. */
+    .dti-page-narrow .dti-page-scroll { width: min(1080px, 100%); margin: 0 auto; }
+    .dti-page-head { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
+      padding: 20px clamp(20px, 3vw, 36px) 0;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
     .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
@@ -667,12 +675,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-run-errordot { width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--dti-warn); flex: none; }
     .dti-run-error[data-severity="error"] .dti-run-errordot { background: var(--dti-err); }
     .dti-run-errorbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .dti-run-errorhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-    .dti-run-errortool { color: var(--dti-text); font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .dti-run-errorcall { color: var(--dti-caption); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-    .dti-run-errormessage { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-    .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-    .dti-run-errormore { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; cursor: pointer; }
+    .dti-run-errorhead { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
+    .dti-run-errortool { flex: none; color: var(--dti-text); font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .dti-run-errorcall { flex: 1 1 auto; min-width: 0; color: var(--dti-caption); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .dti-run-errorline { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+    .dti-run-errormessage { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    .dti-run-errormore { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
     .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
@@ -693,6 +702,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
     .dti-running-title:hover { color: var(--dti-business); }
     .dti-running-title:focus-visible { outline: 2px solid var(--dti-business); outline-offset: 2px; border-radius: 4px; }
+    /* The shared strip: the board mounts it above the reports, so it carries
+       its own label and spacing; the list itself keeps the panel look. */
+    .dti-running-panel { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .dti-running-panel .dti-running-list { margin-bottom: 0; }
+    /* The live strip is page-level (every tab, like the error banner). It owns
+       no bottom margin; when a banner sits directly above it, the pair reads
+       tighter than the shell's 18px rhythm. Without a banner it keeps the
+       normal gap. */
+    .dti-live-strip .dti-running-panel { margin-bottom: 0; }
+    .dti-banner + .dti-live-strip { margin-top: -8px; }
+    .dti-running-title-static { cursor: default; }
+    .dti-running-title-static:hover { color: var(--dti-text); }
     .dti-running-meta { color: var(--dti-caption); font-size: 12px; white-space: nowrap; }
     .dti-running-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
     @media (prefers-reduced-motion: reduce) { .dti-live-dot { animation: none; } }
@@ -3475,14 +3496,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         setError(e && e.message ? e.message : t('cancelFailed'));
       } finally { setBusy(false); }
     };
+    // The board shows the same strip but has no task-detail pane of its own:
+    // without a handler the name is text and the detail action is omitted,
+    // instead of painting a button that goes nowhere.
+    const open = typeof onOpen === 'function' ? onOpen : null;
+    const title = task.title || task.id;
     return h('div', { className: 'dti-running-row' },
       h('span', { className: 'dti-running-live' },
         h('span', { className: 'dti-live-dot', 'aria-hidden': 'true' }),
         t('runningNow')),
-      h('button', {
-        type: 'button', className: 'dti-running-title',
-        onClick: () => { onOpen && onOpen(); },
-      }, task.title || task.id),
+      open
+        ? h('button', {
+            type: 'button', className: 'dti-running-title',
+            onClick: () => { open(); },
+          }, title)
+        : h('span', { className: 'dti-running-title dti-running-title-static' }, title),
       meta ? h('span', { className: 'dti-running-meta' }, meta) : null,
       h('div', { className: 'dti-running-actions' },
         h(UiButton, {
@@ -3490,13 +3518,66 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           disabled: busy || sessionId.length === 0,
           onClick: cancel,
         }, busy ? '…' : t('runCancel')),
-        h(UiButton, {
+        open ? h(UiButton, {
           className: 'dti-btn dti-btn-sm', type: 'button',
-          onClick: event => { if (event) event.stopPropagation(); onOpen && onOpen(); },
-        }, t('detail'))));
+          onClick: event => { if (event) event.stopPropagation(); open(); },
+        }, t('detail')) : null));
   }
 
-  function TasksView({ version, onRefresh, onOpenSession }) {
+  /**
+   * The live-task strip: one row per running task, shared by the tasks page and
+   * the board.
+   *
+   * The caller owns the data. The tasks page already holds the full task list,
+   * so it passes it in; the board mounts `RunningTasksPanel`, which reads the
+   * same cached `/tasks` endpoint — one contract, one cancel action, and no
+   * second definition of "running" to drift out of sync.
+   */
+  function RunningTasksList({ tasks, onOpen, onRefresh }) {
+    const running = (Array.isArray(tasks) ? tasks : []).filter(task => task && task.running);
+    if (running.length === 0) return null;
+    // No heading: the live rows already say "running" in the badge, and a
+    // heading spent a line of vertical space above every list.
+    return h('div', { className: 'dti-running-panel' },
+      h('div', { className: 'dti-running-list' },
+        running.map(task => h(RunningTaskRow, {
+          key: task.id,
+          task,
+          onCancel: () => { onRefresh && onRefresh(); },
+          onOpen: typeof onOpen === 'function' ? () => onOpen(task) : undefined,
+        }))));
+  }
+
+  /**
+   * The page-level live strip.
+   *
+   * `/tasks` is the same key the tasks page reads, so the browser cache serves
+   * it once. Two things move the strip without a page-level version bump: a
+   * cancel (local tick) and a run starting anywhere else — scheduler, another
+   * tab, or the "run now" action. The second is why this polls: a run that
+   * starts while the user is looking at the page must appear on its own, not
+   * only after a tab switch. A hidden page skips the request; in-flight
+   * dedupe in `fetchPage` keeps this from doubling the tasks page's own read.
+   */
+  function RunningTasksPanel({ version, onOpen }) {
+    const [tick, setTick] = React.useState(0);
+    React.useEffect(() => {
+      const timer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        setTick(value => value + 1);
+      }, 5000);
+      return () => clearInterval(timer);
+    }, []);
+    const state = useEndpoint('/tasks', Number(version || 0) + tick);
+    const tasks = Array.isArray(state.data && state.data.tasks) ? state.data.tasks : [];
+    return h(RunningTasksList, {
+      tasks,
+      onOpen,
+      onRefresh: () => setTick(value => value + 1),
+    });
+  }
+
+  function TasksView({ version, onRefresh, onOpenSession, openTaskRequest }) {
     const state = useEndpoint('/tasks', version);
     // The open detail keeps only the id it was opened from, plus the row as it
     // looked then. Holding the row alone froze a snapshot: autosave bumps
@@ -3532,6 +3613,20 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     };
     // Any change to what is visible starts again from the first page.
     React.useEffect(() => { setShown(pageSize); }, [filter, query, sortBy]);
+    // The live strip lives in the page shell, so opening a task from it is a
+    // page-level request. Each request carries its own stamp: consume it once,
+    // so a refetch cannot reopen the task, yet clicking details again does.
+    const handledRequest = React.useRef(0);
+    React.useEffect(() => {
+      const request = openTaskRequest;
+      const at = Number(request && request.at || 0);
+      if (!request || !at || handledRequest.current === at) return;
+      const rows = Array.isArray(state.data?.tasks) ? state.data.tasks : [];
+      const found = rows.find(row => String(row.id) === String(request.id));
+      if (!found) return;
+      handledRequest.current = at;
+      setOpen(found);
+    }, [openTaskRequest, state.data]);
     if (open) {
       // Resolve the row from the freshest list the view already holds, so an
       // autosave that bumps `version` reaches the detail too. The copied row
@@ -3552,20 +3647,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       h(StateBlock, { state, onRetry: () => location.reload(), skeleton: h(TasksSkeleton) }, data => {
         if (data && data.unavailable) return h(Empty, { title: t('scheduleUnavailable') });
         const all = Array.isArray(data.tasks) ? data.tasks : [];
-        const running = all.filter(task => task.running);
         const bodyParts = [];
-        if (running.length > 0) {
-          // One row per live task, each carrying its own actions. A single
-          // joined sentence told the user a run was happening but left no way
-          // to act on it; the run page had cancel, this list did not.
-          bodyParts.push(h('div', { className: 'dti-running-list' },
-            running.map(task => h(RunningTaskRow, {
-              key: task.id,
-              task,
-              onCancel: () => { onRefresh && onRefresh(); },
-              onOpen: () => setOpen(task),
-            }))));
-        }
         if (all.length === 0) {
           // Graded empty state: a first-time user needs a next step, not a
           // sentence. Templates below are the fastest path; otherwise create.
@@ -3696,13 +3778,35 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   /**
    * One recorded failure. A message long enough to explain the failure is worth
-   * showing in full, but it must not push the list apart: it collapses to two
-   * lines and expands on click. The call target names what the run tried to do.
+   * showing in full, but it must not push the list apart: it collapses to one
+   * line, with the expand control on that same line, and expands on click. The
+   * call target names what the run tried to do.
    */
   /**
    * Lifecycle notes are ours, so we say them in the reader's language. A tool
    * failure keeps its technical message: it names the command or path that broke.
    */
+  /**
+   * Records written before the digest dropped its header still start with a
+   * bracketed count and section labels. The list folds the message to one line,
+   * so those labels would be the only thing the reader sees: drop them here so
+   * old runs read the same as new ones.
+   */
+  function stripLegacyDigest(text) {
+    const lines = text.split('\n');
+    const legacy = lines.some(line => /^\s*〔.*〕\s*$/.test(line));
+    if (!legacy) return text;
+    const kept = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^〔.*〕$/.test(trimmed)) continue;
+      if (/^(关键行|开头|末尾)：$/.test(trimmed)) continue;
+      kept.push(trimmed.replace(/^·\s*/, ''));
+    }
+    const out = kept.join('\n').trim();
+    return out || text;
+  }
+
   function runErrorText(item) {
     const code = String((item && item.code) || '');
     if (code === 'NO_ARTIFACT') return t('runErrNoArtifact');
@@ -3710,7 +3814,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (code === 'unknown_after_restart') return t('runErrUnknownRestart');
     if (code === 'recovered_after_restart') return t('runErrRecovered', { status: String((item && item.status) || '') });
     if (code === 'SKIPPED_OVERLAP') return t('runErrSkippedOverlap');
-    return String((item && item.message) || '');
+    return stripLegacyDigest(String((item && item.message) || ''));
   }
 
   function ErrorRow({ item }) {
@@ -3723,14 +3827,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         h('span', { className: 'dti-run-errorhead' },
           item.tool ? h('span', { className: 'dti-run-errortool' }, item.tool) : null,
           item.call ? h('span', { className: 'dti-run-errorcall', title: item.call }, item.call) : null),
-        h('span', {
-          className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
-          onClick: long ? () => setOpen(value => !value) : undefined,
-          title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
-        }, message),
-        long ? h('button', {
-          className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
-        }, open ? t('collapseError') : t('expandError')) : null),
+        h('span', { className: 'dti-run-errorline' },
+          h('span', {
+            className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
+            onClick: long ? () => setOpen(value => !value) : undefined,
+            title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
+          }, message),
+          long ? h('button', {
+            className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
+          }, open ? t('collapseError') : t('expandError')) : null)),
       item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
   }
 
@@ -4221,6 +4326,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const [openDate, setOpenDate] = React.useState('');
     const [pickedDay, setPickedDay] = React.useState('');
     const [showNewTask, setShowNewTask] = React.useState(false);
+    // A task the shared live strip asked to open. It carries a sequence so the
+    // same task can be opened again after the user goes back to the list.
+    const [openTaskRequest, setOpenTaskRequest] = React.useState(null);
+    const openTask = task => {
+      const id = String(task && task.id || '');
+      if (!id) return;
+      setOpenTaskRequest({ id, at: Date.now() });
+      setTab('tasks');
+    };
 
     const options = [
       { value: 'board', label: t('viewBoard') },
@@ -4290,7 +4404,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           : h(BoardView, {
               version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
             });
-    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1), onOpenSession: openSession });
+    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1), onOpenSession: openSession, openTaskRequest });
     else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession });
 
     // The rail only belongs on the board: task and run pages already fill the width.
@@ -4332,7 +4446,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
     const openNewTask = () => setShowNewTask(true);
 
-    return h('div', { className: 'dti-page dti-root' },
+    return h('div', { className: 'dti-page dti-root' + (openDate ? ' dti-page-narrow' : '') },
       h('div', { className: 'dti-page-head' },
         h('div', { className: 'dti-page-titles' },
           h('h1', { className: 'dti-page-title' }, t('title')),
@@ -4345,15 +4459,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             label: t('title'),
             disabled: false,
             className: 'dti-segmented',
-            onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); },
+            onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); setOpenTaskRequest(null); },
           })),
         h('div', { className: 'dti-page-actions' },
           h(UiButton, { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h('div', { className: 'dti-page-scroll' },
-        h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
-        showBoardSkeleton ? null : boardHead,
-        renderedMainRow),
+        h('div', { className: 'dti-page-inner' },
+          h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
+          // The live-task strip belongs to the page shell, exactly like the
+          // error banner: it shows on every page, and both actions work from
+          // wherever the user is. No extra condition — a running task is
+          // page-level state, not board-only state.
+          h('div', { className: 'dti-live-strip' }, h(RunningTasksPanel, { version, onOpen: openTask })),
+          showBoardSkeleton ? null : boardHead,
+          renderedMainRow)),
       h(NewTaskModal, {
         open: showNewTask,
         onClose: () => setShowNewTask(false),

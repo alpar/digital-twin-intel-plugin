@@ -99,13 +99,21 @@
         --dti-line-soft: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
         --dti-field: var(--dsw-alias-bg-layer-1); }
     }
-    .dti-page { display: flex; flex-direction: column; gap: 18px; height: 100%; min-height: 0; box-sizing: border-box;
-      width: min(1080px, 100%); margin: 0 auto; padding: 20px clamp(20px, 3vw, 36px) 0; }
+    /* CapGen's split: the page box spans the window so the scrollbar sits at
+       the screen edge, while the head and the content keep a centred 1080px
+       column. The report detail is the exception — it reads as one document,
+       so its scroll stays on the narrow column (see .dti-page-narrow). */
+    .dti-page { display: flex; flex-direction: column; gap: 0; height: 100%; min-height: 0; box-sizing: border-box; width: 100%; }
     /* Title + nav header stays put; only the body beneath it scrolls. */
-    .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column;
-      gap: 18px; padding-bottom: 72px; scrollbar-width: none; -ms-overflow-style: none; }
-    .dti-page-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    .dti-page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
+    .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+      scrollbar-width: thin; overscroll-behavior: contain; }
+    .dti-page-inner { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
+      padding: 18px clamp(20px, 3vw, 36px) 72px; display: flex; flex-direction: column; gap: 18px; }
+    /* Report detail keeps its scrollbar on the reading column. */
+    .dti-page-narrow .dti-page-scroll { width: min(1080px, 100%); margin: 0 auto; }
+    .dti-page-head { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
+      padding: 20px clamp(20px, 3vw, 36px) 0;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
     .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
@@ -396,12 +404,13 @@
     .dti-run-errordot { width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--dti-warn); flex: none; }
     .dti-run-error[data-severity="error"] .dti-run-errordot { background: var(--dti-err); }
     .dti-run-errorbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .dti-run-errorhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-    .dti-run-errortool { color: var(--dti-text); font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .dti-run-errorcall { color: var(--dti-caption); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-    .dti-run-errormessage { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-    .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-    .dti-run-errormore { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; cursor: pointer; }
+    .dti-run-errorhead { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
+    .dti-run-errortool { flex: none; color: var(--dti-text); font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .dti-run-errorcall { flex: 1 1 auto; min-width: 0; color: var(--dti-caption); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .dti-run-errorline { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+    .dti-run-errormessage { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    .dti-run-errormore { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     .dti-btn-danger { color: var(--dti-err); border-color: color-mix(in srgb, var(--dti-err) 40%, var(--dti-line-soft)); }
     .dti-btn-danger:hover { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
@@ -422,6 +431,18 @@
       font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
     .dti-running-title:hover { color: var(--dti-business); }
     .dti-running-title:focus-visible { outline: 2px solid var(--dti-business); outline-offset: 2px; border-radius: 4px; }
+    /* The shared strip: the board mounts it above the reports, so it carries
+       its own label and spacing; the list itself keeps the panel look. */
+    .dti-running-panel { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .dti-running-panel .dti-running-list { margin-bottom: 0; }
+    /* The live strip is page-level (every tab, like the error banner). It owns
+       no bottom margin; when a banner sits directly above it, the pair reads
+       tighter than the shell's 18px rhythm. Without a banner it keeps the
+       normal gap. */
+    .dti-live-strip .dti-running-panel { margin-bottom: 0; }
+    .dti-banner + .dti-live-strip { margin-top: -8px; }
+    .dti-running-title-static { cursor: default; }
+    .dti-running-title-static:hover { color: var(--dti-text); }
     .dti-running-meta { color: var(--dti-caption); font-size: 12px; white-space: nowrap; }
     .dti-running-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
     @media (prefers-reduced-motion: reduce) { .dti-live-dot { animation: none; } }

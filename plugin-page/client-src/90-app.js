@@ -7,6 +7,15 @@
     const [openDate, setOpenDate] = React.useState('');
     const [pickedDay, setPickedDay] = React.useState('');
     const [showNewTask, setShowNewTask] = React.useState(false);
+    // A task the shared live strip asked to open. It carries a sequence so the
+    // same task can be opened again after the user goes back to the list.
+    const [openTaskRequest, setOpenTaskRequest] = React.useState(null);
+    const openTask = task => {
+      const id = String(task && task.id || '');
+      if (!id) return;
+      setOpenTaskRequest({ id, at: Date.now() });
+      setTab('tasks');
+    };
 
     const options = [
       { value: 'board', label: t('viewBoard') },
@@ -76,7 +85,7 @@
           : h(BoardView, {
               version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
             });
-    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1), onOpenSession: openSession });
+    } else if (tab === 'tasks') body = h(TasksView, { version, onRefresh: () => setVersion(v => v + 1), onOpenSession: openSession, openTaskRequest });
     else body = h(RunsView, { version, heatmap: onHeatmap(), pickedDay, onOpenSession: openSession });
 
     // The rail only belongs on the board: task and run pages already fill the width.
@@ -118,7 +127,7 @@
 
     const openNewTask = () => setShowNewTask(true);
 
-    return h('div', { className: 'dti-page dti-root' },
+    return h('div', { className: 'dti-page dti-root' + (openDate ? ' dti-page-narrow' : '') },
       h('div', { className: 'dti-page-head' },
         h('div', { className: 'dti-page-titles' },
           h('h1', { className: 'dti-page-title' }, t('title')),
@@ -131,15 +140,21 @@
             label: t('title'),
             disabled: false,
             className: 'dti-segmented',
-            onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); },
+            onChange: next => { markTabClick(); setTab(next); setOpenDate(''); setPickedDay(''); setOpenTaskRequest(null); },
           })),
         h('div', { className: 'dti-page-actions' },
           h(UiButton, { className: 'dti-btn dti-btn-primary', type: 'button', onClick: openNewTask },
             '+ ' + t('newTask')))),
       h('div', { className: 'dti-page-scroll' },
-        h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
-        showBoardSkeleton ? null : boardHead,
-        renderedMainRow),
+        h('div', { className: 'dti-page-inner' },
+          h(PageBanners, { version, onRetry: () => setVersion(value => value + 1) }),
+          // The live-task strip belongs to the page shell, exactly like the
+          // error banner: it shows on every page, and both actions work from
+          // wherever the user is. No extra condition — a running task is
+          // page-level state, not board-only state.
+          h('div', { className: 'dti-live-strip' }, h(RunningTasksPanel, { version, onOpen: openTask })),
+          showBoardSkeleton ? null : boardHead,
+          renderedMainRow)),
       h(NewTaskModal, {
         open: showNewTask,
         onClose: () => setShowNewTask(false),
