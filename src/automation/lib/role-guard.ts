@@ -131,8 +131,12 @@ function activationClaim(ctx: GuardContextLike | undefined, agent: unknown): str
   return addressSegment(self)
 }
 
-/** Resolve the subagent role claim from either identity source; only a known role wins. */
-function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): string | undefined {
+/**
+ * Resolve the subagent role claim from either identity source; only a known role wins.
+ * Exported so the create-time tool-surface policy reuses exactly one identity
+ * resolver — two resolvers would drift and converge different sessions.
+ */
+export function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): string | undefined {
   const viaPreset = presetClaim(ctx, agent)
   if (viaPreset !== undefined && ROLE_SET.has(viaPreset)) return viaPreset
   const viaActivation = activationClaim(ctx, agent)

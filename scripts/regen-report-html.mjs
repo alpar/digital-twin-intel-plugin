@@ -8,12 +8,18 @@
  * files on disk match what the page would serve.
  *
  * Usage:
- *   node scripts/regen-report-html.mjs [--root <pipelineRoot>]
+ *   node scripts/regen-report-html.mjs [--root <workspaceRoot>]
+ *
+ * The root defaults to the current directory — a run's workspace — and NOT to
+ * the retired `~/.dsh/automation/digital-twin-intel-pipeline`: that tree is a
+ * migration source, so running the tool from anywhere used to rewrite twenty
+ * files nobody reads while the live reports stayed stale. With no `reports/`
+ * beside the root it refuses instead of doing nothing quietly.
  *
  * The renderer comes from lib/, the same module the page serves — a rebuild
  * (npm run build) must happen before running this, or the output is stale.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { renderReportHtml, reportDigest, reportPeriod } from '../lib/plugin-page/server/reports.js'
 
@@ -21,8 +27,13 @@ const argRoot = (() => {
   const i = process.argv.indexOf('--root')
   return i >= 0 ? process.argv[i + 1] : undefined
 })()
-const root = resolve(argRoot || process.env.DTI_PIPELINE_ROOT || join(process.env.HOME, '.dsh/automation/digital-twin-intel-pipeline'))
+const root = resolve(argRoot || process.env.DTI_PIPELINE_ROOT || process.cwd())
 const reportsDir = join(root, 'reports')
+if (!existsSync(reportsDir)) {
+  console.error('reports/ 不存在：' + reportsDir)
+  console.error('在任务工作区根目录执行，或用 --root 指定那个工作区。')
+  process.exit(2)
+}
 
 // Same filename families the page lists: daily, weekly, monthly. Backup files
 // (.bak-*) never match and are left alone.

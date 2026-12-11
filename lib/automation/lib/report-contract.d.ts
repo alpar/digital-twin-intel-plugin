@@ -96,3 +96,43 @@ export declare function reportKindOf(file: unknown): ReportKind;
 export declare function stripLeadPrefix(text: unknown): string;
 /** Whether a heading line still carries a prefix that should have been dropped. */
 export declare function hasLeadPrefix(text: unknown): boolean;
+/**
+ * One report's opening heading, as text plus where it came from.
+ *
+ * Two readers need this and used to parse it separately: the board renders a
+ * list row's title, and the Feishu card puts the same words in its header.
+ * They want different *levels* (a `###` body entry is a title for nobody, but
+ * an older report may only carry one) and different decoration (the board
+ * strips the 📰, the card keeps it), so the rule is one parser with a level
+ * choice rather than two regexes that drift.
+ */
+export interface ReportHeading {
+    /** Heading text with markup, tags and entities removed. */
+    text: string;
+    /** Where it was written: a markdown `#` line or an html `h1`/`h2` tag. */
+    kind: 'markdown' | 'html';
+    /** Leading `#` count (markdown only); 1–6. */
+    level: number;
+    /** Character offset in the body the heading was found at. */
+    index: number;
+}
+/**
+ * Read the first document heading of a report.
+ * @param content - the report body (markdown or html).
+ * @param options - `levels` limits which markdown levels count; `'any'` accepts
+ *   a `###` body entry, which only the board's oldest reports need. HTML is
+ *   always h1/h2: a report's `h3` is a section.
+ * @returns the heading, or undefined when the body opens without one.
+ */
+export declare function reportHeading(content: unknown, options?: {
+    levels?: readonly number[] | 'any';
+}): ReportHeading | undefined;
+/**
+ * The period token a report filename declares: `2026-12-11`, `2026-W50`, `2026-12`.
+ *
+ * The card derives its fallback title and the board sorts rows by this same
+ * token, so the grammar lives here instead of in either reader.
+ * @param file - report filename, with or without a directory.
+ * @returns the token, or undefined for a backup / a name with no period.
+ */
+export declare function reportPeriodToken(file: unknown): string | undefined;

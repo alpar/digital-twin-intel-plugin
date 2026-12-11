@@ -404,6 +404,9 @@ export async function runTaskInNewSession(
         idleMinutes: taskEffectiveLimits?.idleTimeoutMinutes || taskLimits?.idleTimeoutMinutes || 5,
         pushEnabled: (runtime as { pushEnabled?: boolean }).pushEnabled,
         feishuEnabled: taskNotifications.feishu === true,
+        // The delivery command in the prompt names the schedule and its zone;
+        // the send script cannot read the task table itself.
+        schedule: taskTrigger,
       })
       // A task may carry an absolute pipeline path outside its order; the
       // session runs in its own workspace, so rewrite those paths too.

@@ -13,6 +13,7 @@
  */
 
 import { DTI_ROLE_PRESET_IDS, registerRoleGuard } from './automation/lib/role-guard.js'
+import { registerRoleToolSurface } from './automation/lib/role-tool-surface.js'
 
 /** Presets reachable only through the main preset's spawn tools. The list is
  *  single-sourced in role-guard.ts so the roster filter and the tool guard can
@@ -112,4 +113,10 @@ export function apply(ctx: EffectContextLike): void {
   // hard boundary. Fail-open when identity is unknown, so the main session and
   // non-DTI presets are untouched.
   registerRoleGuard(ctx)
+  // Cut each role's inherited tool surface down to what its duties need. This is
+  // the create-time half of the same identity boundary: the guard above denies
+  // individual calls, while this stops the schema of every host-global tool from
+  // riding along in every request of every leaf role. Fail-open on a host without
+  // `tools.restrict`.
+  registerRoleToolSurface(ctx)
 }

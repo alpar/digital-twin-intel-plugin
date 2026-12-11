@@ -15,6 +15,7 @@ import {
   hasLeadPrefix,
   isSectionLabel,
   reportKindOf,
+  reportPeriodToken,
   splitSectionPrefix,
   stripLeadPrefix,
 } from '../../automation/lib/report-contract.js'
@@ -26,6 +27,16 @@ export { reportTitle, reportItemCount, reportSummary, reportCategory } from './r
 // The capture is the display key; each kind keeps its own date grammar.
 const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})-.+\.md$/
 const REPORT_KEY = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})/
+
+/**
+ * The period token a report filename declares, or undefined for a backup.
+ *
+ * The grammar lives in the report contract: the Feishu card derives its
+ * fallback title from the same token, so a filename rule change is one edit.
+ */
+export function reportPeriodOf(name: string): string | undefined {
+  return reportPeriodToken(name)
+}
 
 export interface ReportRow {
   date: string
@@ -103,8 +114,8 @@ export function listReports(reportRoot: string): ReportRow[] {
   if (!existsSync(reportRoot)) return []
   const rows: ReportRow[] = []
   for (const name of readdirSync(reportRoot)) {
-    const match = REPORT_PATTERN.exec(name)
-    if (!match) continue
+    const period = reportPeriodOf(name)
+    if (period === undefined) continue
     const full = join(reportRoot, name)
     let info
     try {
@@ -112,10 +123,10 @@ export function listReports(reportRoot: string): ReportRow[] {
     } catch {
       continue
     }
-    const derived = derivedFor(full, name, match[1], info.mtimeMs, info.size)
+    const derived = derivedFor(full, name, period, info.mtimeMs, info.size)
     if (derived === undefined) continue
     rows.push({
-      date: match[1],
+      date: period,
       // Full stem is the stable detail key: `2026-W02-research-brief` and
       // `2026-12-deepdive` cannot be opened by their period prefix alone.
       key: name.replace(/\.md$/, ''),
@@ -187,9 +198,10 @@ export function reportPeriod(key: unknown): string {
 export function resolveReportPath(reportRoot: string, date: unknown): string | undefined {
   const requested = String(date || '')
   if (!/^[0-9A-Za-z-]+$/.test(requested)) return undefined
-  if (!REPORT_KEY.test(requested) && !REPORT_PATTERN.test(requested + '-x.md')) return undefined
+  // The exact stem works for any naming shape, including period-last files.
   const exact = join(reportRoot, requested + '.md')
   if (existsSync(exact)) return exact
+  if (!REPORT_KEY.test(requested) && !REPORT_PATTERN.test(requested + '-x.md')) return undefined
   try {
     const match = readdirSync(reportRoot)
       .filter(name => name.startsWith(requested + '-') && name.endsWith('.md'))

@@ -10,7 +10,8 @@
 import { existsSync, readdirSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, normalize, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, normalize, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const PIPELINE_DIRNAME = 'digital-twin-intel-pipeline'
 export const ROOT_ENV = 'DTI_PIPELINE_ROOT'
@@ -222,6 +223,27 @@ export function displayPath(path: unknown, home?: string): string {
   if (!isAbsolute(value)) return value
   const prefix = resolvedHome.endsWith(sep) ? resolvedHome : resolvedHome + sep
   return value.startsWith(prefix) ? '~' + value.slice(resolvedHome.length) : value
+}
+
+/**
+ * Absolute path of the Feishu delivery script this package ships.
+ *
+ * The script is a tool, not a run artifact, so every caller must name this one
+ * file rather than search for a copy: a run that found an older copy in its
+ * `_work/` directory sent a card with yesterday's title and no date, while the
+ * settings page (which resolved the shipped script) sent the correct one. It
+ * lives inside the delivery skill, so the capability and its procedure ship as
+ * one unit; the path is derived from this module's own location, so a symlinked
+ * install, a checkout and a packaged profile all resolve to the same file.
+ * @returns the absolute script path; it is not checked for existence here.
+ */
+export function sendScriptPath(): string {
+  // lib/paths.js -> <package>/preset/dsh-dti-intel/skills/dti-feishu-delivery/scripts/<script>
+  return normalize(join(
+    dirname(fileURLToPath(import.meta.url)),
+    '..',
+    'preset', 'dsh-dti-intel', 'skills', 'dti-feishu-delivery', 'scripts', 'dsh_feishu_send.mjs',
+  ))
 }
 
 export const __test__: TestHooks = { pathTail, firstExisting }

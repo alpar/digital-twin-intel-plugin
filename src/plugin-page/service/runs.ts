@@ -26,6 +26,9 @@ export function createRunsService(ctx: PageContext): PageHandlers {
   return {
     async 'runs.list'(request: PageRequest): Promise<void> {
       await ctx.readyRuns()
+      // Legacy rows may carry no session pointer; repairing here means the
+      // list heals itself on the first open instead of waiting for a DTI session.
+      try { await ctx.syncRunSessionLinks() } catch { /* a repair failure must not empty the list */ }
       const all = readRunHistory(ctx.runRoot, ctx.runScanLimit)
       const taskId = request.url.searchParams.get('taskId') || ''
       const state = request.url.searchParams.get('state') || 'all'
@@ -53,6 +56,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
 
     async 'runs.detail'(request: PageRequest): Promise<void> {
       await ctx.readyRuns()
+      try { await ctx.syncRunSessionLinks() } catch { /* see runs.list */ }
       const key = request.url.searchParams.get('key') || ''
       if (!key) throw badRequest('key is required')
       const detail = runDetail(readRunHistory(ctx.runRoot, ctx.runScanLimit), key)
@@ -79,6 +83,18 @@ export function createRunsService(ctx: PageContext): PageHandlers {
 
     async 'runs.cancel'(request: PageRequest): Promise<void> {
       // Cancellation is a write to a live session, not a run-record edit.
+      const body = await request.body()
+      const sessionId = String(body.sessionId ?? '')
+      if (!sessionId) throw badRequest('sessionId is required')
+      // A task run is a session tree, not one session: the lead session spawns
+      // subagent sessions, and `sessionController.cancel` stops only the one it
+      // is handed. Cancelling the root alone left every child agent running, and
+      // their completion notices later woke the cancelled run into a second full
+      // turn. Stop the root and drain its tree first (CapGen's runner does the
+      // same); the controller is only the fallback when no live Agent is
+      // reachable for the id.
+      const stoppedTree = await ctx.stopSession(sessionId)
+      if (stoppedTree) { request.json(200, { ok: true }); return }
       const sessionController = (() => {
         try { return ctx.getSessionController() } catch { return undefined }
       })()
@@ -86,9 +102,6 @@ export function createRunsService(ctx: PageContext): PageHandlers {
         request.json(503, { error: ERROR_CODES.cancelUnavailable })
         return
       }
-      const body = await request.body()
-      const sessionId = String(body.sessionId ?? '')
-      if (!sessionId) throw badRequest('sessionId is required')
       try {
         const result = sessionController.cancel({ sessionId })
         request.json(200, { ok: true, result })

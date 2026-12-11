@@ -7,7 +7,7 @@ import re
 import sys
 
 EMOJI_RULES = [
-    ("🏗️", ["数字孪生", "digital twin", "twin", "仿真", "BIM", "城市"]),
+    ("🏭", ["数字孪生", "digital twin", "twin", "仿真", "BIM", "城市"]),
     ("🤖", ["机器人", "具身", "physical ai", "embodied", "humanoid", "robot", "机械臂"]),
     ("🌍", ["世界模型", "world model", "空间智能", "spatial intelligence", "仿真环境"]),
 ]
@@ -58,7 +58,7 @@ def main():
     for item in chosen:
         emoji = pick_emoji(item.get("title", "") + " " + item.get("snippet", ""))
         groups.setdefault(emoji, []).append(item)
-    names = {"🏗️": "数字孪生", "🤖": "物理AI/具身智能", "🌍": "世界模型", "🔗": "跨主题"}
+    names = {"🏭": "数字孪生", "🤖": "物理AI/具身智能", "🌍": "世界模型", "🔗": "跨主题"}
     themes = []
     for emoji, items in groups.items():
         themes.append({

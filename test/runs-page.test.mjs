@@ -311,6 +311,53 @@ test('/run/cancel delegates through the injected sessionController accessor', as
 })
 
 
+function cancelRequest(sessionId) {
+  const body = JSON.stringify({ sessionId })
+  return {
+    method: 'POST', url: '/dti-page/run/cancel',
+    headers: { 'content-length': String(body.length) },
+    on(ev, fn) { if (ev === 'data') fn(Buffer.from(body)); if (ev === 'end') fn() },
+  }
+}
+
+test('/run/cancel drains the run tree instead of only cancelling the root', async () => {
+  const { dir, runs } = fixture()
+  try {
+    const calls = []
+    const h = handlerFor(dir, {
+      authorize: undefined,
+      stopSession: async sessionId => { calls.push(['tree', sessionId]); return true },
+      getSessionController: () => ({
+        cancel: request => { calls.push(['root', request.sessionId]); return { accepted: true } },
+      }),
+    })
+    const r = res()
+    await h(cancelRequest('s3'), r)
+    assert.equal(r.statusCode, 200)
+    // A live tree stop must not fall back to the single-session controller:
+    // that path left subagent children running.
+    assert.deepEqual(calls, [['tree', 's3']])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('/run/cancel falls back to the session controller when no live Agent is reachable', async () => {
+  const { dir, runs } = fixture()
+  try {
+    const calls = []
+    const h = handlerFor(dir, {
+      authorize: undefined,
+      stopSession: async sessionId => { calls.push(['tree', sessionId]); return false },
+      getSessionController: () => ({
+        cancel: request => { calls.push(['root', request.sessionId]); return { accepted: true } },
+      }),
+    })
+    const r = res()
+    await h(cancelRequest('s3'), r)
+    assert.equal(r.statusCode, 200)
+    assert.deepEqual(calls, [['tree', 's3'], ['root', 's3']])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('/runs returns per-state filter counts over the whole window', async () => {
   const { dir, runs } = fixture()
   try {

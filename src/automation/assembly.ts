@@ -13,6 +13,7 @@ import { loadTemplates } from './lib/template-engine.js'
 import type { Template } from './lib/template-engine.js'
 import { createTaskStore } from './lib/task-store.js'
 import { migrateWorkspaceRecords } from './lib/workspace-migration.js'
+import { consolidateReports, legacyReportSources } from './lib/report-consolidate.js'
 import type { TaskTable } from './lib/task-store.js'
 import { openDomainAccess } from './lib/domain-access.js'
 import { createTaskService } from './lib/task-service.js'
@@ -362,6 +363,18 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
    */
   async function migrateWorkspacePointers(): Promise<number> {
     await domain.ready()
+    // Reports written by older builds live in their own workspaces. Copy them
+    // into the default one before repointing records, so a repointed row points
+    // at a file that exists. Idempotent: a second run copies nothing.
+    try {
+      const home = String(process.env.DSH_HOME || '').trim()
+        || join(process.env.HOME || process.env.USERPROFILE || '', '.dsh')
+      const target = String(resolved.workspaceMigrationTo || '').trim()
+      if (target.length > 0) {
+        const moved = consolidateReports(target, legacyReportSources(home))
+        if (moved.copied + moved.renamed > 0) log('info', 'reports_consolidated', moved)
+      }
+    } catch { /* consolidation must never block startup */ }
     return migrateWorkspaceRecords({
       from: String(resolved.workspaceMigrationFrom || '').trim(),
       to: String(resolved.workspaceMigrationTo || '').trim(),

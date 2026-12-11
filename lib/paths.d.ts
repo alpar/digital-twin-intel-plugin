@@ -79,5 +79,18 @@ export declare function resolveProfilePackage(packageName: string, options?: Res
  */
 export declare function normalizePipelinePaths(text: unknown, target?: string, options?: NormalizeOptions): string;
 export declare function displayPath(path: unknown, home?: string): string;
+/**
+ * Absolute path of the Feishu delivery script this package ships.
+ *
+ * The script is a tool, not a run artifact, so every caller must name this one
+ * file rather than search for a copy: a run that found an older copy in its
+ * `_work/` directory sent a card with yesterday's title and no date, while the
+ * settings page (which resolved the shipped script) sent the correct one. It
+ * lives inside the delivery skill, so the capability and its procedure ship as
+ * one unit; the path is derived from this module's own location, so a symlinked
+ * install, a checkout and a packaged profile all resolve to the same file.
+ * @returns the absolute script path; it is not checked for existence here.
+ */
+export declare function sendScriptPath(): string;
 export declare const __test__: TestHooks;
 export {};

@@ -27,14 +27,29 @@ test('main preset has six dedicated spawn tools', async () => {
   }
 })
 
-test('every preset has persona and skill rows', async () => {
+test('role presets isolate a private skill registry; the main preset keeps the global one', async () => {
   const text = await readPatch()
   const blocks = text.split(/^    - id: preset-/m).slice(1)
   assert.equal(blocks.length, 7)
   for (const block of blocks) {
+    const id = block.split('\n')[0].trim()
     assert.ok(block.includes("name: '@deepseek-ai/dsh-persona'"), 'missing persona')
-    assert.ok(block.includes("name: '@deepseek-ai/dsh-skill-filesystem'"), 'missing skill filesystem')
-    assert.ok(block.includes("name: '@deepseek-ai/dsh-tool-skill'"), 'missing tool skill')
+    // The role provider serves the shipped skills. A filesystem row here would
+    // list every global skill to the role again.
+    assert.equal(block.includes("name: '@deepseek-ai/dsh-skill-filesystem'"), false, 'skill filesystem must not return')
+    assert.ok(block.includes("name: '@alpar/dsh-dti-intel/role-skills'"), `${id} missing the role provider`)
+    if (id === 'dsh-dti-intel') {
+      // Interactive main keeps the host registry so skill discovery still works.
+      assert.equal(block.includes('skills: true'), false, 'main must not isolate skills')
+    } else {
+      // Unattended roles get a private registry: only their own skills exist,
+      // so no global catalog rides in every request.
+      assert.ok(/isolate:\s*\n\s+skills: true/.test(block), `${id} must isolate its skill registry`)
+      // An isolated realm with no provider resolves `skills` to undefined, so
+      // the group must mount the registry itself before the role provider.
+      const group = block.slice(block.indexOf('- id: dti-skill-scope'))
+      assert.ok(group.includes("name: '@deepseek-ai/dsh-skill'"), `${id} must provide the isolated skill registry`)
+    }
   }
 })
 

@@ -16,6 +16,8 @@ export interface StorageOptions {
     runRoot?: unknown;
     schedulerRoot?: unknown;
     taskReady?: unknown;
+    /** Enable the run/session link repair. Only the real host wiring sets this. */
+    syncRunSessions?: unknown;
     listWorkspaces?: () => unknown;
     tasks?: () => Promise<Array<{
         workspace?: unknown;
@@ -36,6 +38,8 @@ export interface PageStorage {
     reportRoots(): Promise<string[]>;
     /** Rebuild the report index from the workspaces. */
     syncReportIndex(): Promise<void>;
+    /** Repair run rows whose session pointer is missing, once per process. */
+    syncRunSessionLinks(): Promise<void>;
     /** Report index rows, newest first. */
     reportIndex(): Promise<ReportRow[]>;
 }

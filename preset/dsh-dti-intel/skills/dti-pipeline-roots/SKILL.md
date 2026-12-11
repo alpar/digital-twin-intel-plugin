@@ -32,7 +32,9 @@ description: DTi 新闻情报站的工作区与工具定位约定：一切读写
 ## 4. 工具定位
 
 - MCP 检索：优先环境变量 `MCP_FREE_SEARCH_BIN`；否则在所有 `<home>/.dsh/profiles/*/node_modules/.bin/` 下找 `dsh-free-search-mcp`。profile 名不止 `desktop`，不要写死。
-- 飞书脚本：优先 `DSH_FEISHU_PLUGIN_DIR`；否则跨 profile 找 `dsh-plugin-feishu-im`。状态文件优先 `DSH_FEISHU_STATE`，默认 `<home>/.dsh/feishu-im/state.json`。
+- 飞书投递脚本只有一份，随 skill `dti-feishu-delivery` 发布（`preset/dsh-dti-intel/skills/dti-feishu-delivery/scripts/dsh_feishu_send.mjs`）。用 `require.resolve('@alpar/dsh-dti-intel/package.json')` 定位包目录后直接执行该绝对路径（运行提示词里已给出完整命令），**不要复制到 `runs/`、`_work/` 或工作区，也不要复用历史运行留下的副本**——副本会和插件版本脱节，推出去的卡片标题/副标题与报告不一致。
+- 卡片内容由插件组件生成：标题取报告自己的一级/二级大标题，副标题是「DSH 自动生成 · 报告文件时间 · 调度」。不要用 `--title`/`--subtitle` 覆盖，除非报告确实没有大标题。
+- 飞书 IM 插件：优先 `DSH_FEISHU_PLUGIN_DIR`；否则跨 profile 找 `dsh-plugin-feishu-im`。状态文件优先 `DSH_FEISHU_STATE`，默认 `<home>/.dsh/feishu-im/state.json`。
 - 插件包：跨 profile 找 `node_modules/@alpar/dsh-dti-intel`，用 `require.resolve('@alpar/dsh-dti-intel/package.json')` 取其真实目录。
 
 ## 5. 任务工作区边界

@@ -32,7 +32,7 @@ description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本
 1. 核对 verifier 的统计闭合。
 2. 核对日报条数与分类计数。
 3. 核对研究报主题数。
-4. 发布飞书卡片，记录 messageId。
+4. 发布飞书卡片，记录 messageId。投递按 skill `dti-feishu-delivery` 执行：脚本随该 skill 发布，运行提示词给出完整命令；不复制脚本、不用历史副本、不覆盖标题与副标题。
 5. 更新去重库，记录 [STAGE 5 OK] 与新增计数。
 6. 写 operation-log。
 

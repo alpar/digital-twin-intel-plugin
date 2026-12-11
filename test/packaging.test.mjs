@@ -26,7 +26,12 @@ test('pack check reports no forbidden or missing entries', () => {
   assert.equal(run.status, 0, 'pack check failed:\n' + (run.stdout || '') + (run.stderr || ''))
 })
 
-test('no source file hardcodes a developer home path', async () => {
+test('nothing shipped hardcodes a developer home path', async () => {
+  // The package is shared, so no file that travels with it may name one
+  // machine's home directory — source, prose and skill docs all count. Run
+  // records and plans under runs/ are history, not payload: they may quote an
+  // error message that happened to contain such a path.
+  const SHIPPED = ['src', 'preset', 'config', 'config-ui', 'plugin-page', 'scripts', 'tools', 'schemas', 'locale', 'docs']
   const offenders = []
   async function walk(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -36,7 +41,7 @@ test('no source file hardcodes a developer home path', async () => {
         await walk(full)
         continue
       }
-      if (!/\.(js|mjs|json)$/.test(entry.name)) continue
+      if (!/\.(ts|js|mjs|json|md|yml)$/.test(entry.name)) continue
       if (entry.name === 'package-lock.json') continue
       // Build the needle at runtime so this test file does not match itself.
       const needle = '/Users/' + 'alpar' + '.wen'
@@ -44,7 +49,15 @@ test('no source file hardcodes a developer home path', async () => {
       if (text.includes(needle)) offenders.push(full.replace(ROOT + '/', ''))
     }
   }
-  await walk(ROOT)
+  for (const dir of SHIPPED) {
+    if (existsSync(join(ROOT, dir))) await walk(join(ROOT, dir))
+  }
+  for (const file of ['README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'cordis.patch.yml']) {
+    const full = join(ROOT, file)
+    if (!existsSync(full)) continue
+    const text = await readFile(full, 'utf8')
+    if (text.includes('/Users/' + 'alpar' + '.wen')) offenders.push(file)
+  }
   assert.deepEqual(offenders, [], 'hardcoded home paths found: ' + offenders.join(', '))
 })
 

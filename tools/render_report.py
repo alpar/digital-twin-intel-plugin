@@ -40,7 +40,7 @@ def main():
         lines.append("")
         for i, cluster in enumerate(clusters, 1):
             ref = items.get((cluster.get("item_ids") or [""])[0], {})
-            lines.append("### " + str(i) + ". " + cluster.get("emoji", "🏗️") + " " + cluster.get("title", "未命名"))
+            lines.append("### " + str(i) + ". " + cluster.get("emoji", "🏭") + " " + cluster.get("title", "未命名"))
             summary = cluster.get("summary", "")
             url = ref.get("url", "")
             if url and url != "#" and not re.search(LINK_RE, summary):

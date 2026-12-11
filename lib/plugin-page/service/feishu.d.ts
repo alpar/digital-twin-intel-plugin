@@ -1,13 +1,31 @@
 import type { PageContext, PageHandlers } from './context.js';
 /**
+ * Pick the report a task's test push should send: the newest one of its family.
+ *
+ * The button lives on one task's config page, so sending another task's report
+ * — while the subtitle states this task's schedule — produced a card nobody
+ * could reconcile: "数字孪生日报" was clicked and a policy report arrived.
+ * @param rows - report index rows, newest first.
+ * @param taskId - the task the push was requested for.
+ * @returns the row to send, and whether it came from the task's family.
+ */
+export declare function reportForTask<T extends {
+    file?: string;
+}>(rows: readonly T[], taskId: string): {
+    row: T | undefined;
+    matched: boolean;
+};
+/**
  * Locate the Feishu send script.
  *
- * It ships with the plugin: it is a tool, not a run artifact, so it must not
- * depend on a workspace carrying a copy. A workspace copy still wins when one
- * exists (a user may have customised it), and the retired pipeline root is the
- * last resort for an install that has not migrated yet.
- * @param workspaceRoot - the workspace that produced the report.
- * @returns an absolute path to the script to run.
+ * It ships inside the delivery skill, so ONLY that copy is run. Neither a
+ * workspace copy nor the retired pipeline root is consulted: both are exactly
+ * the stale sources that sent a card the rest of the plugin no longer
+ * described. If the shipped script is missing, failing loudly is better than
+ * quietly using an older one.
+ * @param workspaceRoot - the workspace that produced the report; kept for call
+ *   compatibility, never used to find a script.
+ * @returns an absolute path to the shipped script.
  */
 export declare function findSendScript(workspaceRoot: string): string;
 export declare function createFeishuHandlers(ctx: PageContext): PageHandlers;

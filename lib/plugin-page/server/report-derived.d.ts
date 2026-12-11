@@ -1,9 +1,13 @@
 /**
- * Title from the first markdown heading, falling back to the file name.
+ * Title from the report's opening heading, falling back to the file name.
  *
  * The emoji that opens a document title ("📰 行业情报 …") is decoration, not
  * part of the title: strip it so a page <title>, a card header and a list row all
- * show the same words whether the writer put it first or last.
+ * show the same words whether the writer put it first or last. The heading rule
+ * itself lives in the report contract — the Feishu card reads the same text,
+ * only without stripping the emoji — so the two surfaces cannot disagree about
+ * what the report is called. `levels: 'any'` keeps the board's older tolerance
+ * for a report that only ever carried a `###` opening line.
  */
 export declare function reportTitle(text: unknown, fallback: string): string;
 /** Item count from the "共 N 条" summary line; 0 when the line is absent. */

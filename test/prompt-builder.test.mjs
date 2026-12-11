@@ -14,6 +14,7 @@ import {
   ROLE_LINE,
 } from '../automation/lib/prompt-builder.js'
 import { loadTemplates } from '../automation/lib/template-engine.js'
+import { MAIN_PRESET_SKILLS, ROLE_SKILLS } from '../automation/lib/role-skills.js'
 import { fakeStorageDomain } from './helpers/memory-task-table.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -143,6 +144,26 @@ test('run rules name DTI roles and bind the three bundled skills', () => {
   assert.ok(ROLE_LINE.includes('dti-orchestration') || ROLE_LINE.includes('orchestration'))
 })
 
+// Regression: the run line used to tell the lead to follow dti-news-protocol and
+// dti-toolchain, but ROLE_SKILLS hides both from the main preset and the provider
+// gates get() on the same set. A live run obeyed the line, got "unknown or no
+// longer available" twice, and fell back to reading the protocol off disk.
+test('the run line offers only skills the main preset can actually load', () => {
+  const lead = MAIN_PRESET_SKILLS
+  // The constant and the record must stay one source.
+  assert.equal(ROLE_SKILLS['dsh-dti-intel'], lead)
+  assert.ok(ROLE_LINE.includes(lead.join('、')), 'the loadable set must be stated verbatim')
+  assert.ok(ROLE_LINE.includes('点名加载会失败'), 'the line must say out-of-catalog names fail')
+  // A name the line calls the lead's own must be in the allow-list.
+  for (const name of lead) assert.ok(ROLE_LINE.includes(name), 'missing own skill ' + name)
+  // Names the line hands to the subagents must stay outside the allow-list:
+  // if one becomes loadable, the sentence is telling the lead to skip its own skill.
+  for (const name of ['dti-news-protocol', 'dti-toolchain', 'dti-report-daily', 'dti-report-research', 'dti-deslop']) {
+    assert.ok(ROLE_LINE.includes(name), 'the delegated clause must still name ' + name)
+    assert.equal(lead.includes(name), false, name + ' became loadable; rewrite the delegated clause')
+  }
+})
+
 // Acceptance signal 3: metadata cannot forge a section header, even when the
 // value carries a line separator. promptData quotes it into a single line.
 test('a newline in background metadata cannot impersonate the order', () => {
@@ -229,4 +250,14 @@ test('report title follows the task category, not the trigger cadence', () => {
   })
   assert.ok(prompt.includes('## 📰 政策情报日报 2026-12-10'), 'daily category must format as a date')
   assert.equal(prompt.includes('2026-W50'), false, 'weekly cadence must not override the daily category')
+})
+
+test('the run contract carries the tool-output budget', async () => {
+  const { buildRunPrompt } = await import('../automation/lib/prompt-builder.js')
+  const prompt = buildRunPrompt({ title: 't', instruction: 'i', category: 'daily', now: Date.now() })
+  // Tool results ride in history on every later step; the pruner only fires at
+  // compaction pressure, which a 1M-token window rarely reaches.
+  assert.ok(prompt.includes('工具输出要收口'), 'the tool-output budget must stay in the contract')
+  assert.ok(prompt.includes('8KB'), 'the budget must name a size')
+  assert.ok(prompt.includes('web_fetch 定点取证'), 'the research-tool hint must stay')
 })

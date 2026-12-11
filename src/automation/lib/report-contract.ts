@@ -202,3 +202,93 @@ export function hasLeadPrefix(text: unknown): boolean {
   const body = String(text ?? '').trim()
   return LEAD_PREFIXES.some(prefix => new RegExp('^>\\s*' + prefix + '\\s*[:：]').test(body))
 }
+
+/**
+ * One report's opening heading, as text plus where it came from.
+ *
+ * Two readers need this and used to parse it separately: the board renders a
+ * list row's title, and the Feishu card puts the same words in its header.
+ * They want different *levels* (a `###` body entry is a title for nobody, but
+ * an older report may only carry one) and different decoration (the board
+ * strips the 📰, the card keeps it), so the rule is one parser with a level
+ * choice rather than two regexes that drift.
+ */
+export interface ReportHeading {
+  /** Heading text with markup, tags and entities removed. */
+  text: string
+  /** Where it was written: a markdown `#` line or an html `h1`/`h2` tag. */
+  kind: 'markdown' | 'html'
+  /** Leading `#` count (markdown only); 1–6. */
+  level: number
+  /** Character offset in the body the heading was found at. */
+  index: number
+}
+
+/** A YAML frontmatter block: skipped so its dashes cannot hide the heading. */
+const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/
+
+/**
+ * Read the first document heading of a report.
+ * @param content - the report body (markdown or html).
+ * @param options - `levels` limits which markdown levels count; `'any'` accepts
+ *   a `###` body entry, which only the board's oldest reports need. HTML is
+ *   always h1/h2: a report's `h3` is a section.
+ * @returns the heading, or undefined when the body opens without one.
+ */
+export function reportHeading(content: unknown, options: { levels?: readonly number[] | 'any' } = {}): ReportHeading | undefined {
+  const body = String(content ?? '').replace(FRONTMATTER, '')
+  const levels = options.levels ?? [1, 2]
+  const allowed = levels === 'any' ? undefined : new Set<number>(levels)
+  const markdown = /^[ \t]{0,3}(#{1,6})[ \t]+(.+)$/gm
+  let best: ReportHeading | undefined
+  for (let match = markdown.exec(body); match !== null; match = markdown.exec(body)) {
+    const level = match[1].length
+    if (allowed !== undefined && !allowed.has(level)) continue
+    best = { text: cleanHeadingText(match[2]), kind: 'markdown', level, index: match.index }
+    break
+  }
+  const html = /<h([12])[^>]*>([\s\S]*?)<\/h\1>/i.exec(body)
+  if (html && (best === undefined || html.index < best.index)) {
+    best = { text: cleanHeadingText(html[2]), kind: 'html', level: Number(html[1]), index: html.index }
+  }
+  return best !== undefined && best.text.length > 0 ? best : undefined
+}
+
+/** Heading text as a reader would see it: no tags, entities, emphasis or runs of space. */
+function cleanHeadingText(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(?:nbsp|#160);/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^#+\s*/, '')
+    .trim()
+}
+
+/** Reports whose period is written before the name: `2026-12-11-*.md`, `2026-W50-*`. */
+const PERIOD_PREFIX = /^(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})-.+\.md$/
+/** Reports that name their period last: `policy-daily-2026-W50.md`. */
+const PERIOD_SUFFIX = /^.+-?(\d{4}-\d{2}-\d{2}|\d{4}-W\d{2}|\d{4}-\d{2})\.md$/
+/** A backup is never a report, whatever period its name carries. */
+const BACKUP_FILE = /\.bak[-.]|~$/i
+
+/**
+ * The period token a report filename declares: `2026-12-11`, `2026-W50`, `2026-12`.
+ *
+ * The card derives its fallback title and the board sorts rows by this same
+ * token, so the grammar lives here instead of in either reader.
+ * @param file - report filename, with or without a directory.
+ * @returns the token, or undefined for a backup / a name with no period.
+ */
+export function reportPeriodToken(file: unknown): string | undefined {
+  const name = String(file ?? '')
+  const base = name.split(/[\\/]/).pop() || name
+  if (base.length === 0 || BACKUP_FILE.test(base)) return undefined
+  const prefix = PERIOD_PREFIX.exec(base)
+  if (prefix !== null) return prefix[1]
+  const suffix = PERIOD_SUFFIX.exec(base)
+  return suffix === null ? undefined : suffix[1]
+}

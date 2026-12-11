@@ -1,6 +1,6 @@
 {
   "name": "@alpar/dsh-dti-intel",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "DTi 新闻情报站（DTi）：通用情报站插件，多角色编排，产出日报与周期性研究报告",
   "type": "module",
   "main": "./lib/index.js",
@@ -17,6 +17,11 @@
     "./client": "./config-ui/client.js",
     "./tool-guard": "./preset/dsh-dti-intel/tool-guard.js",
     "./run-error-recorder": "./preset/dsh-dti-intel/run-error-recorder.js",
+    "./role-skills": {
+      "types": "./lib/role-skills-entry.d.ts",
+      "import": "./lib/role-skills-entry.js",
+      "default": "./lib/role-skills-entry.js"
+    },
     "./locale/*.json": "./locale/*.json"
   },
   "files": [

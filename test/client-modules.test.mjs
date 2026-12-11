@@ -179,3 +179,28 @@ test('the report detail bar puts the external-open button at the far right', asy
   assert.ok(bar.includes('dti-detail-spacer'), 'a spacer must separate back from the action')
   assert.ok(bar.indexOf('dti-detail-spacer') < bar.indexOf('openHtml'), 'the spacer precedes the action button')
 })
+
+test('the board and the tasks page share one live-task strip', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const tasksView = await readFile(new URL('../plugin-page/client-src/52-tasks-view.js', import.meta.url), 'utf8')
+  const app = await readFile(new URL('../plugin-page/client-src/90-app.js', import.meta.url), 'utf8')
+  assert.ok(tasksView.includes('function RunningTasksList('), 'one shared strip must own the running rows')
+  assert.ok(tasksView.includes('function RunningTasksPanel('), 'the shell needs a self-loading strip')
+  // The strip is page-level: it mounts once in the shell, on every tab, right
+  // after the error banner — the tasks page must not render a second copy.
+  assert.ok(app.includes("h('div', { className: 'dti-live-strip' }, h(RunningTasksPanel"),
+    'the page shell must mount the strip unconditionally')
+  assert.equal(tasksView.split('h(RunningTasksList').length - 1, 1,
+    'only RunningTasksPanel may mount the list; a second copy would double every row')
+  assert.ok(app.indexOf('PageBanners') < app.indexOf('dti-live-strip'),
+    'the strip must sit after the error banner')
+  // One action reaches the task detail from every page: the shell hands a
+  // stamped request to the tasks page, which consumes each one once.
+  assert.ok(app.includes('openTask'), 'the shell must own the open-task action')
+  assert.ok(tasksView.includes('openTaskRequest'), 'the tasks page must accept the open-task request')
+  assert.ok(tasksView.includes("useEndpoint('/tasks'"), 'the strip must read the shared task endpoint')
+  // A run that starts while the page is open must appear on its own: the strip
+  // polls, and skips hidden pages rather than piling up background requests.
+  assert.ok(tasksView.includes('setInterval('), 'the strip must poll for newly started runs')
+  assert.ok(tasksView.includes('visibilityState'), 'the poll must skip a hidden page')
+})

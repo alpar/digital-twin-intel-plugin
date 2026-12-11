@@ -665,14 +665,24 @@ test('the page header stays fixed and only the body scrolls', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const shell = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
   const pageRule = shell.slice(shell.indexOf('.dti-page {'), shell.indexOf('}', shell.indexOf('.dti-page {')))
-  assert.equal(pageRule.includes('overflow: auto'), false, 'the shell must not scroll the whole page')
+  assert.equal(pageRule.includes('overflow'), false, 'the shell must not scroll the whole page')
   assert.ok(pageRule.includes('height: 100%'), 'the shell fills the host height')
+  // The page box spans the window, so the scrollbar sits at the screen edge
+  // like CapGen's; the 1080px column lives inside it.
+  assert.ok(pageRule.includes('width: 100%'), 'the shell spans the window width')
+  assert.equal(pageRule.includes('min(1080px'), false, 'the shell is not the reading column')
   const scrollRule = shell.slice(shell.indexOf('.dti-page-scroll {'), shell.indexOf('}', shell.indexOf('.dti-page-scroll {')))
-  assert.ok(scrollRule.includes('overflow: auto') && scrollRule.includes('min-height: 0'), 'the body scrolls in its own container')
-  assert.ok(scrollRule.includes('scrollbar-width: none'), 'the scroll container hides its scrollbar')
+  assert.ok(scrollRule.includes('overflow-y: auto') && scrollRule.includes('min-height: 0'), 'the body scrolls in its own container')
+  assert.equal(scrollRule.includes('scrollbar-width: none'), false, 'the scrollbar stays visible')
+  assert.equal(scrollRule.includes('min(1080px'), false, 'the scroll container is full width')
+  const innerRule = shell.slice(shell.indexOf('.dti-page-inner {'), shell.indexOf('}', shell.indexOf('.dti-page-inner {')))
+  assert.ok(innerRule.includes('min(1080px, 100%)') && innerRule.includes('margin: 0 auto'), 'content keeps the centred column')
+  // Report detail is the one page whose scrollbar stays on the reading column.
+  assert.ok(shell.includes('.dti-page-narrow .dti-page-scroll'), 'report detail narrows its scroll container')
   // The header sits outside the scroll container; the body sits inside it.
   assert.ok(page.includes("h('div', { className: 'dti-page-head' }"), 'header rendered')
-  assert.ok(/h\('div', \{ className: 'dti-page-scroll' \},[\s\S]*?h\(PageBanners/.test(page), 'body sits inside the scroll container')
+  assert.ok(page.includes("(openDate ? ' dti-page-narrow' : '')"), 'report detail carries the narrow modifier')
+  assert.ok(/h\('div', \{ className: 'dti-page-scroll' \},[\s\S]*?dti-page-inner[\s\S]*?h\(PageBanners/.test(page), 'body sits inside the scroll container')
 })
 
 test('the board rail drops the duplicate task/run jumps and stats carry no arrow', async () => {

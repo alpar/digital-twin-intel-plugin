@@ -90,6 +90,13 @@ export interface PageHandlerOptions {
   /** Open one host file in its default application; tests inject a stub. */
   openPath?: (filePath: string) => Promise<void> | void
   getSessionController?: () => SessionControllerLike | undefined
+  /**
+   * Stop a session together with its subagent descendants and await the drain.
+   * Cancelling a task run needs this: the root session's own turn is not the
+   * whole run, and a live child would otherwise wake it again. Resolves false
+   * when this host cannot reach the session's Agent.
+   */
+  stopSession?: (sessionId: string) => Promise<boolean> | boolean
   getSchedulerStatus?: () => unknown
   [key: string]: unknown
 }
@@ -128,6 +135,8 @@ export interface PageContext {
   reportIndex(): Promise<ReportRow[]>
   /** Await the storage domain before reading run records. */
   readyRuns(): Promise<void>
+  /** Repair run rows whose session pointer is missing (once per process). */
+  syncRunSessionLinks(): Promise<void>
   /** The domain's `scheduler` table. */
   readonly schedulerRoot: { get(key: string): unknown } | undefined
   /** Every workspace that may own a report or a log, derived from the task table. */
@@ -150,6 +159,21 @@ export interface PageContext {
   getWorkspaceTitle(id: string): string
   listModes(): Promise<unknown[]>
   getSessionController(): SessionControllerLike | undefined
+  /**
+   * Stop a live session *and the subagent sessions it spawned*, then wait for
+   * that tree to drain.
+   *
+   * A task run is a tree, not one session: the lead session delegates work to
+   * subagents, which are independent host sessions. `sessionController.cancel`
+   * only stops the session it is given, so cancelling the root left children
+   * running — and their completion notices later woke the cancelled run into a
+   * second, full turn. This mirrors CapGen's runner: cancel the root, then
+   * `subagents.drainDescendants([root])`, which closes tree admission so a
+   * late child notice is injected instead of waking the session. Resolves
+   * false when the host exposes no live Agent for the id, so the caller can
+   * fall back to the session controller.
+   */
+  stopSession(sessionId: string): Promise<boolean>
   /** Hand one rendered report file to the OS default browser. */
   openPath(filePath: string): Promise<void> | void
   getSchedulerStatus?(): unknown
@@ -284,6 +308,11 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const getSessionController = typeof options.getSessionController === 'function'
     ? options.getSessionController
     : () => undefined
+  // A minimal host (or a test fixture) may expose no Agent registry; then there
+  // is no way to stop descendants, and the cancel route falls back to the root.
+  const stopSessionOption = typeof options.stopSession === 'function'
+    ? options.stopSession
+    : () => false
   const openPathOption = typeof options.openPath === 'function'
     ? options.openPath
     : openInDefaultBrowser
@@ -310,6 +339,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     tasks: async () => (await getTaskService()).list() as unknown as Array<{ workspace?: unknown }>,
   })
   const readyRuns = storage.ready
+  const syncRunSessionLinks = storage.syncRunSessionLinks
   const workspaceRoots = storage.workspaceRoots
   const runRoots = storage.runRoots
   const reportRoots = storage.reportRoots
@@ -473,6 +503,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     syncReportIndex,
     reportIndex,
     readyRuns,
+    syncRunSessionLinks,
     schedulerRoot,
     runRoots,
     logRoot,
@@ -503,6 +534,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
       return Array.isArray(modes) ? modes : []
     },
     getSessionController,
+    stopSession: async (sessionId: string): Promise<boolean> => {
+      try { return (await stopSessionOption(sessionId)) === true } catch { return false }
+    },
     openPath: (filePath: string) => openPathOption(filePath),
     ...(typeof options.getSchedulerStatus === 'function' ? { getSchedulerStatus: options.getSchedulerStatus } : {}),
   }

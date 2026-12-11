@@ -11,6 +11,7 @@ import {
   readRunHistory,
   readReport,
   listReports,
+  reportPeriodOf,
   reportDigest,
   renderReportHtml,
   reportTitle,
@@ -854,4 +855,28 @@ test('the Feishu send script resolves from the plugin, not from a workspace', as
   const resolved = findSendScript('/tmp/a-workspace-with-no-scripts')
   assert.ok(resolved.endsWith(join('scripts', 'dsh_feishu_send.mjs')), 'it names the script')
   assert.equal(existsSync(resolved), true, 'and the file it names actually exists')
+})
+
+
+test('a report may name its period last', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-period-last-'))
+  try {
+    mkdirSync(join(root, 'reports'), { recursive: true })
+    writeFileSync(join(root, 'reports', 'policy-daily-2026-W50.md'), '# 政策日报\n共 8 条\n\n本周政策要点。\n', 'utf8')
+    writeFileSync(join(root, 'reports', '2026-W02-research-brief.bak-20261207-0600.md'), '# 备份\n', 'utf8')
+    const listed = listReports(join(root, 'reports'))
+    assert.equal(listed.length, 1, 'a backup file is never a report')
+    assert.equal(listed[0].file, 'policy-daily-2026-W50.md')
+    assert.equal(listed[0].date, '2026-W50')
+    assert.match(readReport(join(root, 'reports'), 'policy-daily-2026-W50'), /政策日报/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('reportPeriodOf accepts both shapes and rejects backups', () => {
+  assert.equal(reportPeriodOf('2026-12-05-digital-twin-intel.md'), '2026-12-05')
+  assert.equal(reportPeriodOf('2026-W02-research-brief.md'), '2026-W02')
+  assert.equal(reportPeriodOf('policy-daily-2026-W50.md'), '2026-W50')
+  assert.equal(reportPeriodOf('2026-12-deepdive.md'), '2026-12')
+  assert.equal(reportPeriodOf('2026-W02-research-brief.bak-20261207-0600.md'), undefined)
+  assert.equal(reportPeriodOf('operation-log.md'), undefined)
 })

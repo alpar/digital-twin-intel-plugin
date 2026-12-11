@@ -6,7 +6,7 @@ import re
 import sys
 
 TITLE_RE = r"^## 📰 .+? \d{4}-(?:\d{2}-\d{2}|W\d{2}|\d{2})$"
-EMOJI_RE = r"([🏗🤖🌍🔗])(?:\ufe0f)?"
+EMOJI_RE = r"([🏭🤖🌍🔗])(?:\ufe0f)?"
 LINK_RE = r"\[[^\]]+\]\(https?://[^)]+\)"
 LEAD_PREFIX_RE = r"^\s*>?\s*(?:今日判断|核心判断|结论先行|一句话结论)\s*[:：]"
 STANDALONE_SOURCE_RE = r"^\s*[-*+]\s*\*\*来源：\*\*"

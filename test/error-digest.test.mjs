@@ -15,7 +15,7 @@ test('a long bash dump compacts to exit code and error lines, not its head', () 
   lines.push('npm ERR! code ELIFECYCLE', 'npm ERR! errno 1', 'npm ERR! Failed at the build script.', '[exit code: 1]')
   const out = sanitizeRunMessage(lines.join('\n'))
   assert.ok(out.length < 500, 'digest stays short, got ' + out.length)
-  assert.ok(out.includes('exit 1'), 'exit code is surfaced')
+  assert.ok(out.includes('exit code: 1'), 'exit code is surfaced')
   assert.ok(out.includes('npm ERR! errno 1'), 'the npm error is surfaced')
   assert.ok(out.includes('[exit code: 1]'), 'the exit marker survives')
 })
@@ -36,7 +36,10 @@ test('the transport reason appended after an em dash is kept', () => {
   assert.ok(out.length < 600, 'digest stays short')
 })
 
-test('digestLongMessage reports the line count and exit code in its header', () => {
+test('the digest opens with the failure line, not a header or section label', () => {
   const out = digestLongMessage(['a', 'b', 'c', '[exit code: 2]'].join('\n'))
-  assert.ok(out.startsWith('〔exit 2 · 4 行〕'), out)
+  assert.ok(out.startsWith('[exit code: 2]'), out)
+  assert.ok(!out.includes('〔'), 'no bracketed header: ' + out)
+  assert.ok(!out.includes('关键行'), 'no section label: ' + out)
+  assert.ok(!out.includes('开头：'), 'no section label: ' + out)
 })

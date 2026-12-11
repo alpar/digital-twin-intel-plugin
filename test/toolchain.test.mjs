@@ -1,0 +1,210 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile, readdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const run = promisify(execFile)
+
+test('dti-toolchain skill exists and names every canonical script', async () => {
+  const text = await readFile(join(ROOT, 'preset/dsh-dti-intel/skills/dti-toolchain/SKILL.md'), 'utf8')
+  for (const script of ['verify_candidates.py', 'build_analysis.py', 'lint_report.py', 'scan_ai_flavor.py']) {
+    assert.ok(text.includes(script), `skill must document ${script}`)
+  }
+  // The copy step is what makes the scripts reachable at all: the runtime
+  // workspace tools/ contains only leftovers from earlier runs.
+  assert.ok(text.includes('profiles/*/node_modules/@alpar/dsh-dti-intel'), 'skill must say where the package is')
+})
+
+test('the three consuming personas point at dti-toolchain', async () => {
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
+  const blocks = patch.split(/^    - id: preset-/m).slice(1)
+  const byId = new Map(blocks.map(block => [block.split('\n')[0].trim(), block]))
+  for (const role of ['dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer']) {
+    const block = byId.get(role)
+    assert.ok(block !== undefined, `missing preset ${role}`)
+    assert.ok(block.includes('dti-toolchain'), `${role} must reference dti-toolchain`)
+  }
+})
+
+test('verify_candidates accepts the {candidates:[...]} shape collectors write', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-verify-'))
+  const runDir = join(dir, 'run-x')
+  await writeFile(join(dir, 'keep.md'), '# x\n', 'utf8')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(runDir, { recursive: true })
+  await writeFile(join(runDir, 'candidates_cn.json'), JSON.stringify({
+    run_id: 'run-x',
+    candidates: [
+      { candidate_id: 'cn-1', title: '示例新闻一', url: 'https://example.com/a', source: 'example.com', published_at: '2026-12-09T10:00:00+08:00', lang: 'cn' },
+    ],
+  }), 'utf8')
+  await writeFile(join(runDir, 'candidates_en.json'), JSON.stringify({
+    run_id: 'run-x',
+    candidates: [
+      { candidate_id: 'en-1', title: 'Example two', url: 'https://example.org/b', source: 'reuters.com', published_at: '2026-12-09T12:00:00+08:00', lang: 'en' },
+    ],
+  }), 'utf8')
+  await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], entities: [], dates: {} }), 'utf8')
+  const out = join(dir, 'out.json')
+  const { stdout } = await run('python3', [
+    join(ROOT, 'tools/verify_candidates.py'),
+    '--run-dir', runDir,
+    '--dedup-db', join(dir, 'dedup.json'),
+    '--today', '2026-12-10',
+    '--out', out,
+  ])
+  const summary = JSON.parse(stdout.trim())
+  assert.equal(summary.ok, true)
+  // The regression this guards: reading the wrong key silently yielded raw: 0
+  // while still printing "统计闭合: 是".
+  assert.equal(summary.stats.raw, 2)
+  assert.equal(summary.stats.eligible, 2)
+})
+
+test('no candidate array fails loudly instead of reporting a closed empty result', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-verify-bad-'))
+  const runDir = join(dir, 'run-y')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(runDir, { recursive: true })
+  await writeFile(join(runDir, 'candidates_cn.json'), JSON.stringify({ run_id: 'run-y', wrong_key: [] }), 'utf8')
+  await writeFile(join(runDir, 'candidates_en.json'), JSON.stringify({ run_id: 'run-y', wrong_key: [] }), 'utf8')
+  await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], entities: [], dates: {} }), 'utf8')
+  await assert.rejects(
+    run('python3', [
+      join(ROOT, 'tools/verify_candidates.py'),
+      '--run-dir', runDir,
+      '--dedup-db', join(dir, 'dedup.json'),
+      '--today', '2026-12-10',
+      '--out', join(dir, 'out.json'),
+    ]),
+    /no candidate array/,
+  )
+})
+
+// --- dedup behaviour -------------------------------------------------------
+// A live run reported the verifier dropping seven items that deserved keeping
+// and missing eight events published earlier the same day. Both directions came
+// from the same crude rules; these cases pin the replacement behaviour.
+
+async function verifyFixture({ candidates, dedup, reports }) {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-verify-rules-'))
+  const runDir = join(dir, 'run')
+  const reportsDir = join(dir, 'reports')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(runDir, { recursive: true })
+  await mkdir(reportsDir, { recursive: true })
+  await writeFile(join(runDir, 'candidates_cn.json'), JSON.stringify({ candidates: candidates.cn ?? [] }), 'utf8')
+  await writeFile(join(runDir, 'candidates_en.json'), JSON.stringify({ candidates: candidates.en ?? [] }), 'utf8')
+  await writeFile(join(dir, 'dedup.json'), JSON.stringify(dedup ?? { items: [], urls: [], entities: [], dates: {} }), 'utf8')
+  for (const [name, body] of Object.entries(reports ?? {})) {
+    await writeFile(join(reportsDir, name), body, 'utf8')
+  }
+  const out = join(dir, 'out.json')
+  const { stdout } = await run('python3', [
+    join(ROOT, 'tools/verify_candidates.py'),
+    '--run-dir', runDir,
+    '--dedup-db', join(dir, 'dedup.json'),
+    '--reports-dir', reportsDir,
+    '--today', '2026-12-11',
+    '--out', out,
+  ])
+  const summary = JSON.parse(stdout.trim())
+  const result = JSON.parse(await readFile(out, 'utf8'))
+  const byId = new Map(result.items.map(item => [item.candidate_id, item]))
+  return { summary, result, byId }
+}
+
+const candidate = (id, title, extra = {}) => ({
+  candidate_id: id,
+  title,
+  url: 'https://example.com/' + id,
+  source: 'example.com',
+  published_at: '2026-12-10T09:00:00+08:00',
+  ...extra,
+})
+
+test('one shared company is not enough to drop a different event', async () => {
+  const { byId, summary } = await verifyFixture({
+    candidates: { cn: [candidate('cn-1', '宇树发布新一代四足机器人，主打工业巡检')] },
+    dedup: { items: ['宇树完成新一轮融资，估值翻倍'], urls: [], dates: {} },
+  })
+  // The old entity rule dropped this: one company name appearing twice says
+  // nothing about whether the two headlines report the same event.
+  assert.equal(byId.get('cn-1').verdict, 'keep')
+  assert.equal(summary.stats.dup, 0)
+  // It is still surfaced for review, because one entity did match.
+  assert.ok(byId.get('cn-1').reason.startsWith('near') || byId.get('cn-1').reason === 'eligible')
+})
+
+test('a reworded headline for a published event is still a duplicate', async () => {
+  const { byId, summary } = await verifyFixture({
+    candidates: {
+      cn: [candidate('cn-1', 'Rapidus 发布 Rapidus DREAM，整合仿真、数字孪生与 AI')],
+      en: [candidate('en-1', 'European Commission proposes digital product passports for chips')],
+    },
+    reports: {
+      '2026-12-09-digital-twin-intel-pm.md': '### 1. 🏭 Rapidus 发布 DREAM 平台，孪生进晶圆厂运营层\n',
+      '2026-12-10-policy-news.md': '### 1. 🔗 欧盟拟推数字产品护照，覆盖芯片与高风险设备\n',
+    },
+  })
+  assert.equal(byId.get('cn-1').verdict, 'drop')
+  assert.ok(byId.get('cn-1').reason.startsWith('dup'), 'expected a dup reason, got ' + byId.get('cn-1').reason)
+  assert.equal(byId.get('en-1').verdict, 'drop', 'cross-language pair must match through aliases')
+  assert.equal(summary.stats.dup, 2)
+})
+
+test('history is read by report date, not by filename order', async () => {
+  // Sorted descending by name these three files put operation-log.md and the
+  // weekly note first, so a "newest three files" reader never saw the daily.
+  const { byId } = await verifyFixture({
+    candidates: { cn: [candidate('cn-1', '水利部发布数字孪生水利场景清单')] },
+    reports: {
+      'policy-daily-2026-W50.md': '### 1. 🔗 政策周报无关内容\n',
+      'operation-log.md': '# 操作日志\n\n没有条目标题\n',
+      'zz-legacy-notes.md': '### 1. 🔗 旧讲义\n',
+      '2026-12-10-digital-twin-intel.md': '### 1. 🏭 水利部发布数字孪生水利场景清单\n',
+    },
+  })
+  assert.equal(byId.get('cn-1').verdict, 'drop')
+  assert.equal(byId.get('cn-1').reason, 'dup_title')
+})
+
+test('the same URL with and without www is one URL', async () => {
+  const { byId } = await verifyFixture({
+    candidates: { en: [candidate('en-1', 'US lawmakers warn China leads in physical AI', { url: 'https://www.scmp.com/tech/article-1' })] },
+    dedup: { items: [], urls: ['https://scmp.com/tech/article-1'], dates: {} },
+  })
+  assert.equal(byId.get('en-1').verdict, 'drop')
+  assert.equal(byId.get('en-1').reason, 'dup_url')
+})
+
+test('an uncertain match is kept and listed for review, never silently dropped', async () => {
+  const { byId, summary, result } = await verifyFixture({
+    candidates: { cn: [candidate('cn-1', '宇树发布新一代四足机器人，主打工业巡检')] },
+    dedup: { items: ['宇树完成新一轮融资，估值翻倍'], urls: [], dates: {} },
+  })
+  const item = byId.get('cn-1')
+  assert.equal(item.verdict, 'keep')
+  assert.equal(item.reason, 'near_duplicate')
+  assert.ok(item.near_against && item.near_against.title.length > 0, 'review rows must carry the evidence')
+  assert.equal(summary.stats.near_dup, 1)
+  // near_dup is a subset of eligible: the closure identity must still hold.
+  assert.equal(summary.stats.raw, summary.stats.dup + summary.stats.out_of_window + summary.stats.ineligible + summary.stats.eligible)
+  assert.equal(result.items.filter(row => row.verdict === 'keep').length, summary.stats.eligible)
+})
+
+test('every tool uses the category emoji the report contract declares', async () => {
+  const contract = await readFile(join(ROOT, 'src/automation/lib/report-contract.ts'), 'utf8')
+  // 🏭 is U+1F3ED. 🏗 (U+1F3D7) looks close enough to pass a review and made
+  // lint_report.py reject four valid digital-twin entries per daily.
+  assert.ok(contract.includes('🏭'), 'contract must keep the factory emoji')
+  for (const file of ['tools/lint_report.py', 'tools/build_analysis.py', 'tools/render_report.py']) {
+    const body = await readFile(join(ROOT, file), 'utf8')
+    assert.equal(body.includes('🏗'), false, file + ' must not use the crane emoji')
+  }
+})

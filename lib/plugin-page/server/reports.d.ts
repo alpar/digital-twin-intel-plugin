@@ -1,4 +1,11 @@
 export { reportTitle, reportItemCount, reportSummary, reportCategory } from './report-derived.js';
+/**
+ * The period token a report filename declares, or undefined for a backup.
+ *
+ * The grammar lives in the report contract: the Feishu card derives its
+ * fallback title from the same token, so a filename rule change is one edit.
+ */
+export declare function reportPeriodOf(name: string): string | undefined;
 export interface ReportRow {
     date: string;
     key: string;

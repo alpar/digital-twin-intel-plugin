@@ -30,7 +30,7 @@ async function fixture() {
   const analysis = join(dir, 'analysis.json')
   await writeFile(analysis, JSON.stringify({
     date: '2026-12-03', source_stats: '测试源',
-    clusters: [{ cluster_id: 'cl-01', title: '新事件测试标题', emoji: '🏗️', item_ids: ['cn-0001'], summary: '测试摘要，包含具体事实。' }],
+    clusters: [{ cluster_id: 'cl-01', title: '新事件测试标题', emoji: '🏭', item_ids: ['cn-0001'], summary: '测试摘要，包含具体事实。' }],
     themes: [{ title: '测试主题', emoji: '🔗', event_chain: '事件链', evidence: '证据', impact: '影响', counterpoints: '反例', watch_next: '观察' }],
   }))
   return { dir, run, dedup, analysis }
@@ -57,7 +57,7 @@ test('lint accepts a valid daily report', async () => {
     '',
     '> 2026-12-03 | 共 1 条 | 数据源：测试',
     '',
-    '### 1. 🏗️ 测试标题',
+    '### 1. 🏭 测试标题',
     '',
     '一段包含具体事实的摘要（[测试媒体](https://example.com)，2026-12-02）。',
   ].join('\n'))
@@ -78,7 +78,7 @@ test('lint rejects tables and horizontal rules', async () => {
     '',
     '---',
     '',
-    '### 1. 🏗️ 测试标题',
+    '### 1. 🏭 测试标题',
     '',
     '摘要（[测试媒体](https://example.com)，2026-12-02）。',
   ].join('\n'))
@@ -98,7 +98,7 @@ test('render_report builds a daily report from analysis and verified items', asy
   execFileSync('python3', [join(ROOT, 'tools/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'daily', '--date', '2026-12-03', '--out', out], { cwd: ROOT })
   const text = await readFile(out, 'utf8')
   assert.ok(text.includes('## 📰 情报日报 2026-12-03'))
-  assert.ok(text.includes('### 1. 🏗️ 新事件测试标题'))
+  assert.ok(text.includes('### 1. 🏭 新事件测试标题'))
   assert.ok(text.includes('https://example.com/new'))
 })
 

@@ -38,6 +38,12 @@ export interface GuardContextLike {
     effect?: (fn: () => unknown, label?: string) => unknown;
 }
 /**
+ * Resolve the subagent role claim from either identity source; only a known role wins.
+ * Exported so the create-time tool-surface policy reuses exactly one identity
+ * resolver — two resolvers would drift and converge different sessions.
+ */
+export declare function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): string | undefined;
+/**
  * Unattended policy, CapGen's `policy.js` trimmed to DTI's business.
  *
  * A scheduled run has no one to answer a question and no business escalating its

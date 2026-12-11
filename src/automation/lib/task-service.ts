@@ -134,6 +134,9 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       idleMinutes: (resolved.effectiveLimits ?? LIMIT_DEFAULTS).idleTimeoutMinutes,
       pushEnabled: getRuntimeConfig().pushEnabled,
       feishuEnabled: resolved.notifications?.feishu === true,
+      // The preview must equal what a run gets: the delivery command names the
+      // schedule, and a preview that omitted it read differently from the run.
+      schedule: resolved.trigger,
     })
   }
 

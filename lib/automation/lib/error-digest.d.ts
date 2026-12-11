@@ -12,5 +12,10 @@ export declare const ERROR_DIGEST_TRIGGER = 400;
 /**
  * Compact a long failure body to its locating facts. A body with no explicit
  * error line keeps its opening lines so the source still shows.
+ *
+ * The digest opens with the first failure line itself: the runs page folds it
+ * to a single line, so a summary header or a section label there would be the
+ * only thing the reader sees. Counts and exit codes stay out for that reason —
+ * the exit marker is a failure line already, and the row carries the code.
  */
 export declare function digestLongMessage(text: string): string;

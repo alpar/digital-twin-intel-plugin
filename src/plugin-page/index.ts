@@ -85,6 +85,13 @@ export function createPageHandler(options: PageHandlerOptions = {}): ReturnType<
   })
 }
 
+/** Minimal live-Agent surface used by cancel: stop it, and hand it to the tree drain. */
+interface AgentLike {
+  id?: string
+  status?: string
+  cancel?: (cause: { kind: string }, options?: { keepInbox?: boolean }) => unknown
+}
+
 /** Minimal Cordis context shape used by apply; the host provides more. */
 interface PagePluginContext {
   get(name: string): unknown
@@ -244,6 +251,10 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         taskReady: () => domain.ready(),
         reportTable,
         runRoot: runTable,
+        // The host page service is the only place that repairs legacy run
+        // pointers: the automation plugin is mounted per preset, so its
+        // startup hook may not run until a DTI chat opens.
+        syncRunSessions: true,
         schedulerRoot: schedulerTable,
         legacyTaskFile: String(readSetting(settings, 'legacyTaskFile', '')),
         getDefaultSchedule: () => ({ daily: '08:00', weekly: 'MON 09:00' }),
@@ -253,6 +264,35 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         runTask: buildPageRunTask(ctx, workspaceRoot, String(readSetting(settings, 'subagentProvider', '')), { runTable, schedulerTable }),
         getSessionController: () => {
           try { return ctx.get('sessionController') as never } catch { return undefined }
+        },
+        // One user action ("cancel run") must stop the run, and a run is a session
+        // tree: lead session plus its subagent sessions. Cancel the root, then
+        // drain the tree exactly as CapGen's runner does. Draining closes tree
+        // admission, so a child that settles later has its notice injected
+        // instead of waking the cancelled session into another turn.
+        stopSession: async (sessionId: string) => {
+          let agent: AgentLike | undefined
+          try {
+            const registry = ctx.get('agents') as { get?: (id: string) => AgentLike | undefined } | undefined
+            agent = registry?.get?.(sessionId)
+          } catch { agent = undefined }
+          const cancel = agent?.cancel
+          if (agent === undefined || typeof cancel !== 'function') return false
+          try { cancel.call(agent, { kind: 'user' }) } catch { /* already idle or disposed */ }
+          try {
+            const subagents = ctx.get('subagents') as {
+              drainDescendants?: (parents: AgentLike[]) => Promise<unknown>
+            } | undefined
+            if (typeof subagents?.drainDescendants === 'function') {
+              await Promise.race([
+                Promise.resolve(subagents.drainDescendants([agent])).catch(() => undefined),
+                new Promise(resolve => { const timer = setTimeout(resolve, 10_000); timer.unref?.() }),
+              ])
+            }
+          } catch (error) {
+            ctx.logger?.info?.('dti-daily-page: draining subagents failed: ' + String(error))
+          }
+          return true
         },
         listModes: async () => {
           try {
