@@ -55,7 +55,7 @@
       --dti-radius-pill: 999px;
       /* Category palette: one gradient pair and one tag-text colour per task
          category, the same shape CapGen's task tones use. Seven categories
-         cannot share the four semantic roles — weekly/research/review would
+         cannot share the four semantic roles — weekly/research/newspaper would
          all read green and monthly/monitor both amber — so each owns its hue.
          These are brand colours, not surface aliases, so they are literal here
          and referenced as variables everywhere below. */
@@ -64,14 +64,14 @@
       --dti-cat-monthly-a: #ffbd4a;  --dti-cat-monthly-b: #f97316;  --dti-cat-monthly-text: #a85a08;
       --dti-cat-research-a: #84cc16; --dti-cat-research-b: #4d7c0f; --dti-cat-research-text: #4d7c0f;
       --dti-cat-monitor-a: #06b6d4;  --dti-cat-monitor-b: #0e7490;  --dti-cat-monitor-text: #0e7490;
-      --dti-cat-review-a: #b18cff;   --dti-cat-review-b: #7c3aed;   --dti-cat-review-text: #6d4ac4;
+      --dti-cat-newspaper-a: #b18cff; --dti-cat-newspaper-b: #7c3aed; --dti-cat-newspaper-text: #6d4ac4;
       --dti-cat-market-a: #f472b6;   --dti-cat-market-b: #db2777;   --dti-cat-market-text: #b3246d;
       /* Lighter tag text for dark surfaces: the hues above sit under the 4.5:1
          contrast floor on a near-black card. The tile gradient keeps its pair,
          because white glyphs read on both. */
       --dti-cat-daily-text-dark: #6ba6ff;    --dti-cat-weekly-text-dark: #56d9b4;
       --dti-cat-monthly-text-dark: #ffb45c;  --dti-cat-research-text-dark: #a3e635;
-      --dti-cat-monitor-text-dark: #22d3ee;  --dti-cat-review-text-dark: #b79aff;
+      --dti-cat-monitor-text-dark: #22d3ee;  --dti-cat-newspaper-text-dark: #b79aff;
       --dti-cat-market-text-dark: #f79bc3;
       /* Glyph colour on a category tile: white reads on every gradient stop. */
       --dti-on-cat: #fff;
@@ -191,7 +191,7 @@
     .dti-kind-icon.lg svg { width: 21px; height: 21px; }
     /* One category palette drives the icon tile and the category tag, so a row's
        tag always matches its icon. Seven categories need seven hues: mapping
-       them onto the four semantic roles collapsed weekly/research/review into
+       them onto the four semantic roles collapsed weekly/research/newspaper into
        one green and monthly/monitor into one amber. The colours live in the
        token layer above; these rules only bind a category to its three vars. */
     .dti-kind-icon.daily,    .dti-cat-daily    { --cat-a: var(--dti-cat-daily-a);    --cat-b: var(--dti-cat-daily-b);    --cat-text: var(--dti-cat-daily-text); }
@@ -199,7 +199,7 @@
     .dti-kind-icon.monthly,  .dti-cat-monthly  { --cat-a: var(--dti-cat-monthly-a);  --cat-b: var(--dti-cat-monthly-b);  --cat-text: var(--dti-cat-monthly-text); }
     .dti-kind-icon.research, .dti-cat-research { --cat-a: var(--dti-cat-research-a); --cat-b: var(--dti-cat-research-b); --cat-text: var(--dti-cat-research-text); }
     .dti-kind-icon.monitor,  .dti-cat-monitor  { --cat-a: var(--dti-cat-monitor-a);  --cat-b: var(--dti-cat-monitor-b);  --cat-text: var(--dti-cat-monitor-text); }
-    .dti-kind-icon.review,   .dti-cat-review   { --cat-a: var(--dti-cat-review-a);   --cat-b: var(--dti-cat-review-b);   --cat-text: var(--dti-cat-review-text); }
+    .dti-kind-icon.newspaper, .dti-cat-newspaper { --cat-a: var(--dti-cat-newspaper-a); --cat-b: var(--dti-cat-newspaper-b); --cat-text: var(--dti-cat-newspaper-text); }
     .dti-kind-icon.market,   .dti-cat-market   { --cat-a: var(--dti-cat-market-a);   --cat-b: var(--dti-cat-market-b);   --cat-text: var(--dti-cat-market-text); }
     /* Dark surfaces need lighter tag text: the light hues above sit under the
        4.5:1 contrast floor on a near-black card. CapGen re-points the same table
@@ -210,7 +210,7 @@
     body[data-ds-dark-theme] .dti-cat-monthly  { --cat-text: var(--dti-cat-monthly-text-dark); }
     body[data-ds-dark-theme] .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
     body[data-ds-dark-theme] .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
-    body[data-ds-dark-theme] .dti-cat-review   { --cat-text: var(--dti-cat-review-text-dark); }
+    body[data-ds-dark-theme] .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
     body[data-ds-dark-theme] .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
     @media (prefers-color-scheme: dark) {
       .dti-cat-daily    { --cat-text: var(--dti-cat-daily-text-dark); }
@@ -218,7 +218,7 @@
       .dti-cat-monthly  { --cat-text: var(--dti-cat-monthly-text-dark); }
       .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
       .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
-      .dti-cat-review   { --cat-text: var(--dti-cat-review-text-dark); }
+      .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
       .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
     }
     .dti-brief-kind { font-size: 13px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }

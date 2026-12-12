@@ -4,9 +4,10 @@
  * task, run and report lists so the board does not fan out to five endpoints.
  */
 import type { ReportRow } from '../server/index.js'
-import { buildNotices, buildRunHealth, readRunHistory, summarize } from '../server/index.js'
+import { buildNotices, buildRunHealth, readRunHistory, readSchedulerState, schedulerHealth, summarize } from '../server/index.js'
 import type { RunRow } from '../server/runs.js'
 import type { PageContext, PageHandlers, PageRequest, PageTaskRow } from './context.js'
+import type { RunHealthScheduler } from '../server/insights.js'
 
 interface BoardWindow {
   reports: ReportRow[]
@@ -46,6 +47,16 @@ function reportCards(reports: readonly ReportRow[]): Array<{ date: string; title
   }))
 }
 
+/**
+ * Scheduler liveness for the health panel: a live status when the host wires
+ * one, otherwise the persisted fire watermark the page can actually read.
+ */
+function schedulerOf(ctx: PageContext, tasks: readonly PageTaskRow[]): RunHealthScheduler {
+  let live: unknown
+  try { live = typeof ctx.getSchedulerStatus === 'function' ? ctx.getSchedulerStatus() : undefined } catch { live = undefined }
+  return schedulerHealth(tasks, readSchedulerState(ctx.schedulerRoot as never), live)
+}
+
 export function createBoardService(ctx: PageContext): PageHandlers {
   return {
     async 'board.notices'(request: PageRequest): Promise<void> {
@@ -63,7 +74,7 @@ export function createBoardService(ctx: PageContext): PageHandlers {
       request.json(200, {
         ...summarize(reports, runs, tasks),
         // One aggregate so the board does not fan out to four endpoints.
-        health: buildRunHealth(runs, tasks),
+        health: buildRunHealth(runs, tasks, { days, scheduler: schedulerOf(ctx, tasks) }),
         cards: reportCards(reports),
         notices: buildNotices(runs, tasks),
       })
@@ -78,7 +89,7 @@ export function createBoardService(ctx: PageContext): PageHandlers {
         ok: true,
         generatedAt: new Date().toISOString(),
         summary: summarize(reports, runs, tasks),
-        health: buildRunHealth(runs, tasks),
+        health: buildRunHealth(runs, tasks, { days, scheduler: schedulerOf(ctx, tasks) }),
         notices: buildNotices(runs, tasks),
         cards: reportCards(reports),
         tasks,

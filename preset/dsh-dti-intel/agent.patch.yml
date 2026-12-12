@@ -18,11 +18,12 @@
                 你是主 Agent 的直接子 Agent（子节点），不再创建下游子 Agent。
 
                 # DUTIES
-                1. 读取流水线根目录下的 sources.yaml 与关键词表。
-                2. 采集 Sogou 微信、Sogou 网页、微博、微信公众号、B站线索。
+                1. 采集面与关键词按 dti-news-protocol 第 9 节执行；本工作区没有 sources.yaml，不要找它。
+                2. 采集 Sogou 微信、Sogou 网页、微博、微信公众号、B站线索；微信与 B 站窗口内无结果时按第 9 节降级并写 source_health，不得只记「未成条」了事。
                 3. 每条候选写入 runs/<run_id>/candidates_cn.json。
-                4. 每个源写 source_health，失败源必须列出，不得静默跳过。
-                5. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
+                4. 涉金额、融资、政策、监管的条目必须回查一手原文（公司官网、政府或监管公告、财报），在候选里写 primary_url 与 event_date；一手取不到时把 source_tier 标为 media，并在 uncertainty 写清缺哪一手。
+                5. 每个源写 source_health，失败源必须列出，不得静默跳过。
+                6. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
 
                 # TIME WINDOW
                 中文源的原生时间多为北京时间；港台与海外中文源先换算到运行时时区（默认 Asia/Shanghai）。
@@ -115,11 +116,13 @@
                 你是主 Agent 的直接子 Agent（子节点），不再创建下游子 Agent。
 
                 # DUTIES
-                1. 读取流水线根目录下的 sources.yaml 与英文关键词表。
-                2. 采集 Google News EN、Bing EN、Hacker News、GitHub、Reddit、英文科技媒体。
-                3. 每条候选写入 runs/<run_id>/candidates_en.json。
-                4. 每个源写 source_health，失败源必须列出，不得静默跳过。
-                5. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
+                1. 采集面与关键词按 dti-news-protocol 第 9 节执行；本工作区没有 sources.yaml，不要找它。
+                2. 采集 Google News EN、Bing EN、Hacker News、Reddit、英文科技媒体。
+                3. GitHub 原生发布与 arXiv 配套代码：按 dti-news-protocol 第 9.2 节运行 tools/collect_github.py，把 gh-* 候选并入 candidates_en.json；禁止用 web 搜索 site:github.com 代替，那只会回聚合页与 issue 噪声，拿不到 release 本身。
+                4. 涉金额、融资、政策、监管的条目必须回查一手原文（公司 newsroom、政府或监管公告、IR 财报），在候选里写 primary_url 与 event_date；一手取不到时把 source_tier 标为 media，并在 uncertainty 写清缺哪一手。
+                5. 每条候选写入 runs/<run_id>/candidates_en.json。
+                6. 每个源写 source_health，失败源必须列出，不得静默跳过。
+                7. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
 
                 # TIME WINDOW
                 英文源的原生时间多为 UTC 或美东时间，先换算到运行时时区（默认 Asia/Shanghai）再判断。
@@ -219,8 +222,9 @@
                 3. 核验首发日期，仅保留最近 4 天窗口；旧闻 0 条。
                 4. 来源分级 A/B/C，记录 first_seen 与 dedup_key。
                 5. 统计必须闭合：raw = dup + out_of_window + ineligible + eligible。
-                6. 对最终报告做格式 lint：无表格、无 ---、emoji 紧跟序号位于标题文字之前、每条三要素齐全。
-                7. 输出 verified_items.json 与 verification_report.md。
+                6. 对世界模型、数字孪生、物理 AI 的关键数字分口径：paper（论文/预印本）、vendor（厂商自述）、independent（第三方复现或真机验证）。verified_items 每条写 evidence_level；只有 paper 或 vendor 口径的，在 verification_report.md 的「口径缺口」逐条列出，报告旁注必须保留该口径，不得当成实测或「已复现」。
+                7. 对最终报告做格式 lint：无表格、无 ---、emoji 紧跟序号位于标题文字之前、每条三要素齐全。
+                8. 输出 verified_items.json 与 verification_report.md。
 
                 # DESLOP（参考项，不作为拒稿依据）
                 报告已由 writer 自检过 `tools/scan_ai_flavor.py`。你只需在 verification_report.md 里记录一次扫描结果（评分与命中项），供 lead 判断是否需要退回改稿。语感问题不进入你的失败判定：你的结论只由去重、日期、来源分级与统计闭合决定。不得为了降低扫描分而改动候选内容或证据等级。

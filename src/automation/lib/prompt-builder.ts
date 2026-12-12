@@ -25,7 +25,7 @@ export const TASK_GUIDANCE: Readonly<Record<string, string>> = {
   monthly: '月度：先给本月结论与跨月趋势，再给统计口径与数据质量；趋势必须有脚本计算的数字支撑，缺口如实列出。',
   research: '研究：先给结论与风险，再给证据、假设与验证路径；区分已证实与未证实。',
   monitor: '监控：先给需要动作或跟踪的条目与截止时间，再列背景；无变化的项并成一句。',
-  review: '复盘：先给一句话结论与下一步观察条件，再展开证据；明确数据缺口。',
+  newspaper: '报纸：按报头、期号行与分栏栏目组织；先给编辑要点，再按栏目列出条目，每条都带来源与日期；末尾列信息缺口与明日关注。排版由插件统一渲染为报纸版式 HTML，任务本身只产出 md。',
 }
 
 /** The unattended-run policy id, stated so the agent can cite it. */

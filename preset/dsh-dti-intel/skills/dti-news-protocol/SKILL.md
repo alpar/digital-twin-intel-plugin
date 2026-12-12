@@ -12,7 +12,9 @@ description: DTi 新闻情报站采集与验收协议：来源分工、候选字
 一个来源只能归一个采集角色，禁止重复抓取。Sogou/Bing 直连默认关闭，只作兼容备份。
 
 ## 2. 候选字段
-candidate_id、title、url、source、published_at、lang、snippet、query、fetched_at、source_health、source_tier、uncertainty、event_date。
+candidate_id、title、url、source、published_at、lang、snippet、query、fetched_at、source_health、source_tier、uncertainty、event_date、primary_url。
+
+`primary_url` 是一手原文地址（官方新闻稿、政府/监管公告、财报、release 页）；只有二手稿时留空，并把 `source_tier` 标为 media 或 aggregator。
 
 source_tier：official / media / aggregator / community。
 uncertainty：high / medium / low，来自 advanced_search 的 meta.uncertainty。
@@ -33,6 +35,8 @@ event_date：从正文提取的事件日期；publishedAt 只是搜索字段，�
 - `keep`：无命中。
 
 单个实体共现不构成丢弃理由：同一家公司的不同事件会被误杀。旧版本用「实体子串」判重，`ace` 会命中 `space`、`race`，这类判定不得再用。
+
+跨语言同一事件由 `verify_candidates.py` 的 `cross_lang_pairs` 输出：中英两条都保留，较晚的一条带 `cross_lang_of`。拿到配对后必须用双语交叉核对金额、条数与首发日期，报告里合并成一条或互为佐证；不能因为脚本没输出配对就默认两路没有交集。
 
 历史语料按日期取窗口内的全部报告标题（日期取文件名，缺日期用文件 mtime），再加去重库。按文件名倒序取最近几份会取到 `operation-log.md` 与周报，反而取不到当日日报，这是旧版本的缺陷。
 
@@ -69,3 +73,70 @@ raw = dup + out_of_window + ineligible + eligible。
 - 正文抓取只给 high 之外的可疑候选，最多 5 篇，每篇 10 秒超时。
 - 搜索缓存 5 分钟；RSS 当日缓存；失败源按类别冷却，不重复打爆。
 - 每轮必须记录 uncertainty、source_tier、event_date 的统计摘要。
+
+## 9. 采集面与检索路径
+
+采集员的 persona 只给渠道名，不给检索式。这一节是渠道名的展开：哪个通道用什么方式查、失败怎么降级、哪些源必须回溯一手。不要去找 `sources.yaml`，工作区里没有这个文件。
+
+### 9.1 中文通道
+
+| 通道 | 检索方式 | 失败处理 |
+|---|---|---|
+| 综合新闻 | `advanced_search` engine=keenable，`timeRange`=运行日减一天；同一主题最多 2 次 | 换 anysearch / googlenews；仍无结果记 fail |
+| Sogou 网页 | `advanced_search` engine=sogou | 验证码/机器人墙记 fail，不要连续重试 |
+| 微信公众号 | `multi_search` 的 wechat 引擎，或 Sogou 微信 | 无返回记 fail；不要把「微信未成条」写成线索缺口 |
+| 今日头条 | `platform_search` toutiao 或 `advanced_search` | 只回旧文时记 skip 并注明首条日期 |
+| 微博 | 无直连引擎时记 skip | 不把社媒链接升级为候选 |
+| B 站 | `platform_search` bilibili，只取有明确发布日期且在窗口内的视频 | 全是通识/教程类无日期视频 → skip；不当成事件缺口 |
+
+中文源 24 小时内无独立发布时，按第 5 节把窗口放宽到 48 至 72 小时，再判断是否真空窗。
+
+### 9.2 GitHub 原生发布（英文）
+
+GitHub 是代码与发布的原生一手源，但网页搜索只回 issue、镜像和 SEO 页。用 REST 脚本，不用 `site:github.com`。
+
+```bash
+PKG=$(ls -d "$HOME"/.dsh/profiles/*/node_modules/@alpar/dsh-dti-intel 2>/dev/null | head -1)
+mkdir -p tools
+cmp -s "$PKG/tools/collect_github.py" tools/collect_github.py || cp -f "$PKG/tools/collect_github.py" tools/collect_github.py
+python3 tools/collect_github.py \
+  --run-id "<run_id>" \
+  --repos "TencentARC/WorldRender,owner/repo" \
+  --topics "world-model,digital-twin,physical-ai" \
+  --window-days 2 \
+  --out "runs/<run_id>/candidates_github.json"
+```
+
+- 输出字段与 `candidates_en.json` 一致，candidate_id 前缀 `gh-`，`source_tier=official`。
+- `--repos` 放本轮关注的官方仓库；`--topics` 用来发现窗口内新推送的仓库。
+- 仓库的 `pushed_at` 只是活跃信号，不是发布：只有 release 对象能算一手发布，仓库条目要标 `published_at_confidence=low`。
+- 无 token 时脚本限制请求数；有 `GITHUB_TOKEN` 可提高 `--max-requests`。请求被限流要在 source_health 写 fail 与 HTTP 状态，不要静默返回空。
+- 把 `gh-*` 候选并入 `candidates_en.json` 的 `candidates` 数组，source_health 里保留 GitHub 各项。
+
+### 9.3 arXiv 论文与配套代码
+
+论文本身是预印本口径，不等于可复现。对每条世界模型/数字孪生论文：
+
+1. 用 `--paper "<论文标题>"` 让脚本搜同名或描述匹配的仓库。
+2. 找到官方仓库：记为 `official`，并注明是代码发布还是仅 README。
+3. 找不到官方仓库：候选里写「未找到官方代码」，不要把论文摘要改写成「已开源」。
+4. 有第三方复现仓库时单独记一条 `community`，与官方仓库分列，不合并数字。
+
+### 9.4 一手回查
+
+涉金额、融资、估值、政策、监管、标准的条目，二手稿只能当线索。按这个顺序回查：
+
+1. 公司 newsroom / press release / IR 页面。
+2. 政府、部委、监管机构公告（含公报号、文号）。
+3. 交易所公告、财报、招股书。
+4. 学术论文原文（arXiv abs 页、DOI）。
+
+取到一手后写 `primary_url`，`event_date` 用原文的 `datePublished` 或公告日期，不沿用转载页日期。取不到一手时：`source_tier` 降为 media，`uncertainty` 写明缺哪一手，报告里标「据 X 报道，未获一手核验」。不能把「媒体转述 + 缺日期」直接当无事件剔除。
+
+### 9.5 日期缺失
+
+`event_date` 在窗口内、但 `published_at` 只能确定到日或无法确定时：
+
+- 保留候选，`published_at` 写已知的最细粒度，`published_at_confidence` 标 `low`。
+- 在 `uncertainty` 写明「日期仅到日/来自转载页」。
+- 交 verifier 回溯首发；不要因为日期不全在采集端直接丢掉。

@@ -66,6 +66,23 @@ DEFAULT_ALIASES = {
     "noble-machines": ["noble machines", "noble"],
     "dream": ["rapidus dream", "dream 平台"],
     "kairos": ["kairos"],
+    # Entities that recur in the digital-twin / physical-AI beat. A Chinese and
+    # an English headline about one event usually share only one of these, so
+    # the cross-language pairing below accepts one shared concept when the
+    # publication dates are close.
+    "zainar": ["zainar"],
+    "worldrender": ["worldrender", "world render"],
+    "tencent-arc": ["腾讯 arc", "tencent arc", "tencent arc lab"],
+    "serve-robotics": ["serve robotics"],
+    "xpeng": ["小鹏", "xpeng"],
+    "nscale": ["nscale"],
+    "world-labs": ["world labs", "world labs atlas"],
+    "spatialrt": ["spatialrt", "spatial rt"],
+    "physcoder": ["physcoder"],
+    "donk": ["donk"],
+    "siemens-cortex": ["cortex industrial", "corteX-industrial", "工业 copilot"],
+    "nvidia-omniverse": ["omniverse", "英伟达 omniverse"],
+    "physical-ai": ["物理 ai", "physical ai"],
 }
 
 A_HINTS = ["官方", "官网", "blog", "arxiv", "论文", "政府", "监管", "交易所", "university", "institute", "lab"]
@@ -106,6 +123,35 @@ def tokenize(text):
     return out
 
 
+def numbers(text):
+    """Money and percentage anchors, normalised to a base unit.
+
+    Cross-language headlines rarely share tokens, but they do share the number:
+    "7600 万欧元" and "€76M" both become ``76000000:EUR``. Bare years are
+    dropped — every headline in a daily carries the same year, so keeping them
+    would pair every Chinese item with every English one.
+    """
+    low = html.unescape(text or "").lower()
+    out = set()
+    unit_mult = {"亿": 1e8, "万": 1e4, "million": 1e6, "billion": 1e9, "bn": 1e9, "m": 1e6, "k": 1e3}
+    currency = {"美元": "USD", "欧元": "EUR", "元": "CNY", "usd": "USD", "eur": "EUR", "cny": "CNY", "rmb": "CNY", "yuan": "CNY", "$": "USD", "€": "EUR", "¥": "CNY"}
+    pattern = re.compile(
+        r"([€$¥])\s*(\d+(?:\.\d+)?)\s*(亿|万|million|billion|bn|m|k)?"
+        r"|(\d+(?:\.\d+)?)\s*(亿|万|million|billion|bn|m|k)?\s*(美元|欧元|元|usd|eur|cny|rmb|yuan)"
+        r"|(\d+(?:\.\d+)?)\s*%"
+    )
+    for match in pattern.finditer(low):
+        if match.group(3) is not None:  # €76M / $1.9B
+            value = float(match.group(2)) * unit_mult.get(match.group(3), 1)
+            out.add("%.0f:%s" % (value, currency.get(match.group(1), "")))
+        elif match.group(6) is not None:  # 7600 万欧元
+            value = float(match.group(4)) * unit_mult.get(match.group(5), 1)
+            out.add("%.0f:%s" % (value, currency.get(match.group(6), "")))
+        elif match.group(7) is not None:  # 88.5%
+            out.add("%.1f:%%" % float(match.group(7)))
+    return out
+
+
 def concepts(text, aliases):
     """Canonical ids named by ``text``; a name in either language gives the same id."""
     low = html.unescape(text or "").lower()
@@ -122,6 +168,12 @@ def concepts(text, aliases):
                 found.add(cid)
                 break
     return found
+
+
+def default_aliases_path():
+    """The alias table shipped beside this script, when it exists."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entity_aliases.json")
+    return path if os.path.isfile(path) else ""
 
 
 def build_aliases(path):
@@ -161,6 +213,14 @@ def parse_date(text):
         except Exception:
             return None
     return None
+
+
+def day_of(text):
+    """Date part of an ISO timestamp, or None."""
+    try:
+        return datetime.strptime((text or "")[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
 
 
 def source_grade(source):
@@ -327,25 +387,44 @@ def judge(cand, entries):
 
 
 def intra_run(reviewed, analysis):
-    """Mark a same-run pair that reports one event in two languages.
+    """Pair same-run items that report one event in two languages.
 
-    Both are already kept, so this never removes anything: the second one is
-    listed for review with the first as evidence.
+    Returns the pairs and marks the later item for review. The old rule needed
+    two shared concepts, which a Chinese and an English headline about one event
+    almost never have — the company is named once, in its own script, and
+    nothing else overlaps. One shared concept is now enough when the two
+    publication dates are within two days; two shared concepts, or a shared
+    money/percentage anchor, pair them anywhere inside the window.
     """
+    pairs = []
     for i, left in enumerate(reviewed):
+        lana = analysis[left["candidate_id"]]
         for right in reviewed[i + 1:]:
             if left["lang"] == right["lang"]:
                 continue
-            shared = analysis[left["candidate_id"]]["concepts"] & analysis[right["candidate_id"]]["concepts"]
-            if len(shared) < 2:
+            rana = analysis[right["candidate_id"]]
+            shared = sorted(lana["concepts"] & rana["concepts"])
+            anchors = sorted(lana["numbers"] & rana["numbers"])
+            lday, rday = day_of(lana["date"]), day_of(rana["date"])
+            gap = abs((lday - rday).days) if lday is not None and rday is not None else None
+            close = gap is not None and gap <= 2
+            if not (len(shared) >= 2 or anchors or (shared and close)):
                 continue
-            _, _, containment = similarity(analysis[left["candidate_id"]]["tokens"], analysis[right["candidate_id"]]["tokens"])
-            if containment < 0.3 and len(shared) < 3:
-                continue
-            if not left.get("near_against"):
-                left["near_against"] = {"title": right["title"], "origin": "same-run"}
-                left["near_reason"] = "near_in_run"
-    return reviewed
+            left_is_en = left["lang"] == "en"
+            pairs.append({
+                "cn": right["candidate_id"] if left_is_en else left["candidate_id"],
+                "en": left["candidate_id"] if left_is_en else right["candidate_id"],
+                "shared": shared,
+                "numbers": anchors,
+                "date_gap_days": gap,
+            })
+            target = right if (rana["date"] or "") >= (lana["date"] or "") else left
+            other = left if target is right else right
+            if not target.get("near_against"):
+                target["near_against"] = {"title": other["title"], "origin": "same-run-cross-lang"}
+                target["near_reason"] = "near_in_run"
+                target["cross_lang_of"] = other["candidate_id"]
+    return pairs
 
 
 def main():
@@ -364,7 +443,7 @@ def main():
         raise SystemExit("invalid --today")
     window_start = today - timedelta(days=args.window_days)
 
-    aliases = build_aliases(args.aliases)
+    aliases = build_aliases(args.aliases or default_aliases_path())
     cn = load_items(os.path.join(args.run_dir, "candidates_cn.json"), "cn")
     en = load_items(os.path.join(args.run_dir, "candidates_en.json"), "en")
     db_entries, known_urls = load_dedup(args.dedup_db, aliases)
@@ -374,7 +453,7 @@ def main():
     corpus = db_entries + report_entries
 
     analysis = {}
-    stats = {"raw": len(cn) + len(en), "dup": 0, "out_of_window": 0, "ineligible": 0, "eligible": 0, "selected": 0, "near_dup": 0}
+    stats = {"raw": len(cn) + len(en), "dup": 0, "out_of_window": 0, "ineligible": 0, "eligible": 0, "selected": 0, "near_dup": 0, "cross_lang": 0}
     items = []
     for item in cn + en:
         title = item["title"].strip()
@@ -385,6 +464,8 @@ def main():
             "norm": norm_title(title),
             "tokens": tokenize(title),
             "concepts": concepts(title, aliases),
+            "numbers": numbers(title),
+            "date": published.isoformat() if published else "",
             "lang": item["lang"],
         }
         reason = ""
@@ -447,7 +528,8 @@ def main():
         items.append(record)
 
     kept = [record for record in items if record["verdict"] == "keep"]
-    intra_run(kept, analysis)
+    cross_lang_pairs = intra_run(kept, analysis)
+    stats["cross_lang"] = len(cross_lang_pairs)
     for record in items:
         if record["verdict"] == "keep" and record.get("near_against") and record["reason"] == "eligible":
             record["reason"] = record.get("near_reason", "near_in_run")
@@ -457,6 +539,7 @@ def main():
         "run_id": os.path.basename(os.path.abspath(args.run_dir)),
         "window": {"from": window_start.isoformat(), "to": today.isoformat()},
         "stats": stats,
+        "cross_lang_pairs": cross_lang_pairs,
         "items": items,
     }
     out_path = args.out or os.path.join(args.run_dir, "verified_items.json")
@@ -473,10 +556,18 @@ def main():
         f.write("- 窗口: " + result["window"]["from"] + " 至 " + result["window"]["to"] + "\n")
         f.write("- 历史语料: 去重库 " + str(len(db_entries)) + " 条 + 窗口内报告 " + str(len(report_entries)) + " 条\n\n")
         f.write("| 指标 | 数量 |\n|---|---|\n")
-        for key in ("raw", "dup", "out_of_window", "ineligible", "eligible", "selected", "near_dup"):
+        for key in ("raw", "dup", "out_of_window", "ineligible", "eligible", "selected", "near_dup", "cross_lang"):
             f.write("| " + key + " | " + str(stats[key]) + " |\n")
         f.write("\n统计闭合: " + ("是" if stats["raw"] == stats["dup"] + stats["out_of_window"] + stats["ineligible"] + stats["eligible"] else "否") + "\n")
         f.write("\n`near_dup` 是 eligible 的子集，不参与闭合：这些条目已保留，但请逐条复核。\n")
+        if cross_lang_pairs:
+            f.write("\n## 跨语言同事件配对（同一事件的中英双稿）\n\n")
+            f.write("两条都在本轮保留；请用双语交叉核对数字与首发日期，报告里合并成一条或互为佐证。\n\n")
+            f.write("| 中文候选 | 英文候选 | 共同实体 | 共同数字 | 日期差 |\n|---|---|---|---|---|\n")
+            for pair in cross_lang_pairs:
+                f.write("| " + pair["cn"] + " | " + pair["en"] + " | "
+                        + ", ".join(pair["shared"]) + " | " + ", ".join(pair["numbers"]) + " | "
+                        + (str(pair["date_gap_days"]) + " 天" if pair["date_gap_days"] is not None else "未知") + " |\n")
         near = [record for record in items if record["reason"].startswith("near")]
         if near:
             f.write("\n## 疑似重复（保留，需复核）\n\n")

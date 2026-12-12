@@ -20,6 +20,7 @@ import {
   stripLeadPrefix,
 } from '../../automation/lib/report-contract.js'
 import { reportTitle, reportItemCount, reportSummary, reportCategory, derivedFor } from './report-derived.js'
+import { renderNewspaperHtml } from './report-newspaper.js'
 // Re-exported so the server barrel keeps its existing surface.
 export { reportTitle, reportItemCount, reportSummary, reportCategory } from './report-derived.js'
 
@@ -86,6 +87,8 @@ export interface ReportHtmlInput {
   markdown?: unknown
   date?: unknown
   kind?: unknown
+  /** Kept for callers that still pass a category; the report generator always uses the front page. */
+  layout?: unknown
 }
 
 /**
@@ -463,8 +466,21 @@ const REPORT_HTML_STYLE = [
   '}',
 ].join('')
 
-/** A self-contained, readable HTML page for one report (plugin fallback). */
-export function renderReportHtml({ title, markdown, date, kind }: ReportHtmlInput = {}): string {
+/**
+ * The single report HTML generator. Every report opens as a newspaper front
+ * page, whatever category or task produced it. `layout` is accepted only so
+ * older callers keep compiling; it no longer changes the output.
+ */
+export function renderReportHtml(input: ReportHtmlInput = {}): string {
+  return renderNewspaperHtml(input)
+}
+
+/**
+ * The retired single-column reading view. Kept solely so the markdown-to-HTML
+ * detail tests can keep checking their parsing rules; no production path calls
+ * it. New report HTML must go through renderReportHtml.
+ */
+export function renderLegacyReportHtml({ title, markdown, date, kind }: ReportHtmlInput = {}): string {
   const heading = escapeHtml(title || date || '报告')
   // The date and report kind are already in the title and the document's own
   // data line; a third copy above the title only pushed the content down.

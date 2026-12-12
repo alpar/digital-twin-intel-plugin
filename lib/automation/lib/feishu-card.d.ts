@@ -59,7 +59,7 @@ export declare function titleFromReport(content: unknown, fallback: string): {
  */
 export declare function taskTitle(reportName: unknown, taskName: unknown): string;
 /**
- * The subtitle: `DSH 自动生成 · <when the report was written> · <schedule>`.
+ * The subtitle: `DSH 自动生成 · <schedule> · <when the report was written>`.
  *
  * The stamp is the report file's mtime, not the send time: a card re-sent the
  * next morning still says when the report was actually produced. The schedule

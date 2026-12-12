@@ -28,6 +28,8 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
   - 科技：`dti-tech-daily.md`、`dti-tech-weekly.md`、`dti-tech-monthly.md`
   - 医疗健康：`dti-health-daily.md`、`dti-health-weekly.md`、`dti-health-monthly.md`
   - AI 新闻：`dti-ai-news.md`（每日AI新闻，关注 AI coding 与具身智能）
+  - 报纸：`dti-newspaper-daily.md`（每日新闻报纸，任务分类「报纸」，插件渲染为分栏报纸版式 HTML）
+- 任务分类「复盘」已更名为「报纸」（内部键 `newspaper`）：该分类的报告由插件渲染成报头 + 分栏栏目的报纸版式 HTML，writer 仍只产出 md
 - 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
 
 ## 工程结构（3.1 重构后）
@@ -92,6 +94,12 @@ dti_template_preview({ id: "dti-daily-news", date: "2026-12-04" })
 
 ~~~text
 dti_task_create({ id: "dti-daily-news", date: "2026-12-04" })
+~~~
+
+创建每天 08:00 的报纸任务：
+
+~~~text
+dti_task_create({ id: "dti-newspaper-daily", date: "2026-12-12" })
 ~~~
 
 创建每周一 09:00 的研究任务：
@@ -179,7 +187,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.1.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.2.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

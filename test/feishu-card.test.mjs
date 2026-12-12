@@ -59,14 +59,16 @@ test('the stamp is the report file time in the task zone', () => {
   assert.match(stampText(at, 'Not/AZone'), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
 })
 
-test('the subtitle is prefix + report time + schedule', () => {
+test('the subtitle is prefix + frequency + report time', () => {
   const meta = cardMeta({
     content: '## 📰 数字孪生日报 2026-12-11\n',
     reportName: '2026-12-11-digital-twin-intel.md',
     reportMtime: new Date('2026-12-11T01:41:00Z'),
     schedule: DAILY,
   })
-  assert.equal(meta.subtitle, 'DSH 自动生成 · 2026-12-11 09:41 · 每日 08:00')
+  // Frequency before the stamp: "how often this arrives" then "when this one was
+  // written". The stamp closes the line.
+  assert.equal(meta.subtitle, 'DSH 自动生成 · 每日 08:00 · 2026-12-11 09:41')
   assert.equal(meta.title, '📰 数字孪生日报 2026-12-11')
   assert.equal(meta.titleSource, 'heading')
 })

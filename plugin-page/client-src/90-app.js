@@ -114,10 +114,11 @@
           h('div', { className: 'dti-split-main' }, body),
           h('div', { className: 'dti-split-rail' },
             h(BoardRail, {
-              version, collapsed: railCollapsed,
+              version, days: reportDays, collapsed: railCollapsed,
               onToggle: () => setRailCollapsed(!railCollapsed),
               onGotoTasks: () => setTab('tasks'),
               onGotoRuns: () => setTab('runs'),
+              openSession,
             })))
       : body;
 

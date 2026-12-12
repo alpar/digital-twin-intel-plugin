@@ -80,7 +80,11 @@
     const kind = String((notice && notice.kind) || '');
     if (kind === 'ended') return t('noticeTextEnded');
     if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
-    if (kind === 'succeeded') return t('noticeTextSucceeded');
+    // A success reads as when it finished ("10小时前"), not as a bare verb.
+    if (kind === 'succeeded') {
+      const at = notice && notice.completedAt ? formatElapsed(notice.completedAt) : '';
+      return at ? t('noticeTextSucceededAt', { value: at }) : t('noticeTextSucceeded');
+    }
     if (kind === 'paused') return t('noticeTextPaused');
     if (kind === 'stale') return t('noticeTextStale', { hours: Number(notice.hours) || 0 });
     return String((notice && notice.detail) || '');
@@ -208,6 +212,7 @@
    */
   /** A label that names the actual condition, not a generic severity word. */
   function noticeLabel(notice) {
+    if (notice.kind === 'succeeded') return t('success');
     if (notice.kind === 'failed') return t('failed');
     if (notice.kind === 'stale') return t('noticeStale');
     if (notice.kind === 'never') return t('noticeNever');
@@ -299,12 +304,9 @@
         h(SkeletonBlock, { width: '68%', height: 22 }),
         h(SkeletonBlock, { width: '58%', height: 11 })));
     }
-    const railChips = [];
-    for (let index = 0; index < 3; index += 1) {
-      railChips.push(h(SkeletonBlock, { key: 'chip' + index, width: 72, height: 24, radius: 999 }));
-    }
-    // The rail stacks three panels (health, recent problems, notices). A single
-    // short block left it looking like an empty column next to a full list.
+    // The rail stacks two collapsible panels (health, notices); each mirrors the
+    // real head (title + chevron) and its rows, so the placeholder keeps the
+    // shape the loaded page paints.
     const railRows = (prefix, count) => {
       const rows = [];
       for (let index = 0; index < count; index += 1) {
@@ -314,20 +316,20 @@
       }
       return rows;
     };
-    const rail = h('aside', { className: 'dti-rail', 'aria-hidden': 'true' },
-      h('div', { className: 'dti-rail-head' },
+    const railPanel = (key, withGrid, rows) => h('div', { key, className: 'dti-railpanel dti-skel-row', 'aria-hidden': 'true' },
+      h('div', { className: 'dti-railpanel-head' },
         h(SkeletonBlock, { width: 70, height: 12 }),
-        h(SkeletonBlock, { width: 16, height: 12 })),
-      h('div', { className: 'dti-rail-chips' }, railChips),
-      h('div', { className: 'dti-rail-block' },
-        h(SkeletonBlock, { width: '42%', height: 12 }),
-        railRows('issue', 3)),
-      h('div', { className: 'dti-rail-block' },
-        h(SkeletonBlock, { width: '36%', height: 12 }),
-        railRows('next', 3)),
-      h('div', { className: 'dti-rail-block' },
-        h(SkeletonBlock, { width: '32%', height: 12 }),
-        railRows('notice', 2)));
+        h(SkeletonBlock, { width: 14, height: 12 })),
+      withGrid
+        ? h('div', { className: 'dti-health-grid' },
+            h(SkeletonBlock, { width: 28, height: 11 }),
+            h(SkeletonBlock, { width: '76%', height: 11 }))
+        : null,
+      rows);
+    const rail = h('aside', { className: 'dti-rail', 'aria-hidden': 'true' },
+      h('div', { className: 'dti-rail-tools' }, h(SkeletonBlock, { width: 16, height: 12 })),
+      railPanel('health', true, railRows('issue', 3)),
+      railPanel('notices', false, railRows('notice', 2)));
 
     return h(LoadingSkeleton, null,
       h('div', { className: 'dti-board-head' },
@@ -420,27 +422,38 @@
   }
 
   function ReportViewSkeleton() {
-    // Holds the frame's own height so the page does not jump when the report
-    // document replaces the placeholder.
-    // Paragraphs, not one block of bars: a tall panel with a few lines pinned to
-    // the top reads as a rendering bug, and a reader expects prose to fill it.
-    const paragraphs = [
-      ['96%', '92%', '88%', '94%', '70%'],
-      ['93%', '78%', '91%', '88%', '62%'],
-      ['94%', '84%', '90%', '72%', '95%', '68%'],
-      ['92%', '86%', '94%', '58%'],
-      ['90%', '96%', '82%', '93%', '66%'],
-      ['94%', '88%', '60%'],
+    // The detail view is a newspaper front page: a centred masthead over a
+    // double rule, an edition line, then flowing columns of stories. The
+    // placeholder mirrors that shape so replacing it does not reflow the page.
+    // Each column carries a ruled heading and a run of stories, because a short
+    // stub of bars in a tall frame reads as a rendering bug: the real page is a
+    // full screen of prose, so the placeholder fills the same height.
+    const story = (column, index, lineCount) =>
+      h('div', { key: 'story' + column + '-' + index, className: 'dti-skel-story' },
+        h(SkeletonBlock, { width: index % 2 === 0 ? '92%' : '84%', height: 12 }),
+        ...Array.from({ length: lineCount }, (_, line) =>
+          h(SkeletonBlock, { key: 'l' + column + '-' + index + '-' + line, width: line === lineCount - 1 ? '62%' : '96%', height: 9 })));
+    // Story lengths vary so the column reads as an edited page, not a table.
+    // Six stories per column fills the detail frame (100vh - 150px) at the
+    // common window heights without leaving a visible gap under the fold.
+    const LENGTHS = [
+      [5, 4, 3, 5, 3, 4],
+      [4, 5, 4, 3, 4, 4],
+      [5, 3, 4, 5, 3, 4],
+      [4, 4, 5, 3, 4, 3],
     ];
-    const groups = paragraphs.map((widths, group) =>
-      h('div', { key: 'para' + group, className: 'dti-skel-lines' },
-        widths.map((width, index) =>
-          h(SkeletonBlock, { key: 'p' + group + '-' + index, width, height: 9 }))));
+    const column = (index) =>
+      h('div', { key: 'col' + index, className: 'dti-skel-column' },
+        h(SkeletonBlock, { width: index === 0 ? '52%' : '64%', height: 15, className: 'dti-skel-coltitle' }),
+        ...LENGTHS[index].map((lineCount, storyIndex) => story(index, storyIndex, lineCount)));
     return h(LoadingSkeleton, null,
       h('div', { className: 'dti-report-frame dti-report-frame-page dti-skel-frame', 'aria-hidden': 'true' },
-        h(SkeletonBlock, { width: '46%', height: 20 }),
-        h(SkeletonBlock, { width: '24%', height: 8 }),
-        h('div', { className: 'dti-skel-article' }, groups)));
+        h('div', { className: 'dti-skel-masthead' },
+          h(SkeletonBlock, { width: '54%', height: 34, className: 'dti-skel-title' }),
+          h(SkeletonBlock, { width: '30%', height: 10 }),
+          h(SkeletonBlock, { width: '22%', height: 9 })),
+        h('div', { className: 'dti-skel-columns' },
+          column(0), column(1), column(2), column(3))));
   }
   /**
    * Plain-text editor matching CapGen's PlainTextEditor: a contenteditable that

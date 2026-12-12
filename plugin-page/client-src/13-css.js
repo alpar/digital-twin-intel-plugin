@@ -28,7 +28,69 @@
        it stands in for. */
     .dti-skel-frame { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
       box-sizing: border-box; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card); }
+      border-radius: var(--dti-radius-card); background: var(--dti-card);
+      /* Same height as the report frame it stands in for, so the page does not
+         collapse to a short stub while the document loads. */
+      min-height: calc(100vh - 150px);
+      /* The column count is measured against this frame, not the window. */
+      container-type: inline-size;
+      container-name: dti-skel; }
+    /* Newspaper front page, mirroring the rendered report: a centred masthead
+       over the double rule, then flowing columns. The column count follows the
+       same 240px minimum the report uses, so the placeholder and the document
+       wrap at the same width. */
+    .dti-skel-masthead { display: flex; flex-direction: column; align-items: center; gap: 10px;
+      padding-bottom: 14px; border-bottom: 5px double var(--dti-line-soft); flex: none; }
+    .dti-skel-title { border-radius: 6px; }
+    /* The columns take the remaining height and spread their stories over it,
+       which is what a full page of prose looks like before it arrives.
+       The track count copies the report's own rule (columns: N 240px plus a
+       26px gap): four tracks need 1038px of frame, three need 772px, two need
+       506px. The breakpoints are container queries on the frame, because a
+       viewport width is not the content width — a 1040px window leaves a 992px
+       frame, which the report fills with three columns, and a viewport query
+       would have painted four here. */
+    .dti-skel-columns { display: grid; gap: 0 26px; flex: 1 1 auto; align-content: start;
+      grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dti-skel-column { display: flex; flex-direction: column; gap: 10px; padding: 0 12px;
+      border-left: 1px solid var(--dti-line-soft); }
+    .dti-skel-column:first-child { border-left: 0; padding-left: 0; }
+    /* Only as many placeholders as the width can hold; the extra ones stay out
+       of the flow instead of wrapping onto a second row. Three is the base so a
+       browser without container queries still paints the common case. */
+    .dti-skel-column:nth-child(n+4) { display: none; }
+    @container dti-skel (min-width: 1038px) {
+      .dti-skel-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .dti-skel-column:nth-child(n+4) { display: flex; }
+    }
+    @container dti-skel (max-width: 771px) {
+      .dti-skel-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dti-skel-column:nth-child(n+3) { display: none; }
+    }
+    @container dti-skel (max-width: 505px) {
+      .dti-skel-columns { grid-template-columns: minmax(0, 1fr); }
+      .dti-skel-column:nth-child(n+2) { display: none; }
+    }
+    /* The report itself collapses to one column below 760px (its own media
+       query), so the placeholder must do the same at the same viewport width.
+       Scoped to the frame as a descendant so it outranks the container rules
+       above: a container query and a media query have equal specificity, and
+       leaving it to source order made this rule lose. */
+    @media (max-width: 760px) {
+      .dti-skel-frame .dti-skel-columns { grid-template-columns: minmax(0, 1fr); }
+      .dti-skel-frame .dti-skel-column:nth-child(n+2) { display: none; }
+    }
+    /* The column heading carries the report's own rule under it. */
+    .dti-skel-coltitle { margin-bottom: 4px; padding-bottom: 6px;
+      border-bottom: 2px solid var(--dti-line-soft); }
+    .dti-skel-story { display: flex; flex-direction: column; gap: 7px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--dti-line-soft); }
+    .dti-skel-story:last-child { border-bottom: 0; padding-bottom: 0; }
+    /* Keep the last story of a column from being clipped on a short viewport:
+       the column scrolls its own placeholder rather than the whole frame. */
+    @media (max-height: 760px) {
+      .dti-skel-columns { overflow: hidden; }
+    }
     .dti-state-with-error { display: flex; flex-direction: column; gap: 12px; }
     /* Motion preference is global: every placeholder stops breathing, including
        blocks a later layout adds, so nothing shimmers after the user asks it not to. */
@@ -39,18 +101,37 @@
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
     .dti-health-inrail { padding: 0; border: 0; background: transparent; }
-    .dti-health-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .dti-health-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px;
-      border: 0.5px solid var(--dti-border); border-radius: 999px; font-size: 12px; }
-    .dti-health-num { font-weight: 600; color: var(--dti-text); }
-    .dti-health-label { color: var(--dti-text-mute); }
-    .dti-health-block { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+    .dti-health-window { font-size: 12px; color: var(--dti-text-mute); }
+    /* CapGen's health grid: label column plus a value that wraps on its own. */
+    .dti-health-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; align-items: baseline; }
+    .dti-health-key { font-size: 12px; color: var(--dti-text-mute); }
+    .dti-health-val { font-size: 12.5px; color: var(--dti-text); }
+    /* Three blocks (runs / issues / next runs) split by a hairline. */
+    .dti-health-section { display: flex; flex-direction: column; gap: 4px; }
+    .dti-health-section + .dti-health-section { padding-top: 8px; border-top: 0.5px solid var(--dti-border); }
     .dti-health-title { font-size: 12px; color: var(--dti-text-mute); }
-    .dti-health-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 3px 0; }
-    .dti-health-name { color: var(--dti-text); }
-    /* The trailing meta (a date) sits flush right so the three rail lists line
-       up on one column instead of trailing the title. */
-    .dti-health-row .dti-card-meta { margin-left: auto; text-align: right; }
+    .dti-health-link { cursor: pointer; border-radius: 4px; }
+    .dti-health-link:hover { text-decoration: underline; }
+    .dti-health-link:focus-visible { outline: 2px solid var(--dti-brand); outline-offset: 2px; }
+    .dti-health-bad { color: var(--dti-err); }
+    .dti-health-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+    .dti-health-name { flex: 1 1 auto; min-width: 0; color: var(--dti-text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dti-health-issue { cursor: pointer; border-radius: 6px; }
+    .dti-health-issue:hover, .dti-health-issue:focus-visible { background: var(--dti-surface-alt); outline: none; }
+    .dti-health-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--dti-text-mute); }
+    .dti-health-dot[data-tone="bad"] { background: var(--dti-err); }
+    .dti-health-dot[data-tone="warn"] { background: var(--dti-warn); }
+    .dti-health-status { flex: none; white-space: nowrap; font-size: 11px; color: var(--dti-text-mute); }
+    .dti-health-status[data-tone="bad"] { color: var(--dti-err); }
+    .dti-health-status[data-tone="warn"] { color: var(--dti-warn); }
+    .dti-health-recovered { flex: none; white-space: nowrap; padding: 0 6px;
+      border: 0.5px solid var(--dti-border); border-radius: 999px;
+      font-size: 11px; color: var(--dti-text-mute); }
+    .dti-health-empty { padding: 2px 0; font-size: 12px; color: var(--dti-text-mute); }
+    /* The trailing meta (a date) sits flush right so the rail lists line up on
+       one column instead of trailing the title. */
+    .dti-health-row .dti-card-meta { flex: none; margin-left: auto; text-align: right; }
     .dti-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
     .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
     .dti-card-today { border-color: var(--dti-brand); }
@@ -60,18 +141,25 @@
        in one column, so the rail needs its own vertical rhythm. */
     .dti-split-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0;
       position: sticky; top: 12px; }
-    .dti-rail { display: flex; flex-direction: column; gap: 10px; padding: 12px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); position: sticky; top: 12px; }
-    .dti-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    /* CapGen's boardrail: a transparent column of panel cards, no outer box. */
+    .dti-rail { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
+    .dti-rail-tools { display: flex; justify-content: flex-end; }
     .dti-rail-toggle { border: 0; background: transparent; cursor: pointer; font-size: 15px;
       color: var(--dti-text-mute); padding: 2px 6px; }
-    .dti-rail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .dti-rail-block { display: flex; flex-direction: column; gap: 4px; padding-top: 8px;
-      border-top: 0.5px solid var(--dti-border); }
-    /* Rail titles lead each block; the shared 26px gap read as a hole at the
-       very top of the rail, so the rail uses a tighter 6px. */
-    .dti-rail .dti-section-label { margin-top: 6px; }
+    /* Collapsible rail panel: chevron head, meta hint, action, hidden body. */
+    .dti-railpanel { display: flex; flex-direction: column; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); min-width: 0; }
+    .dti-railpanel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+    .dti-railpanel[data-collapsed="true"] .dti-railpanel-head { margin-bottom: 0; }
+    .dti-railpanel-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 0 0; padding: 0;
+      border: 0; background: transparent; color: inherit; font: inherit;
+      font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+    .dti-railpanel-toggle:hover { color: var(--dti-brand); }
+    .dti-railpanel-toggle:focus-visible { outline: 2px solid var(--dti-brand); outline-offset: 3px; border-radius: 4px; }
+    .dti-railpanel-chevron { flex: none; color: var(--dti-text-mute); transition: transform .15s; }
+    .dti-railpanel-toggle[aria-expanded="false"] .dti-railpanel-chevron { transform: rotate(-90deg); }
+    .dti-railpanel-body[hidden] { display: none; }
     .dti-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
     .dti-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
       font-size: 12.5px; color: var(--dti-brand); padding: 3px 0; }
@@ -413,6 +501,8 @@
       white-space: pre-wrap; word-break: break-word;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto; }
     .dti-issue-pop-empty { font-size: 11.5px; color: var(--dti-text-mute); }
+    .dti-issue-pop-actions { display: flex; justify-content: flex-end; padding-top: 2px; }
+    .dti-issue-pop-text { font-size: 11.5px; line-height: 16px; color: var(--dti-text-dim); }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
     .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }

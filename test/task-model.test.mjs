@@ -7,7 +7,7 @@ import {
 } from '../automation/lib/task-model.js'
 
 test('categories and bounds mirror DTI classes with CapGen limit ranges', () => {
-  assert.deepEqual(CATEGORIES, ['daily', 'market', 'weekly', 'monthly', 'research', 'monitor', 'review'])
+  assert.deepEqual(CATEGORIES, ['daily', 'market', 'weekly', 'monthly', 'research', 'monitor', 'newspaper'])
   assert.deepEqual(LIMIT_BOUNDS.runTimeoutMinutes, [5, 120])
   assert.deepEqual(LIMIT_BOUNDS.maxToolCalls, [100, 5000])
 })

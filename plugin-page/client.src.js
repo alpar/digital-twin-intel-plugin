@@ -71,7 +71,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       listSep: '、',
       
       noticeTextEnded: '任务已结束，不再调度', noticeTextFailed: '最近一次运行失败，错误 {count} 条',
-      noticeTextSucceeded: '最近一次运行成功', noticeTextPaused: '任务已暂停，不会按计划触发',
+      noticeTextSucceeded: '最近一次运行成功', noticeTextSucceededAt: '最近一次完成：{value}', noticeTextPaused: '任务已暂停，不会按计划触发',
       noticeTextStale: '已 {hours} 小时未运行',
       noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
@@ -117,7 +117,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存', autosaveFailed: '保存失败', autosaveRetry: '重试',
       autosaving: '正在保存…', 
       autosaveInvalid: '填写完整后自动保存',
-      categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', review: '复盘' },
+      categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', newspaper: '报纸' },
       scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前', dateAgo: '{date}',
       filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', detail: '详情', runningSince: '开始于', elapsedNow: '刚刚', elapsedMinutes: '{count} 分钟前', elapsedHours: '{count} 小时前', elapsedDays: '{count} 天前', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
@@ -128,10 +128,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
+      healthWindowDays: '最近 {count} 天', healthWindowAll: '全部时间', healthViewRuns: '查看运行', healthRuns: '运行',
+      healthNoIssues: '最近 {count} 天没有异常运行', healthNoIssuesAll: '没有异常运行', healthRecovered: '已补跑',
+      healthReports: '报告状态', healthReportsDone: '完成 {count}', scheduler: '调度器', schedulerOk: '正常', schedulerBad: '异常', nextRunsEmpty: '暂无计划',
+      schedulerDetailActive: '调度器运行中，最近一次调度在 {value}', schedulerDetailActivePlain: '调度器运行中',
+      schedulerDetailStandby: '另一进程持有调度权，本进程待命',
+      schedulerDetailStopped: '最近一次调度在 {value}，已超过最短任务周期（{cycle} 小时）',
+      schedulerDetailUnavailable: '没有调度记录，无法确认调度器状态',
+      relNow: '即将', relMinutes: '{count} 分钟后', relHours: '{count} 小时后', relDays: '{count} 天后', relMonths: '{count} 月后',
       runErrNoArtifact: '本轮标记成功，但未产生任何报告文件。', runErrNoTurnBoundary: '未记录到回合结束，结果未知。',
       runErrUnknownRestart: '进程重启前无法确认本轮是否结束，结果未知；为避免重复执行，未自动重试。',
       runErrRecovered: '进程重启前回合已结束（{status}），按该终态收口。', runErrSkippedOverlap: '上一轮尚未结束，本调度点跳过。',
-  expandRail: '展开侧栏', collapseRail: '收起侧栏', more: '更多操作', freqOnce: '仅一次', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', copySuffix: '（副本）', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', actionFailed: '操作失败', 
+  expandRail: '展开侧栏', collapseRail: '收起侧栏', collapsePanel: '收起面板', expandPanel: '展开面板', more: '更多操作', freqOnce: '仅一次', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', copySuffix: '（副本）', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', actionFailed: '操作失败', 
       newTask: '新建任务', autoMode: '自动模式', status: '状态',
       notices: '通知中心', taskPrompt: '任务指令', workspace: '工作区',
       notAdded: '未添加', followDefault: '跟随默认工作区',
@@ -185,7 +193,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       listSep: ', ',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
       noticeTextEnded: 'Task ended; no longer scheduled', noticeTextFailed: 'Last run failed with {count} error(s)',
-      noticeTextSucceeded: 'Last run succeeded', noticeTextPaused: 'Task paused; will not fire on schedule',
+      noticeTextSucceeded: 'Last run succeeded', noticeTextSucceededAt: 'Completed {value}', noticeTextPaused: 'Task paused; will not fire on schedule',
       noticeTextStale: 'Not run for {hours} hour(s)',
       noticeStale: 'Stale', noticeNever: 'Never run',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
@@ -213,7 +221,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved', autosaveFailed: 'Save failed', autosaveRetry: 'Retry',
       autosaving: 'Saving…',
       autosaveInvalid: 'Complete the fields to save',
-      categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', review: 'Review' },
+      categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', newspaper: 'Newspaper' },
       scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
       daysAgo: '{n}d ago', dateAgo: '{date}',
       filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', detail: 'Details', runningSince: 'Started', elapsedNow: 'just now', elapsedMinutes: '{count} min ago', elapsedHours: '{count} h ago', elapsedDays: '{count} d ago', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
@@ -224,10 +232,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
+      healthWindowDays: 'Last {count} days', healthWindowAll: 'All time', healthViewRuns: 'View runs', healthRuns: 'Runs',
+      healthNoIssues: 'No failed runs in the last {count} days', healthNoIssuesAll: 'No failed runs', healthRecovered: 'Re-ran',
+      healthReports: 'Reports', healthReportsDone: '{count} done', scheduler: 'Scheduler', schedulerOk: 'OK', schedulerBad: 'Failing', nextRunsEmpty: 'Nothing scheduled',
+      schedulerDetailActive: 'Scheduler running; last fire {value}', schedulerDetailActivePlain: 'Scheduler running',
+      schedulerDetailStandby: 'Another process holds the scheduler lease; this one stands by',
+      schedulerDetailStopped: 'Last fire {value}, shortest task cycle {cycle} h',
+      schedulerDetailUnavailable: 'No scheduler records; state unknown',
+      relNow: 'soon', relMinutes: 'in {count} min', relHours: 'in {count} h', relDays: 'in {count} d', relMonths: 'in {count} mo',
       runErrNoArtifact: 'The run was marked successful but wrote no report file.', runErrNoTurnBoundary: 'No turn end was recorded; the result is unknown.',
       runErrUnknownRestart: 'A restart left this run unable to prove it finished; it was not retried automatically.',
       runErrRecovered: 'The turn had already ended before the restart ({status}); settled to that status.', runErrSkippedOverlap: 'The previous run was still active, so this occurrence was skipped.',
- status: 'Status', expandRail: 'Expand rail', collapseRail: 'Collapse rail', more: 'More actions', freqOnce: 'Once', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', copySuffix: ' (Copy)', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', actionFailed: 'Action failed', 
+ status: 'Status', expandRail: 'Expand rail', collapseRail: 'Collapse rail', collapsePanel: 'Collapse panel', expandPanel: 'Expand panel', more: 'More actions', freqOnce: 'Once', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', copySuffix: ' (Copy)', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', actionFailed: 'Action failed', 
     },
   };
 
@@ -255,7 +271,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     monthly: 'M4 5h14v14H4V5Zm0 4h14M9 3v4M13 3v4M7 13h2m2 0h2m-6 3h2m2 0h2',
     research: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 13 4 4',
     monitor: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4l3 2',
-    review: 'M4 5h14v14H4V5Zm3 7 2 2 4-4M8 16h6',
+    newspaper: 'M4 4h14v14H4V4Zm7 0v14M6 8h3m-3 3h3m-3 3h3m6-6h3m-3 3h3m-3 3h3',
     market: 'M4 18h14M6 15V9m4 6V5m4 10v-4m4 4V7',
   };
 
@@ -326,7 +342,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       --dti-radius-pill: 999px;
       /* Category palette: one gradient pair and one tag-text colour per task
          category, the same shape CapGen's task tones use. Seven categories
-         cannot share the four semantic roles — weekly/research/review would
+         cannot share the four semantic roles — weekly/research/newspaper would
          all read green and monthly/monitor both amber — so each owns its hue.
          These are brand colours, not surface aliases, so they are literal here
          and referenced as variables everywhere below. */
@@ -335,14 +351,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       --dti-cat-monthly-a: #ffbd4a;  --dti-cat-monthly-b: #f97316;  --dti-cat-monthly-text: #a85a08;
       --dti-cat-research-a: #84cc16; --dti-cat-research-b: #4d7c0f; --dti-cat-research-text: #4d7c0f;
       --dti-cat-monitor-a: #06b6d4;  --dti-cat-monitor-b: #0e7490;  --dti-cat-monitor-text: #0e7490;
-      --dti-cat-review-a: #b18cff;   --dti-cat-review-b: #7c3aed;   --dti-cat-review-text: #6d4ac4;
+      --dti-cat-newspaper-a: #b18cff; --dti-cat-newspaper-b: #7c3aed; --dti-cat-newspaper-text: #6d4ac4;
       --dti-cat-market-a: #f472b6;   --dti-cat-market-b: #db2777;   --dti-cat-market-text: #b3246d;
       /* Lighter tag text for dark surfaces: the hues above sit under the 4.5:1
          contrast floor on a near-black card. The tile gradient keeps its pair,
          because white glyphs read on both. */
       --dti-cat-daily-text-dark: #6ba6ff;    --dti-cat-weekly-text-dark: #56d9b4;
       --dti-cat-monthly-text-dark: #ffb45c;  --dti-cat-research-text-dark: #a3e635;
-      --dti-cat-monitor-text-dark: #22d3ee;  --dti-cat-review-text-dark: #b79aff;
+      --dti-cat-monitor-text-dark: #22d3ee;  --dti-cat-newspaper-text-dark: #b79aff;
       --dti-cat-market-text-dark: #f79bc3;
       /* Glyph colour on a category tile: white reads on every gradient stop. */
       --dti-on-cat: #fff;
@@ -462,7 +478,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-kind-icon.lg svg { width: 21px; height: 21px; }
     /* One category palette drives the icon tile and the category tag, so a row's
        tag always matches its icon. Seven categories need seven hues: mapping
-       them onto the four semantic roles collapsed weekly/research/review into
+       them onto the four semantic roles collapsed weekly/research/newspaper into
        one green and monthly/monitor into one amber. The colours live in the
        token layer above; these rules only bind a category to its three vars. */
     .dti-kind-icon.daily,    .dti-cat-daily    { --cat-a: var(--dti-cat-daily-a);    --cat-b: var(--dti-cat-daily-b);    --cat-text: var(--dti-cat-daily-text); }
@@ -470,7 +486,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-kind-icon.monthly,  .dti-cat-monthly  { --cat-a: var(--dti-cat-monthly-a);  --cat-b: var(--dti-cat-monthly-b);  --cat-text: var(--dti-cat-monthly-text); }
     .dti-kind-icon.research, .dti-cat-research { --cat-a: var(--dti-cat-research-a); --cat-b: var(--dti-cat-research-b); --cat-text: var(--dti-cat-research-text); }
     .dti-kind-icon.monitor,  .dti-cat-monitor  { --cat-a: var(--dti-cat-monitor-a);  --cat-b: var(--dti-cat-monitor-b);  --cat-text: var(--dti-cat-monitor-text); }
-    .dti-kind-icon.review,   .dti-cat-review   { --cat-a: var(--dti-cat-review-a);   --cat-b: var(--dti-cat-review-b);   --cat-text: var(--dti-cat-review-text); }
+    .dti-kind-icon.newspaper, .dti-cat-newspaper { --cat-a: var(--dti-cat-newspaper-a); --cat-b: var(--dti-cat-newspaper-b); --cat-text: var(--dti-cat-newspaper-text); }
     .dti-kind-icon.market,   .dti-cat-market   { --cat-a: var(--dti-cat-market-a);   --cat-b: var(--dti-cat-market-b);   --cat-text: var(--dti-cat-market-text); }
     /* Dark surfaces need lighter tag text: the light hues above sit under the
        4.5:1 contrast floor on a near-black card. CapGen re-points the same table
@@ -481,7 +497,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     body[data-ds-dark-theme] .dti-cat-monthly  { --cat-text: var(--dti-cat-monthly-text-dark); }
     body[data-ds-dark-theme] .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
     body[data-ds-dark-theme] .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
-    body[data-ds-dark-theme] .dti-cat-review   { --cat-text: var(--dti-cat-review-text-dark); }
+    body[data-ds-dark-theme] .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
     body[data-ds-dark-theme] .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
     @media (prefers-color-scheme: dark) {
       .dti-cat-daily    { --cat-text: var(--dti-cat-daily-text-dark); }
@@ -489,7 +505,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       .dti-cat-monthly  { --cat-text: var(--dti-cat-monthly-text-dark); }
       .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
       .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
-      .dti-cat-review   { --cat-text: var(--dti-cat-review-text-dark); }
+      .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
       .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
     }
     .dti-brief-kind { font-size: 13px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
@@ -838,7 +854,69 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        it stands in for. */
     .dti-skel-frame { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px;
       box-sizing: border-box; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card); }
+      border-radius: var(--dti-radius-card); background: var(--dti-card);
+      /* Same height as the report frame it stands in for, so the page does not
+         collapse to a short stub while the document loads. */
+      min-height: calc(100vh - 150px);
+      /* The column count is measured against this frame, not the window. */
+      container-type: inline-size;
+      container-name: dti-skel; }
+    /* Newspaper front page, mirroring the rendered report: a centred masthead
+       over the double rule, then flowing columns. The column count follows the
+       same 240px minimum the report uses, so the placeholder and the document
+       wrap at the same width. */
+    .dti-skel-masthead { display: flex; flex-direction: column; align-items: center; gap: 10px;
+      padding-bottom: 14px; border-bottom: 5px double var(--dti-line-soft); flex: none; }
+    .dti-skel-title { border-radius: 6px; }
+    /* The columns take the remaining height and spread their stories over it,
+       which is what a full page of prose looks like before it arrives.
+       The track count copies the report's own rule (columns: N 240px plus a
+       26px gap): four tracks need 1038px of frame, three need 772px, two need
+       506px. The breakpoints are container queries on the frame, because a
+       viewport width is not the content width — a 1040px window leaves a 992px
+       frame, which the report fills with three columns, and a viewport query
+       would have painted four here. */
+    .dti-skel-columns { display: grid; gap: 0 26px; flex: 1 1 auto; align-content: start;
+      grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dti-skel-column { display: flex; flex-direction: column; gap: 10px; padding: 0 12px;
+      border-left: 1px solid var(--dti-line-soft); }
+    .dti-skel-column:first-child { border-left: 0; padding-left: 0; }
+    /* Only as many placeholders as the width can hold; the extra ones stay out
+       of the flow instead of wrapping onto a second row. Three is the base so a
+       browser without container queries still paints the common case. */
+    .dti-skel-column:nth-child(n+4) { display: none; }
+    @container dti-skel (min-width: 1038px) {
+      .dti-skel-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .dti-skel-column:nth-child(n+4) { display: flex; }
+    }
+    @container dti-skel (max-width: 771px) {
+      .dti-skel-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dti-skel-column:nth-child(n+3) { display: none; }
+    }
+    @container dti-skel (max-width: 505px) {
+      .dti-skel-columns { grid-template-columns: minmax(0, 1fr); }
+      .dti-skel-column:nth-child(n+2) { display: none; }
+    }
+    /* The report itself collapses to one column below 760px (its own media
+       query), so the placeholder must do the same at the same viewport width.
+       Scoped to the frame as a descendant so it outranks the container rules
+       above: a container query and a media query have equal specificity, and
+       leaving it to source order made this rule lose. */
+    @media (max-width: 760px) {
+      .dti-skel-frame .dti-skel-columns { grid-template-columns: minmax(0, 1fr); }
+      .dti-skel-frame .dti-skel-column:nth-child(n+2) { display: none; }
+    }
+    /* The column heading carries the report's own rule under it. */
+    .dti-skel-coltitle { margin-bottom: 4px; padding-bottom: 6px;
+      border-bottom: 2px solid var(--dti-line-soft); }
+    .dti-skel-story { display: flex; flex-direction: column; gap: 7px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--dti-line-soft); }
+    .dti-skel-story:last-child { border-bottom: 0; padding-bottom: 0; }
+    /* Keep the last story of a column from being clipped on a short viewport:
+       the column scrolls its own placeholder rather than the whole frame. */
+    @media (max-height: 760px) {
+      .dti-skel-columns { overflow: hidden; }
+    }
     .dti-state-with-error { display: flex; flex-direction: column; gap: 12px; }
     /* Motion preference is global: every placeholder stops breathing, including
        blocks a later layout adds, so nothing shimmers after the user asks it not to. */
@@ -849,18 +927,37 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
     .dti-health-inrail { padding: 0; border: 0; background: transparent; }
-    .dti-health-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .dti-health-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px;
-      border: 0.5px solid var(--dti-border); border-radius: 999px; font-size: 12px; }
-    .dti-health-num { font-weight: 600; color: var(--dti-text); }
-    .dti-health-label { color: var(--dti-text-mute); }
-    .dti-health-block { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+    .dti-health-window { font-size: 12px; color: var(--dti-text-mute); }
+    /* CapGen's health grid: label column plus a value that wraps on its own. */
+    .dti-health-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; align-items: baseline; }
+    .dti-health-key { font-size: 12px; color: var(--dti-text-mute); }
+    .dti-health-val { font-size: 12.5px; color: var(--dti-text); }
+    /* Three blocks (runs / issues / next runs) split by a hairline. */
+    .dti-health-section { display: flex; flex-direction: column; gap: 4px; }
+    .dti-health-section + .dti-health-section { padding-top: 8px; border-top: 0.5px solid var(--dti-border); }
     .dti-health-title { font-size: 12px; color: var(--dti-text-mute); }
-    .dti-health-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 3px 0; }
-    .dti-health-name { color: var(--dti-text); }
-    /* The trailing meta (a date) sits flush right so the three rail lists line
-       up on one column instead of trailing the title. */
-    .dti-health-row .dti-card-meta { margin-left: auto; text-align: right; }
+    .dti-health-link { cursor: pointer; border-radius: 4px; }
+    .dti-health-link:hover { text-decoration: underline; }
+    .dti-health-link:focus-visible { outline: 2px solid var(--dti-brand); outline-offset: 2px; }
+    .dti-health-bad { color: var(--dti-err); }
+    .dti-health-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+    .dti-health-name { flex: 1 1 auto; min-width: 0; color: var(--dti-text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dti-health-issue { cursor: pointer; border-radius: 6px; }
+    .dti-health-issue:hover, .dti-health-issue:focus-visible { background: var(--dti-surface-alt); outline: none; }
+    .dti-health-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--dti-text-mute); }
+    .dti-health-dot[data-tone="bad"] { background: var(--dti-err); }
+    .dti-health-dot[data-tone="warn"] { background: var(--dti-warn); }
+    .dti-health-status { flex: none; white-space: nowrap; font-size: 11px; color: var(--dti-text-mute); }
+    .dti-health-status[data-tone="bad"] { color: var(--dti-err); }
+    .dti-health-status[data-tone="warn"] { color: var(--dti-warn); }
+    .dti-health-recovered { flex: none; white-space: nowrap; padding: 0 6px;
+      border: 0.5px solid var(--dti-border); border-radius: 999px;
+      font-size: 11px; color: var(--dti-text-mute); }
+    .dti-health-empty { padding: 2px 0; font-size: 12px; color: var(--dti-text-mute); }
+    /* The trailing meta (a date) sits flush right so the rail lists line up on
+       one column instead of trailing the title. */
+    .dti-health-row .dti-card-meta { flex: none; margin-left: auto; text-align: right; }
     .dti-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
     .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
     .dti-card-today { border-color: var(--dti-brand); }
@@ -870,18 +967,25 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        in one column, so the rail needs its own vertical rhythm. */
     .dti-split-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0;
       position: sticky; top: 12px; }
-    .dti-rail { display: flex; flex-direction: column; gap: 10px; padding: 12px;
-      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
-      background: var(--dti-card); position: sticky; top: 12px; }
-    .dti-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    /* CapGen's boardrail: a transparent column of panel cards, no outer box. */
+    .dti-rail { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
+    .dti-rail-tools { display: flex; justify-content: flex-end; }
     .dti-rail-toggle { border: 0; background: transparent; cursor: pointer; font-size: 15px;
       color: var(--dti-text-mute); padding: 2px 6px; }
-    .dti-rail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .dti-rail-block { display: flex; flex-direction: column; gap: 4px; padding-top: 8px;
-      border-top: 0.5px solid var(--dti-border); }
-    /* Rail titles lead each block; the shared 26px gap read as a hole at the
-       very top of the rail, so the rail uses a tighter 6px. */
-    .dti-rail .dti-section-label { margin-top: 6px; }
+    /* Collapsible rail panel: chevron head, meta hint, action, hidden body. */
+    .dti-railpanel { display: flex; flex-direction: column; padding: 12px 14px;
+      border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
+      background: var(--dti-card); min-width: 0; }
+    .dti-railpanel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+    .dti-railpanel[data-collapsed="true"] .dti-railpanel-head { margin-bottom: 0; }
+    .dti-railpanel-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 0 0; padding: 0;
+      border: 0; background: transparent; color: inherit; font: inherit;
+      font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+    .dti-railpanel-toggle:hover { color: var(--dti-brand); }
+    .dti-railpanel-toggle:focus-visible { outline: 2px solid var(--dti-brand); outline-offset: 3px; border-radius: 4px; }
+    .dti-railpanel-chevron { flex: none; color: var(--dti-text-mute); transition: transform .15s; }
+    .dti-railpanel-toggle[aria-expanded="false"] .dti-railpanel-chevron { transform: rotate(-90deg); }
+    .dti-railpanel-body[hidden] { display: none; }
     .dti-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
     .dti-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
       font-size: 12.5px; color: var(--dti-brand); padding: 3px 0; }
@@ -1223,6 +1327,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       white-space: pre-wrap; word-break: break-word;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto; }
     .dti-issue-pop-empty { font-size: 11.5px; color: var(--dti-text-mute); }
+    .dti-issue-pop-actions { display: flex; justify-content: flex-end; padding-top: 2px; }
+    .dti-issue-pop-text { font-size: 11.5px; line-height: 16px; color: var(--dti-text-dim); }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
     .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }
@@ -1325,6 +1431,26 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const pad = n => String(n).padStart(2, '0');
     return pad(date.getMonth() + 1) + '/' + pad(date.getDate()) +
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  /**
+   * Relative time for a future instant: 35分钟后 / 1小时后 / 1天后 / 1月后.
+   * Past the month unit an absolute MM/DD HH:mm is clearer than "N月后".
+   */
+  function formatRelativeFuture(value) {
+    if (!value) return '';
+    const at = Date.parse(String(value));
+    if (!Number.isFinite(at)) return String(value);
+    const diff = at - Date.now();
+    if (diff <= 60000) return t('relNow');
+    const minutes = Math.floor(diff / 60000);
+    if (minutes < 60) return t('relMinutes', { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t('relHours', { count: hours });
+    const days = Math.floor(hours / 24);
+    if (days < 30) return t('relDays', { count: days });
+    if (days < 60) return t('relMonths', { count: 1 });
+    return formatRunTime(value);
   }
 
   /**
@@ -1753,7 +1879,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const kind = String((notice && notice.kind) || '');
     if (kind === 'ended') return t('noticeTextEnded');
     if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
-    if (kind === 'succeeded') return t('noticeTextSucceeded');
+    // A success reads as when it finished ("10小时前"), not as a bare verb.
+    if (kind === 'succeeded') {
+      const at = notice && notice.completedAt ? formatElapsed(notice.completedAt) : '';
+      return at ? t('noticeTextSucceededAt', { value: at }) : t('noticeTextSucceeded');
+    }
     if (kind === 'paused') return t('noticeTextPaused');
     if (kind === 'stale') return t('noticeTextStale', { hours: Number(notice.hours) || 0 });
     return String((notice && notice.detail) || '');
@@ -1881,6 +2011,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
    */
   /** A label that names the actual condition, not a generic severity word. */
   function noticeLabel(notice) {
+    if (notice.kind === 'succeeded') return t('success');
     if (notice.kind === 'failed') return t('failed');
     if (notice.kind === 'stale') return t('noticeStale');
     if (notice.kind === 'never') return t('noticeNever');
@@ -1972,12 +2103,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         h(SkeletonBlock, { width: '68%', height: 22 }),
         h(SkeletonBlock, { width: '58%', height: 11 })));
     }
-    const railChips = [];
-    for (let index = 0; index < 3; index += 1) {
-      railChips.push(h(SkeletonBlock, { key: 'chip' + index, width: 72, height: 24, radius: 999 }));
-    }
-    // The rail stacks three panels (health, recent problems, notices). A single
-    // short block left it looking like an empty column next to a full list.
+    // The rail stacks two collapsible panels (health, notices); each mirrors the
+    // real head (title + chevron) and its rows, so the placeholder keeps the
+    // shape the loaded page paints.
     const railRows = (prefix, count) => {
       const rows = [];
       for (let index = 0; index < count; index += 1) {
@@ -1987,20 +2115,20 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       }
       return rows;
     };
-    const rail = h('aside', { className: 'dti-rail', 'aria-hidden': 'true' },
-      h('div', { className: 'dti-rail-head' },
+    const railPanel = (key, withGrid, rows) => h('div', { key, className: 'dti-railpanel dti-skel-row', 'aria-hidden': 'true' },
+      h('div', { className: 'dti-railpanel-head' },
         h(SkeletonBlock, { width: 70, height: 12 }),
-        h(SkeletonBlock, { width: 16, height: 12 })),
-      h('div', { className: 'dti-rail-chips' }, railChips),
-      h('div', { className: 'dti-rail-block' },
-        h(SkeletonBlock, { width: '42%', height: 12 }),
-        railRows('issue', 3)),
-      h('div', { className: 'dti-rail-block' },
-        h(SkeletonBlock, { width: '36%', height: 12 }),
-        railRows('next', 3)),
-      h('div', { className: 'dti-rail-block' },
-        h(SkeletonBlock, { width: '32%', height: 12 }),
-        railRows('notice', 2)));
+        h(SkeletonBlock, { width: 14, height: 12 })),
+      withGrid
+        ? h('div', { className: 'dti-health-grid' },
+            h(SkeletonBlock, { width: 28, height: 11 }),
+            h(SkeletonBlock, { width: '76%', height: 11 }))
+        : null,
+      rows);
+    const rail = h('aside', { className: 'dti-rail', 'aria-hidden': 'true' },
+      h('div', { className: 'dti-rail-tools' }, h(SkeletonBlock, { width: 16, height: 12 })),
+      railPanel('health', true, railRows('issue', 3)),
+      railPanel('notices', false, railRows('notice', 2)));
 
     return h(LoadingSkeleton, null,
       h('div', { className: 'dti-board-head' },
@@ -2093,27 +2221,38 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   function ReportViewSkeleton() {
-    // Holds the frame's own height so the page does not jump when the report
-    // document replaces the placeholder.
-    // Paragraphs, not one block of bars: a tall panel with a few lines pinned to
-    // the top reads as a rendering bug, and a reader expects prose to fill it.
-    const paragraphs = [
-      ['96%', '92%', '88%', '94%', '70%'],
-      ['93%', '78%', '91%', '88%', '62%'],
-      ['94%', '84%', '90%', '72%', '95%', '68%'],
-      ['92%', '86%', '94%', '58%'],
-      ['90%', '96%', '82%', '93%', '66%'],
-      ['94%', '88%', '60%'],
+    // The detail view is a newspaper front page: a centred masthead over a
+    // double rule, an edition line, then flowing columns of stories. The
+    // placeholder mirrors that shape so replacing it does not reflow the page.
+    // Each column carries a ruled heading and a run of stories, because a short
+    // stub of bars in a tall frame reads as a rendering bug: the real page is a
+    // full screen of prose, so the placeholder fills the same height.
+    const story = (column, index, lineCount) =>
+      h('div', { key: 'story' + column + '-' + index, className: 'dti-skel-story' },
+        h(SkeletonBlock, { width: index % 2 === 0 ? '92%' : '84%', height: 12 }),
+        ...Array.from({ length: lineCount }, (_, line) =>
+          h(SkeletonBlock, { key: 'l' + column + '-' + index + '-' + line, width: line === lineCount - 1 ? '62%' : '96%', height: 9 })));
+    // Story lengths vary so the column reads as an edited page, not a table.
+    // Six stories per column fills the detail frame (100vh - 150px) at the
+    // common window heights without leaving a visible gap under the fold.
+    const LENGTHS = [
+      [5, 4, 3, 5, 3, 4],
+      [4, 5, 4, 3, 4, 4],
+      [5, 3, 4, 5, 3, 4],
+      [4, 4, 5, 3, 4, 3],
     ];
-    const groups = paragraphs.map((widths, group) =>
-      h('div', { key: 'para' + group, className: 'dti-skel-lines' },
-        widths.map((width, index) =>
-          h(SkeletonBlock, { key: 'p' + group + '-' + index, width, height: 9 }))));
+    const column = (index) =>
+      h('div', { key: 'col' + index, className: 'dti-skel-column' },
+        h(SkeletonBlock, { width: index === 0 ? '52%' : '64%', height: 15, className: 'dti-skel-coltitle' }),
+        ...LENGTHS[index].map((lineCount, storyIndex) => story(index, storyIndex, lineCount)));
     return h(LoadingSkeleton, null,
       h('div', { className: 'dti-report-frame dti-report-frame-page dti-skel-frame', 'aria-hidden': 'true' },
-        h(SkeletonBlock, { width: '46%', height: 20 }),
-        h(SkeletonBlock, { width: '24%', height: 8 }),
-        h('div', { className: 'dti-skel-article' }, groups)));
+        h('div', { className: 'dti-skel-masthead' },
+          h(SkeletonBlock, { width: '54%', height: 34, className: 'dti-skel-title' }),
+          h(SkeletonBlock, { width: '30%', height: 10 }),
+          h(SkeletonBlock, { width: '22%', height: 9 })),
+        h('div', { className: 'dti-skel-columns' },
+          column(0), column(1), column(2), column(3))));
   }
   /**
    * Plain-text editor matching CapGen's PlainTextEditor: a contenteditable that
@@ -2453,22 +2592,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
 
-  /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
-  function RunHealthPanel({ health, inRail }) {
+  /** Run health: three hairline-separated blocks — runs, issues, next runs. */
+  function RunHealthPanel({ health, inRail, openSession, reportCount }) {
     // Hooks run before the guard so the hook order stays stable across renders.
     const rootRef = React.useRef(null);
     const [pop, setPop] = React.useState(null);
-    // Clicking outside the pill or its card dismisses the card; so does Escape,
-    // so a keyboard user is never trapped inside it.
+    // Clicking outside the trigger or its card dismisses the card; so does
+    // Escape, so a keyboard user is never trapped inside it.
     React.useEffect(() => {
       if (!pop) return undefined;
       const onDown = event => {
         const target = event.target;
-        if (target && target.closest && (target.closest('.dti-issue-pop') || target.closest('.dti-issue-pill'))) return;
+        if (target && target.closest && (target.closest('.dti-issue-pop')
+          || target.closest('.dti-health-issue') || target.closest('.dti-health-link'))) return;
         setPop(null);
       };
       const onKey = event => { if (event.key === 'Escape') setPop(null); };
-      // A fixed card would detach from its pill on scroll, so dismiss instead.
+      // A fixed card would detach from its row on scroll, so dismiss instead.
       const onReflow = () => setPop(null);
       document.addEventListener('mousedown', onDown);
       document.addEventListener('keydown', onKey);
@@ -2483,103 +2623,255 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     }, [pop]);
     if (!health || typeof health !== 'object') return null;
     const counts = health.counts && typeof health.counts === 'object' ? health.counts : {};
-    const states = Object.keys(counts);
     const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
     const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
+    const totalRuns = Number(health.total) || 0;
+    const windowDays = Number(health.windowDays) || 0;
+    const scheduler = health.scheduler && typeof health.scheduler === 'object' ? health.scheduler : null;
+    const reports = Math.max(0, Number(reportCount) || 0);
     const labels = COPY[locale()].state || {};
-    // Keep the card entirely OUTSIDE the rail: anchor its right edge to the
-    // rail's left border (minus a gap) rather than the pill, so neither the card
-    // nor its shadow can ever reach the failure pill. Inside the rail the pill
-    // sits a padding right of the border, which only adds to the clearance.
-    // The small pointer on the shell protrudes ~7px, so place the shell so its
-    // right edge sits ~9px left of the pill: the pointer tip lands ~2px from the
-    // pill edge, and the card body itself stays clear of the pill text. With no
-    // room on the left, drop under the pill so it never covers it.
-    const togglePop = (issue, index, event) => {
-      if (event && event.stopPropagation) event.stopPropagation();
-      if (pop && pop.index === index) { setPop(null); return; }
-      const pillRect = event.currentTarget.getBoundingClientRect();
+    // Canonical state -> the page dictionary key (two aliases share one label).
+    const stateLabel = status => {
+      const key = status === 'blocked_requires_user' ? 'needs_user'
+        : status === 'unknown_after_restart' ? 'unknown'
+          : status === 'skipped_overlap' ? 'skipped' : status;
+      return labels[key] || status;
+    };
+    // CapGen parity: a failed/timed-out/unknown run is "bad", missed/needs-user
+    // is "warn"; anything else carries no tone.
+    const toneOf = status => (status === 'failed' || status === 'timed_out' || status === 'unknown_after_restart') ? 'bad'
+      : (status === 'missed' || status === 'blocked_requires_user') ? 'warn' : null;
+    // Only the states a healthy board reports: running / succeeded / failed.
+    // Cancelled and skipped ticks are noise here — the runs page still lists them.
+    const activeCount = (Number(counts.running) || 0) + (Number(counts.queued) || 0) + (Number(counts.starting) || 0);
+    const countParts = [
+      ['succeeded', Number(counts.succeeded) || 0],
+      ['failed', Number(counts.failed) || 0],
+      ['running', activeCount],
+      ['timed_out', Number(counts.timed_out) || 0],
+      ['missed', Number(counts.missed) || 0],
+      ['needs_user', Number(counts.blocked_requires_user) || 0],
+      ['unknown', (Number(counts.unknown_after_restart) || 0) + (Number(counts.unknown) || 0)],
+    ].filter(([, value]) => value > 0);
+    const countsText = countParts.map(([key, value]) => (labels[key] || key) + ' ' + value).join(' · ');
+    const schedulerOk = scheduler !== null && scheduler.state === 'active';
+    // Anchor a fixed card beside whichever row was clicked (never over it).
+    const place = event => {
+      const rect = event.currentTarget.getBoundingClientRect();
       const maxW = 380;
       const minW = 240;
-      const tipGap = 9;      // shell right edge -> pill left
-      const arrowDrop = 10;  // shell top above pill top, so the pointer centres on the pill
+      const tipGap = 9;      // shell right edge -> row left
+      const arrowDrop = 10;  // shell top above row top, so the pointer centres on the row
       const width = Math.min(maxW, Math.max(minW, window.innerWidth - 24));
-      let left = pillRect.left - tipGap - width;
+      let left = rect.left - tipGap - width;
       let top;
       if (left < 8) {
-        left = Math.max(8, Math.min(pillRect.left, window.innerWidth - width - 8));
-        top = pillRect.bottom + 12;
+        left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        top = rect.bottom + 12;
       } else {
-        top = Math.max(8, pillRect.top - arrowDrop);
+        top = Math.max(8, rect.top - arrowDrop);
       }
-      setPop({ issue, index, left, top, width });
+      return { left, top, width };
     };
-    // Inside the right rail the section title lives in the rail head, so the
-    // panel drops its own title and card chrome to avoid a nested box.
+    const toggleIssue = (issue, index, event) => {
+      if (event && event.stopPropagation) event.stopPropagation();
+      if (pop && pop.kind === 'issue' && pop.index === index) { setPop(null); return; }
+      setPop({ kind: 'issue', issue, index, ...place(event) });
+    };
+    const toggleScheduler = event => {
+      if (event && event.stopPropagation) event.stopPropagation();
+      if (pop && pop.kind === 'scheduler') { setPop(null); return; }
+      setPop({ kind: 'scheduler', ...place(event) });
+    };
+    // The reason behind 正常/异常: a live host status needs no prose, a derived
+    // one states the newest fire and the cycle it is being compared with.
+    const schedulerDetail = () => {
+      if (!scheduler || scheduler.state === 'unavailable') return t('schedulerDetailUnavailable');
+      if (scheduler.state === 'standby') return t('schedulerDetailStandby');
+      const value = scheduler.lastFiredAt ? formatElapsed(scheduler.lastFiredAt) : '';
+      if (!value) return t('schedulerDetailUnavailable');
+      if (scheduler.state === 'stopped') {
+        return t('schedulerDetailStopped', { value, cycle: Number(scheduler.minCycleHours) || 0 });
+      }
+      return t('schedulerDetailActive', { value });
+    };
+    // Inside the right rail the section title lives in the rail panel head, so
+    // the panel drops its own title and card chrome to avoid a nested box.
     const parts = inRail ? [] : [h('div', { className: 'dti-section-label' }, t('runHealth'))];
-    parts.push(h('div', { className: 'dti-health-chips' }, states.map(key =>
-      h('span', { key, className: 'dti-health-chip' },
-        h('span', { className: 'dti-health-num' }, String(counts[key])),
-        h('span', { className: 'dti-health-label' }, labels[key] || key)))));
-    if (issues.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('recentIssues')),
-        issues.map((issue, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', {
-            className: 'dti-pill dti-pill-err dti-issue-pill',
-            role: 'button',
-            tabIndex: 0,
-            'aria-expanded': pop && pop.index === index ? 'true' : 'false',
-            title: t('recentIssues'),
-            onClick: event => togglePop(issue, index, event),
-            onKeyDown: event => {
-              if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-                event.preventDefault();
-                togglePop(issue, index, event);
-              }
+    // Block 1: the runs themselves, the reports they produced, the scheduler.
+    parts.push(h('div', { className: 'dti-health-section' },
+      h('div', { className: 'dti-health-grid' },
+        h('span', { className: 'dti-health-key' }, t('healthRuns')),
+        h('span', { className: 'dti-health-val' }, countsText || t('noRunRecord')),
+        h('span', { className: 'dti-health-key' }, t('healthReports')),
+        h('span', { className: 'dti-health-val' }, t('healthReportsDone', { count: reports })),
+        h('span', { className: 'dti-health-key' }, t('scheduler')),
+        scheduler !== null
+          ? h('span', {
+              className: 'dti-health-val dti-health-link' + (schedulerOk ? '' : ' dti-health-bad'),
+              role: 'button',
+              tabIndex: 0,
+              'aria-expanded': pop && pop.kind === 'scheduler' ? 'true' : 'false',
+              title: t('scheduler'),
+              onClick: toggleScheduler,
+              onKeyDown: event => {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                  event.preventDefault();
+                  toggleScheduler(event);
+                }
+              },
+            }, schedulerOk ? t('schedulerOk') : t('schedulerBad'))
+          : h('span', { className: 'dti-health-val' }, '—'))));
+    // Block 2: the newest failures, each one click away from its error text.
+    parts.push(h('div', { className: 'dti-health-section' },
+      h('div', { className: 'dti-health-title' }, t('recentIssues')),
+      issues.length > 0
+        ? issues.map((issue, index) => {
+            const tone = toneOf(issue.status);
+            return h('div', {
+              key: String(index),
+              className: 'dti-health-row dti-health-issue',
+              role: 'button',
+              tabIndex: 0,
+              'aria-expanded': pop && pop.kind === 'issue' && pop.index === index ? 'true' : 'false',
+              title: t('recentIssues'),
+              onClick: event => toggleIssue(issue, index, event),
+              onKeyDown: event => {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                  event.preventDefault();
+                  toggleIssue(issue, index, event);
+                }
+              },
             },
-          }, labels[issue.status] || issue.status),
-          h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
-          h('span', { className: 'dti-card-meta' }, formatTime(issue.startedAt))))));
-    }
-    if (nextRuns.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('nextRuns')),
-        nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-health-name' }, task.title || task.id),
-          h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
-    }
-    if (states.length === 0 && issues.length === 0) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
-    }
+              h('span', { className: 'dti-health-dot', 'data-tone': tone || undefined }),
+              h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
+              h('span', { className: 'dti-health-status', 'data-tone': tone || undefined }, stateLabel(issue.status)),
+              issue.recoveredByRunId ? h('span', { className: 'dti-health-recovered' }, t('healthRecovered')) : null);
+          })
+        : h('div', { className: 'dti-health-empty' },
+            totalRuns > 0
+              ? (windowDays > 0 ? t('healthNoIssues', { count: windowDays }) : t('healthNoIssuesAll'))
+              : t('noRunRecord'))));
+    // Block 3: what fires next, read as a distance ("1小时后") not a timestamp.
+    parts.push(h('div', { className: 'dti-health-section' },
+      h('div', { className: 'dti-health-title' }, t('nextRuns')),
+      nextRuns.length > 0
+        ? nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
+            h('span', { className: 'dti-health-name' }, task.title || task.id),
+            h('span', { className: 'dti-card-meta', title: formatTime(task.nextRunAt) }, formatRelativeFuture(task.nextRunAt))))
+        : h('div', { className: 'dti-health-empty' }, t('nextRunsEmpty'))));
     if (pop) {
-      const issue = pop.issue || {};
-      const errs = Array.isArray(issue.errors) ? issue.errors : [];
-      parts.push(h('div', {
-        className: 'dti-issue-pop',
-        role: 'dialog',
-        style: { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' },
-      },
-        h('div', { className: 'dti-issue-pop-body' },
-          h('div', { className: 'dti-issue-pop-head' },
-            h('span', { className: 'dti-issue-pop-title' }, issue.title || issue.taskId || '—')),
-          h('div', { className: 'dti-issue-pop-meta' },
-            (labels[issue.status] || issue.status || '—') + ' · '
-            + t('errors', { count: Number(issue.errorCount) || 0 }) + ' · '
-            + (issue.startedAt ? formatTime(issue.startedAt) : '—')),
-          errs.length === 0
-            ? h('div', { className: 'dti-issue-pop-empty' }, t('noRunRecord'))
-            : h('div', { className: 'dti-issue-pop-errors' }, errs.map((err, i) =>
-                h('div', { key: 'err' + i, className: 'dti-issue-err' },
-                  (err.tool || err.call || err.code)
-                    ? h('div', { className: 'dti-issue-errhead' },
-                        err.tool ? h('span', { className: 'dti-issue-errtool' }, err.tool) : null,
-                        err.call ? h('span', { className: 'dti-issue-errcall', title: String(err.call) }, String(err.call)) : null,
-                        err.code ? h('code', { className: 'dti-issue-errcode' }, String(err.code)) : null)
-                    : null,
-                  h('div', { className: 'dti-issue-errmsg' }, String(err.message || ''))))))));
+      const style = { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' };
+      if (pop.kind === 'scheduler') {
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+          h('div', { className: 'dti-issue-pop-body' },
+            h('div', { className: 'dti-issue-pop-head' },
+              h('span', { className: 'dti-issue-pop-title' }, t('scheduler'))),
+            h('div', { className: 'dti-issue-pop-meta' }, schedulerOk ? t('schedulerOk') : t('schedulerBad')),
+            h('div', { className: 'dti-issue-pop-text' }, schedulerDetail()))));
+      } else {
+        const issue = pop.issue || {};
+        const errs = Array.isArray(issue.errors) ? issue.errors : [];
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+          h('div', { className: 'dti-issue-pop-body' },
+            h('div', { className: 'dti-issue-pop-head' },
+              h('span', { className: 'dti-issue-pop-title' }, issue.title || issue.taskId || '—')),
+            h('div', { className: 'dti-issue-pop-meta' },
+              stateLabel(issue.status || '') + ' · '
+              + t('errors', { count: Number(issue.errorCount) || 0 }) + ' · '
+              + (issue.startedAt ? formatTime(issue.startedAt) : '—')),
+            errs.length === 0
+              ? h('div', { className: 'dti-issue-pop-empty' }, t('noRunRecord'))
+              : h('div', { className: 'dti-issue-pop-errors' }, errs.map((err, i) =>
+                  h('div', { key: 'err' + i, className: 'dti-issue-err' },
+                    (err.tool || err.call || err.code)
+                      ? h('div', { className: 'dti-issue-errhead' },
+                          err.tool ? h('span', { className: 'dti-issue-errtool' }, err.tool) : null,
+                          err.call ? h('span', { className: 'dti-issue-errcall', title: String(err.call) }, String(err.call)) : null,
+                          err.code ? h('code', { className: 'dti-issue-errcode' }, String(err.code)) : null)
+                      : null,
+                    h('div', { className: 'dti-issue-errmsg' }, String(err.message || ''))))),
+            issue.sessionId && openSession
+              ? h('div', { className: 'dti-issue-pop-actions' },
+                  h(UiButton, {
+                    className: 'dti-btn dti-btn-sm',
+                    type: 'button',
+                    onClick: () => { setPop(null); openSession(String(issue.sessionId)); },
+                  }, t('openSession')))
+              : null)));
+      }
     }
     return h('div', { ref: rootRef, className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
+  }
+
+  /**
+   * Rail panel: CapGen's BoardPanel — a collapsible card whose head carries a
+   * chevron toggle, an optional meta hint and an optional action button.
+   */
+  function RailPanel({ id, title, meta, action, open, onToggle, children }) {
+    return h('section', { className: 'dti-railpanel', id, 'data-collapsed': open === true ? 'false' : 'true' },
+      h('div', { className: 'dti-railpanel-head' },
+        h('button', {
+          type: 'button',
+          className: 'dti-railpanel-toggle',
+          'aria-expanded': open === true ? 'true' : 'false',
+          'aria-controls': id + '-body',
+          title: open === true ? t('collapsePanel') : t('expandPanel'),
+          onClick: onToggle,
+        },
+          h('span', null, title),
+          h(IconChevronDownOutlineRegular, { size: 14, className: 'dti-railpanel-chevron' })),
+        meta || null,
+        action || null),
+      h('div', { id: id + '-body', className: 'dti-railpanel-body', hidden: open !== true }, children));
+  }
+
+  /** Right rail: stacked collapsible panels, CapGen style. Both the rail and
+      each panel remember whether they are open, so a reload keeps the layout. */
+  function BoardRail({ version, days, onGotoTasks, onGotoRuns, openSession, collapsed, onToggle }) {
+    // Every hook runs before the collapsed early-return, or the hook order
+    // would change between the two renders and React would throw.
+    // The health panel follows the board window, so its counts and its hint
+    // ("最近 7 天") can never disagree with the stats strip above.
+    const state = useEndpoint('/summary' + (days && days !== '0' ? '?days=' + days : ''), version);
+    const [healthOpen, setHealthOpen] = usePersistedFlag('dti.panel.health', true);
+    const [noticesOpen, setNoticesOpen] = usePersistedFlag('dti.panel.notices', true);
+    if (collapsed) {
+      return h('button', {
+        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
+        onClick: onToggle,
+      }, '‹');
+    }
+    const health = state.data && state.data.health ? state.data.health : null;
+    const windowText = days && days !== '0'
+      ? t('healthWindowDays', { count: Number(days) })
+      : t('healthWindowAll');
+    return h('aside', { className: 'dti-rail' },
+      h('div', { className: 'dti-rail-tools' },
+        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
+      h(RailPanel, {
+        id: 'dti-panel-health',
+        title: t('runHealth'),
+        meta: h('span', { className: 'dti-health-window' }, windowText),
+        action: onGotoRuns
+          ? h(UiButton, { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onGotoRuns }, t('healthViewRuns'))
+          : null,
+        open: healthOpen,
+        onToggle: () => setHealthOpen(!healthOpen),
+      },
+        health
+          ? h(RunHealthPanel, {
+              health, inRail: true, openSession,
+              reportCount: state.data && state.data.reportCount,
+            })
+          : h('div', { className: 'dti-empty-hint' }, t('loading'))),
+      h(RailPanel, {
+        id: 'dti-anchor-notices',
+        title: t('notices'),
+        open: noticesOpen,
+        onToggle: () => setNoticesOpen(!noticesOpen),
+      },
+        h(NoticesSection, { version, inRail: true })));
   }
 
   /** Full-width stat strip: five counters spanning the whole board page. */
@@ -2624,36 +2916,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
     };
     return [value, set];
-  }
-
-  /** Right rail: run health at a glance plus jump targets. Collapsible, persisted. */
-  function BoardRail({ version, onGotoTasks, onGotoRuns, collapsed, onToggle }) {
-    const state = useEndpoint('/summary', version);
-    if (collapsed) {
-      return h('button', {
-        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
-        onClick: onToggle,
-      }, '‹');
-    }
-    const health = state.data && state.data.health ? state.data.health : null;
-    const parts = [
-      h('div', { className: 'dti-rail-head' },
-        h('span', { className: 'dti-section-label' }, t('runHealth')),
-        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
-    ];
-    if (!health) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-    } else {
-      // The full health panel (counts, recent issues, next runs) lives here;
-      // the reading column stays focused on stats and reports.
-      parts.push(h(RunHealthPanel, { health, inRail: true }));
-    }
-    // Notices move to the rail too. The anchor stays here so the "累计错误"
-    // stat card can still scroll to it.
-    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
-      h('div', { className: 'dti-section-label' }, t('notices')),
-      h(NoticesSection, { version, inRail: true })));
-    return h('aside', { className: 'dti-rail' }, parts);
   }
 
   /**
@@ -4612,10 +4874,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h('div', { className: 'dti-split-main' }, body),
           h('div', { className: 'dti-split-rail' },
             h(BoardRail, {
-              version, collapsed: railCollapsed,
+              version, days: reportDays, collapsed: railCollapsed,
               onToggle: () => setRailCollapsed(!railCollapsed),
               onGotoTasks: () => setTab('tasks'),
               onGotoRuns: () => setTab('runs'),
+              openSession,
             })))
       : body;
 

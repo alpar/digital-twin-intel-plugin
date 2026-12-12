@@ -38,10 +38,11 @@ export function reportItemCount(text: unknown): number {
  */
 export function reportCategory(file: unknown): string {
   const name = String(file || '').toLowerCase()
-  // The contract owns the four report kinds; monitor/review/market stay here as
-  // page-only display categories that no pipeline produces today.
+  // The contract owns the four report kinds; monitor/market stay here as
+  // page-only display categories. `newspaper` is both a task category and the
+  // layout selector: the newspaper template names its report *-newspaper.md.
   if (/monitor|监控|核验/.test(name)) return 'monitor'
-  if (/review|复盘/.test(name)) return 'review'
+  if (/newspaper|报纸/.test(name)) return 'newspaper'
   if (/market|行情|港股|a股/.test(name)) return 'market'
   return reportKindOf(file)
 }

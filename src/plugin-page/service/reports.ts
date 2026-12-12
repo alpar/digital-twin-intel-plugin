@@ -28,7 +28,14 @@ import type { PageContext, PageHandlers, PageRequest } from './context.js'
 function renderReportHtmlFile(file: string, date: string): { html: string; htmlFile: string } {
   const md = readFileSync(file, 'utf8')
   const digest = reportDigest(md)
-  const html = renderReportHtml({ title: digest.title, markdown: md, date: reportPeriod(date) || date })
+  // renderReportHtml is the one generator and always returns a newspaper front
+  // page: authored `##` sections become columns, and a flat daily list is sorted
+  // into columns by each item's category emoji.
+  const html = renderReportHtml({
+    title: digest.title,
+    markdown: md,
+    date: reportPeriod(date) || date,
+  })
   const htmlFile = file.replace(/\.md$/, '.html')
   try {
     writeFileSync(htmlFile, html, 'utf8')

@@ -13,7 +13,7 @@ import {
   listReports,
   reportPeriodOf,
   reportDigest,
-  renderReportHtml,
+  renderLegacyReportHtml,
   reportTitle,
   reportPeriod,
   markdownToHtml,
@@ -333,13 +333,64 @@ test('buildNotices reports a failed last run as an error', () => {
 })
 
 test('buildNotices flags a task that stopped running', () => {
+  // 100h with a daily cadence clears the cycle (24h) plus the grace (48h).
   const notices = buildNotices(
     [{ taskId: 'a', startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 }],
     [{ id: 'a', title: '[DTI] 日报', status: 'active' }],
-    { now: new Date('2026-12-03T12:00:00+08:00'), staleHours: 48 },
+    { now: new Date('2026-12-06T12:00:00+08:00'), staleHours: 48 },
   )
   assert.equal(notices.length, 1)
   assert.equal(notices[0].kind, 'stale')
+})
+
+test('buildNotices keeps a weekly report inside its normal cycle out of stale', () => {
+  // 59h since the last run is well inside a 7-day cycle. The old absolute
+  // 48h cutoff flagged it as "long unrun" even though it was on schedule.
+  const notices = buildNotices(
+    [{ taskId: 'w', startedAt: '2026-12-09T14:40:00+08:00', status: 'success', errorCount: 0 }],
+    [{ id: 'w', title: '[DTI] 周报', status: 'active', kind: 'weekly', weekdays: [1] }],
+    { now: new Date('2026-12-12T10:00:00+08:00'), staleHours: 48 },
+  )
+  assert.equal(notices.filter(n => n.kind === 'stale').length, 0)
+})
+
+test('buildNotices keeps a monthly report inside its normal cycle out of stale', () => {
+  const notices = buildNotices(
+    [{ taskId: 'm', startedAt: '2026-12-09T15:22:00+08:00', status: 'success', errorCount: 0 }],
+    [{ id: 'm', title: '[DTI] 月报', status: 'active', kind: 'monthly', dayOfMonth: 1 }],
+    { now: new Date('2026-12-12T10:00:00+08:00'), staleHours: 48 },
+  )
+  assert.equal(notices.filter(n => n.kind === 'stale').length, 0)
+})
+
+test('buildNotices keeps a daily report inside its normal cycle out of stale', () => {
+  const notices = buildNotices(
+    [{ taskId: 'd', startedAt: '2026-12-11T08:00:00+08:00', status: 'success', errorCount: 0 }],
+    [{ id: 'd', title: '[DTI] 日报', status: 'active', kind: 'daily' }],
+    { now: new Date('2026-12-12T04:00:00+08:00'), staleHours: 48 },
+  )
+  assert.equal(notices.filter(n => n.kind === 'stale').length, 0, '20h after a daily run is still in-cycle')
+})
+
+test('buildNotices respects the widest weekday gap of a daily task', () => {
+  // Mon–Fri fires; Friday → Monday is the widest gap (3 days). A Sunday check
+  // must not flag the task as long unrun while it waits for Monday.
+  const notices = buildNotices(
+    [{ taskId: 'x', startedAt: '2026-12-11T08:00:00+08:00', status: 'success', errorCount: 0 }], // Fri
+    [{ id: 'x', title: '[DTI] 工作日日报', status: 'active', kind: 'daily', weekdays: [1, 2, 3, 4, 5] }],
+    { now: new Date('2026-12-13T12:00:00+08:00'), staleHours: 48 }, // Sun, 52h later
+  )
+  assert.equal(notices.filter(n => n.kind === 'stale').length, 0)
+})
+
+test('buildNotices still flags a weekly task that missed its cycle', () => {
+  // 244h since the last run: more than one 7-day cycle plus the grace.
+  const notices = buildNotices(
+    [{ taskId: 'w', startedAt: '2026-12-01T08:00:00+08:00', status: 'success', errorCount: 0 }],
+    [{ id: 'w', title: '[DTI] 周报', status: 'active', kind: 'weekly', weekdays: [1] }],
+    { now: new Date('2026-12-11T12:00:00+08:00'), staleHours: 48 },
+  )
+  assert.equal(notices.filter(n => n.kind === 'stale').length, 1)
 })
 
 test('buildNotices separates never-run from stopped-running', () => {
@@ -377,7 +428,7 @@ test('every bundled markdown template yields a usable timing', async () => {
   const { fileURLToPath } = await import('node:url')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation/templates')
   const rows = listMarkdownTemplates(dir)
-  assert.equal(rows.length, 13)
+  assert.equal(rows.length, 14)
   for (const row of rows) {
     assert.ok(row.timing, row.id + ' must carry a timing or its add button stays disabled')
     assert.ok(['daily', 'weekly', 'cron'].includes(row.timing.kind), row.id + ' has an unusable kind')
@@ -593,7 +644,7 @@ test('reportDigest pulls a summary and item titles from a daily report', () => {
 })
 
 test('renderReportHtml wraps markdown into a readable html document', () => {
-  const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n### 条目\n- **来源：** 媒体 A', date: '2026-12-05' })
+  const html = renderLegacyReportHtml({ title: 'T', markdown: '## 标题\n\n### 条目\n- **来源：** 媒体 A', date: '2026-12-05' })
   assert.match(html, /<article class="report">/)
   assert.match(html, /article\.report\{[^}]*max-width:60rem/, 'long lines stay within a readable measure')
   // The page is embedded in the board panel, so its own chrome must stay tight.
@@ -622,7 +673,7 @@ test('report html has no duplicate meta header and keeps quote hierarchy', () =>
     '正文（[来源](https://example.com/a)，2026-12-06）。',
     '> 旁注：更次要。',
   ].join('\n')
-  const html = renderReportHtml({ title: 'T', markdown, date: '2026-12-06', kind: '日报' })
+  const html = renderLegacyReportHtml({ title: 'T', markdown, date: '2026-12-06', kind: '日报' })
   assert.equal(/<blockquote>2026-12-06 · 日报<\/blockquote>/.test(html), false, 'no duplicate date/kind header')
   assert.ok(html.includes('q-lead'), 'conclusion quote must be classified')
   assert.ok(html.includes('q-impact'), 'impact quote must be classified')
@@ -635,7 +686,7 @@ test('report html has no duplicate meta header and keeps quote hierarchy', () =>
 })
 
 test('report html drops empty bullets and keeps section headings readable', () => {
-  const html = renderReportHtml({ title: 'T', markdown: '## 标题\n\n#### 事件链\n- \n-  -\n- 真实条目', date: '2026-12-06' })
+  const html = renderLegacyReportHtml({ title: 'T', markdown: '## 标题\n\n#### 事件链\n- \n-  -\n- 真实条目', date: '2026-12-06' })
   assert.equal((html.match(/<li>/g) || []).length, 1, 'empty bullets must not render')
   assert.ok(html.includes('<li>真实条目</li>'))
   // Section labels sit below body text and carry no rule: they must not read as
@@ -662,7 +713,7 @@ test('report typography: item title and prose are larger, sections are indented'
     '#### 影响判断',
     '影响正文。',
   ].join('\n')
-  const html = renderReportHtml({ title: 'T', markdown: md, date: '2026-W49' })
+  const html = renderLegacyReportHtml({ title: 'T', markdown: md, date: '2026-W49' })
   // Report lead keeps the card; the data line is meta, not a second card.
   // Count rendered elements, not CSS mentions: the stylesheet also names the class.
   assert.equal((html.match(/<blockquote class="q-lead">/g) || []).length, 1, 'exactly one report lead card')
@@ -688,11 +739,11 @@ test('report typography: item title and prose are larger, sections are indented'
 })
 
 test('a trailing category emoji is moved before the title at render time', () => {
-  const html = renderReportHtml({ title: 'T', markdown: '### 1. 标题文字 🤖', date: '2026-12-06' })
+  const html = renderLegacyReportHtml({ title: 'T', markdown: '### 1. 标题文字 🤖', date: '2026-12-06' })
   assert.ok(html.includes('<h3>1. 🤖 标题文字</h3>'), 'emoji must render before the title text')
   assert.equal(html.includes('标题文字 🤖'), false, 'trailing emoji must not survive')
   // A heading without an emoji is left exactly as written.
-  const plain = renderReportHtml({ title: 'T', markdown: '### 2. 没有表情的标题', date: '2026-12-06' })
+  const plain = renderLegacyReportHtml({ title: 'T', markdown: '### 2. 没有表情的标题', date: '2026-12-06' })
   assert.ok(plain.includes('<h3>2. 没有表情的标题</h3>'))
 })
 
@@ -713,9 +764,9 @@ test('digest reads an inline citation when the report no longer has a 来源 lin
 })
 
 test('a document title emoji moves to the front, entries keep their own rule', () => {
-  const trailing = renderReportHtml({ title: 't', markdown: '## 行业情报 2026-12-06 📰', date: '2026-12-06' })
+  const trailing = renderLegacyReportHtml({ title: 't', markdown: '## 行业情报 2026-12-06 📰', date: '2026-12-06' })
   assert.ok(trailing.includes('<h2>📰 行业情报 2026-12-06</h2>'), 'trailing title emoji must move to the front')
-  const leading = renderReportHtml({ title: 't', markdown: '## 📰 行业情报 2026-12-06', date: '2026-12-06' })
+  const leading = renderLegacyReportHtml({ title: 't', markdown: '## 📰 行业情报 2026-12-06', date: '2026-12-06' })
   assert.ok(leading.includes('<h2>📰 行业情报 2026-12-06</h2>'), 'a leading title emoji stays put')
   // The page <title> and list rows carry the words only, never the decoration.
   assert.equal(reportTitle('## 📰 行业情报 2026-12-06', 'x'), '行业情报 2026-12-06')
@@ -724,7 +775,7 @@ test('a document title emoji moves to the front, entries keep their own rule', (
 
 test('an item main line is indented prose, not a quote, and drops its prefix', () => {
   const md = ['### 1. 🤖 标题', '> 影响：为什么重要', '正文段落。', '> 旁注：注。'].join('\n')
-  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
+  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
   assert.equal(html.includes('影响：'), false, 'the 影响 prefix must be gone')
   assert.equal(/<blockquote class="q-impact">/.test(html), false, 'the main line must not be a quote')
   assert.ok(html.includes('<p class="item-body">为什么重要</p>'), 'the main line is indented prose')
@@ -734,14 +785,14 @@ test('an item main line is indented prose, not a quote, and drops its prefix', (
 })
 
 test('every paragraph before the first h4 belongs to the item main content', () => {
-  const daily = renderReportHtml({
+  const daily = renderLegacyReportHtml({
     title: 't',
     markdown: '### 1. 🤖 标题\n主内容第一段。\n主内容第二段。\n> 旁注：注。',
     date: '2026-12-06',
   })
   assert.equal((daily.match(/class="item-body"/g) || []).length, 2, 'both main paragraphs indent')
   // A topic report stops the lead at its first section heading.
-  const weekly = renderReportHtml({
+  const weekly = renderLegacyReportHtml({
     title: 't',
     markdown: '### 1. 🤖 主题\n结论段。\n#### 事件链\n- 条目',
     date: '2026-12-06',
@@ -751,7 +802,7 @@ test('every paragraph before the first h4 belongs to the item main content', () 
 
 test('every item paragraph is indented prose, and a note indents with it', () => {
   const md = ['### 1. 🤖 标题', '主内容第一段。', '主内容第二段。', '> 旁注：注。'].join('\n')
-  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
+  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
   assert.equal((html.match(/class="item-body"/g) || []).length, 2, 'both item paragraphs take the prose size')
   assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
   assert.match(html, /blockquote\.q-note\{margin:8px 0 0 16px/, 'the note starts at the prose indent')
@@ -759,7 +810,7 @@ test('every item paragraph is indented prose, and a note indents with it', () =>
 
 test('section content indents deeper than the item prose', () => {
   const md = ['### 1. 🤖 主题', '结论段。', '#### 事件链', '- 条目'].join('\n')
-  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
+  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
   assert.ok(html.includes('<div class="item-section">'), 'an h4 opens a section wrapper')
   // Secondary content sits at the same depth as a daily item's note (16px).
   assert.match(html, /\.item-section\{margin-left:16px/, 'sections use the shared secondary indent')
@@ -777,7 +828,7 @@ test('a bare quote under a topic heading renders as the topic main line, not a q
     '- 条目',
     '> 旁注：口径说明。',
   ].join('\n')
-  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-W50' })
+  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-W50' })
   assert.ok(html.includes('<p class="item-body">主题主内容一句话，被 writer 误写成引用块。</p>'),
     'the bare main-line quote renders as indented prose')
   assert.ok(html.includes('blockquote class="q-note"'), 'the labelled note stays a note')
@@ -793,7 +844,7 @@ test('a quote between topic sections stays a neutral quote', () => {
     '#### 影响判断',
     '> 无前缀的普通引用文字。',
   ].join('\n')
-  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-W50' })
+  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-W50' })
   assert.ok(html.includes('blockquote class="q-quote"'), 'section quotes stay neutral quotes')
 })
 
@@ -810,7 +861,7 @@ test('a monthly content h4 anchors its prose instead of sinking into a small sec
     '反例与不确定性：429 台是单公司单月销量。',
     '观察指标：物理AI verified 占比是否到 20%。',
   ].join('\n')
-  const html = renderReportHtml({ title: 't', markdown: md, date: '2026-12' })
+  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12' })
   assert.ok(html.includes('<h4>趋势1 · 物理AI条目数第一（推断，置信度 medium）</h4>'),
     'a content h4 keeps its own title text')
   assert.ok(html.includes('<p class="item-body">趋势主内容段落，带 <strong>27</strong> 条关键数字。</p>'),
@@ -823,7 +874,7 @@ test('a monthly content h4 anchors its prose instead of sinking into a small sec
 })
 
 test('report reading experience: bold facts highlight, paragraphs indent, lines stay bounded', () => {
-  const html = renderReportHtml({ title: 't', markdown: '正文 **84** 条。', date: '2026-12' })
+  const html = renderLegacyReportHtml({ title: 't', markdown: '正文 **84** 条。', date: '2026-12' })
   assert.match(html, /strong\{color:var\(--r-accent\)/, 'bold facts read as the highlighted layer')
   assert.match(html, /p\{margin:9px 0;text-indent:2em\}/, 'body paragraphs open with a two-character indent')
   assert.match(html, /article\.report\{[^}]*max-width:60rem/, 'long lines stay within a readable measure')

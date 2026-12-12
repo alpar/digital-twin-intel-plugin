@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { memoryRunTable } from './helpers/memory-run-table.mjs'
 import { fileURLToPath } from 'node:url'
-import { buildRunHealth } from '../plugin-page/data.js'
+import { buildRunHealth, schedulerHealth } from '../plugin-page/data.js'
 import { createPageHandler } from '../plugin-page/index.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -52,6 +52,44 @@ test('buildRunHealth ignores failures from tasks that no longer exist', () => {
     [{ id: 'builtin_daily-news', title: '数字孪生情报日报', status: 'paused' }],
   )
   assert.deepEqual(health.recentIssues, [], 'orphan run must not keep the banner alive')
+  assert.equal(health.issueCount, 0, 'an orphan failure is not an open issue')
+})
+
+test('buildRunHealth orders recent issues newest first and counts them all', () => {
+  const health = buildRunHealth([
+    { taskId: 't1', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', status: 'failed', startedAt: '2026-12-05T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', status: 'failed', startedAt: '2026-12-04T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', status: 'failed', startedAt: '2026-12-02T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', status: 'failed', startedAt: '2026-12-01T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', status: 'failed', startedAt: '2026-11-30T08:00:00Z', errorCount: 1 },
+  ], [{ id: 't1', title: '日报', status: 'active' }])
+  assert.equal(health.recentIssues[0].startedAt, '2026-12-05T08:00:00Z', 'newest failure first, not storage order')
+  assert.equal(health.recentIssues.length, 5, 'the rail lists five')
+  assert.equal(health.issueCount, 6, 'the count keeps every failure in the window')
+})
+
+test('buildRunHealth marks a failure recovered by a later success within a day', () => {
+  const health = buildRunHealth([
+    { taskId: 't1', title: '日报', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', title: '日报', status: 'succeeded', runId: 'r-ok', startedAt: '2026-12-03T10:00:00Z' },
+  ], [{ id: 't1', title: '日报', status: 'active' }])
+  assert.equal(health.recentIssues[0].recoveredByRunId, 'r-ok')
+  assert.equal(health.recentIssues[0].sessionId, undefined, 'no session means no open-session button')
+})
+
+test('buildRunHealth does not call a success a day later a recovery', () => {
+  const health = buildRunHealth([
+    { taskId: 't1', title: '日报', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', title: '日报', status: 'succeeded', runId: 'r-late', startedAt: '2026-12-05T08:00:00Z' },
+  ], [{ id: 't1', title: '日报', status: 'active' }])
+  assert.equal(health.recentIssues[0].recoveredByRunId, undefined)
+})
+
+test('buildRunHealth carries the window it counted over', () => {
+  const health = buildRunHealth([], [], { days: 7 })
+  assert.equal(health.windowDays, 7)
+  assert.equal(buildRunHealth([], []).windowDays, 0, 'no window means the whole history')
 })
 
 test('buildRunHealth is empty-safe', () => {
@@ -60,6 +98,26 @@ test('buildRunHealth is empty-safe', () => {
   assert.deepEqual(health.recentIssues, [])
   assert.deepEqual(health.nextRuns, [])
   assert.equal(health.total, 0)
+  assert.equal(health.scheduler.state, 'unavailable', 'no scheduler evidence reads as unavailable')
+})
+
+test('schedulerHealth trusts a live status before the watermark', () => {
+  assert.equal(schedulerHealth([], {}, { ticking: true }).state, 'active')
+  assert.equal(schedulerHealth([], {}, { ticking: true, ownerActive: false }).state, 'standby')
+  assert.equal(schedulerHealth([], {}, { ticking: false }).state, 'stopped')
+})
+
+test('schedulerHealth derives from the persisted fire watermark', () => {
+  const now = new Date('2026-12-12T12:00:00Z')
+  const tasks = [{ id: 't1', status: 'active', kind: 'daily' }]
+  const fresh = schedulerHealth(tasks, { lastFiredAt: { t1: '2026-12-12T02:00:00Z' } }, undefined, now)
+  assert.equal(fresh.state, 'active', '10h since the last fire is inside a 24h cycle')
+  const dead = schedulerHealth(tasks, { lastFiredAt: { t1: '2026-12-10T02:00:00Z' } }, undefined, now)
+  assert.equal(dead.state, 'stopped', '58h since the last fire exceeds the cycle plus slack')
+  assert.equal(dead.hoursSince, 58)
+  assert.equal(dead.minCycleHours, 24)
+  const none = schedulerHealth(tasks, {}, undefined, now)
+  assert.equal(none.state, 'unavailable')
 })
 
 test('/summary returns health and cards in one aggregate', async () => {
@@ -113,7 +171,7 @@ test('/summary?days narrows the report and run counters to the window', async ()
 
 test('the board wires the health panel and skeleton loading', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  for (const marker of ['RunHealthPanel', 'dti-health-chips', 'dti-skeleton', 'runHealth', 'recentIssues', 'nextRuns']) {
+  for (const marker of ['RailPanel', 'RunHealthPanel', 'dti-railpanel-toggle', 'dti-railpanel-chevron', 'dti-health-section', 'dti-health-grid', 'dti-health-window', 'healthViewRuns', 'formatRelativeFuture', 'schedulerDetailStopped', 'dti-skeleton', 'runHealth', 'recentIssues', 'nextRuns']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })
@@ -144,7 +202,7 @@ test('/report/html renders HTML and prefers a sibling .html file', async () => {
     const a = res()
     await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-demo', headers: {} }, a)
     assert.equal(a.statusCode, 200)
-    assert.match(String(a.body), /<article class="report">/)
+    assert.match(String(a.body), /<article class="paper">/)
     assert.match(String(a.body), /数字孪生/)
     // One renderer owns the reading view: a stale sibling .html left by an
     // older pipeline is ignored and rewritten, never served as a second style.
@@ -154,7 +212,7 @@ test('/report/html renders HTML and prefers a sibling .html file', async () => {
     await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-demo', headers: {} }, b)
     assert.equal(b.statusCode, 200)
     assert.equal(String(b.body).includes('SIBLING-MARK'), false, 'stale sibling html must not be served')
-    assert.match(String(b.body), /<article class="report">/)
+    assert.match(String(b.body), /<article class="paper">/)
     assert.equal(readFileSync(stale, 'utf8').includes('SIBLING-MARK'), false, 'the stale file is rewritten')
     const c = res()
     await handler({ method: 'GET', url: '/dti-page/report/html?date=1999-01-01', headers: {} }, c)

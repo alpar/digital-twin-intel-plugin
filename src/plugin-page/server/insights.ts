@@ -2,7 +2,7 @@
  * Board insights: run heatmap, run health and alerts. Every number derives
  * from real run records; days with no record are zero, never interpolated.
  */
-import { canonRuns } from './run-model.js'
+import { canonRuns, type CanonRun } from './run-model.js'
 import { runStateOf } from './runs.js'
 
 export interface HeatmapOptions {
@@ -34,6 +34,10 @@ export interface HealthTask {
   id?: unknown
   title?: unknown
   status?: unknown
+  /** Cadence class of the task's trigger: daily / weekly / monthly. */
+  kind?: unknown
+  /** Firing weekdays of a weekly (or weekday-restricted daily) trigger. */
+  weekdays?: unknown
   nextRunAt?: unknown
   notifications?: unknown
 }
@@ -54,6 +58,13 @@ export interface RunHealthIssue {
   errorCount: number
   /** The run's real failures, capped, so the rail can show detail not a count. */
   errors: RunHealthIssueError[]
+  /** The failed run's own session, so the rail can offer to open it. */
+  sessionId?: string
+  /**
+   * A later succeeded run of the same task within 24h, so a failure that was
+   * already re-run stops reading like an open problem.
+   */
+  recoveredByRunId?: string
 }
 
 const ISSUE_ERROR_LIMIT = 5
@@ -93,12 +104,67 @@ export interface RunHealthNextRun {
   nextRunAt: string
 }
 
+/** Scheduler state as the page can prove it. Only `active` reads healthy. */
+export interface RunHealthScheduler {
+  state: 'active' | 'standby' | 'stopped' | 'unavailable'
+  /** ISO time of the newest recorded fire, when one exists. */
+  lastFiredAt?: string
+  /** Hours since that fire. */
+  hoursSince?: number
+  /** Shortest normal cycle among active tasks, in hours. */
+  minCycleHours?: number
+}
+
 export interface RunHealth {
   counts: Record<string, number>
   recentIssues: RunHealthIssue[]
   nextRuns: RunHealthNextRun[]
   total: number
   active: number
+  /** Days the counts cover; 0 means the whole history. */
+  windowDays: number
+  /** Failure-state runs in the window that belong to a current task. */
+  issueCount: number
+  /** Scheduler liveness, derived from a live status or the persisted watermark. */
+  scheduler: RunHealthScheduler
+}
+
+/**
+ * Scheduler health from the evidence the page owns. A live status wins when the
+ * host wires one; otherwise the persisted `lastFiredAt` watermark answers it:
+ * the scheduler is healthy while the newest fire is within the shortest active
+ * cycle plus a two-hour slack. A stopped scheduler therefore shows 异常 instead
+ * of an all-green panel.
+ */
+export function schedulerHealth(
+  tasks: unknown,
+  persisted: { lastFiredAt?: Record<string, unknown> } = {},
+  live: unknown,
+  now: Date = new Date(),
+): RunHealthScheduler {
+  const liveRow = live !== null && typeof live === 'object' ? live as Record<string, unknown> : undefined
+  if (liveRow !== undefined) {
+    if (liveRow.ownerActive === false) return { state: 'standby' }
+    if (liveRow.ticking === false) return { state: 'stopped' }
+    return { state: 'active' }
+  }
+  const fired = Object.values((persisted && persisted.lastFiredAt) || {})
+    .map(value => Date.parse(String(value)))
+    .filter(Number.isFinite)
+  if (fired.length === 0) return { state: 'unavailable' }
+  const newest = Math.max(...fired)
+  const hoursSince = Math.max(0, (now.getTime() - newest) / 3600000)
+  const active = ((Array.isArray(tasks) ? tasks : []) as HealthTask[]).filter(task => task.status === 'active')
+  const minCycleHours = active.length > 0 ? Math.min(...active.map(cycleHours)) : 0
+  // Nothing active means nothing can miss a fire; only the watermark is worth
+  // stating, never a failure.
+  const state = minCycleHours > 0 && hoursSince > minCycleHours + 2 ? 'stopped' : 'active'
+  return {
+    state,
+    lastFiredAt: new Date(newest).toISOString(),
+    hoursSince: Math.floor(hoursSince),
+    ...(minCycleHours > 0 ? { minCycleHours } : {}),
+  }
 }
 
 export interface Notice {
@@ -110,6 +176,9 @@ export interface Notice {
   detail: string
   /** Failure count for `kind: 'failed'`, in the reader's language on the page. */
   errorCount?: number
+  /** When the last run of a `kind: 'succeeded'` notice finished, so the page can
+      say "10 hours ago" instead of a bare "succeeded". */
+  completedAt?: string
   /** Hours since the last run for `kind: 'stale'`. */
   hours?: number
 }
@@ -179,39 +248,100 @@ export function summarizeHeatmap(cells: unknown): HeatmapTotals {
 
 /**
  * Run health aggregate (CapGen healthOf parity): counts per canonical state,
- * the newest failures, and the next scheduled runs. Every number derives from
- * real records; a state with no rows is simply absent from the counts.
+ * the newest failures, and the next scheduled runs. Issues are ordered newest
+ * first and carry `recoveredByRunId` when a later run of the same task
+ * succeeded within a day, so a fixed incident stops reading like an open one.
+ * Every number derives from real records; a state with no rows is absent.
  */
 export function buildRunHealth(runs: unknown, tasks: unknown, options: Record<string, unknown> = {}): RunHealth {
   const rows = canonRuns(runs)
   const taskRows = (Array.isArray(tasks) ? tasks : []) as HealthTask[]
+  const windowDays = Math.max(0, Math.trunc(Number(options.days) || 0))
   const counts: Record<string, number> = {}
   for (const run of rows) {
     const { status } = runStateOf(run)
     counts[status] = (counts[status] || 0) + 1
   }
-  const failedStates = ['failed', 'timed_out', 'blocked_requires_user', 'unknown_after_restart']
+  const failedStates = ['failed', 'timed_out', 'blocked_requires_user', 'unknown_after_restart', 'missed']
   // Runs outlive the task table. A stale demo/deleted task must not keep the
   // board banner red forever; only failures belonging to a current task count.
   const taskIds = new Set(taskRows.map(task => String(task.id || '')))
-  const recentIssues = rows
-    .filter(run => taskIds.has(String(run.taskId || '')))
-    .filter(run => failedStates.includes(runStateOf(run).status))
-    .slice(0, 5)
-    .map(run => ({
+  const at = (run: CanonRun): number => {
+    const ms = Date.parse(String(run.finishedAt ?? run.startedAt ?? ''))
+    return Number.isFinite(ms) ? ms : 0
+  }
+  // "Recent" is newest first; storage order is not guaranteed to be sorted.
+  const ordered = [...rows].sort((a, b) =>
+    at(b) - at(a) || String(b.runId || '').localeCompare(String(a.runId || '')))
+  const failed = ordered.filter(run =>
+    taskIds.has(String(run.taskId || '')) && failedStates.includes(runStateOf(run).status))
+  const recentIssues = failed.slice(0, 5).map(run => {
+    const failedAt = at(run)
+    // A failure is recovered when the same task succeeded afterwards within a
+    // day — the CapGen "已补跑" signal, not a guess.
+    const recovered = rows.find(candidate =>
+      String(candidate.taskId || '') === String(run.taskId || '')
+      && runStateOf(candidate).status === 'succeeded'
+      && at(candidate) > failedAt
+      && at(candidate) - failedAt <= 86400000)
+    const sessionId = String(run.sessionId || '')
+    return {
       taskId: String(run.taskId || ''),
       title: String(run.title || run.taskId || ''),
       status: runStateOf(run).status,
       startedAt: String(run.startedAt || ''),
       errorCount: Number(run.errorCount) || 0,
       errors: healthIssueErrors(run),
-    }))
+      ...(sessionId ? { sessionId } : {}),
+      ...(recovered ? { recoveredByRunId: String(recovered.runId || '') } : {}),
+    }
+  })
   const nextRuns = taskRows
     .filter(task => task.status === 'active' && task.nextRunAt)
     .sort((a, b) => String(a.nextRunAt).localeCompare(String(b.nextRunAt)))
     .slice(0, 3)
     .map(task => ({ id: String(task.id || ''), title: String(task.title || ''), nextRunAt: String(task.nextRunAt) }))
-  return { counts, recentIssues, nextRuns, total: rows.length, active: counts.running || 0 }
+  const scheduler = (options.scheduler && typeof options.scheduler === 'object')
+    ? options.scheduler as RunHealthScheduler
+    : { state: 'unavailable' } as RunHealthScheduler
+  return {
+    counts,
+    recentIssues,
+    nextRuns,
+    total: rows.length,
+    active: counts.running || 0,
+    windowDays,
+    issueCount: failed.length,
+    scheduler,
+  }
+}
+
+const DAY_HOURS = 24
+/** The widest monthly gap: Jan 1 → Feb 1 crosses 31 days. */
+const MONTH_HOURS = 31 * DAY_HOURS
+
+/**
+ * The widest interval a task's own trigger can produce, in hours. "Long unrun"
+ * must follow the schedule: a weekly report three days after its last run is
+ * still inside its normal cycle, and only a task that missed its cycle is
+ * stale. Weekday-restricted triggers use the largest gap between two firing
+ * days (Mon–Fri leaves a three-day weekend gap; a Sunday-only task waits 7).
+ */
+function cycleHours(task: HealthTask): number {
+  const kind = String(task.kind || '').toLowerCase()
+  if (kind === 'monthly') return MONTH_HOURS
+  const weekdays = Array.isArray(task.weekdays)
+    ? [...new Set(task.weekdays.map(Number).filter(day => Number.isInteger(day) && day >= 0 && day <= 7))].sort((a, b) => a - b)
+    : []
+  if (weekdays.length > 0) {
+    let maxGap = 0
+    for (let i = 0; i < weekdays.length; i += 1) {
+      const next = i + 1 < weekdays.length ? weekdays[i + 1] : weekdays[0] + 7
+      if (next - weekdays[i] > maxGap) maxGap = next - weekdays[i]
+    }
+    return maxGap * DAY_HOURS
+  }
+  return kind === 'weekly' ? 7 * DAY_HOURS : DAY_HOURS
 }
 
 /**
@@ -223,6 +353,9 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
   const list: Notice[] = []
   const runRows = canonRuns(runs)
   const taskRows = (Array.isArray(tasks) ? tasks : []) as HealthTask[]
+  // Grace beyond a task's own normal cycle: a report is only "long unrun"
+  // once it has missed its cycle by this many hours, never on an absolute
+  // cutoff that would flag a weekly/monthly report still inside its period.
   const staleHours = Math.max(1, Number(options.staleHours) || 48)
   const now = options.now ? new Date(options.now as string | number | Date) : new Date()
   const notifOf = (task: unknown): Record<string, unknown> => {
@@ -232,14 +365,22 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
   const isSuccessStatus = (status: unknown): boolean =>
     ['succeeded', 'success', 'passed', 'ok', 'done'].includes(String(status || '').toLowerCase())
 
-  // Newest run per task, so a single failure does not repeat in the list.
-  const latest = new Map<string, { startedAt: string; status: string; errorCount: number }>()
+  // Newest run per task, so a single failure does not repeat in the list. The
+  // finish time travels with it: "10 hours ago" reads better than "succeeded".
+  const latest = new Map<string, { startedAt: string; finishedAt: string; status: string; errorCount: number }>()
   for (const run of runRows) {
     const key = String(run?.taskId || '')
     if (!key) continue
     const at = String(run?.startedAt || '')
     const prev = latest.get(key)
-    if (!prev || at > prev.startedAt) latest.set(key, { startedAt: at, status: run.status, errorCount: Number(run.errorCount) || 0 })
+    if (!prev || at > prev.startedAt) {
+      latest.set(key, {
+        startedAt: at,
+        finishedAt: String(run?.finishedAt || at || ''),
+        status: run.status,
+        errorCount: Number(run.errorCount) || 0,
+      })
+    }
   }
 
   for (const task of taskRows) {
@@ -256,7 +397,11 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
       list.push({ level: 'error', kind: 'failed', taskId: key, title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条', errorCount: Number(last.errorCount) || 0 })
     }
     if (last && isSuccessStatus(last.status) && notif.onSuccess === true) {
-      list.push({ level: 'info', kind: 'succeeded', taskId: key, title, detail: '最近一次运行成功' })
+      list.push({
+        level: 'info', kind: 'succeeded', taskId: key, title,
+        detail: '最近一次运行成功',
+        ...(last.finishedAt ? { completedAt: last.finishedAt } : {}),
+      })
     }
     // A paused task is only worth surfacing when it was never paused on purpose
     // — the page cannot know intent, so it states the fact and lets the user judge.
@@ -266,7 +411,10 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
     if (last && last.startedAt) {
       const started = new Date(last.startedAt)
       const hours = (now.getTime() - started.getTime()) / 3600000
-      if (Number.isFinite(hours) && hours >= staleHours) {
+      // The task's own cycle decides: a daily report 20h after its last run is
+      // on schedule, a weekly one 59h after is still in its normal period.
+      const overdue = cycleHours(task) + staleHours
+      if (Number.isFinite(hours) && hours >= overdue) {
         list.push({ level: 'warn', kind: 'stale', taskId: key, title, detail: '已 ' + Math.floor(hours) + ' 小时未运行', hours: Math.floor(hours) })
       }
     }

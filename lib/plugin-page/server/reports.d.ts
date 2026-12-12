@@ -51,6 +51,8 @@ export interface ReportHtmlInput {
     markdown?: unknown;
     date?: unknown;
     kind?: unknown;
+    /** Kept for callers that still pass a category; the report generator always uses the front page. */
+    layout?: unknown;
 }
 /**
  * Calendar position of a report key as epoch ms, so daily, weekly and monthly
@@ -81,7 +83,17 @@ export declare function resolveReportPath(reportRoot: string, date: unknown): st
 export declare function readReport(reportRoot: string, date: unknown): string | undefined;
 /** Minimal markdown → HTML for the report subset (headings, quote, list, links). */
 export declare function markdownToHtml(markdown: unknown): string;
-/** A self-contained, readable HTML page for one report (plugin fallback). */
-export declare function renderReportHtml({ title, markdown, date, kind }?: ReportHtmlInput): string;
+/**
+ * The single report HTML generator. Every report opens as a newspaper front
+ * page, whatever category or task produced it. `layout` is accepted only so
+ * older callers keep compiling; it no longer changes the output.
+ */
+export declare function renderReportHtml(input?: ReportHtmlInput): string;
+/**
+ * The retired single-column reading view. Kept solely so the markdown-to-HTML
+ * detail tests can keep checking their parsing rules; no production path calls
+ * it. New report HTML must go through renderReportHtml.
+ */
+export declare function renderLegacyReportHtml({ title, markdown, date, kind }?: ReportHtmlInput): string;
 /** Parse a report markdown into a Feishu digest: summary plus top item titles. */
 export declare function reportDigest(text: unknown): ReportDigest;

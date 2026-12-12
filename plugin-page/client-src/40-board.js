@@ -273,22 +273,23 @@
   }
 
 
-  /** Run health: per-state counts, the newest issues, and the next scheduled runs. */
-  function RunHealthPanel({ health, inRail }) {
+  /** Run health: three hairline-separated blocks — runs, issues, next runs. */
+  function RunHealthPanel({ health, inRail, openSession, reportCount }) {
     // Hooks run before the guard so the hook order stays stable across renders.
     const rootRef = React.useRef(null);
     const [pop, setPop] = React.useState(null);
-    // Clicking outside the pill or its card dismisses the card; so does Escape,
-    // so a keyboard user is never trapped inside it.
+    // Clicking outside the trigger or its card dismisses the card; so does
+    // Escape, so a keyboard user is never trapped inside it.
     React.useEffect(() => {
       if (!pop) return undefined;
       const onDown = event => {
         const target = event.target;
-        if (target && target.closest && (target.closest('.dti-issue-pop') || target.closest('.dti-issue-pill'))) return;
+        if (target && target.closest && (target.closest('.dti-issue-pop')
+          || target.closest('.dti-health-issue') || target.closest('.dti-health-link'))) return;
         setPop(null);
       };
       const onKey = event => { if (event.key === 'Escape') setPop(null); };
-      // A fixed card would detach from its pill on scroll, so dismiss instead.
+      // A fixed card would detach from its row on scroll, so dismiss instead.
       const onReflow = () => setPop(null);
       document.addEventListener('mousedown', onDown);
       document.addEventListener('keydown', onKey);
@@ -303,152 +304,219 @@
     }, [pop]);
     if (!health || typeof health !== 'object') return null;
     const counts = health.counts && typeof health.counts === 'object' ? health.counts : {};
-    const states = Object.keys(counts);
     const issues = Array.isArray(health.recentIssues) ? health.recentIssues : [];
     const nextRuns = Array.isArray(health.nextRuns) ? health.nextRuns : [];
+    const totalRuns = Number(health.total) || 0;
+    const windowDays = Number(health.windowDays) || 0;
+    const scheduler = health.scheduler && typeof health.scheduler === 'object' ? health.scheduler : null;
+    const reports = Math.max(0, Number(reportCount) || 0);
     const labels = COPY[locale()].state || {};
-    // Keep the card entirely OUTSIDE the rail: anchor its right edge to the
-    // rail's left border (minus a gap) rather than the pill, so neither the card
-    // nor its shadow can ever reach the failure pill. Inside the rail the pill
-    // sits a padding right of the border, which only adds to the clearance.
-    // The small pointer on the shell protrudes ~7px, so place the shell so its
-    // right edge sits ~9px left of the pill: the pointer tip lands ~2px from the
-    // pill edge, and the card body itself stays clear of the pill text. With no
-    // room on the left, drop under the pill so it never covers it.
-    const togglePop = (issue, index, event) => {
-      if (event && event.stopPropagation) event.stopPropagation();
-      if (pop && pop.index === index) { setPop(null); return; }
-      const pillRect = event.currentTarget.getBoundingClientRect();
+    // Canonical state -> the page dictionary key (two aliases share one label).
+    const stateLabel = status => {
+      const key = status === 'blocked_requires_user' ? 'needs_user'
+        : status === 'unknown_after_restart' ? 'unknown'
+          : status === 'skipped_overlap' ? 'skipped' : status;
+      return labels[key] || status;
+    };
+    // CapGen parity: a failed/timed-out/unknown run is "bad", missed/needs-user
+    // is "warn"; anything else carries no tone.
+    const toneOf = status => (status === 'failed' || status === 'timed_out' || status === 'unknown_after_restart') ? 'bad'
+      : (status === 'missed' || status === 'blocked_requires_user') ? 'warn' : null;
+    // Only the states a healthy board reports: running / succeeded / failed.
+    // Cancelled and skipped ticks are noise here — the runs page still lists them.
+    const activeCount = (Number(counts.running) || 0) + (Number(counts.queued) || 0) + (Number(counts.starting) || 0);
+    const countParts = [
+      ['succeeded', Number(counts.succeeded) || 0],
+      ['failed', Number(counts.failed) || 0],
+      ['running', activeCount],
+      ['timed_out', Number(counts.timed_out) || 0],
+      ['missed', Number(counts.missed) || 0],
+      ['needs_user', Number(counts.blocked_requires_user) || 0],
+      ['unknown', (Number(counts.unknown_after_restart) || 0) + (Number(counts.unknown) || 0)],
+    ].filter(([, value]) => value > 0);
+    const countsText = countParts.map(([key, value]) => (labels[key] || key) + ' ' + value).join(' · ');
+    const schedulerOk = scheduler !== null && scheduler.state === 'active';
+    // Anchor a fixed card beside whichever row was clicked (never over it).
+    const place = event => {
+      const rect = event.currentTarget.getBoundingClientRect();
       const maxW = 380;
       const minW = 240;
-      const tipGap = 9;      // shell right edge -> pill left
-      const arrowDrop = 10;  // shell top above pill top, so the pointer centres on the pill
+      const tipGap = 9;      // shell right edge -> row left
+      const arrowDrop = 10;  // shell top above row top, so the pointer centres on the row
       const width = Math.min(maxW, Math.max(minW, window.innerWidth - 24));
-      let left = pillRect.left - tipGap - width;
+      let left = rect.left - tipGap - width;
       let top;
       if (left < 8) {
-        left = Math.max(8, Math.min(pillRect.left, window.innerWidth - width - 8));
-        top = pillRect.bottom + 12;
+        left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        top = rect.bottom + 12;
       } else {
-        top = Math.max(8, pillRect.top - arrowDrop);
+        top = Math.max(8, rect.top - arrowDrop);
       }
-      setPop({ issue, index, left, top, width });
+      return { left, top, width };
     };
-    // Inside the right rail the section title lives in the rail head, so the
-    // panel drops its own title and card chrome to avoid a nested box.
+    const toggleIssue = (issue, index, event) => {
+      if (event && event.stopPropagation) event.stopPropagation();
+      if (pop && pop.kind === 'issue' && pop.index === index) { setPop(null); return; }
+      setPop({ kind: 'issue', issue, index, ...place(event) });
+    };
+    const toggleScheduler = event => {
+      if (event && event.stopPropagation) event.stopPropagation();
+      if (pop && pop.kind === 'scheduler') { setPop(null); return; }
+      setPop({ kind: 'scheduler', ...place(event) });
+    };
+    // The reason behind 正常/异常: a live host status needs no prose, a derived
+    // one states the newest fire and the cycle it is being compared with.
+    const schedulerDetail = () => {
+      if (!scheduler || scheduler.state === 'unavailable') return t('schedulerDetailUnavailable');
+      if (scheduler.state === 'standby') return t('schedulerDetailStandby');
+      const value = scheduler.lastFiredAt ? formatElapsed(scheduler.lastFiredAt) : '';
+      if (!value) return t('schedulerDetailUnavailable');
+      if (scheduler.state === 'stopped') {
+        return t('schedulerDetailStopped', { value, cycle: Number(scheduler.minCycleHours) || 0 });
+      }
+      return t('schedulerDetailActive', { value });
+    };
+    // Inside the right rail the section title lives in the rail panel head, so
+    // the panel drops its own title and card chrome to avoid a nested box.
     const parts = inRail ? [] : [h('div', { className: 'dti-section-label' }, t('runHealth'))];
-    parts.push(h('div', { className: 'dti-health-chips' }, states.map(key =>
-      h('span', { key, className: 'dti-health-chip' },
-        h('span', { className: 'dti-health-num' }, String(counts[key])),
-        h('span', { className: 'dti-health-label' }, labels[key] || key)))));
-    if (issues.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('recentIssues')),
-        issues.map((issue, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', {
-            className: 'dti-pill dti-pill-err dti-issue-pill',
-            role: 'button',
-            tabIndex: 0,
-            'aria-expanded': pop && pop.index === index ? 'true' : 'false',
-            title: t('recentIssues'),
-            onClick: event => togglePop(issue, index, event),
-            onKeyDown: event => {
-              if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-                event.preventDefault();
-                togglePop(issue, index, event);
-              }
+    // Block 1: the runs themselves, the reports they produced, the scheduler.
+    parts.push(h('div', { className: 'dti-health-section' },
+      h('div', { className: 'dti-health-grid' },
+        h('span', { className: 'dti-health-key' }, t('healthRuns')),
+        h('span', { className: 'dti-health-val' }, countsText || t('noRunRecord')),
+        h('span', { className: 'dti-health-key' }, t('healthReports')),
+        h('span', { className: 'dti-health-val' }, t('healthReportsDone', { count: reports })),
+        h('span', { className: 'dti-health-key' }, t('scheduler')),
+        scheduler !== null
+          ? h('span', {
+              className: 'dti-health-val dti-health-link' + (schedulerOk ? '' : ' dti-health-bad'),
+              role: 'button',
+              tabIndex: 0,
+              'aria-expanded': pop && pop.kind === 'scheduler' ? 'true' : 'false',
+              title: t('scheduler'),
+              onClick: toggleScheduler,
+              onKeyDown: event => {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                  event.preventDefault();
+                  toggleScheduler(event);
+                }
+              },
+            }, schedulerOk ? t('schedulerOk') : t('schedulerBad'))
+          : h('span', { className: 'dti-health-val' }, '—'))));
+    // Block 2: the newest failures, each one click away from its error text.
+    parts.push(h('div', { className: 'dti-health-section' },
+      h('div', { className: 'dti-health-title' }, t('recentIssues')),
+      issues.length > 0
+        ? issues.map((issue, index) => {
+            const tone = toneOf(issue.status);
+            return h('div', {
+              key: String(index),
+              className: 'dti-health-row dti-health-issue',
+              role: 'button',
+              tabIndex: 0,
+              'aria-expanded': pop && pop.kind === 'issue' && pop.index === index ? 'true' : 'false',
+              title: t('recentIssues'),
+              onClick: event => toggleIssue(issue, index, event),
+              onKeyDown: event => {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                  event.preventDefault();
+                  toggleIssue(issue, index, event);
+                }
+              },
             },
-          }, labels[issue.status] || issue.status),
-          h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
-          h('span', { className: 'dti-card-meta' }, formatTime(issue.startedAt))))));
-    }
-    if (nextRuns.length > 0) {
-      parts.push(h('div', { className: 'dti-health-block' },
-        h('div', { className: 'dti-health-title' }, t('nextRuns')),
-        nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
-          h('span', { className: 'dti-health-name' }, task.title || task.id),
-          h('span', { className: 'dti-card-meta' }, formatTime(task.nextRunAt))))));
-    }
-    if (states.length === 0 && issues.length === 0) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('noRunRecord')));
-    }
+              h('span', { className: 'dti-health-dot', 'data-tone': tone || undefined }),
+              h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
+              h('span', { className: 'dti-health-status', 'data-tone': tone || undefined }, stateLabel(issue.status)),
+              issue.recoveredByRunId ? h('span', { className: 'dti-health-recovered' }, t('healthRecovered')) : null);
+          })
+        : h('div', { className: 'dti-health-empty' },
+            totalRuns > 0
+              ? (windowDays > 0 ? t('healthNoIssues', { count: windowDays }) : t('healthNoIssuesAll'))
+              : t('noRunRecord'))));
+    // Block 3: what fires next, read as a distance ("1小时后") not a timestamp.
+    parts.push(h('div', { className: 'dti-health-section' },
+      h('div', { className: 'dti-health-title' }, t('nextRuns')),
+      nextRuns.length > 0
+        ? nextRuns.map((task, index) => h('div', { key: String(index), className: 'dti-health-row' },
+            h('span', { className: 'dti-health-name' }, task.title || task.id),
+            h('span', { className: 'dti-card-meta', title: formatTime(task.nextRunAt) }, formatRelativeFuture(task.nextRunAt))))
+        : h('div', { className: 'dti-health-empty' }, t('nextRunsEmpty'))));
     if (pop) {
-      const issue = pop.issue || {};
-      const errs = Array.isArray(issue.errors) ? issue.errors : [];
-      parts.push(h('div', {
-        className: 'dti-issue-pop',
-        role: 'dialog',
-        style: { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' },
-      },
-        h('div', { className: 'dti-issue-pop-body' },
-          h('div', { className: 'dti-issue-pop-head' },
-            h('span', { className: 'dti-issue-pop-title' }, issue.title || issue.taskId || '—')),
-          h('div', { className: 'dti-issue-pop-meta' },
-            (labels[issue.status] || issue.status || '—') + ' · '
-            + t('errors', { count: Number(issue.errorCount) || 0 }) + ' · '
-            + (issue.startedAt ? formatTime(issue.startedAt) : '—')),
-          errs.length === 0
-            ? h('div', { className: 'dti-issue-pop-empty' }, t('noRunRecord'))
-            : h('div', { className: 'dti-issue-pop-errors' }, errs.map((err, i) =>
-                h('div', { key: 'err' + i, className: 'dti-issue-err' },
-                  (err.tool || err.call || err.code)
-                    ? h('div', { className: 'dti-issue-errhead' },
-                        err.tool ? h('span', { className: 'dti-issue-errtool' }, err.tool) : null,
-                        err.call ? h('span', { className: 'dti-issue-errcall', title: String(err.call) }, String(err.call)) : null,
-                        err.code ? h('code', { className: 'dti-issue-errcode' }, String(err.code)) : null)
-                    : null,
-                  h('div', { className: 'dti-issue-errmsg' }, String(err.message || ''))))))));
+      const style = { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' };
+      if (pop.kind === 'scheduler') {
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+          h('div', { className: 'dti-issue-pop-body' },
+            h('div', { className: 'dti-issue-pop-head' },
+              h('span', { className: 'dti-issue-pop-title' }, t('scheduler'))),
+            h('div', { className: 'dti-issue-pop-meta' }, schedulerOk ? t('schedulerOk') : t('schedulerBad')),
+            h('div', { className: 'dti-issue-pop-text' }, schedulerDetail()))));
+      } else {
+        const issue = pop.issue || {};
+        const errs = Array.isArray(issue.errors) ? issue.errors : [];
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+          h('div', { className: 'dti-issue-pop-body' },
+            h('div', { className: 'dti-issue-pop-head' },
+              h('span', { className: 'dti-issue-pop-title' }, issue.title || issue.taskId || '—')),
+            h('div', { className: 'dti-issue-pop-meta' },
+              stateLabel(issue.status || '') + ' · '
+              + t('errors', { count: Number(issue.errorCount) || 0 }) + ' · '
+              + (issue.startedAt ? formatTime(issue.startedAt) : '—')),
+            errs.length === 0
+              ? h('div', { className: 'dti-issue-pop-empty' }, t('noRunRecord'))
+              : h('div', { className: 'dti-issue-pop-errors' }, errs.map((err, i) =>
+                  h('div', { key: 'err' + i, className: 'dti-issue-err' },
+                    (err.tool || err.call || err.code)
+                      ? h('div', { className: 'dti-issue-errhead' },
+                          err.tool ? h('span', { className: 'dti-issue-errtool' }, err.tool) : null,
+                          err.call ? h('span', { className: 'dti-issue-errcall', title: String(err.call) }, String(err.call)) : null,
+                          err.code ? h('code', { className: 'dti-issue-errcode' }, String(err.code)) : null)
+                      : null,
+                    h('div', { className: 'dti-issue-errmsg' }, String(err.message || ''))))),
+            issue.sessionId && openSession
+              ? h('div', { className: 'dti-issue-pop-actions' },
+                  h(UiButton, {
+                    className: 'dti-btn dti-btn-sm',
+                    type: 'button',
+                    onClick: () => { setPop(null); openSession(String(issue.sessionId)); },
+                  }, t('openSession')))
+              : null)));
+      }
     }
     return h('div', { ref: rootRef, className: inRail ? 'dti-health dti-health-inrail' : 'dti-health' }, parts);
   }
 
-  /** Full-width stat strip: five counters spanning the whole board page. */
-  function BoardStats({ version, days, onGotoTasks }) {
-    // A days window drives the counters; day 0 (all) shares the rail's cache.
-    const summaryUrl = '/summary' + (days && days !== '0' ? '?days=' + days : '');
-    const state = useEndpoint(summaryUrl, version);
-    return h(StateBlock, { state, onRetry: () => location.reload() }, data => {
-      const cards = [
-        { label: t('reports'), value: data.reportCount, hint: data.latestReport || '—', jump: 'reports' },
-        { label: t('latestItems'), value: data.latestReportItems, hint: t('items', { count: data.latestReportItems }), jump: 'reports' },
-        { label: t('taskTotal'), value: data.taskCount, hint: t('enabledTasks') + ' ' + data.enabledTasks, jump: 'tasks' },
-        { label: t('totalRuns'), value: data.runCount, hint: t('success') + ' ' + data.successCount + ' · ' + t('failed') + ' ' + data.failureCount, jump: 'heatmap' },
-        { label: t('totalErrors'), value: data.totalErrors, hint: t('todayReport') + ' ' + data.todayRuns, tone: data.totalErrors > 0 ? 'err' : '', jump: 'notices' },
-      ];
-      return h('div', { className: 'dti-stats dti-stats-full' }, cards.map(card => h(Stat, {
-        key: card.label, label: card.label, value: card.value, hint: card.hint,
-        tone: card.tone,
-        onClick: card.jump === 'tasks' && onGotoTasks
-          ? onGotoTasks
-          : () => jumpTo(card.jump),
-      })));
-    });
+  /**
+   * Rail panel: CapGen's BoardPanel — a collapsible card whose head carries a
+   * chevron toggle, an optional meta hint and an optional action button.
+   */
+  function RailPanel({ id, title, meta, action, open, onToggle, children }) {
+    return h('section', { className: 'dti-railpanel', id, 'data-collapsed': open === true ? 'false' : 'true' },
+      h('div', { className: 'dti-railpanel-head' },
+        h('button', {
+          type: 'button',
+          className: 'dti-railpanel-toggle',
+          'aria-expanded': open === true ? 'true' : 'false',
+          'aria-controls': id + '-body',
+          title: open === true ? t('collapsePanel') : t('expandPanel'),
+          onClick: onToggle,
+        },
+          h('span', null, title),
+          h(IconChevronDownOutlineRegular, { size: 14, className: 'dti-railpanel-chevron' })),
+        meta || null,
+        action || null),
+      h('div', { id: id + '-body', className: 'dti-railpanel-body', hidden: open !== true }, children));
   }
 
-  /** Board: the report reading column; stats and rail live outside it. */
-  function BoardView({ version, days, onOpenReport, onGotoTasks }) {
-    return h('div', { className: 'dti-page-body' },
-      h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
-  }
-
-  /** Persisted boolean: a preference the user sets should survive a reload. */
-  function usePersistedFlag(key, fallback) {
-    const [value, setValue] = React.useState(() => {
-      try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-        return raw === null ? fallback : raw === '1';
-      } catch { return fallback; }
-    });
-    const set = next => {
-      setValue(next);
-      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
-    };
-    return [value, set];
-  }
-
-  /** Right rail: run health at a glance plus jump targets. Collapsible, persisted. */
-  function BoardRail({ version, onGotoTasks, onGotoRuns, collapsed, onToggle }) {
-    const state = useEndpoint('/summary', version);
+  /** Right rail: stacked collapsible panels, CapGen style. Both the rail and
+      each panel remember whether they are open, so a reload keeps the layout. */
+  function BoardRail({ version, days, onGotoTasks, onGotoRuns, openSession, collapsed, onToggle }) {
+    // Every hook runs before the collapsed early-return, or the hook order
+    // would change between the two renders and React would throw.
+    // The health panel follows the board window, so its counts and its hint
+    // ("最近 7 天") can never disagree with the stats strip above.
+    const state = useEndpoint('/summary' + (days && days !== '0' ? '?days=' + days : ''), version);
+    const [healthOpen, setHealthOpen] = usePersistedFlag('dti.panel.health', true);
+    const [noticesOpen, setNoticesOpen] = usePersistedFlag('dti.panel.notices', true);
     if (collapsed) {
       return h('button', {
         className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
@@ -456,22 +524,34 @@
       }, '‹');
     }
     const health = state.data && state.data.health ? state.data.health : null;
-    const parts = [
-      h('div', { className: 'dti-rail-head' },
-        h('span', { className: 'dti-section-label' }, t('runHealth')),
+    const windowText = days && days !== '0'
+      ? t('healthWindowDays', { count: Number(days) })
+      : t('healthWindowAll');
+    return h('aside', { className: 'dti-rail' },
+      h('div', { className: 'dti-rail-tools' },
         h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
-    ];
-    if (!health) {
-      parts.push(h('div', { className: 'dti-empty-hint' }, t('loading')));
-    } else {
-      // The full health panel (counts, recent issues, next runs) lives here;
-      // the reading column stays focused on stats and reports.
-      parts.push(h(RunHealthPanel, { health, inRail: true }));
-    }
-    // Notices move to the rail too. The anchor stays here so the "累计错误"
-    // stat card can still scroll to it.
-    parts.push(h('div', { id: 'dti-anchor-notices', className: 'dti-rail-block' },
-      h('div', { className: 'dti-section-label' }, t('notices')),
-      h(NoticesSection, { version, inRail: true })));
-    return h('aside', { className: 'dti-rail' }, parts);
+      h(RailPanel, {
+        id: 'dti-panel-health',
+        title: t('runHealth'),
+        meta: h('span', { className: 'dti-health-window' }, windowText),
+        action: onGotoRuns
+          ? h(UiButton, { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onGotoRuns }, t('healthViewRuns'))
+          : null,
+        open: healthOpen,
+        onToggle: () => setHealthOpen(!healthOpen),
+      },
+        health
+          ? h(RunHealthPanel, {
+              health, inRail: true, openSession,
+              reportCount: state.data && state.data.reportCount,
+            })
+          : h('div', { className: 'dti-empty-hint' }, t('loading'))),
+      h(RailPanel, {
+        id: 'dti-anchor-notices',
+        title: t('notices'),
+        open: noticesOpen,
+        onToggle: () => setNoticesOpen(!noticesOpen),
+      },
+        h(NoticesSection, { version, inRail: true })));
   }
+

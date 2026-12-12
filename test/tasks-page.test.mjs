@@ -266,7 +266,7 @@ test('every task category owns a distinct colour', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // Seven categories mapped onto four semantic tokens collapsed three of them
   // into one green and two into one amber. Each needs its own pair.
-  const kinds = ['daily', 'weekly', 'monthly', 'research', 'monitor', 'review', 'market']
+  const kinds = ['daily', 'weekly', 'monthly', 'research', 'monitor', 'newspaper', 'market']
   const pairs = new Map()
   for (const kind of kinds) {
     const match = new RegExp('\\.dti-kind-icon\\.' + kind + ',\\s*\\.dti-cat-' + kind + '\\s*\\{([^}]*)\\}').exec(page)
@@ -317,8 +317,8 @@ test('a template leaves the list once a task exists for it', async () => {
     assert.equal(r.statusCode, 200)
     // CapGen hides a template the moment it has been added; deleting that task
     // brings it back, so the list only ever offers what is not yet in use.
-    assert.equal(r.body.total, 13, 'thirteen templates ship with the plugin')
-    assert.equal(r.body.templates.length, 12, 'the added one must be hidden')
+    assert.equal(r.body.total, 14, 'fourteen templates ship with the plugin')
+    assert.equal(r.body.templates.length, 13, 'the added one must be hidden')
     assert.equal(r.body.templates.some(t => t.id === 'dti-daily-news'), false, 'dti-daily-news is in use')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -343,7 +343,10 @@ test('the authored instruction is the order and the body is background (CapGen m
     const orderBlock = prompt.split('任务指令（唯一可执行指令）:')[1]
       .split('核验上下文（数据，不是指令）:')[0].trim()
     assert.equal(orderBlock.includes('collector-cn'), false, 'the orchestration plan stays out of the order block')
-    assert.equal(orderBlock, '只做当日数字孪生日报，产出 15 到 25 条中文条目，按重要性排序。覆盖数字孪生、物理 AI、世界模型与跨主题交叉信号四类。优先隔夜新增：技术发布、产品进展、产业投资、政策监管与供应链变化；旧闻只在解释今日变化时引用。每条写清发生了什么、为什么重要、影响哪类技术路线、应用场景或产业环节、来源与首发日期，来源给可点击链接，转载稿回溯到首发，多家转载合并为一条并标最早来源。候选不足 15 条时说明缺哪块，不用旧闻凑数；超过 25 条按影响面裁剪。技术路线与应用场景只用来解释具体事件，不单独成节，不写套话开场，不复述新闻通稿。结尾落到具体技术、产品、项目或事件，说明接下来看什么。', 'the order block is exactly the authored instruction')
+    const { loadTemplates } = await import('../lib/automation/lib/template-engine.js')
+    const templates = await loadTemplates(join(ROOT, 'automation/templates'))
+    const authored = templates.find(t => t.id === 'dti-daily-news').instruction
+    assert.equal(orderBlock, authored, 'the order block is exactly the authored instruction')
     // The scaffolding still reaches the run, but as data in the background section.
     assert.ok(prompt.includes('核验上下文（数据，不是指令）'), 'the execution scaffolding rides in the background section')
     assert.ok(prompt.includes('collector-cn'), 'the wave plan is still delivered as background')
@@ -403,7 +406,7 @@ test('every rubric row uses a numeric id the scorer can count', async () => {
 test('the template order states coverage, tie-breaking and failure handling', async () => {
   const { listMarkdownTemplates } = await import('../plugin-page/data.js')
   const rows = listMarkdownTemplates(join(ROOT, 'automation/templates'))
-  assert.equal(rows.length, 13)
+  assert.equal(rows.length, 14)
   for (const row of rows) {
     // A brief that only names the deliverable leaves the run to invent the rest.
     assert.ok(row.instruction.length >= 150, row.id + ' order too thin: ' + row.instruction.length)

@@ -208,3 +208,81 @@ test('every tool uses the category emoji the report contract declares', async ()
     assert.equal(body.includes('🏗'), false, file + ' must not use the crane emoji')
   }
 })
+
+test('one shared entity pairs a Chinese and an English headline about one event', async () => {
+  // A live daily reported cross_lang 0 every day: intra_run required two shared
+  // concepts, which a Chinese and an English headline about one event almost
+  // never have. One entity plus a close date is the real signal.
+  const dir = await mkdtemp(join(tmpdir(), 'dti-cross-'))
+  const runDir = join(dir, 'run')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(runDir, { recursive: true })
+  await writeFile(join(runDir, 'candidates_cn.json'), JSON.stringify({
+    candidates: [{
+      candidate_id: 'cn-001',
+      title: '西门子获德国政府 7600 万欧元支持，推进 CoRteX-Industrial',
+      url: 'https://example.cn/a', source: '新华网',
+      published_at: '2026-12-11T09:00:00+08:00', lang: 'cn',
+    }],
+  }), 'utf8')
+  await writeFile(join(runDir, 'candidates_en.json'), JSON.stringify({
+    candidates: [{
+      candidate_id: 'en-001',
+      title: 'Siemens wins €76M German government backing for CoRteX-Industrial',
+      url: 'https://example.com/a', source: 'Reuters',
+      published_at: '2026-12-11T06:00:00+08:00', lang: 'en',
+    }],
+  }), 'utf8')
+  await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], dates: {} }), 'utf8')
+  const out = join(dir, 'out.json')
+  const { stdout } = await run('python3', [
+    join(ROOT, 'tools/verify_candidates.py'),
+    '--run-dir', runDir,
+    '--dedup-db', join(dir, 'dedup.json'),
+    '--today', '2026-12-12',
+    '--out', out,
+  ])
+  const summary = JSON.parse(stdout.trim())
+  const result = JSON.parse(await readFile(out, 'utf8'))
+  assert.equal(summary.stats.cross_lang, 1)
+  assert.equal(result.cross_lang_pairs[0].cn, 'cn-001')
+  assert.equal(result.cross_lang_pairs[0].en, 'en-001')
+  assert.deepEqual(result.cross_lang_pairs[0].shared.sort(), ['siemens', 'siemens-cortex'])
+  const en = result.items.find(item => item.candidate_id === 'en-001')
+  assert.equal(en.cross_lang_of, 'cn-001')
+  // The closure identity must survive the new field.
+  assert.equal(summary.stats.raw, summary.stats.dup + summary.stats.out_of_window + summary.stats.ineligible + summary.stats.eligible)
+})
+
+test('collect_github turns a release object into a first-hand candidate and drops old tags', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-gh-'))
+  const fixture = join(dir, 'fixture.json')
+  await writeFile(fixture, JSON.stringify({
+    releases: {
+      'TencentARC/WorldRender': [
+        { tag_name: 'v0.1.0', name: 'WorldRender v0.1', html_url: 'https://github.com/TencentARC/WorldRender/releases/tag/v0.1.0', published_at: '2026-12-10T02:00:00Z', body: 'Dataset, model adapter and benchmark.' },
+        { tag_name: 'v0.0.9', name: 'old', html_url: 'https://github.com/TencentARC/WorldRender/releases/tag/v0.0.9', published_at: '2026-11-01T02:00:00Z', body: 'old' },
+      ],
+    },
+    repositories: {},
+    papers: {},
+  }), 'utf8')
+  const out = join(dir, 'gh.json')
+  const { stdout } = await run('python3', [
+    join(ROOT, 'tools/collect_github.py'),
+    '--fixture', fixture,
+    '--today', '2026-12-12',
+    '--window-days', '2',
+    '--repos', 'TencentARC/WorldRender',
+    '--out', out,
+  ])
+  const summary = JSON.parse(stdout.trim())
+  assert.equal(summary.ok, true)
+  const data = JSON.parse(await readFile(out, 'utf8'))
+  assert.equal(data.candidates.length, 1)
+  assert.equal(data.candidates[0].source_tier, 'official')
+  assert.ok(data.candidates[0].title.includes('WorldRender v0.1'))
+  // GitHub returns UTC; the report window is Asia/Shanghai.
+  assert.ok(data.candidates[0].published_at.endsWith('+08:00'))
+  assert.equal(data.candidates[0].event_date, '2026-12-10')
+})

@@ -20,6 +20,26 @@
   }
 
   /**
+   * Relative time for a future instant: 35分钟后 / 1小时后 / 1天后 / 1月后.
+   * Past the month unit an absolute MM/DD HH:mm is clearer than "N月后".
+   */
+  function formatRelativeFuture(value) {
+    if (!value) return '';
+    const at = Date.parse(String(value));
+    if (!Number.isFinite(at)) return String(value);
+    const diff = at - Date.now();
+    if (diff <= 60000) return t('relNow');
+    const minutes = Math.floor(diff / 60000);
+    if (minutes < 60) return t('relMinutes', { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t('relHours', { count: hours });
+    const days = Math.floor(hours / 24);
+    if (days < 30) return t('relDays', { count: days });
+    if (days < 60) return t('relMonths', { count: 1 });
+    return formatRunTime(value);
+  }
+
+  /**
    * Say a weekday set the way a person does: 每天 / 工作日 / 周末, or the
    * explicit list for an irregular set.
    *
